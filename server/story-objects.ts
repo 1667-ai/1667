@@ -23,7 +23,7 @@ import {
   type ObjectHash,
   type TextRevisionV1
 } from "./story-format.js";
-import { syncDirectory, writeSyncedFile } from "./story-lifecycle.js";
+import { syncDirectory, writeSyncedStagedFile } from "./story-lifecycle.js";
 import { readBoundedFile } from "./bounded-file.js";
 import { exactStringPattern } from "./story-wire-patterns.js";
 import { RetainedStoryObjectDirectory } from "./story-object-directory.js";
@@ -784,7 +784,9 @@ export class StoryObjectStore {
         `.1667-${hash}-${randomUUID()}.tmp`
       );
       try {
-        await writeSyncedFile(tmp, bytes, "wx");
+        // The seal authenticates the object's own name, not this temporary
+        // one, because the publication below links the same bytes into place.
+        await writeSyncedStagedFile(tmp, file, bytes, "wx");
         try {
           // A hard-link publication is atomic and no-replace on every target
           // where immutable object reuse is supported.

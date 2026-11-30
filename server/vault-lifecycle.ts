@@ -195,12 +195,15 @@ async function replaceKeyslotState(
 }
 
 async function sealFiles(root: string, key: Uint8Array): Promise<void> {
-  await transformFiles(root, async (_files, file, bytes, binding) => {
-    if (!isSealed(bytes)) return sealVaultBytes(key, bytes);
+  await transformFiles(root, async (files, file, bytes, binding) => {
+    requireGroupCanShareBinding(root, files, binding);
+    if (!isSealed(bytes)) return sealVaultBytes(key, bytes, binding ?? undefined);
     try {
       // A sealed file must authenticate with this vault key before a resumed
       // pass can classify it as complete. A non-authentic magic prefix is
-      // ordinary plaintext and gets one normal seal.
+      // ordinary plaintext and gets one normal seal. A version-1 file
+      // authenticates here even when its path takes a binding, so a resumed
+      // pass leaves it as it is and the vault keeps both versions.
       unsealVaultBytes(key, bytes, file, binding ?? undefined);
       return null;
     } catch (error) {
@@ -208,7 +211,7 @@ async function sealFiles(root: string, key: Uint8Array): Promise<void> {
       // plaintext. Sealing it again would bury a readable file one layer
       // deeper, so the pass stops and says which file needs the newer build.
       if (error instanceof VaultSealVersionError) throw error;
-      return sealVaultBytes(key, bytes);
+      return sealVaultBytes(key, bytes, binding ?? undefined);
     }
   });
 }
@@ -303,14 +306,72 @@ function requireAgreedGroupBinding(
   binding: Buffer | null
 ): void {
   if (files.length === 1 || sealVersion(bytes) !== VAULT_SEAL_VERSION_BOUND) return;
+  const alias = disagreeingAlias(root, files, binding);
+  if (alias !== null) {
+    throw new Error(
+      `Vault hard-link group disagrees on its seal binding: ${files[0]!} and ${alias}`
+    );
+  }
+}
+
+/**
+ * Refuse a hard-link group that cannot share one binding, before `encrypt`
+ * seals it.
+ *
+ * The seal pass takes the binding of the first alias and publishes one
+ * ciphertext at every name in the group through `replaceInodeGroup`. An alias
+ * that takes a different binding could not open that ciphertext, so sealing
+ * would turn a readable vault into an unreadable one. A group of object
+ * aliases always agrees, because an object's binding leaves its story out, so
+ * a group that disagrees is a hard link 1667 never creates.
+ *
+ * An unbound first alias needs no check. It seals to a version-1 file, which
+ * authenticates no location, so every alias in the group still opens it.
+ */
+function requireGroupCanShareBinding(
+  root: string,
+  files: readonly string[],
+  binding: Buffer | null
+): void {
+  if (files.length === 1) return;
+  const alias = disagreeingAlias(root, files, binding);
+  if (alias !== null) {
+    throw new Error(
+      `Vault hard-link group cannot share one seal binding: ${files[0]!} and ${alias}`
+    );
+  }
+}
+
+/** The first alias in `files` whose own binding differs from `binding`, or
+ * null when every alias agrees. The first entry is the one `binding` came
+ * from, so the walk starts after it. */
+function disagreeingAlias(
+  root: string,
+  files: readonly string[],
+  binding: Buffer | null
+): string | null {
   for (const alias of files.slice(1)) {
-    const aliasBinding = vaultSealBinding(path.relative(root, alias));
-    if (aliasBinding === null || binding === null || !aliasBinding.equals(binding)) {
-      throw new Error(
-        `Vault hard-link group disagrees on its seal binding: ${files[0]!} and ${alias}`
-      );
+    if (!bindingsAgree(binding, vaultSealBinding(path.relative(root, alias)))) {
+      return alias;
     }
   }
+  return null;
+}
+
+/**
+ * Whether two paths of one hard-link group can hold the same ciphertext.
+ *
+ * Two unbound paths agree, because a version-1 file authenticates no location
+ * and opens at either name. Two object paths agree when they name the same
+ * object. A bound path and an unbound path never agree: one of the two names
+ * could not open whichever seal the other one needs.
+ *
+ * The answer does not depend on which path is asked first, so a group gets the
+ * same verdict however the filesystem orders it.
+ */
+function bindingsAgree(left: Buffer | null, right: Buffer | null): boolean {
+  if (left === null || right === null) return left === right;
+  return left.equals(right);
 }
 
 /**

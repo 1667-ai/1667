@@ -113,6 +113,21 @@ export async function writeSyncedFile(
   await writeSyncedStoredFile(file, storedData, flag, mode);
 }
 
+/** Write and flush file data at `staging` while sealing it for `published`,
+ * the name the file takes when the caller links or renames it into place. A
+ * bound seal authenticates the published name, so the staging name must never
+ * reach the seal. */
+export async function writeSyncedStagedFile(
+  staging: string,
+  published: string,
+  data: string | Uint8Array,
+  flag: string = "w",
+  mode: number = 0o666
+): Promise<void> {
+  const storedData = sealVaultFileForPath(published, data);
+  await writeSyncedStoredFile(staging, storedData, flag, mode);
+}
+
 async function writeSyncedStoredFile(
   file: string,
   data: string | Uint8Array,
