@@ -5,6 +5,18 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.11.6-beta.1 - 2026-12-01
+
+- **1667 gives each new sealed story object a Seal Binding.** The Seal Binding
+  ties the file to its object kind and its content hash. An attacker who copies
+  such a file to another place in the vault then cannot make 1667 read it.
+  Version 0.11.5 is the first version that reads a Seal Binding. Install
+  version 0.11.5 or a later version on each machine that opens the vault before
+  you install this version. An earlier version cannot read a story object that
+  this version writes. This version does not change a story object that an
+  earlier version wrote. A vault from an earlier version keeps the old Seal
+  Version on every file that it already holds.
+
 ## 0.11.5 - 2026-11-27
 
 - **The part actions menu stays inside the screen.** Before, the menu of the
