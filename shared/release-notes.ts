@@ -13,7 +13,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     version: "0.11.6-beta.1",
     date: "2026-12-01",
-    body: "- **1667 gives each new sealed story object a Seal Binding.** The Seal Binding\n  ties the file to its object kind and its content hash. An attacker who copies\n  such a file to another place in the vault then cannot make 1667 read it.\n  Version 0.11.5 is the first version that reads a Seal Binding. Install\n  version 0.11.5 or a later version on each machine that opens the vault before\n  you install this version. An earlier version cannot read a story object that\n  this version writes. This version does not change a story object that an\n  earlier version wrote. A vault from an earlier version keeps the old Seal\n  Version on every file that it already holds."
+    body: "- **1667 gives each new sealed story object a Seal Binding.** The Seal Binding\n  ties the file to its object kind and its content hash. An attacker who copies\n  such a file to another place in the vault then cannot make 1667 read it. This\n  version reads both Seal Versions, so an update directly from any earlier\n  version to this version is safe. Version 0.11.5 is the first version that\n  reads a Seal Binding. A build before version 0.11.5 cannot read a story\n  object that this version writes. Use version 0.11.5 or a later version on\n  each machine that opens the vault. This version does not change a story\n  object that an earlier version wrote. A vault from an earlier version keeps\n  the old Seal Version on every file that it already holds."
   },
   {
     version: "0.11.5",
