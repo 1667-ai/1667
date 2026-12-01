@@ -10,7 +10,8 @@ const ALLOWED_RAW_IMPORTS = [
   "server/data-directory-migration.ts",
   "server/runtime-data-directory.ts",
   // Vault lifecycle commands must lock format 5 before a Vault Key exists.
-  "server/vault-lifecycle.ts"
+  "server/vault-lifecycle.ts",
+  "server/vault-reseal.ts"
 ];
 
 test("production runtime code cannot bypass prepared data-directory acquisition", async () => {

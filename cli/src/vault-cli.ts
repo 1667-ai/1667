@@ -1,6 +1,7 @@
 import {
   decryptProjectVault,
-  encryptProjectVault
+  encryptProjectVault,
+  resealProjectVault
 } from "../../host/launcher-vault.js";
 import { inlineValue, resolveExistingProject, separatedValue } from "./project-command.js";
 import { readVaultPassphrase } from "./vault-passphrase.js";
@@ -60,4 +61,22 @@ export async function runVaultDecrypt(argv: readonly string[]): Promise<void> {
       dataDirectory: project.directory,
       confirm: false
     }));
+}
+
+export async function runVaultReseal(
+  argv: readonly string[],
+  output: Pick<NodeJS.WriteStream, "write"> = process.stdout
+): Promise<void> {
+  const command = parseVaultCommand(argv);
+  const project = await resolveExistingProject(command, "reseal");
+  const report = await resealProjectVault(project.directory, async () => await readVaultPassphrase({
+      passphraseFile: command.passphraseFile,
+      dataDirectory: project.directory,
+      confirm: false
+    }));
+  output.write(
+    `Raised ${report.resealed} story ${report.resealed === 1 ? "object" : "objects"} `
+    + `to Seal Version 2. Left ${report.unchanged} `
+    + `${report.unchanged === 1 ? "file" : "files"} unchanged.\n`
+  );
 }

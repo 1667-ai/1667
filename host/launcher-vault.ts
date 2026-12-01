@@ -3,6 +3,10 @@ import {
   encryptVault,
   type VaultPasswordProvider
 } from "../server/vault-lifecycle.js";
+import {
+  resealVault,
+  type VaultResealReport
+} from "../server/vault-reseal.js";
 
 export type VaultPassword = VaultPasswordProvider;
 
@@ -22,5 +26,16 @@ export async function decryptProjectVault(
   await decryptVault({
     dataDirectory,
     password
+  });
+}
+
+/** Raise every version-1 story object in one project to Seal Version 2. */
+export async function resealProjectVault(
+  dataDirectory: string,
+  password: VaultPassword
+): Promise<VaultResealReport> {
+  return await resealVault({
+    dataDirectory,
+    password: async () => await password({ command: "reseal", resume: false })
   });
 }

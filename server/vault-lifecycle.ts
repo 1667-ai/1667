@@ -19,10 +19,10 @@ import { DataDirectoryLock } from "./data-directory-lock.js";
 import {
   publishPrivateFileNoReplace,
   readOptionalPrivateFile,
-  removePrivateFile,
-  type PrivateFilePolicy
+  removePrivateFile
 } from "./private-file-publication.js";
 import { replacePrivateFile } from "./private-file-replacement.js";
+import { VAULT_KEYSLOT_POLICY } from "./vault-keyslot-policy.js";
 import { VaultUnsealProgress } from "./vault-unseal-progress.js";
 import {
   assertSupportedSealVersions,
@@ -33,11 +33,6 @@ import {
 } from "./vault-file-groups.js";
 
 export { VAULT_KEYSLOT_FILE } from "./data-directory-layout.js";
-
-const VAULT_KEYSLOT_POLICY: PrivateFilePolicy = Object.freeze({
-  label: "Vault Keyslot",
-  maxBytes: 16 * 1024
-});
 
 export interface VaultLifecycleOptions {
   readonly dataDirectory: string;
@@ -59,7 +54,7 @@ export type VaultPasswordProvider = (
 ) => Promise<string>;
 
 export interface VaultPasswordRequest {
-  readonly command: "encrypt" | "decrypt";
+  readonly command: "encrypt" | "decrypt" | "reseal";
   readonly resume: boolean;
 }
 

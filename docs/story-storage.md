@@ -135,11 +135,40 @@ object gets Seal Version 2.
 
 1667 does not write Seal Version 2 again for a story object that already has
 Seal Version 1. Therefore a vault from an earlier version keeps the protection
-of Seal Version 1 for its existing story objects.
+of Seal Version 1 for its existing story objects. The `1667 reseal` command
+gives these objects Seal Version 2.
 
 An older version of 1667 cannot read a version-2 sealed file. 1667 version
 0.11.5 is the first version that reads Seal Version 2. Thus you must use
 version 0.11.5 or later after a version-2 sealed file is in the vault.
+
+### The reseal command
+
+`1667 reseal` gives Seal Version 2 to each story object that holds Seal
+Version 1. Run this command on a vault that an earlier version of 1667 sealed.
+
+The command opens each version-1 story object, then seals it again with the
+Seal Binding of its own name. The project stays sealed. The command writes no
+plaintext to the disk, and it writes one ciphertext in the place of another.
+
+The command keeps no record of its progress. A Seal Version shows the state of
+each file, so the command finds the remaining work again. A stopped run leaves
+a vault that holds both Seal Versions, 1667 reads both, and a second run
+completes the remaining objects.
+
+The command changes a file only if the path of the file takes a Seal Binding.
+Each other file keeps Seal Version 1.
+
+The command refuses the vault in these conditions:
+
+- The vault is not in the sealed state. The `encrypt` or the `decrypt` command
+  must complete its pass first.
+- A payload in the vault is plaintext.
+- A sealed file holds a Seal Version that this version of 1667 cannot read.
+- A file holds Seal Version 2, but the path of the file takes no Seal Binding.
+- Two names of one hard-linked file take different Seal Bindings.
+
+The command makes no change to the vault if it refuses the vault.
 
 ## Story objects
 

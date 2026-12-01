@@ -216,6 +216,10 @@ Password is refused.
 
 If you lose the Vault Password, 1667 cannot recover the vault.
 
+A story object that an earlier version of 1667 sealed keeps the older Seal
+Version, and this command keeps it. Run '1667 reseal --help' to see how to
+give these objects the protection of the current Seal Version.
+
 Options:
   --passphrase-file <path>  Read the Vault Password from this file
   --data <path>             Open this project root instead of discovering one
@@ -231,6 +235,29 @@ unseal resumes when you run this command again.
 With a terminal, enter the Vault Password. Without a terminal, use
 --passphrase-file. The file must be outside the data directory. An empty Vault
 Password is refused.
+
+Options:
+  --passphrase-file <path>  Read the Vault Password from this file
+  --data <path>             Open this project root instead of discovering one
+  --global                  Open the machine-wide project instead of a folder`;
+
+export const RESEAL_HELP = `1667 reseal — bind each older story object
+
+Usage: 1667 reseal [--passphrase-file <path>] [--data <path>|--global]
+
+Gives Seal Version 2 to each story object that holds Seal Version 1. Seal
+Version 2 ties the file to its own name, so an attacker who can write in the
+vault cannot move one object to the name of a different object.
+
+Run this command on a vault that an earlier version of 1667 sealed. That vault
+keeps Seal Version 1 on each object it already holds, because 1667 seals a new
+object only. The project stays sealed, and the command writes no plaintext.
+
+A stopped run leaves a vault that holds both Seal Versions, and 1667 reads
+both. Run this command again to finish the rest.
+
+Each other file keeps Seal Version 1. Those files get their correct name by a
+rename, and Seal Version 2 would protect the temporary name only.
 
 Options:
   --passphrase-file <path>  Read the Vault Password from this file
@@ -273,6 +300,7 @@ const COMMAND_HELP: ReadonlyMap<string, string> = new Map([
   ["init", INIT_HELP],
   ["encrypt", ENCRYPT_HELP],
   ["decrypt", DECRYPT_HELP],
+  ["reseal", RESEAL_HELP],
   ["auth", AUTH_HELP],
   ["export", EXPORT_HELP],
   ["import", IMPORT_HELP],
