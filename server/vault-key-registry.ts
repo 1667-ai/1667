@@ -116,17 +116,31 @@ export function hasVaultKeyForPath(file: string): boolean {
 }
 
 /**
- * Writes stay on the unbound seal version. This build reads a location-bound
- * file so that a vault written by a newer build still opens here, which is
- * what lets the bound writer ship in a later release without a one-way door.
+ * Seal bytes for the name the file takes once it is published.
+ *
+ * A content-addressed story object seals with its Seal Binding, so its
+ * ciphertext authenticates at its own object name and nowhere else. Every
+ * other payload seals unbound: those files reach their names by a rename from
+ * a staging name, and a binding would authenticate the staging name and then
+ * fail at the final one.
+ *
+ * `sealFor` is deliberately separate from the file a caller writes.
+ * `StoryObjectStore` writes an object to a temporary name inside the object's
+ * own shard directory and links it into place, so the object name has to reach
+ * the seal before the bytes reach the disk. Both names sit in one vault, so
+ * one scope lookup serves the key and the binding.
  */
 export function sealVaultFileForPath<T extends Uint8Array | string>(
-  file: string,
+  sealFor: string,
   bytes: T
 ): T | Buffer {
-  const key = vaultKeyForPath(file);
-  if (key !== null) return sealVaultBytes(key, Buffer.from(bytes));
-  return bytes;
+  const scope = vaultScopeForPath(sealFor);
+  if (scope === null) return bytes;
+  return sealVaultBytes(
+    scope.key,
+    Buffer.from(bytes),
+    vaultSealBinding(scope.relative) ?? undefined
+  );
 }
 
 export function unsealVaultFileForPath(file: string, bytes: Uint8Array): Buffer {

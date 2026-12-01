@@ -205,14 +205,17 @@ test("a seal version this build cannot open is refused and leaves the vault usab
 });
 
 test("decrypt restores a vault that mixes unbound and bound seals", async (t) => {
-  // The downgrade this release exists to survive: a newer build wrote one
-  // bound file into a vault whose other files this build sealed itself, and
-  // the user then runs an older `1667 decrypt`.
+  // `encrypt` writes both seal versions into one vault: a story object takes
+  // its binding, and every other payload stays unbound because it reaches its
+  // name by a rename. `decrypt` has to restore the two together.
   const root = await newVault(t, "1667-seal-version-decrypt-");
   const key = randomBytes(32);
   const text = "downgrade sentinel: the last unsealed page";
   const story = await objectPath(root, "story-a", "revisions", text);
   await writeFile(story, text);
+  const ledger = path.join(root, "stories", "story-a", "manifest.json");
+  const ledgerText = '{"schemaVersion":7}\n';
+  await writeFile(ledger, ledgerText);
   await writeFile(
     path.join(root, VAULT_KEYSLOT_FILE),
     encodeKeyslot(keyslotWithState(await createKeyslot(PASSWORD, key), "sealing")),
@@ -220,12 +223,13 @@ test("decrypt restores a vault that mixes unbound and bound seals", async (t) =>
   );
   await publishDataDirectoryOwnerMarker(root, 5);
   await encryptVault({ dataDirectory: root, password: PASSWORD });
-  assert.equal(sealVersion(await readFile(story)), VAULT_SEAL_VERSION_UNBOUND);
-  await writeFile(story, sealBound(key, root, story, text));
+  assert.equal(sealVersion(await readFile(story)), VAULT_SEAL_VERSION_BOUND);
+  assert.equal(sealVersion(await readFile(ledger)), VAULT_SEAL_VERSION_UNBOUND);
 
   await decryptVault({ dataDirectory: root, password: PASSWORD });
 
   assert.equal(await readFile(story, "utf8"), text);
+  assert.equal(await readFile(ledger, "utf8"), ledgerText);
   await assert.rejects(readFile(path.join(root, VAULT_KEYSLOT_FILE)), { code: "ENOENT" });
 });
 
@@ -291,7 +295,7 @@ test("decrypt resumes over a witnessed replacement that looks bound", async (t) 
   assert.equal((await stat(first)).ino, (await stat(second)).ino);
 });
 
-test("this build still writes the unbound seal version", async (t) => {
+test("a payload that takes no binding writes the unbound seal version", async (t) => {
   const root = await newVault(t, "1667-seal-version-writer-");
   const registration = registerVaultKey(root, randomBytes(32));
   t.after(() => registration.clear());

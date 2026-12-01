@@ -122,10 +122,24 @@ a temporary name, then gives them their correct name. A Seal Binding would
 protect only the temporary name, and the file would then fail. If a version-2
 sealed file is at one of these locations, 1667 refuses the file.
 
-This version of 1667 reads both Seal Versions and writes Seal Version 1. An
-older version of 1667 cannot read a version-2 sealed file. Thus you must not
-use an older version of 1667 after a newer version writes version-2 sealed
-files.
+This version of 1667 reads both Seal Versions. It writes Seal Version 2 for
+each new story object, and Seal Version 1 for each other file.
+
+1667 writes the seal for the name the file gets, not for its temporary name.
+The object store writes a new story object with a temporary name in the shard
+directory of the object, then links that file to the name of the object.
+
+A vault can hold both Seal Versions together. A story object that an earlier
+version of 1667 wrote keeps Seal Version 1, and 1667 reads it. A new story
+object gets Seal Version 2.
+
+1667 does not write Seal Version 2 again for a story object that already has
+Seal Version 1. Therefore a vault from an earlier version keeps the protection
+of Seal Version 1 for its existing story objects.
+
+An older version of 1667 cannot read a version-2 sealed file. 1667 version
+0.11.5 is the first version that reads Seal Version 2. Thus you must use
+version 0.11.5 or later after a version-2 sealed file is in the vault.
 
 ## Story objects
 
