@@ -26,6 +26,7 @@ export type ExistingProjectOperation =
   | "export"
   | "encrypt"
   | "decrypt"
+  | "reseal"
   | "profile";
 
 export interface ExistingProjectRequirement {
@@ -104,6 +105,7 @@ function unavailableProjectOperationText(
     case "export": return "nothing to export";
     case "encrypt": return "nothing to encrypt";
     case "decrypt": return "nothing to decrypt";
+    case "reseal": return "nothing to reseal";
     case "profile": return "nowhere to change profiles";
   }
 }

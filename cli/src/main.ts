@@ -23,7 +23,7 @@ import { runCardImport } from "./card-import-cli.js";
 import { runLorebookImport } from "./lorebook-import-cli.js";
 import { runProfileCommand } from "./profile-cli.js";
 import { runHttpCommand } from "./http-commands.js";
-import { runVaultDecrypt, runVaultEncrypt } from "./vault-cli.js";
+import { runVaultDecrypt, runVaultEncrypt, runVaultReseal } from "./vault-cli.js";
 import { runAuthCommand } from "./auth-cli.js";
 
 import { parseCanonicalLoopbackOrigin } from "../../shared/http-loopback-origin.js";
@@ -96,6 +96,10 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   }
   if (argv[0] === "decrypt") {
     await runVaultDecrypt(argv.slice(1));
+    return;
+  }
+  if (argv[0] === "reseal") {
+    await runVaultReseal(argv.slice(1));
     return;
   }
   if (argv[0] === "export") {
