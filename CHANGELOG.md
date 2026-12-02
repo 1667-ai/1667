@@ -5,6 +5,8 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.11.6-beta.2 - 2026-12-02
+
 - **The new `1667 reseal` command protects the story objects of an older
   vault.** 1667 gives a Seal Binding to each new story object, but it keeps
   Seal Version 1 on each object that an earlier version sealed. Therefore a
