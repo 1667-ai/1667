@@ -11,6 +11,11 @@ export interface ReleaseNote {
  *  a release, and is not included. */
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.11.6",
+    date: "2026-12-10",
+    body: "- **1667 gives each new sealed story object a Seal Binding.** The Seal Binding\n  ties the file to its object kind and its content hash. An attacker who copies\n  such a file to another place in the vault then cannot make 1667 read it. This\n  version reads Seal Version 1 and Seal Version 2, so an update directly from\n  any earlier version to this version is safe. A build before version 0.11.5\n  cannot read a story object that this version writes. Therefore use version\n  0.11.5 or a later version on each machine that opens the vault. This version\n  makes no change to a story object that an earlier version wrote.\n\n- **The new `1667 reseal` command protects the story objects of an older\n  vault.** 1667 keeps Seal Version 1 on each object that an earlier version\n  sealed. Therefore a vault from an earlier version keeps the weaker protection\n  on its existing objects. The `1667 reseal` command gives Seal Version 2 to\n  these objects. The project stays sealed, and the command writes no plaintext\n  to the disk. A stopped run leaves a vault that 1667 reads, and a second run\n  completes the remaining objects."
+  },
+  {
     version: "0.11.6-beta.2",
     date: "2026-12-02",
     body: "- **The new `1667 reseal` command protects the story objects of an older\n  vault.** 1667 gives a Seal Binding to each new story object, but it keeps\n  Seal Version 1 on each object that an earlier version sealed. Therefore a\n  vault from an earlier version kept the weaker protection on its existing\n  objects. The `1667 reseal` command now gives Seal Version 2 to these\n  objects. The project stays sealed, and the command writes no plaintext to\n  the disk. A stopped run leaves a vault that 1667 reads, and a second run\n  completes the remaining objects."
