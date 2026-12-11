@@ -5,6 +5,25 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.11.6 - 2026-12-11
+
+- **1667 gives each new sealed story object a Seal Binding.** The Seal Binding
+  ties the file to its object kind and its content hash. An attacker who copies
+  such a file to another place in the vault then cannot make 1667 read it. This
+  version reads Seal Version 1 and Seal Version 2, so an update directly from
+  any earlier version to this version is safe. A build before version 0.11.5
+  cannot read a story object that this version writes. Therefore use version
+  0.11.5 or a later version on each machine that opens the vault. This version
+  makes no change to a story object that an earlier version wrote.
+
+- **The new `1667 reseal` command protects the story objects of an older
+  vault.** 1667 keeps Seal Version 1 on each object that an earlier version
+  sealed. Therefore a vault from an earlier version keeps the weaker protection
+  on its existing objects. The `1667 reseal` command gives Seal Version 2 to
+  these objects. The project stays sealed, and the command writes no plaintext
+  to the disk. A stopped run leaves a vault that 1667 reads, and a second run
+  completes the remaining objects.
+
 ## 0.11.6-beta.2 - 2026-12-02
 
 - **The new `1667 reseal` command protects the story objects of an older
