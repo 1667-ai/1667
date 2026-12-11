@@ -5,7 +5,7 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
-## 0.11.6 - 2026-12-10
+## 0.11.6 - 2026-12-11
 
 - **1667 gives each new sealed story object a Seal Binding.** The Seal Binding
   ties the file to its object kind and its content hash. An attacker who copies
