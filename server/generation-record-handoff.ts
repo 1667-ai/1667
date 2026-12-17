@@ -14,6 +14,7 @@ import type { GenerationRecordCollector } from "./generation-record-capture.js";
 import { finalizeGenerationRecord, unsupportedGenerationRecord } from "./generation-record-finalize.js";
 import { continuationRecordEntries } from "./generation-record-prompt.js";
 import { sha256 } from "./story-format.js";
+import { ServiceError } from "./errors.js";
 
 /**
  * The stop-and-save handoff (Generation Records project): what a continuation
@@ -222,8 +223,11 @@ export function prefillForHandoff(
   handoff: GenerationRecordHandoff | undefined, appendTo: string | null, text: string
 ) {
   const prefix = handoff?.prefill;
-  if (!prefix || appendTo !== null || !text.slice(prefix.length).trim()) return undefined;
-  return sha256(text.slice(0, prefix.length)) === prefix.digest ? prefix.metadata : undefined;
+  if (!prefix) return undefined;
+  if (appendTo !== null || !text.slice(prefix.length).trim() || sha256(text.slice(0, prefix.length)) !== prefix.digest) {
+    throw new ServiceError(409, "The stopped take must include the complete prefill and new prose.");
+  }
+  return prefix.metadata;
 }
 
 /** Returns a stopped generation's thought only for the prose that the same

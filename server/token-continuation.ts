@@ -29,11 +29,12 @@ export async function prepareTokenContinuation(
   if (prefix === null || !prefix.trim()) {
     throw new ServiceError(409, "Select a complete alternative from the current take.");
   }
+  const retainedLength = prefix.length - choice.token.length;
   const part: StoryNode = {
     id: `prefill:${source.id}`, parentId: source.parentId, activeChildId: null,
     text: prefix, instruction: source.instruction, createdAt: source.createdAt, model: source.model,
     imageAttachments: source.imageAttachments,
-    attribution: clipAttribution(source.attribution, prefix.length - choice.token.length)
+    attribution: retainedLength > 0 ? clipAttribution(source.attribution, retainedLength) : undefined
   };
   return { part, contextParts: [...path.slice(0, position), part] };
 }
