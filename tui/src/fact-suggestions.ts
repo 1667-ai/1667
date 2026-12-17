@@ -42,6 +42,7 @@ export function requestFactSuggestions(
   repaint: () => void
 ): void {
   const preference = source.factProposalPreference;
+  if (state.renderOnce) return;
   if (!state.factSuggestions || !preference || !source.api.suggestFactStates || !source.api.createFactState) return;
   if (!take || take.role === "summary" || !payload.facts.length) return;
   if (take.genId === undefined && take.updatedAt !== undefined) return;
@@ -161,7 +162,7 @@ export async function factSuggestionAction(
     try {
       const updated = await source.api.createFactState!(storyId, change.factId, {
         text: change.text, anchorPartId: change.partId
-      }, reviewed.aggregateVersion);
+      }, target.reviewedVersion);
       if (!task.storyCurrent()) return;
       adoptSameStoryPayload(state, updated, context.cache);
       dismiss();

@@ -344,7 +344,7 @@ The TUI and the web UI can request Fact State proposals after Continue,
 Direct, or Retake. The TUI also requests proposals when you save a Rewrite
 as a new take. The request starts after 1667 saves the complete take.
 A stopped request, a manual edit, or a Rewrite in place does not start this
-operation.
+operation. The TUI also skips this request when you use `--render-once`.
 
 The HTTP route is `POST /api/stories/:id/fact-state-proposals`. The client
 and server must use HTTP API protocol 31. The request body identifies the

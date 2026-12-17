@@ -938,6 +938,8 @@ export interface RetakePromptSession {
 
 /** Screen state plus runtime-only bookkeeping the renderer never reads. */
 export interface RuntimeState extends StoryScreenState {
+  /** One-shot frames have no session in which to review a late reply. */
+  readonly renderOnce?: boolean;
   undo: UndoEntry[];
   history: string[];
   historyIndex: number;

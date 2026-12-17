@@ -14,7 +14,10 @@ export interface ProposedChange extends FactStateProposal, FactStateProposalTarg
 /** Check the originating part, even after the writer moves on. An edit,
  * a different take or a new intervening Anchor can invalidate the review. */
 export function proposalTarget(payload: StoryPayload, proposal: ProposedChange) {
-  if (payload.id !== proposal.storyId) return null;
+  // Replayed mutations can omit the version. A later Library refresh
+  // cannot supply the version of the prose the writer actually reviewed.
+  const reviewedVersion = payload.aggregateVersion;
+  if (payload.id !== proposal.storyId || !reviewedVersion || reviewedVersion.kind === "absent") return null;
   const index = payload.path.findIndex((part) => part.id === proposal.partId);
   const take = payload.path[index];
   if (!take || (take.genId ?? null) !== proposal.genId || take.text !== proposal.source) return null;
@@ -25,7 +28,7 @@ export function proposalTarget(payload: StoryPayload, proposal: ProposedChange) 
   if (current.kind !== "active" || current.state.id !== proposal.stateId
     || current.state.text !== proposal.currentText
     || unicodeScalarLength(proposal.text) > factStateProposalCapacity(fact.states, take.id)) return null;
-  return { fact, partNumber: index + 1 };
+  return { fact, partNumber: index + 1, reviewedVersion };
 }
 
 export function reviewFactStateProposals(

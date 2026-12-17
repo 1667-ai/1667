@@ -10,7 +10,7 @@ import { createWorkerHost } from "../../host/worker-host.js";
 import { startHttpListener } from "../../server/http-listener.js";
 import { ActionRuntime } from "../src/action-runtime.js";
 import { createApi, textHash } from "../src/api.js";
-import { handleKey, initialState, requestQuitForState } from "../src/app.js";
+import { handleKey, initialState, renderOnce, requestQuitForState } from "../src/app.js";
 import { createConnectionMonitor } from "../src/connection.js";
 import { demoAppSource } from "../src/demo.js";
 import { attachHttpServer } from "../src/http-attach.js";
@@ -183,6 +183,31 @@ test("review generated Fact State suggestions through the terminal, then reload 
     await press("r");
     expect(state.payload.path.at(-1)!.id).not.toBe(rewritten.id);
     expect(requests).toBe(4);
+  }), 30_000);
+
+test("render-once writes the take without starting a paid review that cannot be kept", () =>
+  withTerminal(async ({ api, source, id }) => {
+    let requests = 0;
+    source.factProposalPreference = async () => true;
+    api.suggestFactStates = async () => { requests++; return []; };
+    await renderOnce(source, 96, 24, " r");
+    expect((await api.loadStory(id)).path).toHaveLength(1);
+    expect(requests).toBe(0);
+  }), 30_000);
+
+test("a replay without a story version cannot authorize a suggestion", () =>
+  withTerminal(async ({ api, state, id, preference, press, panel }) => {
+    await preference(id, true);
+    await press("space");
+    const { aggregateVersion, ...replayed } = state.payload;
+    expect(aggregateVersion).toBeDefined();
+    state.payload = replayed;
+    await api.listStories();
+    await press("s", false, true);
+    await press("a");
+    expect((await api.loadStory(id)).facts[0]!.states).toHaveLength(1);
+    expect(panel()).toContain("out of date");
+    expect(panel()).not.toContain("a accept");
   }), 30_000);
 
 test("the empty review can be paged on a small terminal", () =>

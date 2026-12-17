@@ -48,7 +48,7 @@ export function FactStateProposals({ payload }: { readonly payload: StoryPayload
         Suggest Fact State changes
         <span aria-hidden="true">{enabled === null ? "…" : enabled ? "On" : "Off"}</span>
       </button>
-      <p className="facts-note" id="proposal-cost">One utility request per model take in this story.</p>
+      <p className="facts-note" id="proposal-cost">Up to one utility request per model take in this story.</p>
       {checking && <p className="facts-note" role="status">Reading the new take…</p>}
       {changes.length > 0 && (
         <ol className="panel-list" aria-label="Proposed changes">

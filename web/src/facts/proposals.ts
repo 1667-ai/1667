@@ -69,7 +69,7 @@ export function createProposalActions(store: Store<AppState>, deps: FactEditorAc
     update((facts) => ({ ...facts, busy: true }));
     const result = await runFactSave(state.connection.api, {
       kind: "state-create", storyId, factId, body: { text, anchorPartId: partId },
-      reviewedVersion: state.story.payload.aggregateVersion,
+      reviewedVersion: target.reviewedVersion,
       knownStateIds: new Set(target.fact.states.map((item) => item.id))
     });
     update((facts) => ({ ...facts, busy: false }));
