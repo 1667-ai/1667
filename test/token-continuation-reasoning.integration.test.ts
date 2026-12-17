@@ -135,16 +135,17 @@ providerTest("a partial stop preserves the space owned by an appended token afte
   assert.equal(next!.payload.path[0]!.text, "A sun rose.");
 });
 
-for (const { prefix, token, listed } of [
+for (const { prefix, token, listed, legacy } of [
   { prefix: "😀", token: " Moon", listed: true },
   { prefix: "😀", token: " Moon", listed: false },
-  { prefix: "🙂", token: " 🙂", listed: true }
+  { prefix: "🙂", token: " 🙂", listed: true },
+  { prefix: "😀", token: " Moon", listed: true, legacy: true }
 ]) {
   const label = listed ? "listed" : "unlisted";
-  providerTest(`KoboldCpp keeps the ${label} sample after split bytes in ${prefix + token}`, async (t) => {
+  const source = legacy ? "A record with empty steps" : "KoboldCpp";
+  providerTest(`${source} keeps the ${label} sample after split bytes in ${prefix + token}`, async (t) => {
     const model = await fakeModel(t, (body, response) => {
       if (body.continue_final_message) return sendSteps(response, " set.", [step(" set.", " rose.")]);
-      response.writeHead(200, { "content-type": "text/event-stream" });
       const sample = step(token, " Sun");
       if (!listed) {
         sample.logprob = -2;
@@ -153,6 +154,12 @@ for (const { prefix, token, listed } of [
         ];
       }
       const steps = [step("", "", []), step("", "", []), sample];
+      // Reproduce the older record through an incremental response that
+      // keeps the empty entries, including one before the final quote.
+      if (legacy) return sendSteps(response, prefix + token + ' rose."', [
+        ...steps, step(" rose.", " set."), step("", ""), step('"', "She")
+      ]);
+      response.writeHead(200, { "content-type": "text/event-stream" });
       const choices = [
         { delta: { content: prefix + token } },
         { delta: { content: "" }, logprobs: { content: steps } },
@@ -173,6 +180,13 @@ for (const { prefix, token, listed } of [
     assert.equal(record.textOffset, prefix.length);
     const tokenIndex = record.steps.findIndex((entry) => entry.token === token);
     await setTokenRoute(api, model.baseUrl);
+    if (legacy) {
+      assert.equal(tokenIndex, 2);
+      await assert.rejects(api.continueStory(id, "", "ambiguous", {
+        parentId: null, expectedTextHash: sha256(take.text),
+        alternative: { sourceId: take.id, tokenIndex: 5, alternativeIndex: 2, token: "She" }
+      }, () => {}, new AbortController().signal), /complete alternative/u);
+    }
     const next = await api.continueStory(id, "", "sibling", {
       parentId: null, expectedTextHash: sha256(take.text),
       alternative: { sourceId: take.id, tokenIndex, alternativeIndex: 2, token: " Sun" }

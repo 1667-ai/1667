@@ -86,9 +86,14 @@ export function tokenSelectionRefusal(
   const matches = step.alternatives.filter((item) => item.logprob === step.logprob);
   const possiblyMerged = (index === record.steps.length - 1 && matches.length === 1)
     || matches.some(({ token }) => incompleteToken(token) || (token.length < step.token.length && step.token.endsWith(token)));
-  // An empty step can hold back an unlisted token. Even a matching
-  // sampled candidate on the next step can belong to a removed stop.
-  if (record.steps[index - 1]?.token === "" || incompleteToken(step.token)
+  // An old record can keep empty fragments before its first word. The
+  // offset accounts for them when the whole sample matches and more prose
+  // follows. A final match can still belong to a removed stop.
+  const afterEmpty = record.steps[index - 1]?.token === "";
+  const verifiedFirst = afterEmpty && record.textOffset > 0 && index < record.steps.length - 1
+    && matches.some((item) => item.token === step.token)
+    && record.steps.findIndex((entry) => entry.token !== "") === index;
+  if ((afterEmpty && !verifiedFirst) || incompleteToken(step.token)
     || (possiblyMerged && !tokenRows(record, index, true).some((candidate) =>
       candidate.kind === "alternative" && candidate.sampled && candidate.logprob === step.logprob))) {
     return "Cannot verify a complete sampled token at this position.";
