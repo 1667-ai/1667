@@ -22,6 +22,7 @@ export function factSuggestionPages(
   const target = change ? proposalTarget(payload, change) : null;
   add("This story · up to one utility request per model take.", "chrome");
   if (review.checking) add("Reading the new take…", "chrome");
+  if (review.failure) add(review.failure, "context warning");
   if (change) {
     content.push([]);
     const location = target ? "part " + target.partNumber : "out of date";
@@ -33,7 +34,7 @@ export function factSuggestionPages(
     content.push([]);
     add("Proposed", "chrome");
     add(change.text);
-  } else if (!review.checking) {
+  } else if (!review.checking && !review.failure) {
     content.push([]);
     add("No suggestions to review.", "chrome");
   }

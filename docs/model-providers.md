@@ -176,6 +176,8 @@ Use `Page Up` and `Page Down` to read long proposals.
 
 If you change the quoted take, you cannot accept the old proposal.
 The TUI keeps proposals until you close the TUI.
+If a request fails, the panel shows the error message.
+The message stays until you close the panel or the next request starts.
 If the request fails after you open a different story, press `!` to read
 the message in the log.
 

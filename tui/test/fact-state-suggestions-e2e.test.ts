@@ -279,20 +279,48 @@ test("advisor directions review only the selected sibling after the batch", () =
     expect(panel()).toContain("1 suggestion");
   }), 30_000);
 
-for (const outcome of ["success", "failure"]) {
-  test(`a suggestion ${outcome} leaves the active deletion confirmation visible`, () =>
+test("the open review distinguishes an unavailable utility model from a successful empty result", () =>
+  withTerminal(async ({ api, id, preference, press, dispatch, panel }) => {
+    await preference(id, true);
+    api.suggestFactStates = async () => {
+      await dispatch("s", false, true);
+      throw new Error("Utility model offline");
+    };
+    await press("space");
+    expect(panel()).toContain("Utility model offline");
+    expect(panel()).not.toContain("No suggestions to review");
+    await press("escape");
+    api.suggestFactStates = async () => [];
+    await press("space");
+    await press("s", false, true);
+    expect(panel()).toContain("No suggestions to review");
+    expect(panel()).not.toContain("Utility model offline");
+  }), 30_000);
+
+for (const stage of ["request", "save"]) for (const outcome of ["success", "failure"]) {
+  test(`a suggestion ${stage} ${outcome} leaves the active deletion confirmation visible`, () =>
     withTerminal(async ({ api, state, id, preference, press, dispatch }) => {
       await preference(id, true);
-      const suggest = api.suggestFactStates!;
-      api.suggestFactStates = async (input) => {
+      const interrupt = async () => {
+        if (stage === "save") await dispatch("escape");
         await dispatch("f");
         await dispatch("x");
-        if (outcome === "failure") throw new Error("Utility model offline");
-        return await suggest(input);
+        if (outcome === "failure") throw new Error("Connection failed");
       };
-      await press("space");
+      if (stage === "save") {
+        await press("space");
+        await press("s", false, true);
+        const save = api.createFactState!;
+        api.createFactState = async (...args) => { await interrupt(); return save(...args); };
+        await press("a");
+      } else {
+        const suggest = api.suggestFactStates!;
+        api.suggestFactStates = async (input) => { await interrupt(); return suggest(input); };
+        await press("space");
+      }
       expect(state.mode).toBe("FACTS");
       expect(state.toast).toContain("delete this fact?");
+      expect(state.payload.facts[0]!.states).toHaveLength(stage === "save" && outcome === "success" ? 2 : 1);
       await press("escape");
       expect((await api.loadStory(id)).facts).toHaveLength(1);
     }), 30_000);
@@ -416,7 +444,7 @@ async function openClients(root: string, transport: "worker" | "http") {
   };
 }
 
-for (const conflict of ["edit", "delete"]) {
+for (const conflict of ["edit", "delete", "rename"]) {
   test.skipIf(process.platform !== "linux")(`a remote ${conflict} invalidates the suggestion and restores navigation`, async () => {
     const root = await mkdtemp(join(tmpdir(), "1667-suggestions-"));
     const { reader, writer, dispose } = await openClients(root, conflict === "edit" ? "http" : "worker");
@@ -427,6 +455,22 @@ for (const conflict of ["edit", "delete"]) {
       const stopRecovery = startRecoveryOrchestration({ state, source, backend, cache, repaint: () => undefined });
       try {
         await preference(id, true);
+        if (conflict === "rename") {
+          const suggest = reader.suggestFactStates!;
+          reader.suggestFactStates = async (input) => {
+            const story = await writer.loadStory(id);
+            await writer.patchFact(id, story.facts[0]!.id, { name: "Portcullis" });
+            return suggest(input);
+          };
+          await press("space");
+          const deadline = Date.now() + 5_000;
+          while (state.payload.facts[0]!.name !== "Portcullis" && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+          await press("f");
+          expect(panel(150)).toContain("Portcullis");
+          return;
+        }
         await press("space");
         expect(panel()).toContain("1 suggestion");
         const current = await writer.loadStory(id);

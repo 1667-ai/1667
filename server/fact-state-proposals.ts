@@ -101,7 +101,7 @@ export async function suggestFactStates(
   }
   const { story, aggregateVersion } = await dependencies.stories.loadVersioned(storyId);
   if (!aggregateVersion || !sameStoryAggregateVersion(aggregateVersion, expectedVersion)) {
-    throw new ServiceError(409, "The story changed before review.", "conflict");
+    throw new ServiceError(409, "The story changed before review.", "revision_conflict");
   }
   const path = activePath(story);
   const position = path.findIndex((part) => part.id === partId);

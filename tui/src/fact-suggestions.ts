@@ -17,6 +17,7 @@ export interface FactSuggestions {
   enabled: boolean | null;
   busy: boolean;
   checking: number;
+  failure: string | null;
   changes: ProposedChange[];
   cursor: number;
   page: number;
@@ -26,7 +27,7 @@ export interface FactSuggestions {
 function suggestionsFor(stories: Map<string, FactSuggestions>, storyId: string): FactSuggestions {
   let review = stories.get(storyId);
   if (!review) {
-    review = { enabled: null, busy: false, checking: 0, changes: [], cursor: 0, page: 0, returnMode: "NAV" };
+    review = { enabled: null, busy: false, checking: 0, failure: null, changes: [], cursor: 0, page: 0, returnMode: "NAV" };
     stories.set(storyId, review);
   }
   return review;
@@ -68,6 +69,7 @@ export function requestFactSuggestions(
       // A batch of advisor directions can select a later sibling before
       // this request gets the idle slot. Only the last version can succeed.
       if (state.payload.id === storyId && !isDeepStrictEqual(state.payload.aggregateVersion, expectedAggregateVersion)) return;
+      review.failure = null;
       review.checking++;
       state.factSuggestionRequestsInFlight = (state.factSuggestionRequestsInFlight ?? 0) + 1;
       try {
@@ -84,7 +86,8 @@ export function requestFactSuggestions(
       }
     } catch (error) {
       if (!isCurrent()) return;
-      notify("Fact State suggestions failed · " + (error instanceof Error ? error.message : String(error)));
+      review.failure = "Fact State suggestions failed · " + (error instanceof Error ? error.message : String(error));
+      notify(review.failure);
     } finally {
       if (isCurrent()) repaint();
     }
@@ -122,6 +125,7 @@ export async function factSuggestionAction(
   const review = state.factSuggestions?.get(storyId);
   if (!review) return;
   if (action === "cancel") {
+    review.failure = null;
     state.mode = review.returnMode === "MAP" && state.map === null ? "NAV" : review.returnMode;
     return;
   }
@@ -166,6 +170,10 @@ export async function factSuggestionAction(
     return;
   }
   await context.backend.run("saving Fact State", async (task) => {
+    const report = (message: string) => {
+      if (task.interactionCurrent()) state.toast = message;
+      else if (task.owns()) recordNotice(state.notices, "toast", reviewed.title + " · " + message);
+    };
     review.busy = true;
     try {
       const updated = await source.api.createFactState!(storyId, change.factId, {
@@ -174,9 +182,9 @@ export async function factSuggestionAction(
       if (!task.storyCurrent()) return;
       adoptSameStoryPayload(state, updated, context.cache);
       dismiss();
-      state.toast = "Fact State saved at part " + target.partNumber;
+      report("Fact State saved at part " + target.partNumber);
     } catch (error) {
-      if (task.storyCurrent()) state.toast = error instanceof Error ? error.message : String(error);
+      report(error instanceof Error ? error.message : String(error));
     } finally {
       review.busy = false;
     }
