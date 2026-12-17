@@ -52,7 +52,7 @@ import type { ActionContext } from "./action-context.js";
 import { textHash } from "./api.js";
 import { findCreatedTake } from "../../shared/created-take.js";
 import { rememberFocus } from "./reading-position-persist.js";
-import { moveComposerTo, setComposerText } from "./composer-model.js";
+import { moveComposerTo, setComposerText, type ComposerState } from "./composer-model.js";
 import {
   applyWritingPromptDraft,
   settingsDraftChanged
@@ -284,8 +284,9 @@ async function saveInlineEditor(
     await saveFactEditor(state, source, context, editor);
     return;
   }
-  const submitted = editor.composer.text;
   const target = editor.target;
+  if (target.kind === "authors-note" || target.kind === "story-scalar") composeBuffer(editor.composer);
+  const submitted = editor.composer.text;
   if (target.kind === "settings-prompt") {
     if (state.settings !== target.owner) {
       return closeInlineEditor(state, editor);
@@ -493,6 +494,9 @@ async function saveFactEditor(
   context: ActionContext,
   editor: Extract<DocumentEditorSession, { kind: "fact" }>
 ): Promise<void> {
+  composeBuffer(editor.composer);
+  composeBuffer(editor.tag);
+  composeBuffer(editor.name);
   if (editor.stateCreating === true && source.api.createFactState === undefined) {
     state.toast = "state creation requires a newer backend";
     return;
@@ -869,6 +873,15 @@ function confirmOverwrite(
  * while the request was in flight, so a live edit to it keeps the draft open
  * the same way a live text edit does. It is not defaulted, because a target
  * that gains such a field must not settle wrongly by saying nothing. */
+/** The story stores writer text as NFC. A buffer saved in that form agrees
+ * with the request and with the story that a reload returns. Part text is
+ * never passed here: it is saved exactly as typed. */
+function composeBuffer(composer: ComposerState | undefined): void {
+  if (composer === undefined) return;
+  const composed = composer.text.normalize("NFC");
+  if (composed !== composer.text) setComposerText(composer, composed);
+}
+
 function settleInlineSave(
   state: RuntimeState,
   editor: DocumentEditorSession,

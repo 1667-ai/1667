@@ -1,5 +1,5 @@
 import type { StoryFact } from "../../shared/types.js";
-import { factDraftOf, sameFactDraft, type FactDraft } from "../../shared/fact-draft.js";
+import { factDraftOf, sameFactDraft } from "../../shared/fact-draft.js";
 import {
   canonicalFactStates,
   isFactEndState,
@@ -103,18 +103,6 @@ export function reconcileStoryScalarEditor(state: RuntimeState): void {
   reconcileEditorDocument(state, editor, authoritative, `${spec.title} changed during recovery`, true);
 }
 
-/** The story stores Fact text as NFC, so a recovered Fact matches the
- * editor's draft only in that form. */
-function storedFormOf(draft: FactDraft | null): FactDraft | null {
-  if (draft === null) return null;
-  return {
-    ...draft,
-    name: draft.name?.normalize("NFC"),
-    tag: draft.tag?.normalize("NFC") ?? null,
-    text: draft.text.normalize("NFC")
-  };
-}
-
 function reconcileFactDocument(
   state: RuntimeState,
   editor: FactEditorSession,
@@ -136,15 +124,11 @@ function reconcileFactDocument(
   // listed here a third time — issue #281 review finding A. An editor whose
   // buffers do not currently parse to any FactDraft (empty body, an invalid
   // keys or budget entry) plainly is not already showing this one.
-  const typedDraft = factDraftFromEditor(editor);
-  const liveDraft = storedFormOf(typedDraft);
+  const liveDraft = factDraftFromEditor(editor);
   const nameMatches = editor.name === undefined
-    || editor.name.text.normalize("NFC") === (current.name ?? "");
+    || editor.name.text === (current.name ?? "");
   const draftMatches = liveDraft !== null && nameMatches && sameFactDraft(liveDraft, draft);
   if (draftMatches) {
-    // Matched only in NFC form: take the stored text, so the buffers and
-    // the baselines set below agree and the draft is not left dirty.
-    if (!sameFactDraft(typedDraft!, draft)) applyFactDraftToEditor(editor, draft);
     if (editor.name !== undefined) {
       editor.name.text = current.name ?? "";
       editor.initialName = current.name ?? null;
@@ -225,10 +209,7 @@ function reconcileEditorDocument(
   message: string,
   otherFieldsMatch: boolean
 ): void {
-  // The story stores this text as NFC. A draft that matches only in that
-  // form takes the stored text, so its buffer and baseline agree.
-  if (editor.composer.text.normalize("NFC") === authoritative && otherFieldsMatch) {
-    if (editor.composer.text !== authoritative) setComposerText(editor.composer, authoritative);
+  if (editor.composer.text === authoritative && otherFieldsMatch) {
     editor.initial = authoritative;
     editor.conflict = null;
     return;
