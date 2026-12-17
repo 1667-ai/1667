@@ -111,7 +111,10 @@ test("Enter continues from the selected alternative and leaves the original take
     const state = initialState(source, false);
     state.focusIndex = rowIndexForNode(createStoryViewModel(source.payload), original.id);
     const cache = createWrapCache<ProseStyle>();
-    const press = (name: string) => handleKey(key(name), state, source, cache, () => {},
+    const displayed: string[] = [];
+    const press = (name: string) => handleKey(key(name), state, source, cache, () => {
+      if (state.stream) displayed.push(createStoryViewModel(state.payload, state.stream).visiblePayload.path[0]?.text ?? "");
+    },
       async () => requestGenerationStop(state, () => {}), () => {});
     await setTokenRoute(api, provider.baseUrl, "openai");
     await press("l");
@@ -152,14 +155,22 @@ test("Enter continues from the selected alternative and leaves the original take
     expect(sibling.id).not.toBe(original.id);
     expect(sibling.parentId).toBeNull();
     expect(sibling.text).toBe("The sun set.");
-    expect((await api.switchLine(id, original.id)).path[0]!.text).toBe("The moon rose.");
+    state.payload = await api.switchLine(id, original.id);
+    expect(state.payload.path[0]!.text).toBe("The moon rose.");
+    state.focusIndex = rowIndexForNode(createStoryViewModel(state.payload), original.id);
+    await press("l");
+    await press("down");
+    await press("return");
+    expect(displayed).toContain(" A set.");
+    expect((await api.loadStory(id)).path[0]!.text).toBe(" A set.");
+    await api.switchLine(id, original.id);
     state.payload = await api.editNode(id, original, { text: "The sky changed." });
     state.focusIndex = rowIndexForNode(createStoryViewModel(state.payload), original.id);
     await press("l");
     expect(frameText(renderStoryScreen(state, { width: 80, height: 24, wrapCache: cache }).lines)).toContain("no longer match");
     await press("down");
     await press("return");
-    expect(provider.prompts).toHaveLength(3);
+    expect(provider.prompts).toHaveLength(4);
   } finally {
     provider.close();
   }
@@ -170,13 +181,14 @@ test("the viewer marks a selected line break and blocks a fragment in an older r
   await setTokenRoute(api, "http://127.0.0.1:8080/v1");
   const { id } = await api.createStory("Stored probabilities");
   const prefix = "A distant light.\n".repeat(12) + "Beacon";
-  const payload = await api.createNode(id, { parentId: null, text: prefix + "\n#x" });
+  const payload = await api.createNode(id, { parentId: null, text: prefix + "\n#x café" });
   const source = appSource({
     ...api, getTokenProbabilities: async () => ({
       format: "1667-token-probabilities", schemaVersion: 1, requested: 2, textOffset: prefix.length,
       steps: [
         { token: "\n", logprob: -0.5, alternatives: [{ token: " ", logprob: -1 }] },
-        { token: "#x", logprob: -0.5, alternatives: [{ token: "x", logprob: -0.5 }, { token: "y", logprob: -1 }] }
+        { token: "#x", logprob: -0.5, alternatives: [{ token: "x", logprob: -0.5 }, { token: "y", logprob: -1 }] },
+        { token: " café", logprob: -3, alternatives: [{ token: " coffee", logprob: -0.5 }] }
       ]
     })
   }, await api.getSettings());
@@ -193,6 +205,8 @@ test("the viewer marks a selected line break and blocks a fragment in an older r
   expect(frame()).toContain("Cannot verify a complete sampled token");
   await press("return");
   expect(state.mode).toBe("PROBS");
+  await press("right");
+  expect(frame()).toContain("continue as new take");
 });
 
 describe("token probability viewer: end-to-end dry-run generation", () => {

@@ -66,9 +66,9 @@ export function tokenSelectionRefusal(
   if (!step?.token) return "This step has no text to replace.";
   if (!row) return "This step has no complete alternatives.";
   if (row.kind === "collapsed") return "Expand the list to select a token.";
-  // A multi-byte character, or text buffered after an empty step, can
-  // carry only the last fragment's distribution. Verify the whole sample.
-  const possiblyMerged = /[^\x00-\x7f]/u.test(step.token) || record.steps[index - 1]?.token === ""
+  // Older records have no bytes. Look for an empty step or a matching
+  // suffix before treating a recorded string as buffered output.
+  const possiblyMerged = record.steps[index - 1]?.token === ""
     || step.alternatives.some(({ token, logprob }) => logprob === step.logprob && token.length > 0
       && token.length < step.token.length && step.token.endsWith(token));
   if (/�|<0x[0-9a-f]{2}>/iu.test(step.token)

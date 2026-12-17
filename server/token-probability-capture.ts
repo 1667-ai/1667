@@ -109,9 +109,12 @@ function parseOpenAiLogprobsEntry(value: unknown): TokenProbabilityStep | null {
       alternatives.push({ token: raw.token, logprob: raw.logprob });
     }
   }
-  // Two candidates can have the same log probability. A matching whole
-  // sample takes precedence over a suffix with that probability.
-  if (sampledSuffix && !alternatives.some((item) => item.token === token && item.logprob === value.logprob)) {
+  // llama.cpp can send the merged UTF-8 bytes with only the final
+  // fragment's distribution. Verify the whole sample before discarding
+  // byte information. An exact match also resolves a tied suffix.
+  const multibyte = sampledBytes != null && displayed.length > token.length;
+  if ((sampledSuffix || multibyte)
+    && !alternatives.some((item) => item.token === token && item.logprob === value.logprob)) {
     incomplete = true;
   }
   return { token, logprob: value.logprob, alternatives: incomplete ? [] : alternatives };

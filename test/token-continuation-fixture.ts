@@ -64,7 +64,7 @@ export async function tokenProvider(holdSecondRequest?: () => void) {
     }
     prompts.push(JSON.parse(body).messages);
     if (prompts.length === 1) {
-      sendSteps(response, "The moon rose.", [step("The", "A"), step(" moon", " sun"), step(" rose.", " fell."), step("", "")]);
+      sendSteps(response, "The moon rose.", [step("The", " A"), step(" moon", " sun"), step(" rose.", " fell."), step("", "")]);
     } else if (prompts.length === 2 && holdSecondRequest) {
       holdSecondRequest();
     } else {
