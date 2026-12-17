@@ -115,6 +115,8 @@ function logicalRequestBody(
     case "renameStory": return { title: input.title };
     case "setAuthorsNote": return { note: input.note, depth: input.depth };
     case "setAuthorBrief": return { brief: input.brief };
+    case "setStoryAdvisors": return { descriptions: input.descriptions };
+    case "suggestDirections": return { parentId: input.parentId, reviewedVersion: input.reviewedVersion };
     case "setFactsBudget": return { budgetTokens: input.budgetTokens };
     case "setPhraseBias": return { phraseBias: input.phraseBias };
     case "setBannedStrings": return { bannedStrings: input.bannedStrings };

@@ -416,7 +416,9 @@ test("Stop on a new take commits trimmed text with the take body, under the "
   const continueCall = deferred<{ payload: StoryPayload } | null>();
   const { api, continueCalls, createNodeCalls } = fakeApi({
     continueStory: () => continueCall.promise,
-    createNode: async () => linearPayload(["a1", "b1", "d1"])
+    createNode: async (_id, body) => linearPayload(["a1", "b1", "d1"], {
+      nodeOverrides: { d1: { genId: body.genId } }
+    })
   });
   store.set((state) => ({ ...state, connection: connectedState(api) }));
   const { generation } = createActionsForStore(store);
@@ -898,6 +900,7 @@ test("a route change mid-stream keeps the generation running in the background "
   }));
 
   const landed = linearPayload(["a1", "a2"]);
+  landed.path.at(-1)!.genId = continueCalls[0]!.genId;
   continueCall.resolve({ payload: landed });
   await runPromise;
 
@@ -921,6 +924,7 @@ test("a landed new take moves focus onto the new leaf when the reader never move
   const runPromise = generation.continue();
   await waitFor(() => continueCalls.length === 1);
   const landed = linearPayload(["a1", "b1", "d1"]);
+  landed.path.at(-1)!.genId = continueCalls[0]!.genId;
   continueCall.resolve({ payload: landed });
   await runPromise;
 

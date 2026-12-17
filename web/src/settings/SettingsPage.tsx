@@ -249,7 +249,7 @@ function SettingsForm({ loaded, advanced }: { readonly loaded: LoadedSettings; r
               <PromptRow
                 key={definition.field}
                 definition={definition}
-                value={writing[definition.field as WritingPromptFieldId]}
+                value={writing[definition.field as WritingPromptFieldId] ?? definition.defaultValue}
                 refused={loaded.invalid[definition.field]}
                 disabled={locked}
                 onChange={(text) => actions.settings.setWriting(definition.field, text)}

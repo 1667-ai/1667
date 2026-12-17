@@ -1,2 +1,2 @@
 /** SHA-256 of the exact canonical Draft 2020-12 mutation ledger schema artifact. */
-export const MUTATION_LEDGER_SCHEMA_SHA256 = "1ceb9ea6bf7fdac24e9e47741353e4f3381d1625a683da0bdc1fd4ff3cca43d2" as const;
+export const MUTATION_LEDGER_SCHEMA_SHA256 = "3de1e287bdb55e8619b66372c2bf5e0ea7037a6f0af83609e7daa537f8a64efc" as const;

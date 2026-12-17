@@ -19,7 +19,7 @@ const PART_ACTION_OF_KEY: Readonly<Record<string, PartActionId>> = {
 /** The key actions this file handles; keys help lists only handled actions. */
 export const WRITING_KEY_ACTIONS: readonly string[] = [
   "compose", "regenerate", "retake-with-prompt", "write", "edit", "prune", "open-actions",
-  "copy-part", "copy-line", "typewriter", "open-authors-note"
+  "copy-part", "copy-line", "typewriter", "open-authors-note", "suggest-directions"
 ];
 
 /**
@@ -58,6 +58,10 @@ export function handleWritingKey(
   // belong to the story.
   if (binding.action === "open-authors-note") {
     actions.notes.open("note");
+    return true;
+  }
+  if (binding.action === "suggest-directions") {
+    void actions.directions.suggest();
     return true;
   }
   if (binding.action === "copy-line") {

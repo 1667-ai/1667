@@ -88,7 +88,7 @@ test("simple mode shows only the intended rows, and advanced mode shows every ro
   // simple mode too — they are hidden only by the fixed-subscription rule.
   expect(settingsRowIds(overlay)).toEqual([
     "theme", "update-checks", "apparatus", "default-author-brief", "default-continue-direction",
-    "provider", "base-url", "api-key", "model", "context-window"
+    "advisor-descriptions", "provider", "base-url", "api-key", "model", "context-window"
   ]);
 
   await press(key("m"));

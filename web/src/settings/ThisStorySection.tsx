@@ -1,9 +1,10 @@
+import { advisorDescriptionError, resolveAdvisors } from "../../../shared/story-advisors.js";
 import { useEffect, useState } from "react";
 import { formatBannedStringsText, formatPhraseBiasText, parseBannedStringsText, parsePhraseBiasText } from "../../../shared/story-sampling-text.js";
 import type { StoryPayload } from "../../../shared/types.js";
 import { useAppContext } from "../app/context.js";
 import { useStore } from "../app/store.js";
-import { withStoryListDraft } from "./story-lists.js";
+import { STORY_LIST_LABELS, withStoryListDraft, type StoryListField as Field } from "./story-lists.js";
 import { failureToast, runStoryMutation } from "../app/story-mutation.js";
 import { errorMessage, pushToast } from "../app/toasts.js";
 import { storyChangeRefusal } from "../story/story-policy.js";
@@ -11,9 +12,12 @@ import { BiasPreview } from "./SamplingSection.js";
 import { Row, Section } from "./SettingsFields.js";
 import type { LoadedSettings } from "./state.js";
 
-type Field = "phrase-bias" | "banned-strings";
-
 const FIELDS: readonly { readonly field: Field; readonly label: string; readonly help: string }[] = [
+  {
+    field: "advisors",
+    label: "Story advisors",
+    help: "Describe three advisors, one per line. Clear the field to use the default advisors."
+  },
   {
     field: "phrase-bias",
     label: "Phrase bias",
@@ -55,10 +59,12 @@ export function ThisStorySection({ loaded, storyId }: { readonly loaded: LoadedS
   }
   if (story === null) return null;
   const savedText: Record<Field, string> = {
+    advisors: story.advisorDescriptions ?? "",
     "phrase-bias": formatPhraseBiasText(story.phraseBias ?? []),
     "banned-strings": formatBannedStringsText(story.bannedStrings ?? [])
   };
   const texts: Record<Field, string> = {
+    advisors: drafts?.advisors ?? savedText.advisors,
     "phrase-bias": drafts?.["phrase-bias"] ?? savedText["phrase-bias"],
     "banned-strings": drafts?.["banned-strings"] ?? savedText["banned-strings"]
   };
@@ -72,6 +78,7 @@ export function ThisStorySection({ loaded, storyId }: { readonly loaded: LoadedS
   const parsedPhrase = parsePhraseBiasText(texts["phrase-bias"]);
   const parsedBanned = parseBannedStringsText(texts["banned-strings"]);
   const reasons: Record<Field, string | null> = {
+    advisors: advisorDescriptionError(texts.advisors),
     "phrase-bias": parsedPhrase.ok ? null : parsedPhrase.toast,
     "banned-strings": parsedBanned.ok ? null : parsedBanned.toast
   };
@@ -91,10 +98,13 @@ export function ThisStorySection({ loaded, storyId }: { readonly loaded: LoadedS
     const outcome = await runStoryMutation(
       api, storyId,
       async () => ({
-        payload: field === "phrase-bias" ? await api.setPhraseBias(storyId, phrase!) : await api.setBannedStrings(storyId, banned!)
+        payload: field === "advisors" ? await api.setStoryAdvisors(storyId, texts.advisors)
+          : field === "phrase-bias" ? await api.setPhraseBias(storyId, phrase!) : await api.setBannedStrings(storyId, banned!)
       }),
       (reloaded) => {
-        const saved = field === "phrase-bias"
+        const saved = field === "advisors"
+          ? (reloaded.advisorDescriptions ?? "") === (texts.advisors.trim() ? texts.advisors.normalize("NFC") : "")
+          : field === "phrase-bias"
           ? formatPhraseBiasText(reloaded.phraseBias ?? []) === formatPhraseBiasText(phrase ?? [])
           : formatBannedStringsText(reloaded.bannedStrings ?? []) === formatBannedStringsText(banned ?? []);
         return saved ? {} : null;
@@ -105,14 +115,14 @@ export function ThisStorySection({ loaded, storyId }: { readonly loaded: LoadedS
       setStory(outcome.payload);
       store.set((state) => ({ ...state, storyListDrafts: withStoryListDraft(state.storyListDrafts, storyId, field, null) }));
       actions.story.adoptPayload(storyId, outcome.payload);
-      pushToast(store, field === "phrase-bias" ? "Phrase bias saved for this story" : "Banned strings saved for this story");
+      pushToast(store, `${STORY_LIST_LABELS[field]} saved for this story`);
       return;
     }
     if (outcome.kind !== "unresolved" && outcome.payload !== null) {
       setStory(outcome.payload);
       actions.story.adoptPayload(storyId, outcome.payload);
     }
-    pushToast(store, failureToast(outcome, `Saving the ${field === "phrase-bias" ? "phrase bias" : "banned strings"}`, " Your text is kept."));
+    pushToast(store, failureToast(outcome, `Saving the ${STORY_LIST_LABELS[field].toLowerCase()}`, " Your text is kept."));
   };
 
   const overlay = {
@@ -132,7 +142,8 @@ export function ThisStorySection({ loaded, storyId }: { readonly loaded: LoadedS
               <textarea
                 aria-labelledby={`${id}-label`}
                 className="settings-lines"
-                rows={Math.min(8, Math.max(2, texts[field].split("\n").length + 1))}
+                rows={field === "advisors" ? 6 : Math.min(8, Math.max(2, texts[field].split("\n").length + 1))}
+                placeholder={field === "advisors" ? resolveAdvisors(undefined, loaded.view.activeWriting.advisorDescriptions).join("\n") : undefined}
                 value={texts[field]}
                 disabled={busy}
                 spellCheck={false}
