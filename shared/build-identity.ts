@@ -86,13 +86,14 @@ export const AI_1667_PRODUCT = "1667" as const;
  * consistency routes and payload presence field. A v29 client must not send a
  * paid check to a server that cannot store or reopen its result. v30 adds
  * the Fact State proposals route. A v29 server cannot run this request
- * after the client has already paid for the take. v31 requires the saved
- * text hash on proposal requests. A v30 server ignores this field and
- * can send a later edit to the utility model. v31 also gives the client
- * a persistent directory ID for machine-local preferences. */
-export const HTTP_API_PROTOCOL_VERSION = 31;
-export const HTTP_MIN_CLIENT_PROTOCOL_VERSION = 31;
-export const HTTP_MAX_CLIENT_PROTOCOL_VERSION = 31;
+ * after the client has already paid for the take. v31 adds
+ * the advisor routes and an optional field in the closed writing object.
+ * v32 requires the saved text hash and story version on proposal requests.
+ * A v31 server ignores both and can send a later edit to the utility model.
+ * v32 also gives the client a persistent directory ID for preferences. */
+export const HTTP_API_PROTOCOL_VERSION = 32;
+export const HTTP_MIN_CLIENT_PROTOCOL_VERSION = 32;
+export const HTTP_MAX_CLIENT_PROTOCOL_VERSION = 32;
 
 export type ArtifactTarget = "source" | BuiltArtifactTarget;
 

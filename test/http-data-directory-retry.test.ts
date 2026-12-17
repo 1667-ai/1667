@@ -321,9 +321,9 @@ linuxTest("TUI refuses to attach or reconnect to a server that ignores the propo
       ok: true,
       buildIdentity: {
         ...AI_1667_BUILD_IDENTITY,
-        apiProtocolVersion: 30,
-        minClientProtocolVersion: 30,
-        maxClientProtocolVersion: 30
+        apiProtocolVersion: 31,
+        minClientProtocolVersion: 31,
+        maxClientProtocolVersion: 31
       },
       dataDirectoryId,
       dataDirectoryClaimId,
@@ -332,7 +332,7 @@ linuxTest("TUI refuses to attach or reconnect to a server that ignores the propo
     })
   );
 
-  await assert.rejects(attachHttpServer(initial.origin, { stateRoot }), /Incompatible 1667 server API 30/);
+  await assert.rejects(attachHttpServer(initial.origin, { stateRoot }), /Incompatible 1667 server API 31/);
   assert.equal(
     (await attach.confirmListenerReplacement(oldInstanceId)).kind,
     "replaced"

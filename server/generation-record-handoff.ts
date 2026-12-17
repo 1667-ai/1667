@@ -12,6 +12,7 @@ import type { GenerationRecordCollector } from "./generation-record-capture.js";
 import { finalizeGenerationRecord, unsupportedGenerationRecord } from "./generation-record-finalize.js";
 import { continuationRecordEntries } from "./generation-record-prompt.js";
 import { sha256 } from "./story-format.js";
+import { activeProseFingerprint } from "./story-nodes.js";
 
 /**
  * The stop-and-save handoff (Generation Records project): what a continuation
@@ -34,6 +35,8 @@ import { sha256 } from "./story-format.js";
  * from.
  */
 export interface GenerationRecordHandoff {
+  /** Preserve a different active line chosen before the partial save. */
+  readonly lineFingerprint?: string;
   readonly provider: Provider;
   readonly model: string;
   readonly operation: PromptOperation;
@@ -119,6 +122,7 @@ export function captureGenerationRecordHandoff(input: {
     };
   }
   return {
+    lineFingerprint: activeProseFingerprint(input.story),
     provider: input.provider,
     model: input.model,
     operation: input.operation,

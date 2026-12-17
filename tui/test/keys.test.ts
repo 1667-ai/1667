@@ -474,6 +474,7 @@ describe("text surfaces and palette", () => {
       ];
     };
     const declared = new Map([
+      ["a", "suggest-directions"],
       ["c", "create-chapter"],
       ["d", "prune"],
       ["f", "toggle-rail"],

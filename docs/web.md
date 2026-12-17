@@ -140,6 +140,34 @@ brief" to edit the Author Brief. Choose "autoname story" to ask for a title.
 Press `z` to turn typewriter mode on or off. Typewriter mode keeps the
 selected story part in the middle of the page.
 
+### Ask advisors for directions
+
+1. Select the story part where you want to continue.
+2. Press `Shift+A` to get three directions in one request. You can also
+   select "ask advisors" in the command palette.
+3. Check the directions against the goals of the characters.
+4. Edit the directions as necessary.
+5. Select the check box for each direction that you want to use.
+6. Select "Continue". Each selected direction gives you one sibling take.
+
+If the provider refuses a request, 1667 shows the directions again.
+Only the directions that still need a take stay selected. If 1667 saves a
+partial take after a timeout, it clears the selection for that direction.
+
+If the connection closes, you can copy your edits from "Unsaved work".
+Select "Reconnect". Check the last take before you start Continue again.
+Only unsent directions stay selected.
+
+To ask a question about the story, press `a` to open Aside.
+
+To change the default descriptions, open Settings. Edit "Default advisors".
+Write one description on each of three lines. Select "Save".
+
+To change the advisors for one story, open Settings from that story.
+Select "Advanced". In "This story", edit "Story advisors". Select
+"Save for this story". To use the default advisors again, clear the field.
+Then select "Save for this story".
+
 ### Part menu and the command palette
 
 Press `x` to open the part menu of a story part. These items change the

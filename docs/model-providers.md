@@ -388,8 +388,8 @@ receives a late `system` message. Anthropic Messages uses the fold form in the
 last `user` message. Compatible, custom, and local endpoints also use the fold
 form.
 
-This feature applies to continuation and prompted retake requests. It does not
-rewrite a story. It does not create a summary. It does not name a story.
+1667 also sends the Author's Note when you ask the advisors for directions.
+The depth setting applies only to continuation and prompted retake requests.
 
 1667 shows a warning when the Author's Note is above 300 estimated tokens.
 1667 does not save an Author's Note that has more than 4,000 Unicode scalar
@@ -405,21 +405,54 @@ Default Author Brief is the **author brief** row in Settings. This row is the
 existing system prompt. 1667 uses this value. 1667 falls back to the Default
 Author Brief when a story has none of its own.
 
-1667 sends the resolved Author Brief with every continuation request, prompted
-retake, highlighted rewrite, and autoname request. The Author's Note applies to
-fewer operations: only continuation and prompted retake requests.
+1667 sends the resolved Author Brief with each continuation, prompted retake,
+highlighted rewrite, and autoname request. An advisor request includes up to
+the first 2,000 Unicode scalar values of the Author Brief.
 
 1667 does not save an Author Brief that has more than 65,536 Unicode scalar
 values.
 
+## Ask advisors for directions
+
+The default advisors are a plot editor, a genre reader, and a contrarian.
+1667 makes one short request to the Utility Generation Profile for all three
+directions. Each advisor suggests one sentence. You can still use Continue
+without an advisor request.
+
+1. Select the story part where you want to continue.
+2. Press `Shift+A` to ask the advisors. You can also select **ask advisors**
+   in the command palette.
+3. Check each direction against the goals of the characters.
+4. Edit the text after the brackets as necessary. Keep each direction on one line.
+5. Press `Ctrl+O` on each line that you want to use. The mark `[x]` shows a
+   selected line.
+6. Press `Ctrl+S` to start Continue. To cancel before you start, press `Esc`.
+
+1667 runs Continue once for each selected direction, in order. The results
+are sibling takes. If you stop a request, 1667 skips the remaining directions.
+If the provider refuses a request, 1667 shows the directions again.
+Only the directions that still need a take stay selected. If 1667 saves a
+partial take after a timeout, it clears the selection for that direction.
+
+To change the default advisors, open the **advisors** row in Settings.
+To change the advisors for one story, select **story advisors** in the
+command palette. Write one description on each of three lines. Use a maximum
+of 1,536 Unicode scalar values for all three descriptions. Clear the story
+descriptions to use the advisors from Settings. Clear the Settings field to
+use the built-in advisors.
+
+Earlier releases can reject a story or Settings document that contains
+advisor descriptions. Make a backup before you save custom descriptions.
+
 ## Writing prompts
 
-Settings holds six machine-wide writing prompts:
+Settings has seven machine-wide writing prompts.
 
 | Row | View | Effect |
 | --- | --- | --- |
 | Default Author Brief | Simple | Supplies the machine-wide Author Brief |
 | Default Continue direction | Simple | Replaces `Continue the story.` for a new empty Continue request |
+| Default advisors | Simple | Sets the three advisor descriptions for stories that have no descriptions |
 | Rewrite guidance | Advanced | Adds standing guidance to Rewrite requests |
 | Title guidance | Advanced | Adds standing guidance to autoname requests |
 | Summary guidance | Advanced | Adds standing guidance to summary-take and chapter-summary requests |
@@ -452,8 +485,9 @@ release refuses a schema 5 Settings document. Back up Settings before you try
 
 Settings has two views: **Simple view** and **Advanced view**. Simple view
 is the default. Simple view shows the Theme row, the Default Author Brief row,
-the Default Continue direction row, the provider row, the model row, the
-context size row, the base URL row, and the API key row. Advanced view shows
+the Default Continue direction row, the Default advisors row, the provider
+row, the model row, the context size row, the base URL row, and the API key
+row. Advanced view shows
 every row. Every row this document names that is not in that list appears only
 in Advanced view.
 
@@ -592,9 +626,9 @@ A **Generation Route** selects a Generation Profile for one type of work. The
 optional. An optional Generation Route uses the default route when its value is
 **same as default**.
 
-Continuation and rewrite operations use the prose route. Chapter summary,
-summary take, and story name operations use the utility route. The context
-meter uses the active prose route.
+Continuation and rewrite operations use the prose route. Advisor requests,
+chapter summaries, summary takes, and story names use the utility route.
+The context meter uses the active prose route.
 
 Select the **cache** row to set the cache policy. Use `Left Arrow` or
 `Right Arrow` to select `off`, `auto`, or `long`. Settings shows an unavailable

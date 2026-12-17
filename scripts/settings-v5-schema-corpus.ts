@@ -57,7 +57,7 @@ export function settingsV5Corpus(): readonly SettingsV5CorpusCase[] {
   const allGuidance = clone(initialDocument);
   for (const field of WRITING_PROMPT_FIELD_IDS) {
     if (field === "defaultAuthorBrief" || field === "defaultContinueDirection") continue;
-    allGuidance.writing[field] = `guidance for ${field}`;
+    allGuidance.writing[field] = field === "advisorDescriptions" ? "Editor\nReader\nCritic" : `guidance for ${field}`;
   }
   return [
     {

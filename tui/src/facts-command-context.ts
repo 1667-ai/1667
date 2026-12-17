@@ -18,19 +18,24 @@ type FactsAnchorState = Pick<RuntimeState, "payload" | "stream" | "mode" | "comm
  * structural rows (chapter summaries and dividers) are not valid Fact anchors
  * and fail closed. */
 export function factsOpeningPartId(state: FactsAnchorState): string | null {
+  const candidateId = paletteOpeningPartId(state);
+  if (candidateId === null) return null;
+  const node = state.payload.nodes.find(({ id }) => id === candidateId);
+  return node === undefined || node.role === "summary" ? null : node.id;
+}
+
+/** Continue can follow a summary take, even though a Fact cannot start there. */
+export function paletteOpeningPartId(state: FactsAnchorState): string | null {
   const owner = state.mode === "COMMANDS"
     ? state.commands?.returnMode
     : state.mode;
-  const candidateId = owner === "MAP"
+  return owner === "MAP"
     ? mapCursorNodeId(state)
     : owner === "PROBS"
       ? state.probs?.nodeId ?? null
       : owner === "RECORD"
         ? state.record?.nodeId ?? null
         : focusedStoryPartId(state);
-  if (candidateId === null) return null;
-  const node = state.payload.nodes.find(({ id }) => id === candidateId);
-  return node === undefined || node.role === "summary" ? null : node.id;
 }
 
 function focusedStoryPartId(state: FactsAnchorState): string | null {

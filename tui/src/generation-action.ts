@@ -1,5 +1,6 @@
 import type { CreateNodeRequest, StoryNode, StoryPayload } from "../../shared/types.js";
-import { continuationIntent } from "../../shared/continuation-intent.js";
+import { generationOutcomeUncertain } from "../../client/api-error.js";
+import { continuationIntent, INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../shared/continuation-intent.js";
 import {
   stoppedGenerationSaveBody,
   stoppedTextDisposition,
@@ -137,7 +138,11 @@ export function isTimeoutClassApiFailure(error: unknown): boolean {
   return stoppedTextDisposition(error) === "save";
 }
 
-export async function generate(
+export async function generate(...args: Parameters<typeof generateTake>): Promise<void> {
+  await generateTake(...args);
+}
+
+export async function generateTake(
   state: RuntimeState,
   source: AppSource,
   cache: WrapCache<ProseStyle>,
@@ -147,12 +152,12 @@ export async function generate(
   pendingDraft: PendingGenerationDraft | null,
   task: ActionTask,
   backend?: ActionRunner
-): Promise<void> {
+): Promise<ContinueResult> {
   if (regenerateNode === null && blockUncertainRootCreation(state)) {
     restorePendingGenerationDraft(state, pendingDraft);
-    return;
+    return { kind: "failed" };
   }
-  if (state.abort !== null) return;
+  if (state.abort !== null) return { kind: "failed" };
   const controller = new AbortController();
   const active = {
     kind: "generation" as const,
@@ -212,7 +217,8 @@ export async function generate(
       );
       state.toast = error instanceof Error ? error.message : String(error);
     }
-    return repaint();
+    repaint();
+    return { kind: signal.aborted ? "stopped" : "failed" };
   }
   if (signal.aborted || !owns() || !storyCurrent()) {
     if (state.abort === active) {
@@ -226,7 +232,8 @@ export async function generate(
         settlementMayOwnFocus()
       );
     }
-    return repaint();
+    repaint();
+    return { kind: "stopped" };
   }
   const parentId = intent.parentId;
   const virtualNumber = regenerateNode !== null
@@ -253,6 +260,7 @@ export async function generate(
   state.stream = stream;
   const previousFocus = state.focusIndex;
   let adopted = false;
+  let uncertain = false;
   let preserveStoppedStream = false;
   const streamingView = createStoryViewModel(state.payload, stream);
   const targetRow = rowIndexForNode(streamingView, targetId);
@@ -332,15 +340,19 @@ export async function generate(
     );
     if (result !== null && storyCurrent()) {
       await drainStreamPresentation(stream);
-      if (!storyCurrent()) return;
+      if (!storyCurrent()) return { kind: "stopped" };
       if (state.stream === stream) state.stream = null;
       const updated = result.payload;
       adoptSameStoryPayload(state, updated, cache);
-      const landed = new Map(state.freshLandedAt);
-      const landedId = updated.path.at(-1)?.id;
-      if (landedId !== undefined) landed.set(landedId, Date.now());
-      state.freshLandedAt = landed;
-      focusLandedGeneration(state, source, updated, settlementMayOwnFocus());
+      const leaf = updated.path.at(-1);
+      if (leaf?.genId === genId) {
+        state.freshLandedAt = new Map(state.freshLandedAt).set(leaf.id, Date.now());
+        focusLandedGeneration(state, source, updated, settlementMayOwnFocus());
+      } else if (settlementMayOwnFocus()) {
+        state.toast = INACTIVE_TAKE_NOTICE;
+      } else {
+        recordNotice(state.notices, "toast", INACTIVE_TAKE_NOTICE);
+      }
       adopted = true;
       clearPendingGenerationDraft(state, pendingDraft, stream);
       if (backend && !signal.aborted) {
@@ -352,7 +364,7 @@ export async function generate(
       // review finding C). A toast is the one honest way to say what this
       // specific request actually dropped, after the fact.
       const notice = factDropNotice(result.droppedFacts);
-      if (notice !== null) state.toast = notice;
+      if (notice !== null) state.toast = state.toast === INACTIVE_TAKE_NOTICE ? `${INACTIVE_TAKE_NOTICE} · ${notice}` : notice;
     }
   } catch (error) {
     if (!signal.aborted && storyCurrent()) {
@@ -367,6 +379,7 @@ export async function generate(
       if (streamHasSubstantiveText(stream) && isTimeoutClassApiFailure(error)) {
         failedWithText = message;
       } else {
+        uncertain = generationOutcomeUncertain(error);
         restorePendingGenerationDraft(
           state,
           pendingDraft,
@@ -396,7 +409,9 @@ export async function generate(
       // actionable message the writer needs.
       if (failedWithText !== null && storyCurrent()) {
         const notice = settlement.committed
-          ? `${failedWithText} · generation stopped · text kept`
+          ? state.payload.path.at(-1)?.genId === genId
+            ? `${failedWithText} · generation stopped · text kept`
+            : `${failedWithText} · ${INACTIVE_TAKE_NOTICE}`
           : failedWithText;
         // recordNotices only sweeps state.toast into the C-37 log when the
         // channel's value changes (notice-log.ts), so a toast this settlement
@@ -434,6 +449,9 @@ export async function generate(
     }
     repaint();
   }
+  if (!storyCurrent() || signal.aborted) return { kind: "stopped" };
+  if (uncertain || preserveStoppedStream) return { kind: "uncertain", genId };
+  return adopted ? savedContinuation(state.payload, genId, failedWithText !== null) : { kind: "failed" };
 }
 
 /** Restore the exact submitted direction and optionally return focus to it. */
@@ -666,7 +684,11 @@ async function settleStoppedGeneration(
     }
     if (substantive) clearPendingGenerationDraft(state, pendingDraft, stream);
     if (substantive) {
-      focusLandedGeneration(state, source, payload, settlementMayOwnFocus());
+      if (payload.path.at(-1)?.genId === stream.genId) {
+        focusLandedGeneration(state, source, payload, settlementMayOwnFocus());
+      } else if (settlementMayOwnFocus()) {
+        state.toast = INACTIVE_TAKE_NOTICE;
+      }
     }
     return { adopted: true, preserveStream: false, committed: substantive };
   } catch (error) {

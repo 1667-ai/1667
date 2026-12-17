@@ -431,6 +431,14 @@ export class StoryService extends StoryServiceRuntime {
     return await this.storyLocal.setAuthorsNote(id, note, depth, mutationRequest);
   }
 
+  async setStoryAdvisors(id: string, descriptions: string, mutationRequest?: unknown): Promise<StoryPayload> {
+    return await this.storyLocal.setStoryAdvisors(id, descriptions, mutationRequest);
+  }
+
+  async suggestDirections(id: string, parentId: string | null, reviewedVersion: unknown, signal: AbortSignal) {
+    return await this.storyGeneration.suggestDirections(id, parentId, reviewedVersion, signal);
+  }
+
   async setAuthorBrief(
     id: string,
     brief: string,

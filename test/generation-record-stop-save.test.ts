@@ -11,6 +11,7 @@ import { sha256, type StoryManifestV5 } from "../server/story-format.js";
 import { StoryObjectStore } from "../server/story-objects.js";
 import { StoryStore } from "../server/stories.js";
 import type { SettingsStore } from "../server/settings.js";
+import { activeLeafId } from "../shared/story-tree.js";
 import type { CreateNodeRequest, GenerationSettings } from "../shared/types.js";
 
 /**
@@ -68,6 +69,11 @@ test("a stopped new-take continuation's later save attaches a truthful continue 
   const partial = stop.text();
   assert.notEqual(partial.length, 0);
 
+  // A second writer chooses a root before the delayed partial save arrives.
+  const other = await commitNode(stories, stubSettingsStore(dryRunSettings()), admission, story.id,
+    { parentId: null, text: "The other opening." });
+  const active = other.activeRootId;
+  assert.ok(active);
   const saved = await commitNode(
     stories,
     stubSettingsStore(dryRunSettings()),
@@ -84,6 +90,7 @@ test("a stopped new-take continuation's later save attaches a truthful continue 
   assert.equal(reasoning.text, "(dry-run) weighing two openings before picking one.");
 
   const reloaded = await stories.load(story.id);
+  assert.equal(reloaded.activeRootId, active);
   assert.equal(reloaded.nodes.find((candidate) => candidate.id === node.id)?.reasoning, true);
 
   const record = await stories.loadGenerationRecord(story.id, node.id, node.generationRecordIds![0]!);
@@ -402,6 +409,7 @@ test("a stop-save commit still resolves its source revision after cleanup runs b
   );
   const node = saved.nodes.find((candidate) => candidate.genId === "gen-handoff-pin");
   if (node === undefined) throw new Error("stop-save did not commit a take");
+  assert.equal(activeLeafId(saved), rootId, "the edited root must stay active");
   assert.equal(node.generationRecordIds?.length, 1);
 
   const record = await stories.loadGenerationRecord(story.id, node.id, node.generationRecordIds![0]!);

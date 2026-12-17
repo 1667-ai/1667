@@ -756,7 +756,11 @@ export async function dispatch(
     const composer = activeTextComposer(state);
     if (composer !== null) composer.cutConfirmation = null;
   }
-  if (generationBusy(state) && resolved.action === "cancel" && isPlainNavigation(state)) return await cancelStream();
+  if (generationBusy(state) && resolved.action === "cancel" && isPlainNavigation(state)) {
+    await cancelStream();
+    if (state.pendingDirections) finalizeDispatch(previousMode, state, renderer, repaint);
+    return;
+  }
   if (state.toast !== null && resolved.action !== "open-aside-use") state.toast = null;
   state.quitArmed = false;
   // The part menu carries its own per-action guard (Copy stays legal during a

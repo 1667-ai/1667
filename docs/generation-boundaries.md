@@ -348,7 +348,7 @@ operation. The TUI also skips this request when you use `--render-once`.
 If the saved take has no story version, both clients skip the request.
 
 The HTTP route is `POST /api/stories/:id/fact-state-proposals`. The client
-and server must use HTTP API protocol 31. The request body identifies the
+and server must use HTTP API protocol 32. The request body identifies the
 part with `partId` and the generation with `genId`.
 The `expectedTextHash` field contains the SHA-256 hash of the saved text.
 The `expectedAggregateVersion` field identifies the story version that

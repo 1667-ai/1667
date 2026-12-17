@@ -578,6 +578,7 @@ export interface PromptTokenCountRecord {
 }
 
 export type InlineEditorTarget =
+  | { kind: "directions"; payload: StoryPayload; parentId: string | null; advisors: readonly string[]; sibling?: StoryNode; inactiveNotice?: string }
   | { kind: "part"; node: StoryNode; pathIndex: number; savedNode: StoryNode | null }
   | {
       kind: "new-part";
@@ -946,6 +947,7 @@ export interface RuntimeState extends StoryScreenState {
   /** Unsent live-slot draft retained while submitted history is visible. */
   historyDraft: string | null;
   pendingGenerationDraft: PendingGenerationDraft | null;
+  pendingDirections?: InlineEditorSession;
   /** A release notice already in the log and waiting for the toast line. */
   pendingUpdateNotice: string | null;
   /** Monotonic fence for explicit Direct/retake editor claims. */

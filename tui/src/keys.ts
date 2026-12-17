@@ -63,7 +63,7 @@ export type KeyAction =
   | "open-library" | "open-facts" | "open-commands" | "open-settings"
   | "open-selected" | "new-item" | "duplicate-item" | "rename-item" | "delete-item"
   | "move-item-up" | "move-item-down"
-  | "open-aside" | "open-authors-note" | "note-depth-decrease" | "note-depth-increase"
+  | "open-aside" | "suggest-directions" | "open-authors-note" | "note-depth-decrease" | "note-depth-increase"
   | "aside-retake" | "aside-retake-with-prompt" | "aside-delete" | "aside-reset" | "aside-new-session"
   | "aside-session-next" | "aside-session-previous" | "aside-anchor-next" | "aside-anchor-previous"
   | "aside-go-anchor" | "aside-hop-to" | "aside-undo-delete"
@@ -160,7 +160,7 @@ export const MUTATING_ACTIONS: ReadonlySet<KeyAction> = new Set([
   "accept-suggestion", "prune", "apply", "delete-tag", "edit", "write", "regenerate", "tag",
   "new-item", "duplicate-item", "rename-item", "delete-item", "discard-pending",
   "move-item-up", "move-item-down",
-  "create-chapter", "open-aside", "open-authors-note", "save-edit", "save-edit-inplace"
+  "create-chapter", "open-aside", "suggest-directions", "open-authors-note", "save-edit", "save-edit-inplace"
 ]);
 
 /** Global-scope editor saves update local application state, not the story. */
