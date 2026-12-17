@@ -1,5 +1,7 @@
 import { textHash } from "../../../client/api.js";
-import { proposalTarget, reviewFactStateProposals, type ProposedChange } from "../../../client/fact-state-review.js";
+import {
+  proposalTarget, proposalVersion, reviewFactStateProposals, type ProposedChange
+} from "../../../client/fact-state-review.js";
 import type { StoryPayload } from "../../../shared/types.js";
 import { isStoryPage } from "../app/router.js";
 import type { AppState } from "../app/state.js";
@@ -28,7 +30,8 @@ export function createProposalActions(store: Store<AppState>, deps: FactEditorAc
   async function suggest(payload: StoryPayload, genId: string): Promise<void> {
     const { connection } = store.get();
     const take = payload.path.find((part) => part.genId === genId);
-    if (!take || take.role === "summary" || !payload.facts.length || connection.kind !== "connected"
+    if (!take || take.role === "summary" || !payload.facts.length || !proposalVersion(payload)
+      || connection.kind !== "connected"
       || !connection.factProposalPreference || !connection.api.suggestFactStates) return;
     const storyId = payload.id;
     const request = { storyId, genId, partId: take.id };

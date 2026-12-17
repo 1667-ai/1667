@@ -1,5 +1,5 @@
 import {
-  proposalTarget, reviewFactStateProposals, type ProposedChange
+  proposalTarget, proposalVersion, reviewFactStateProposals, type ProposedChange
 } from "../../client/fact-state-review.js";
 import type { StoryPayload } from "../../shared/types.js";
 import type { ActionContext } from "./action-context.js";
@@ -42,7 +42,7 @@ export function requestFactSuggestions(
   repaint: () => void
 ): void {
   const preference = source.factProposalPreference;
-  if (state.renderOnce) return;
+  if (state.renderOnce || !proposalVersion(payload)) return;
   if (!state.factSuggestions || !preference || !source.api.suggestFactStates || !source.api.createFactState) return;
   if (!take || take.role === "summary" || !payload.facts.length) return;
   if (take.genId === undefined && take.updatedAt !== undefined) return;

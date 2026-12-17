@@ -11,13 +11,18 @@ export interface ProposedChange extends FactStateProposal, FactStateProposalTarg
   readonly source: string;
 }
 
+/** A replay can omit the version. A later Library refresh cannot supply
+ * the version of the prose the writer actually reviewed. */
+export function proposalVersion(payload: StoryPayload) {
+  const version = payload.aggregateVersion;
+  return version && version.kind !== "absent" ? version : null;
+}
+
 /** Check the originating part, even after the writer moves on. An edit,
  * a different take or a new intervening Anchor can invalidate the review. */
 export function proposalTarget(payload: StoryPayload, proposal: ProposedChange) {
-  // Replayed mutations can omit the version. A later Library refresh
-  // cannot supply the version of the prose the writer actually reviewed.
-  const reviewedVersion = payload.aggregateVersion;
-  if (payload.id !== proposal.storyId || !reviewedVersion || reviewedVersion.kind === "absent") return null;
+  const reviewedVersion = proposalVersion(payload);
+  if (payload.id !== proposal.storyId || !reviewedVersion) return null;
   const index = payload.path.findIndex((part) => part.id === proposal.partId);
   const take = payload.path[index];
   if (!take || (take.genId ?? null) !== proposal.genId || take.text !== proposal.source) return null;

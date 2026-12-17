@@ -195,6 +195,23 @@ test("render-once writes the take without starting a paid review that cannot be 
     expect(requests).toBe(0);
   }), 30_000);
 
+test("a generation without a story version keeps the prose and skips the utility request", () =>
+  withTerminal(async ({ api, state, id, preference, press }) => {
+    await preference(id, true);
+    const generate = api.continueStory;
+    api.continueStory = async (...args) => {
+      const result = await generate(...args);
+      if (!result) return null;
+      const { aggregateVersion: _version, ...payload } = result.payload;
+      return { ...result, payload };
+    };
+    let requests = 0;
+    api.suggestFactStates = async () => { requests++; return []; };
+    await press("space");
+    expect(state.payload.path.at(-1)!.text).toBe((await api.loadStory(id)).path.at(-1)!.text);
+    expect(requests).toBe(0);
+  }), 30_000);
+
 test("a replay without a story version cannot authorize a suggestion", () =>
   withTerminal(async ({ api, state, id, preference, press, panel }) => {
     await preference(id, true);
