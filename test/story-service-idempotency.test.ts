@@ -1267,6 +1267,49 @@ test("replaying a depth-only Author's Note save recovers on a story with no note
   }
 });
 
+test("replaying a save of decomposed text recovers the composed value it stored", async (t) => {
+  const dataDir = await mkdtemp(path.join(tmpdir(), "1667-decomposed-replay-"));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const service = legacyWorkerService(dataDir);
+  await service.init();
+  try {
+    // Each command stores the NFC form of this text. A replay after a lost
+    // reply must recognise that stored form, not compare the raw input.
+    const decomposed = "Zoe\u0308";
+    const composed = "Zo\u00eb";
+    let story = await service.createStory("Replay story");
+    story = await service.createNode(story.id, { parentId: null, text: "The lamp was lit." });
+    const rootId = story.path[0]!.id;
+    story = await service.createNode(story.id, { parentId: rootId, text: "She climbed the stair." });
+    const leaf = story.path.at(-1)!;
+    const cases = [
+      ["f1", "renameStory", { id: story.id, title: `${decomposed} renamed` }],
+      ["f2", "createChapterBreak", { storyId: story.id, parentPartId: rootId, title: `${decomposed} climbs` }],
+      ["f3", "renameChapterBreak", { storyId: story.id, breakId: null, title: `${decomposed} begins` }],
+      ["f4", "putBookmark", { storyId: story.id, nodeId: leaf.id, name: `${decomposed}'s line`, label: "" }],
+      ["f5", "editNode", {
+        storyId: story.id,
+        nodeId: leaf.id,
+        body: { expectedTextHash: sha256(leaf.text), instruction: `Write about ${decomposed}` }
+      }]
+    ] as const;
+    for (const [suffix, method, input] of cases) {
+      const id = mutationId(suffix);
+      await leavePendingAfterCommit(service, id, method, input as never);
+      await runWorkerMutation(service, id, method, input);
+    }
+
+    const saved = await service.loadStory(story.id);
+    assert.equal(saved.title, `${composed} renamed`);
+    assert.equal(saved.chapterBreaks[0]!.title, `${composed} climbs`);
+    assert.equal(saved.firstChapterTitle, `${composed} begins`);
+    assert.equal(saved.tags[0]!.name, `${composed}'s line`);
+    assert.equal(saved.path.at(-1)!.instruction, `Write about ${composed}`);
+  } finally {
+    await service.dispose();
+  }
+});
+
 async function runWorkerMutation<M extends MutatingWorkerMethod>(
   service: StoryService,
   mutationIdValue: string,

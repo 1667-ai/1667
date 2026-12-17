@@ -10,7 +10,7 @@ export const MIN_AUTHORS_NOTE_DEPTH = 1;
 export const MAX_AUTHORS_NOTE_DEPTH = 10;
 
 export function normalizeAuthorsNote(note: string): string | null {
-  return note.trim().length === 0 ? null : note;
+  return note.trim().length === 0 ? null : note.normalize("NFC");
 }
 
 /** The note text and how many story parts from the end it lands before. */

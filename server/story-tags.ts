@@ -14,9 +14,10 @@ export function putStoryTag(story: Story, nodeId: string, nameValue: string, sta
   if (existing === undefined && node.activeChildId !== null) {
     throw new ServiceError(400, "Only the end of a line can be tagged");
   }
-  const name = nameValue.trim();
+  const trimmed = nameValue.trim();
+  const name = trimmed.normalize("NFC");
   const nameLength = unicodeScalarLength(name, 80);
-  if (nameLength < 1 || nameLength > 80 || name !== nameValue) {
+  if (nameLength < 1 || nameLength > 80 || trimmed !== nameValue) {
     throw new ServiceError(400, "Tag name must be trimmed and contain 1–80 characters");
   }
   if (!isTagStatus(statusValue)) throw new ServiceError(400, "Tag status is invalid");

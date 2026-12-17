@@ -110,7 +110,7 @@ export function createTagActions(store: Store<AppState>, deps: TagActionDependen
       api,
       storyId,
       async () => ({ payload: await api.putBookmark(storyId, nodeId, name, draft.status) }),
-      (reloaded) => (tagOf(reloaded, nodeId)?.name === name && tagOf(reloaded, nodeId)?.status === draft.status ? {} : null)
+      (reloaded) => (tagOf(reloaded, nodeId)?.name === name.normalize("NFC") && tagOf(reloaded, nodeId)?.status === draft.status ? {} : null)
     );
     write((tags) => ({ ...tags, busy: false }));
     if (outcome.kind !== "saved") {

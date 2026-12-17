@@ -49,10 +49,10 @@ export function boundedString(
   if (hasUnpairedSurrogate(value)) throw new StoryFormatError(`${label} contains an unpaired Unicode surrogate`);
   const length = unicodeScalarLength(value, maxLength);
   if (length < (options.minLength ?? 0) || length > maxLength) {
-    const minimum = options.minLength === undefined ? "" : `${options.minLength.toLocaleString()}–`;
-    throw new StoryFormatError(
-      `${label} must contain ${minimum}${maxLength.toLocaleString()} Unicode scalar values`
-    );
+    const count = options.minLength === undefined
+      ? `at most ${maxLength.toLocaleString()}`
+      : `${options.minLength.toLocaleString()}–${maxLength.toLocaleString()}`;
+    throw new StoryFormatError(`${label} must contain ${count} Unicode scalar values`);
   }
   return value;
 }

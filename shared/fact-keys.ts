@@ -45,26 +45,29 @@ export function parseFactKeys(value: unknown, label = "Fact keys"): string[] {
     if (typeof candidate !== "string") {
       throw new FactActivationError(`${itemLabel} must be a string`);
     }
-    assertFactKey(candidate, itemLabel);
-    const pattern = splitRegexKey(candidate);
+    // Fact matching compares NFC text, and the story store keeps only NFC:
+    // a key pasted in decomposed form is the same key.
+    const key = candidate.normalize("NFC");
+    assertFactKey(key, itemLabel);
+    const pattern = splitRegexKey(key);
     if (pattern === null) {
-      if (candidate.includes(",")) {
+      if (key.includes(",")) {
         throw new FactActivationError(`${itemLabel} must not contain a comma`);
       }
-      const identity = `l:${candidate.normalize("NFC").toLowerCase()}`;
+      const identity = `l:${key.toLowerCase()}`;
       if (seen.has(identity)) {
         throw new FactActivationError(`${itemLabel} duplicates another key`);
       }
       seen.add(identity);
     } else {
       compileFactPattern(pattern.source, pattern.flags, itemLabel);
-      const identity = `r:${candidate}`;
+      const identity = `r:${key}`;
       if (seen.has(identity)) {
         throw new FactActivationError(`${itemLabel} duplicates another key`);
       }
       seen.add(identity);
     }
-    return candidate;
+    return key;
   });
 }
 /** Validate one key without re-validating an already checked list. */

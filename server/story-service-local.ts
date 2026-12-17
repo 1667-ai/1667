@@ -94,7 +94,7 @@ export class StoryServiceLocal {
     mutationRequest?: unknown
   ): Promise<StoryPayload> {
     this.dependencies.ensureOpen();
-    const normalized = title.trim();
+    const normalized = title.trim().normalize("NFC");
     if (mutationRequest === undefined) {
       mutationRequest = await mintActivatedStoryMutationRequest(
         this.dependencies.stories,

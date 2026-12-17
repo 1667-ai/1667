@@ -4,7 +4,7 @@
 export const MAX_AUTHOR_BRIEF_CHARS = 65_536;
 
 export function normalizeAuthorBrief(brief: string): string | null {
-  return brief.trim().length === 0 ? null : brief;
+  return brief.trim().length === 0 ? null : brief.normalize("NFC");
 }
 
 /** The brief a manifest or a payload carries. `resolveAuthorBrief` reads a

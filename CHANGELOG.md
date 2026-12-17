@@ -5,6 +5,14 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+- **1667 accepts text that has decomposed accents.** Text that you paste from
+  some sources can keep a letter and its accent as two characters, for example
+  "e" and a combining diaeresis in place of "ë". Before this change, 1667 did
+  not accept such text in a story title, a chapter title, a tag name, an
+  instruction, the Author's Note, the Author Brief, or a Fact. 1667 showed an
+  internal error and did not save the change. Now 1667 changes the text to the
+  composed form and saves it. A Fact key in each form finds the same names.
+
 ## 0.11.6 - 2026-12-11
 
 - **1667 gives each new sealed story object a Seal Binding.** The Seal Binding

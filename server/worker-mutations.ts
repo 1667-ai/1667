@@ -141,7 +141,7 @@ const MUTATIONS: MutationRegistry = {
     parse: (value) => requiredStrings<"renameStory">(value, "renameStory", "id", "title"),
     storyId: (input) => input.id,
     execute: async (service, input, plan, context) => {
-      const recovered = await plan.reconcileStory(service.stories, input.id, (story) => story.title === input.title.trim());
+      const recovered = await plan.reconcileStory(service.stories, input.id, (story) => story.title === input.title.trim().normalize("NFC"));
       return recovered ?? await service.renameStory(
         input.id,
         input.title,
@@ -425,7 +425,7 @@ const MUTATIONS: MutationRegistry = {
         const node = story.nodes.find((candidate) => candidate.id === input.nodeId);
         return node !== undefined
           && (edit.text === undefined || node.text === edit.text)
-          && (edit.instruction === undefined || node.instruction === edit.instruction);
+          && (edit.instruction === undefined || node.instruction === edit.instruction.normalize("NFC"));
       });
       return recovered ?? await service.editNode(
         input.storyId,
@@ -515,7 +515,7 @@ const MUTATIONS: MutationRegistry = {
     execute: async (service, input, plan, context) => {
       const recovered = await plan.reconcileStory(service.stories, input.storyId, (story) => {
         const tag = story.tags.find((candidate) => candidate.nodeId === input.nodeId);
-        return tag?.name === input.name && tag.status === input.label
+        return tag?.name === input.name.normalize("NFC") && tag.status === input.label
           && (input.label !== "Canon" || story.tags.every((candidate) =>
             candidate.nodeId === input.nodeId || candidate.status !== "Canon"));
       });
@@ -702,7 +702,7 @@ const MUTATIONS: MutationRegistry = {
       const recovered = await plan.reconcileStory(service.stories, input.storyId, (story) =>
         story.chapterBreaks.some((chapterBreak) => chapterBreak.id === breakId
           && chapterBreak.parentPartId === input.parentPartId
-          && chapterBreak.title === input.title));
+          && chapterBreak.title === input.title.normalize("NFC")));
       if (recovered !== null) return { payload: recovered, breakId };
       return await service.createChapterBreak(
         input.storyId,
@@ -730,9 +730,9 @@ const MUTATIONS: MutationRegistry = {
     execute: async (service, input, plan, context) => {
       const recovered = await plan.reconcileStory(service.stories, input.storyId, (story) =>
         input.breakId === null
-          ? (story.firstChapterTitle ?? "") === input.title
+          ? (story.firstChapterTitle ?? "") === input.title.normalize("NFC")
           : story.chapterBreaks.some((chapterBreak) => chapterBreak.id === input.breakId
-            && chapterBreak.title === input.title));
+            && chapterBreak.title === input.title.normalize("NFC")));
       return recovered ?? await service.renameChapterBreak(
         input.storyId,
         input.breakId,
