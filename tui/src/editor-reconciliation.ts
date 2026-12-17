@@ -1,5 +1,5 @@
 import type { StoryFact } from "../../shared/types.js";
-import { factDraftOf, sameFactDraft } from "../../shared/fact-draft.js";
+import { factDraftOf, sameFactDraft, type FactDraft } from "../../shared/fact-draft.js";
 import {
   canonicalFactStates,
   isFactEndState,
@@ -103,6 +103,19 @@ export function reconcileStoryScalarEditor(state: RuntimeState): void {
   reconcileEditorDocument(state, editor, authoritative, `${spec.title} changed during recovery`, true);
 }
 
+/** The story stores Fact text as NFC, so a recovered Fact matches the
+ * editor's draft only in that form. The buffers themselves keep what the
+ * writer typed. */
+function storedFormOf(draft: FactDraft | null): FactDraft | null {
+  if (draft === null) return null;
+  return {
+    ...draft,
+    name: draft.name?.normalize("NFC"),
+    tag: draft.tag?.normalize("NFC") ?? null,
+    text: draft.text.normalize("NFC")
+  };
+}
+
 function reconcileFactDocument(
   state: RuntimeState,
   editor: FactEditorSession,
@@ -124,9 +137,9 @@ function reconcileFactDocument(
   // listed here a third time — issue #281 review finding A. An editor whose
   // buffers do not currently parse to any FactDraft (empty body, an invalid
   // keys or budget entry) plainly is not already showing this one.
-  const liveDraft = factDraftFromEditor(editor);
+  const liveDraft = storedFormOf(factDraftFromEditor(editor));
   const nameMatches = editor.name === undefined
-    || editor.name.text === (current.name ?? "");
+    || editor.name.text.normalize("NFC") === (current.name ?? "");
   const draftMatches = liveDraft !== null && nameMatches && sameFactDraft(liveDraft, draft);
   if (draftMatches) {
     if (editor.name !== undefined) {
