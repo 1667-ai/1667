@@ -347,7 +347,7 @@ export function createTokenProbabilityCapture(
     }
     // Alignment can drop an empty step while trimming a take. Check for
     // buffered output here, while the preceding empty step is still known.
-    const buffered = steps.at(-1)?.token === "" && !hasWholeSample(step);
+    const buffered = !(koboldCpp && batched) && steps.at(-1)?.token === "" && !hasWholeSample(step);
     steps.push(buffered ? { ...step, alternatives: [] } : step);
   }
 
@@ -410,12 +410,12 @@ export function createTokenProbabilityCapture(
       // The combined batch can arrive before the last prose delta.
       let visible = sawReasoning && batched ? batchedProseSteps(steps, prose) : steps;
       // KoboldCpp decodes each probability entry independently. An empty
-      // fragment cannot be part of the next sample. push already removed
-      // the next sample's alternatives unless the whole token matched.
+      // fragment cannot be part of the next sample, even if it is unlisted.
       if (koboldCpp && batched) visible = visible.filter((step) => step.token !== "");
+      const leadingWhitespace = prose.slice(0, prose.length - prose.trimStart().length);
       collector.record = visible.length === 0 || carriesProviderSecret(steps, secrets)
         ? null
-        : { requested: requestedAlternatives, steps: visible, truncated };
+        : { requested: requestedAlternatives, steps: visible, truncated, ...(leadingWhitespace && { leadingWhitespace }) };
     }
   };
 }

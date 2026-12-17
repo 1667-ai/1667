@@ -78,6 +78,8 @@ export interface CapturedTokenProbabilities {
   readonly requested: number;
   readonly steps: readonly TokenProbabilityStep[];
   readonly truncated: boolean;
+  /** Streamed whitespace before the first prose character. Used only for alignment. */
+  readonly leadingWhitespace?: string;
 }
 
 export interface TokenProbabilityRecord {
@@ -137,16 +139,19 @@ export interface AlignedTokenProbabilities {
 export function alignTokenProbabilities(
   steps: readonly TokenProbabilityStep[],
   storedSegment: string,
-  segmentStart: number
+  segmentStart: number,
+  leadingWhitespace = ""
 ): AlignedTokenProbabilities | null {
   const recorded = steps.map((step) => step.token).join("");
   if (recorded.length === 0 || storedSegment.length === 0) return null;
 
   // A stop can cut the final token short while a new take trims its
-  // beginning. Match the complete prefix at the start of the take before
-  // searching for a later repetition. Appends keep their leading spaces.
+  // beginning. Only trim whitespace present at the start of the stream.
+  // After missing byte fragments the first recorded space can be mid-take.
   const prefix = segmentStart === 0 ? recorded.trimStart() : recorded;
-  const trimmedPrefix = prefix.length > 0 && prefix.length < recorded.length && storedSegment.startsWith(prefix);
+  const trimmedPrefix = prefix.length > 0 && prefix.length < recorded.length
+    && leadingWhitespace.endsWith(recorded.slice(0, recorded.length - prefix.length))
+    && storedSegment.startsWith(prefix);
 
   // The recording covers part of the segment: truncation. Every step stays;
   // only the base offset shifts to where it actually sits.

@@ -135,36 +135,51 @@ providerTest("a partial stop preserves the space owned by an appended token afte
   assert.equal(next!.payload.path[0]!.text, "A sun rose.");
 });
 
-providerTest("a complete token after split KoboldCpp bytes remains selectable on llama.cpp", async (t) => {
-  const model = await fakeModel(t, (body, response) => {
-    if (body.continue_final_message) return sendSteps(response, " set.", [step(" set.", " rose.")]);
-    response.writeHead(200, { "content-type": "text/event-stream" });
-    const steps = [step("", "", []), step("", "", []), step(" Moon", " Sun"), step(" rose.", " set.")];
-    const choices = [
-      { delta: { content: "😀 Moon rose." } },
-      { delta: { content: "" }, logprobs: { content: steps } },
-      { delta: {}, finish_reason: "length" }
-    ];
-    for (const choice of choices) response.write("data: " + JSON.stringify({ choices: [choice] }) + "\n\n");
-    response.end("data: [DONE]\n\n");
-  }, renderTemplate);
-  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-bytes-");
-  const attach = await attachHttpServer(base);
-  t.after(() => attach.dispose());
-  const api = createApi(base, undefined, attach);
-  await setTokenRoute(api, model.baseUrl, "koboldcpp");
-  const { id } = await api.createStory("Moonlight");
-  const first = await api.continueStory(id, "", "bytes", { parentId: null }, () => {}, new AbortController().signal);
-  const take = first!.payload.path[0]!;
-  const record = await api.getTokenProbabilities(id, take.id);
-  const tokenIndex = record.steps.findIndex((entry) => entry.token === " Moon");
-  await setTokenRoute(api, model.baseUrl);
-  const next = await api.continueStory(id, "", "sibling", {
-    parentId: null, expectedTextHash: sha256(take.text),
-    alternative: { sourceId: take.id, tokenIndex, alternativeIndex: 2, token: " Sun" }
-  }, () => {}, new AbortController().signal);
-  assert.equal(next!.payload.path[0]!.text, "😀 Sun set.");
-});
+for (const { prefix, token, listed } of [
+  { prefix: "😀", token: " Moon", listed: true },
+  { prefix: "😀", token: " Moon", listed: false },
+  { prefix: "🙂", token: " 🙂", listed: true }
+]) {
+  const label = listed ? "listed" : "unlisted";
+  providerTest(`KoboldCpp keeps the ${label} sample after split bytes in ${prefix + token}`, async (t) => {
+    const model = await fakeModel(t, (body, response) => {
+      if (body.continue_final_message) return sendSteps(response, " set.", [step(" set.", " rose.")]);
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      const sample = step(token, " Sun");
+      if (!listed) {
+        sample.logprob = -2;
+        sample.top_logprobs = [
+          { token: " Star", logprob: -0.9 }, { token: " Sky", logprob: -1.3 }, { token: " Sun", logprob: -1.8 }
+        ];
+      }
+      const steps = [step("", "", []), step("", "", []), sample];
+      const choices = [
+        { delta: { content: prefix + token } },
+        { delta: { content: "" }, logprobs: { content: steps } },
+        { delta: {}, finish_reason: "length" }
+      ];
+      for (const choice of choices) response.write("data: " + JSON.stringify({ choices: [choice] }) + "\n\n");
+      response.end("data: [DONE]\n\n");
+    }, renderTemplate);
+    const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-bytes-");
+    const attach = await attachHttpServer(base);
+    t.after(() => attach.dispose());
+    const api = createApi(base, undefined, attach);
+    await setTokenRoute(api, model.baseUrl, "koboldcpp");
+    const { id } = await api.createStory("Moonlight");
+    const first = await api.continueStory(id, "", "bytes", { parentId: null }, () => {}, new AbortController().signal);
+    const take = first!.payload.path[0]!;
+    const record = await api.getTokenProbabilities(id, take.id);
+    assert.equal(record.textOffset, prefix.length);
+    const tokenIndex = record.steps.findIndex((entry) => entry.token === token);
+    await setTokenRoute(api, model.baseUrl);
+    const next = await api.continueStory(id, "", "sibling", {
+      parentId: null, expectedTextHash: sha256(take.text),
+      alternative: { sourceId: take.id, tokenIndex, alternativeIndex: 2, token: " Sun" }
+    }, () => {}, new AbortController().signal);
+    assert.equal(next!.payload.path[0]!.text, prefix + " Sun set.");
+  });
+}
 
 providerTest("Stop during llama.cpp token lookup preserves the generation record and thought", async (t) => {
   const cancel = new AbortController();
