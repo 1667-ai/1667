@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createApi } from "../client/http-api.js";
+import { attachHttpServer } from "../client/http-attach.js";
 import { GenerationAdmissionRegistry } from "../server/generation-admission.js";
 import { continueStory } from "../server/generation-http.js";
 import { commitNode } from "../server/node-commit.js";
@@ -9,9 +11,37 @@ import { effectiveStandardGenerationRuntime } from "../server/settings-runtime-r
 import { StoryStore } from "../server/stories.js";
 import { sha256 } from "../server/story-format.js";
 import { EMPTY_SAMPLING_V2 } from "../shared/settings-v2-types.js";
+import { currentDataFormatTestApp, fakeModel, modelSettings, providerTest } from "./provider-http-fixture.js";
 import { documentFor } from "./sampling-e2e-fixtures.js";
 import { initializedFormat2Directory } from "./settings-store-fixtures.js";
-import { renderTemplate } from "./token-continuation-fixture.js";
+import { renderTemplate, setTokenRoute, step } from "./token-continuation-fixture.js";
+
+providerTest("KoboldCpp probabilities for a thought that quotes the prose never replace the prose choices", async (t) => {
+  const model = await fakeModel(t, (_body, response) => {
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    const choices = [
+      { delta: { reasoning_content: "Try Moon" } },
+      { delta: { content: "Mo" } },
+      { delta: { content: "" }, logprobs: { content: [
+        step("Try ", "Pick "), step("Moon", "Star"), step("</think>", " "), step("Moon", "Sun")
+      ] } },
+      { delta: { content: "on" } }
+    ];
+    for (const choice of choices) response.write("data: " + JSON.stringify({ choices: [choice] }) + "\n\n");
+    response.end("data: [DONE]\n\n");
+  });
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-batch-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  await setTokenRoute(api, model.baseUrl, "koboldcpp");
+  const { id } = await api.createStory("Moonlight");
+  const result = await api.continueStory(id, "", "batch", { parentId: null }, () => {}, new AbortController().signal);
+  const take = result!.payload.path[0]!;
+  const { steps } = await api.getTokenProbabilities(id, take.id);
+  assert.equal(take.text, "Moon");
+  assert.deepEqual(steps.map((entry) => entry.alternatives[2]!.token), ["Sun"]);
+});
 
 for (const stop of [false, true]) {
   test("a token prefill preserves the thought and prose credential check on " + (stop ? "Stop" : "completion"), async (t) => {

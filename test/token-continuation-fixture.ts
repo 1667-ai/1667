@@ -6,7 +6,7 @@ import { EMPTY_SAMPLING_V2 } from "../shared/settings-v2-types.js";
 
 /** Use the real llama.cpp chat route with a loopback SSE provider. */
 export async function setTokenRoute(
-  api: StoryApi, baseUrl: string, preset: "llama-cpp" | "openai" = "llama-cpp", stop?: string[]
+  api: StoryApi, baseUrl: string, preset: "llama-cpp" | "openai" | "koboldcpp" = "llama-cpp", stop?: string[]
 ) {
   const view = await api.getSettings();
   if (view.dataFormat !== 2 || !view.editable) throw new Error("Expected editable settings");

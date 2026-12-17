@@ -212,6 +212,9 @@ export function createTokenProbabilityCapture(
   const steps: TokenProbabilityStep[] = [];
   const unlisted: { index: number; id: number }[] = [];
   let truncated = false;
+  let sawReasoning = false;
+  let batched = false;
+  let prose = "";
   let pending: { bytes: Buffer; token: string; logprob: number } | null = null;
 
   function flushIncomplete(): void {
@@ -284,7 +287,11 @@ export function createTokenProbabilityCapture(
       // A thought can quote the eventual prose. Its probabilities would
       // then match that prose before the actual output does.
       const delta = isObject(choice) && isObject(choice.delta) ? choice.delta : undefined;
-      if (typeof delta?.reasoning_content === "string" && delta.reasoning_content && !delta.content) return;
+      if (typeof delta?.reasoning_content === "string" && delta.reasoning_content) {
+        sawReasoning = true;
+        if (!delta.content) return;
+      }
+      if (typeof delta?.content === "string") prose += delta.content;
       // OpenAI streams `logprobs.content` incrementally, one entry per
       // event; KoboldCpp sends the whole array in a final chunk — never
       // assume one element per event, and never assume every event carries
@@ -292,6 +299,7 @@ export function createTokenProbabilityCapture(
       const logprobs = isObject(choice) ? choice.logprobs : undefined;
       const content = isObject(logprobs) ? logprobs.content : undefined;
       if (!Array.isArray(content)) return;
+      if (!delta?.content && content.length > 1) batched = true;
       for (const entry of content) {
         if (truncated || steps.length >= MAX_TOKEN_PROBABILITY_STEPS) {
           truncated = true;
@@ -328,6 +336,22 @@ export function createTokenProbabilityCapture(
             steps[index] = { ...step, alternatives: [] };
           }
         });
+      }
+      // KoboldCpp can send the combined batch before the last prose delta.
+      // Only a complete suffix on token boundaries identifies the prose.
+      if (sawReasoning && batched) {
+        let start = steps.length;
+        let end = prose.length;
+        while (start > 0 && end > 0) {
+          const token = steps[--start]!.token;
+          if (!prose.endsWith(token, end)) break;
+          end -= token.length;
+        }
+        if (truncated || !prose || end !== 0) {
+          collector.record = null;
+          return;
+        }
+        steps.splice(0, start);
       }
       collector.record = steps.length === 0 || carriesProviderSecret(steps, secrets)
         ? null

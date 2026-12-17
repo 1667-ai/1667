@@ -1,5 +1,6 @@
 import type { CreateNodeRequest, StoryNode, StoryPayload } from "../../shared/types.js";
 import type { TokenRetakeTarget } from "../../client/api.js";
+import { tokenRecordMatches } from "../../shared/token-continuation.js";
 import { generationOutcomeUncertain } from "../../client/api-error.js";
 import { continuationIntent, INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../shared/continuation-intent.js";
 import {
@@ -558,6 +559,9 @@ export function restoreStoppedGenerationDraft(
     if (!revealIfUnclaimed || !isPlainNavigation(state) || stream.composerClaimEpoch !== state.composerClaimEpoch) {
       return false;
     }
+    const { nodeId, record } = stream.tokenViewer;
+    const part = state.payload.path.find((node) => node.id === nodeId);
+    if (!part || !record || !tokenRecordMatches(record, part.text)) return false;
     state.probs = stream.tokenViewer;
     state.mode = "PROBS";
     return true;

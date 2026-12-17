@@ -176,6 +176,43 @@ test("Enter continues from the selected alternative and leaves the original take
   }
 }, 30_000);
 
+test("Stop leaves the viewer closed when the refreshed take has changed", async () => {
+  if (!ownedLoopbackHttpSupported()) return;
+  let arrived!: () => void;
+  const pending = new Promise<void>((resolve) => { arrived = resolve; });
+  const provider = await tokenProvider(arrived);
+  try {
+    const { api } = await embeddedBackend();
+    await setTokenRoute(api, provider.baseUrl);
+    const { id } = await api.createStory("Changed sky");
+    const first = await api.continueStory(id, "", "sky", { parentId: null }, () => {}, new AbortController().signal);
+    const original = first!.payload.path[0]!;
+    const source = appSource({
+      ...api, loadStory: async () => {
+        const current = await api.loadStory(id);
+        return api.editNode(id, current.path[0]!, { text: "The sky changed." });
+      }
+    }, await api.getSettings());
+    source.payload = first!.payload;
+    const state = initialState(source, false);
+    state.focusIndex = rowIndexForNode(createStoryViewModel(source.payload), original.id);
+    const cache = createWrapCache<ProseStyle>();
+    const press = (name: string) => handleKey(key(name), state, source, cache, () => {},
+      async () => requestGenerationStop(state, () => {}), () => {});
+    await press("l");
+    await press("down");
+    const writing = press("return");
+    await pending;
+    await press("escape");
+    await writing;
+    expect(state.payload.path[0]!.text).toBe("The sky changed.");
+    expect(state.mode).toBe("NAV");
+    expect(state.probs).toBeNull();
+  } finally {
+    provider.close();
+  }
+}, 30_000);
+
 test("the viewer marks a selected line break and blocks a fragment in an older record", async () => {
   const { api } = await embeddedBackend();
   await setTokenRoute(api, "http://127.0.0.1:8080/v1");
