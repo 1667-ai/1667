@@ -142,25 +142,39 @@ newer story state.
 
 ## Record the product demo
 
-`scripts/render-demo.sh` drives the real TUI through its demo fixture with VHS
-and writes three artifacts to `demo-out/`, which is not committed:
+`scripts/render-demo.sh` records the real product through its demo fixture and
+writes four artifacts to `demo-out/`, which is not committed:
 
 | Artifact | Consumer |
 | --- | --- |
 | `1667-demo.mp4` | The homepage video |
 | `1667-demo-poster.png` | The homepage poster frame |
+| `1667-web-demo.mp4` | The web half of the README hero |
 | `demo.gif` | The README hero at the top of this repository |
 
-It needs `vhs`, `ffmpeg`, Bun, and `python3` with Pillow. `scripts/demo.tape`
-holds the recorded flow, and `test/demo-tape.test.ts` holds it to that flow and
-to its capture geometry.
+The script records the TUI with VHS. `scripts/demo.tape` holds that flow.
+`test/demo-tape.test.ts` holds the tape to that flow and to its capture
+geometry. The homepage uses only this recording.
+
+Then `scripts/record-web-demo.ts` records `1667 web --demo` in Chrome with
+`playwright-core`. It types a direction, waits for the streamed part, and opens
+the map. It captures 1280x720 frames, the same size as the VHS recording.
+
+The GIF shows the TUI recording for 17.5 seconds, then the web recording. A
+fade of half a second joins the two.
+
+The script needs `vhs`, `ffmpeg`, Bun, Chrome, and `python3` with Pillow.
+`AI_1667_WEB_UI_CHROME` sets the Chrome executable, as for the browser tests.
+Run the script on a computer that has no other load. Under load, the TUI can
+read a typed key before the composer opens, and VHS then stops with a timeout.
 
 The GIF is framed with the same terminal chrome the homepage puts around every
 panel: three dots, a title, a status, over a hairline border. The site draws
 that in CSS, which a GIF in Markdown cannot use, so `scripts/demo-chrome.py`
-draws it into an image that the recording is composited onto. Its colours are
-copied from the homepage's design tokens and the test asserts them, because
-nothing else connects the two. `DEMO_FONT` overrides the Berkeley Mono path.
+draws it into an image that each recording is composited onto. Each half has
+its own title. The colours are copied from the homepage's design tokens and the
+test asserts them, because nothing else connects the two. `DEMO_FONT` overrides
+the Berkeley Mono path.
 
 The GIF is served from 1667.ai rather than committed here. The README embeds an
 absolute URL because npmjs.com renders the same README for `@1667-ai/cli` and
@@ -197,6 +211,7 @@ are for development, so the help page names this file instead.
 | Option | Effect |
 | --- | --- |
 | `--demo` | Use the in-memory lantern keeper fixture |
+| `web --demo` | Serve the web UI over the same fixture, in the browser tab |
 | `--embedded` | Use the embedded backend; this is the default |
 | `--diagnostic` | Print read-only startup and project resolution JSON |
 | `--print-logs` | Also print unexpected embedded backend errors to stderr |
