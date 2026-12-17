@@ -744,7 +744,8 @@ the TUI, press Esc before the first new text to return to your selection.
 
 This operation requires assistant prefill. The viewer shows why the
 command is unavailable for other presets. A token that contains only part
-of a character cannot replace a complete character.
+of a character cannot replace a complete character. If 1667 cannot verify
+a complete token for a multi-byte character, select a different position.
 
 ## Thoughts
 

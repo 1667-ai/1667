@@ -19,13 +19,17 @@ providerTest("a token alternative prefills a sibling and places the new probabil
         ...step("灯", "Z"), id: 47,
         top_logprobs: [{ id: 47, token: "<0xAF>", logprob: -0.5 }, { token: "Z", logprob: -1 }]
       };
-      sendSteps(response, "Café😀灯\n灯\n lights.", [
+      const missingSample = {
+        ...step("家", "Z", [229, 174, 182]), id: 54,
+        top_logprobs: [{ id: 99, token: "Z", bytes: [90], logprob: -0.1 }]
+      };
+      sendSteps(response, "Café😀灯\n灯\n lights.家", [
         step("Caf", "Tea"), step("�", "a", [195]), step("�", "b", [169]),
         step("", "c", [240, 159]), step("�", "d", [152, 128]),
         merged, step("<0x0A>", " ", [10]), marker, step("<0x0A>", "<0x09>"),
         { ...lights, top_logprobs: lights.top_logprobs.map((item, i) =>
           i === 1 ? { ...item, token: " ", bytes: [32, 195] } : item) },
-        step("s.", "ed."), step("", "extra")
+        step("s.", "ed."), missingSample, step("", "extra")
       ]);
     } else {
       sendSteps(response, "ed. Café😀 glowed.", [step("ed.", "s."), step(" Café😀 glowed.", " Again.")]);
@@ -53,7 +57,12 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   await assert.rejects(write({ ...target, expectedTextHash: "0".repeat(64) }, "stale"));
   await assert.rejects(write({ ...target, alternative: { ...alternative, token: "other" } }, "wrong"));
   await assert.rejects(write({ ...target, alternative: { ...alternative, tokenIndex: 1, token: "a" } }, "fragment"));
-  await assert.rejects(write({ ...target, alternative: { ...alternative, tokenIndex: index + 2, token: "extra" } }, "empty"));
+  await assert.rejects(write({ ...target, alternative: {
+    ...alternative, tokenIndex: index + 2, alternativeIndex: 0, token: "Z"
+  } }, "missing-sample"));
+  await assert.rejects(write({ ...target, alternative: {
+    ...alternative, tokenIndex: index + 3, alternativeIndex: 2, token: "extra"
+  } }, "empty"));
   await assert.rejects(write({ ...target, alternative: { ...alternative, alternativeIndex: 0, token: " light" } }, "sampled"));
   await setTokenRoute(api, model.baseUrl, "openai");
   await assert.rejects(write(target, "disabled"), /OpenAI/u);
@@ -122,10 +131,12 @@ providerTest("stopping preserves an alternative's leading space and keeps interi
   }, (text) => { arrived += text; cancel.abort(); }, cancel.signal);
   assert.equal(stopped, null);
   assert.equal(arrived, " A star rose. ");
-  const body = stoppedGenerationSaveBody({ mode: "take", parentId: null, prefilled: true }, "partial", "Begin.", arrived);
+  // Stop can reach the server after another delta has already been sent.
+  const body = stoppedGenerationSaveBody({ mode: "take", parentId: null, prefilled: true }, "partial", "Begin.",
+    arrived.slice(0, " A star".length));
   assert.ok(body);
   const saved = (await api.createNode(id, body)).path[0]!;
-  assert.equal(saved.text, " A star rose.");
+  assert.equal(saved.text, " A star");
   assert.deepEqual(saved.imageAttachments, [image.attachment]);
   assert.equal((await api.getGenerationRecords(id, saved.id)).length, 1);
 });

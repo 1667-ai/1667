@@ -475,8 +475,12 @@ export async function continueStory(
       entries: continuationRecordSourceEntries,
       emittedText,
       prefill: prefill === null ? undefined : {
-        prefillAttribution: prefill.part.attribution,
-        imageAttachments: prefill.part.imageAttachments
+        length: prefix.length,
+        digest: sha256(prefix),
+        metadata: {
+          prefillAttribution: prefill.part.attribution,
+          imageAttachments: prefill.part.imageAttachments
+        }
       },
       // A chapter break can change an append into a trimmed new take before
       // the client saves it. Check both possible saved forms now, while the

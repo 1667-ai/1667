@@ -36,7 +36,11 @@ import { sha256 } from "./story-format.js";
  * from.
  */
 export interface GenerationRecordHandoff {
-  readonly prefill?: Pick<TakeCommit, "prefillAttribution" | "imageAttachments">;
+  readonly prefill?: {
+    readonly length: number;
+    readonly digest: string;
+    readonly metadata: Pick<TakeCommit, "prefillAttribution" | "imageAttachments">;
+  };
   readonly provider: Provider;
   readonly model: string;
   readonly operation: PromptOperation;
@@ -211,11 +215,15 @@ export function finalizeHandoffGenerationRecord(
   return record;
 }
 
+/** Stop can leave the last streamed delta in transit. Inherited edits and
+ * images belong to the unchanged prefix. Reasoning and the Generation
+ * Record still require the digest of the entire output. */
 export function prefillForHandoff(
   handoff: GenerationRecordHandoff | undefined, appendTo: string | null, text: string
-): GenerationRecordHandoff["prefill"] {
-  if (!handoff?.prefill || appendTo !== null) return undefined;
-  return handoffMatchesCommittedText(handoff, appendTo, text) ? handoff.prefill : undefined;
+) {
+  const prefix = handoff?.prefill;
+  if (!prefix || appendTo !== null || !text.slice(prefix.length).trim()) return undefined;
+  return sha256(text.slice(0, prefix.length)) === prefix.digest ? prefix.metadata : undefined;
 }
 
 /** Returns a stopped generation's thought only for the prose that the same

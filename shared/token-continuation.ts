@@ -66,6 +66,14 @@ export function tokenSelectionRefusal(
   if (!step?.token) return "This step has no text to replace.";
   if (!row) return "This step has no complete alternatives.";
   if (row.kind === "collapsed") return "Expand the list to select a token.";
+  // Old recordings lack raw bytes. A complete multi-byte character can carry
+  // the distribution for its last fragment, even if the sampled fragment
+  // was outside the top alternatives. Require a matching whole candidate.
+  if (/�|<0x[0-9a-f]{2}>/iu.test(step.token)
+    || (/[^\x00-\x7f]/u.test(step.token) && !tokenRows(record, index, true).some((candidate) =>
+      candidate.kind === "alternative" && candidate.sampled && candidate.logprob === step.logprob))) {
+    return "Cannot verify a complete sampled token at this position.";
+  }
   if (row.sampled || (row.token === step.token && step.alternatives.findIndex((alt) => alt.token === row.token) !== row.index)) {
     return "Select a different token.";
   }
@@ -82,7 +90,7 @@ export function alternativePrefix(text: string, record: TokenProbabilityRecord, 
   const selected = tokenRows(visible, choice.tokenIndex, true)
     .find((row) => row.kind === "alternative" && row.index === choice.alternativeIndex);
   if (selected?.kind !== "alternative" || selected.token !== choice.token
-    || tokenSelectionRefusal(record, choice.tokenIndex, selected) !== null) return null;
+    || tokenSelectionRefusal(visible, choice.tokenIndex, selected) !== null) return null;
   const { start } = tokenProbabilitySpan(record, choice.tokenIndex);
   return text.slice(0, start) + selected.token;
 }
