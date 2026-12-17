@@ -24,7 +24,8 @@ export function renderFactsRail(
   expanded = false,
   now = 0,
   deadlines?: FrameDeadlineCollector,
-  growthPulse = true
+  growthPulse = true,
+  suggestions?: FrameLine
 ): FrameLine[] {
   if (layout.factLeft === null) throw new Error("facts rail requires split frame layout");
   const factLeft = layout.factLeft;
@@ -93,13 +94,17 @@ export function renderFactsRail(
   // only when content was actually cut, never on an exact fit.
   rows.pop();
   targets.pop();
+  if (suggestions) {
+    rows.splice(1, 0, suggestions);
+    targets.splice(1, 0, null);
+  }
   // The rail is facts *and* meter. The last row is always air; above it the
   // rail keeps the row that names it and, where there are facts, room for one
   // of them with its air — so the expansion waits for a pane that can hold both
   // surfaces instead of taking every row the moment it technically fits. A rail
   // too short for even that still gets the whole collapsed meter, which is what
   // keeps the budget from shrinking as the pane grows.
-  const reserve = model.facts.length > 0 ? 4 : 2;
+  const reserve = (model.facts.length > 0 ? 4 : 2) + (suggestions ? 1 : 0);
   const budget = Math.max(0, surfaceRows - reserve, Math.min(surfaceRows, COLLAPSED_METER_ROWS));
   const footer = contextMeterLines(model, expanded, budget, now, deadlines, growthPulse);
   const footerTop = surfaceRows - footer.length;

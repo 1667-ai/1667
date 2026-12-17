@@ -416,10 +416,10 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       { storyId, factId },
       { expectedAggregateVersion: await expectedVersion(storyId) }
     )),
-    createFactState: async (storyId, factId, body) => rememberPayload(await transport.call(
+    createFactState: async (storyId, factId, body, reviewedVersion) => rememberPayload(await transport.call(
       "createFactState",
       { storyId, factId, body },
-      { expectedAggregateVersion: await expectedVersion(storyId) }
+      { expectedAggregateVersion: reviewedVersion ?? await expectedVersion(storyId) }
     )),
     patchFactState: async (storyId, factId, stateId, body) => rememberPayload(await transport.call(
       "patchFactState",

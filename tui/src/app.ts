@@ -119,6 +119,7 @@ export { requestQuitForState };
 export interface AppSource {
   payload: StoryPayload;
   api: StoryApi;
+  factProposalPreference?: import("../../client/fact-proposal-preference.js").FactProposalPreference;
   demo: boolean;
   stories: StorySummary[];
   settingsView: SettingsView;
@@ -946,6 +947,8 @@ export function initialState(source: AppSource, renderMode: boolean): RuntimeSta
     pendingGenerationDraft: null,
     pendingUpdateNotice: null,
     composerClaimEpoch: 0,
+    factSuggestions: source.factProposalPreference && source.api.suggestFactStates && source.api.createFactState
+      ? new Map() : undefined,
     factConsistencyRunsInFlight: new Set(),
     factConsistencyFailuresByStory: new Map(),
     quitArmed: false,

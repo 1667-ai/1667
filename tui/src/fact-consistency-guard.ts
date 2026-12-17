@@ -17,16 +17,20 @@ export function factConsistencyRunInFlight(
 export function requestQuitForState(
   state: Pick<RuntimeState,
     "stream" | "abort" | "quitArmed" | "toast" | "chapterSummary"
-      | "payload" | "factConsistency" | "factConsistencyRunsInFlight">,
+      | "payload" | "factConsistency" | "factConsistencyRunsInFlight" | "factSuggestionRequestsInFlight">,
   repaint: () => void,
   quit: () => void
 ): void {
   const factCheckRunning = factConsistencyRunInFlight(state);
-  if (state.stream === null && state.abort === null && !factCheckRunning) return quit();
+  const suggestionsRunning = (state.factSuggestionRequestsInFlight ?? 0) > 0;
+  const foregroundIdle = state.stream === null && state.abort === null;
+  if (foregroundIdle && !factCheckRunning && !suggestionsRunning) return quit();
   if (!state.quitArmed) {
     state.quitArmed = true;
     state.toast = factCheckRunning
       ? "Fact consistency check running · press Ctrl+C again to abandon check and quit"
+      : suggestionsRunning && foregroundIdle
+      ? "Fact State suggestions running · press Ctrl+C again to abandon suggestions and quit"
       : state.chapterSummary !== null
       ? "chapter summary running · press Ctrl+C again to stop and quit"
       : "streaming · press Ctrl+C again to discard and quit";

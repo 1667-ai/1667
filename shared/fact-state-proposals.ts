@@ -3,7 +3,8 @@
 export interface FactStateProposalRequest {
   readonly storyId: string;
   readonly partId: string;
-  readonly genId: string;
+  /** A rewrite saved as a new take has its own part id and no genId. */
+  readonly genId: string | null;
 }
 
 export interface FactStateProposal {

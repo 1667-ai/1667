@@ -53,7 +53,10 @@ export function StoryPanel({ payload }: { readonly payload: StoryPayload }) {
   const docked = useDockedLayout();
   // Reveal new proposals beside the manuscript without taking the keyboard.
   // A narrow drawer would cover the prose, so it only opens on request.
-  const latest = useStore(store, (state) => state.facts.proposals.find((item) => item.storyId === payload.id)?.genId);
+  const latest = useStore(store, (state) => {
+    const change = state.facts.proposals.find((item) => item.storyId === payload.id);
+    return change?.genId ?? change?.partId;
+  });
   const [dismissed, setDismissed] = useState<string>();
   const preview = latest !== undefined && latest !== dismissed;
   const view = requested ?? ((factsDocked || preview) && docked ? "facts" : null);

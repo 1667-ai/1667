@@ -1,0 +1,47 @@
+import { resolveFactState } from "../shared/fact-state.js";
+import type { FactStateProposal, FactStateProposalRequest } from "../shared/fact-state-proposals.js";
+import { factName } from "../shared/fact-view.js";
+import type { StoryPayload } from "../shared/types.js";
+
+export interface ProposedChange extends FactStateProposal, FactStateProposalRequest {
+  readonly name: string;
+  readonly sourceName?: string;
+  readonly sourceTag: string | null;
+  readonly source: string;
+}
+
+/** Check the originating part, even after the writer moves on. An edit,
+ * a different take or a new intervening Anchor can invalidate the review. */
+export function proposalTarget(payload: StoryPayload, proposal: ProposedChange) {
+  if (payload.id !== proposal.storyId) return null;
+  const index = payload.path.findIndex((part) => part.id === proposal.partId);
+  const take = payload.path[index];
+  if (!take || (take.genId ?? null) !== proposal.genId || take.text !== proposal.source) return null;
+  if (proposal.genId === null && take.updatedAt !== undefined) return null;
+  const fact = payload.facts.find((entry) => entry.id === proposal.factId);
+  if (!fact || fact.name !== proposal.sourceName || fact.tag !== proposal.sourceTag) return null;
+  const current = resolveFactState(fact, payload.path.slice(0, index + 1));
+  if (current.kind !== "active" || current.state.id !== proposal.stateId
+    || current.state.text !== proposal.currentText || current.state.anchorPartId === take.id) return null;
+  return { fact, partNumber: index + 1 };
+}
+
+export function reviewFactStateProposals(
+  payload: StoryPayload,
+  request: FactStateProposalRequest,
+  proposals: readonly FactStateProposal[]
+): ProposedChange[] {
+  const index = payload.path.findIndex((part) => part.id === request.partId);
+  const take = payload.path[index];
+  if (!take) return [];
+  const pathIds = payload.path.slice(0, index + 1).map((part) => part.id);
+  return proposals.flatMap((proposal) => {
+    const fact = payload.facts.find((entry) => entry.id === proposal.factId);
+    if (!fact || !proposal.quote.trim() || !take.text.includes(proposal.quote)) return [];
+    const change = {
+      ...proposal, ...request, name: factName(fact, pathIds),
+      sourceName: fact.name, sourceTag: fact.tag, source: take.text
+    };
+    return proposalTarget(payload, change) === null ? [] : [change];
+  });
+}

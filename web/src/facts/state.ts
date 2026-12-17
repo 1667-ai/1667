@@ -1,7 +1,7 @@
 import type { FactScopeFilter } from "../../../shared/fact-view.js";
 import type { FactInput } from "../../../shared/types.js";
 import type { FactStateProposalRequest } from "../../../shared/fact-state-proposals.js";
-import type { ProposedChange } from "./proposals.js";
+import type { ProposedChange } from "../../../client/fact-state-review.js";
 import type { FactForm } from "./form.js";
 
 /**

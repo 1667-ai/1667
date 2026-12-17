@@ -236,7 +236,9 @@ export interface StoryApi {
   patchFact(storyId: string, factId: string, body: FactPatch): Promise<StoryPayload>;
   deleteFact(storyId: string, factId: string): Promise<StoryPayload>;
   /** Branch-scoped Fact State mutations. Optional for v1 embedders. */
-  createFactState?(storyId: string, factId: string, body: FactStateInput): Promise<StoryPayload>;
+  createFactState?(
+    storyId: string, factId: string, body: FactStateInput, reviewedVersion?: StoryPayload["aggregateVersion"]
+  ): Promise<StoryPayload>;
   patchFactState?(storyId: string, factId: string, stateId: string, body: FactStatePatch): Promise<StoryPayload>;
   deleteFactState?(storyId: string, factId: string, stateId: string): Promise<StoryPayload>;
   /** Move a Fact to a new position among the story's Facts — array order is

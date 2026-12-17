@@ -486,6 +486,7 @@ async function createTuiBackend(
   return {
     api,
     failure: worker === null ? null : worker.failure,
+    factProposalProject: httpAttach === null ? exportDirectory : "http:" + httpAttach.dataDirectoryClaimId,
     readingPositionScope: worker === null
       ? { dataDir: null, origin: httpAttach!.origin }
       : { dataDir, origin: null },

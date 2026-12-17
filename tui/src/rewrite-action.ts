@@ -1,3 +1,4 @@
+import { requestFactSuggestions } from "./fact-suggestions.js";
 import type { RewriteDestination, StoryPayload } from "../../shared/types.js";
 import {
   NO_SELECTION_MESSAGE,
@@ -291,6 +292,10 @@ async function runSelectionRewrite(
       rememberFocus(state, source);
     }
     clearPendingGenerationDraft(state, pendingDraft);
+    if (destination === "take" && !active.explicitStop) {
+      const take = payload.path.find((part) => part.id === takeId);
+      requestFactSuggestions(state, source, payload, take, context.backend, context.repaint);
+    }
     // Mirrors the manual-edit pair's "edited take created" / "take updated in
     // place" (editor-action.ts): the writer needs to know which one just
     // happened, not just that a rewrite did.

@@ -340,13 +340,16 @@ run. Only the Fact consistency result reader can load its findings.
 
 ## Fact State proposals
 
-The web UI can request Fact State proposals after Continue, Direct, or
-Retake. The request starts after 1667 saves the complete take. A stopped
-request or a manual edit does not start this operation.
+The TUI and the web UI can request Fact State proposals after Continue,
+Direct, or Retake. The TUI also requests proposals when you save a Rewrite
+as a new take. The request starts after 1667 saves the complete take.
+A stopped request, a manual edit, or a Rewrite in place does not start this
+operation.
 
 The HTTP route is `POST /api/stories/:id/fact-state-proposals`. The request
 body identifies the part with `partId` and the generation with `genId`.
-The operation does not change the story.
+For a Rewrite that creates a new take, `genId` is `null`. The new part has
+a unique `partId`. The operation does not change the story.
 
 The `utility` Generation Profile receives the take and all Fact States that
 apply at its position on the selected story line. The request excludes the

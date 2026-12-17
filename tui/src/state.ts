@@ -732,6 +732,7 @@ export interface OverlayState {
   connection: ConnectionState;
   /** Optional for predecessor embedders that do not expose Fact checks. */
   factConsistency?: FactConsistencyOverlayState | null;
+  factSuggestions?: Map<string, import("./fact-suggestions.js").FactSuggestions>;
 }
 
 /** Everything the story screen renders from. */
@@ -950,6 +951,8 @@ export interface RuntimeState extends StoryScreenState {
   /** Fact consistency provider checks that have not settled yet. Entries are
    * overlay identities so a hidden run remains tracked across story changes. */
   factConsistencyRunsInFlight?: Set<FactConsistencyOverlayState>;
+  /** Requests can outlive their review panel and even their story. */
+  factSuggestionRequestsInFlight?: number;
   /** Retryable Fact consistency failures retained while another story is open. */
   factConsistencyFailuresByStory?: Map<string, FactConsistencyOverlayState>;
   quitArmed: boolean;

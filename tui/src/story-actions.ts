@@ -187,7 +187,7 @@ export async function navAction(
     else if (state.connection.down) state.toast = "offline · reading still works";
     else if (blockUncertainRootCreation(state)) return;
     else await context.backend.run("generating prose", (task) =>
-      generate(state, source, context.cache, context.repaint, "", null, null, task));
+      generate(state, source, context.cache, context.repaint, "", null, null, task, context.backend));
   }
   else if (resolved.action === "arm-apparatus") {
     const part = rowPart(view, state.focusIndex);
@@ -386,12 +386,12 @@ export async function runPartAction(
     }
   }
   if (id === "continue") await context.backend.run("generating prose", (task) =>
-    generate(state, source, context.cache, context.repaint, "", null, null, task));
+    generate(state, source, context.cache, context.repaint, "", null, null, task, context.backend));
   else if (id === "direct") {
     if (!openDirectComposer(state)) state.toast = "stream running · esc stops it first";
   }
   else if (id === "retake") await context.backend.run("retaking prose", (task) =>
-    generate(state, source, context.cache, context.repaint, node.instruction, node, null, task));
+    generate(state, source, context.cache, context.repaint, node.instruction, node, null, task, context.backend));
   else if (id === "retake-with-prompt") openRetakeComposer(state, node.id, node.instruction, { kind: "retake" });
   else if (id === "write") openPartEditor(state, true);
   else if (id === "edit") openPartEditor(state, false);
@@ -781,7 +781,7 @@ export async function composeAction(
       state.mode = "NAV";
       await generate(
         state, source, context.cache, context.repaint,
-        instruction, retakeNode, pendingDraft, task
+        instruction, retakeNode, pendingDraft, task, context.backend
       );
     });
     return;

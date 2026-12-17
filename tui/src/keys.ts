@@ -38,6 +38,7 @@ import { resolveLogKey } from "./notice-log.js";
 import type { AsideSurfaceState } from "./aside-surface.js";
 
 export type KeyAction =
+  | "open-fact-suggestions" | "accept-suggestion" | "reject-suggestion" | "toggle-suggestions"
   | "focus-next" | "focus-previous" | "take-next" | "take-previous" | "take-at"
   | "arm-apparatus"
   | "undo" | "top" | "leaf" | "toggle-instructions" | "toggle-prompt" | "toggle-thought" | "compose"
@@ -79,7 +80,7 @@ export type KeyAction =
 export type AppMode = "NAV" | "COMPOSE" | "EDITOR" | "MAP" | "KEYS" | "TAG"
   | "LIBRARY" | "FACTS" | "COMMANDS" | "SUMMARY" | "SETTINGS" | "ACTIONS" | "CHAPTERS"
   | "SEARCH" | "REQUEST" | "CARD" | "ARCHIVE" | "IMAGE" | "LOG" | "PROBS" | "RECORD"
-  | "ASIDE" | "PLACE" | "FACT-CONSISTENCY";
+  | "ASIDE" | "PLACE" | "FACT-CONSISTENCY" | "FACT-SUGGESTIONS";
 
 // Compile-time-only drift guards: if `shared/reference-bindings.ts`'s table
 // ever grew an action or mode outside these unions, this fails to compile
@@ -156,7 +157,7 @@ export function isPlainNavigation(state: PlainNavigationState): boolean {
 
 /** Actions that mutate the story and must not run while a stream is active. */
 export const MUTATING_ACTIONS: ReadonlySet<KeyAction> = new Set([
-  "prune", "apply", "delete-tag", "edit", "write", "regenerate", "tag",
+  "accept-suggestion", "prune", "apply", "delete-tag", "edit", "write", "regenerate", "tag",
   "new-item", "duplicate-item", "rename-item", "delete-item", "discard-pending",
   "move-item-up", "move-item-down",
   "create-chapter", "open-aside", "open-authors-note", "save-edit", "save-edit-inplace"
@@ -729,6 +730,17 @@ export function resolveKey(key: KeyEvent, mode: AppMode, options: ResolveOptions
     if (key.name === "down") return { action: "focus-next" };
     if (key.name === "up") return { action: "focus-previous" };
     if (key.name === "return") return { action: "apply" };
+    return { action: "none" };
+  }
+  if (mode === "FACT-SUGGESTIONS") {
+    if (key.shift || key.option || key.super) return { action: "none" };
+    if (key.name === "a") return { action: "accept-suggestion" };
+    if (key.name === "r") return { action: "reject-suggestion" };
+    if (key.name === "s") return { action: "toggle-suggestions" };
+    if (key.name === "down") return { action: "focus-next" };
+    if (key.name === "up") return { action: "focus-previous" };
+    if (key.name === "pagedown") return { action: "scroll-down" };
+    if (key.name === "pageup") return { action: "scroll-up" };
     return { action: "none" };
   }
   if (mode === "FACT-CONSISTENCY") {

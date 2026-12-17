@@ -34,6 +34,7 @@ export type MouseActionState = Pick<RuntimeState,
    *  `RuntimeState` still satisfies this type; a captured snapshot always
    *  carries it, and only snapshots are reconciled. */
   requestActive?: boolean;
+  factSuggestionCount?: number;
 };
 
 /** Defer selectable story controls until a click proves it was not the start
@@ -211,6 +212,8 @@ export function captureMouseActionState(state: RuntimeState): MouseActionState {
     // the frame that drew it saw.
     connection: state.connection,
     requestActive: generationBusy(state) || state.summary !== null || state.chapterSummary != null,
+    factSuggestionCount: state.factSuggestions === undefined ? undefined
+      : state.factSuggestions.get(state.payload.id)?.changes.length ?? 0,
     probs: state.probs === null ? null : { nodeId: state.probs.nodeId },
     record: state.record === null ? null : { nodeId: state.record.nodeId },
     map: state.map === null ? null : {

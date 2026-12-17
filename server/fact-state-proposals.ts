@@ -13,6 +13,7 @@ import { ServiceError } from "./errors.js";
 import { factConsistencySettings, publicProviderFailure } from "./fact-consistency-prompts.js";
 import { createPromptCacheRequest } from "./provider-cache-policy.js";
 import { streamCompletion } from "./providers.js";
+import { nodeRewriteId } from "./story-node-text.js";
 import type { FactConsistencyServiceDependencies } from "./story-service-fact-consistency.js";
 import { requireRecord, requireString } from "./validation.js";
 
@@ -90,12 +91,15 @@ export async function suggestFactStates(
   const input = requireRecord(value);
   const storyId = requireString(input.storyId, "storyId");
   const partId = requireString(input.partId, "partId");
-  const genId = requireString(input.genId, "genId");
+  const genId = input.genId === null ? null : requireString(input.genId, "genId");
   const story = await dependencies.stories.load(storyId);
   const path = activePath(story);
   const position = path.findIndex((part) => part.id === partId);
   const take = path[position];
-  if (take === undefined || take.role === "summary" || take.genId !== genId) {
+  // Only an untouched sibling rewrite has a unique part id in place of a
+  // generation id. Every in-place edit or rewrite sets updatedAt.
+  if (take === undefined || take.role === "summary" || (take.genId ?? null) !== genId
+    || (genId === null && (take.updatedAt !== undefined || nodeRewriteId(take) === undefined))) {
     throw new ServiceError(409, "The generated take is no longer on the selected story line.", "conflict");
   }
   const positions = new Map(path.map((part, index) => [part.id, index]));

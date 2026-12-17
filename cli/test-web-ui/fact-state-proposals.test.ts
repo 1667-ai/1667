@@ -1,7 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import type { Browser, Page } from "playwright-core";
 import { DRY_RUN_WORD_DELAY_VARIABLE } from "../../server/providers.js";
-import { cleanupWebProcesses, scratchProject, spawnWeb } from "../test/web-e2e-fixture.js";
+import { cleanupWebProcesses, scratchProject, spawnWeb, STANDALONE_ENTRY } from "../test/web-e2e-fixture.js";
 import {
   afterAllHook, cleanupWebUiPages, collectPageDiagnostics, launchChrome, openInspectionApi,
   openTestPage, seedForkedStory
@@ -34,7 +35,7 @@ async function openFixture(wordDelay = 5) {
   await page.goto(web.url);
   await page.getByRole("button", { name: "New story" }).waitFor();
   await goToStory(page, storyId, "Forked Story");
-  return { page, storyId, api, requests, diagnostics };
+  return { page, storyId, api, requests, diagnostics, project, web };
 }
 
 async function goToStory(page: Page, storyId: string, title: string) {
@@ -108,6 +109,36 @@ test("switching takes disables Accept and Reject never writes a state", async ()
   expect((await api.loadStory(storyId)).facts).toEqual(before.facts);
 }, 60_000);
 
+test("renaming a Fact invalidates a proposal even when its state text is unchanged", async () => {
+  const { page, storyId, api } = await openFixture();
+  await enable(page);
+  await generateTake(page);
+  const facts = page.getByRole("complementary", { name: "Facts" });
+  await facts.getByRole("list", { name: "Facts" }).getByRole("listitem").first().click();
+  const editor = facts.getByRole("form");
+  await editor.getByRole("textbox", { name: "Name" }).fill("Lina");
+  await editor.getByRole("button", { name: "Save" }).click();
+  await changes(page).getByText("Out of date").waitFor();
+  expect(await changes(page).getByRole("button", { name: "Accept" }).isDisabled()).toBeTrue();
+  expect((await api.loadStory(storyId)).facts[0]!.name).toBe("Lina");
+}, 60_000);
+
+test("Accept reloads a conflicting change from another window without saving a state", async () => {
+  const { page, storyId, api } = await openFixture();
+  await enable(page);
+  await generateTake(page);
+  const before = await api.loadStory(storyId);
+  const fact = before.facts[0]!;
+  await api.patchFact(storyId, fact.id, { name: "Lina" });
+  const list = changes(page);
+  await list.getByRole("button", { name: "Accept" }).click();
+  await list.getByText("Out of date").waitFor();
+  expect(await list.getByRole("button", { name: "Accept" }).isDisabled()).toBeTrue();
+  const saved = (await api.loadStory(storyId)).facts[0]!;
+  expect(saved.name).toBe("Lina");
+  expect(saved.states).toEqual(fact.states);
+}, 60_000);
+
 test("stopping after prose arrives saves the partial take without a utility request", async () => {
   const { page, storyId, api, requests } = await openFixture(30);
   await enable(page);
@@ -144,4 +175,19 @@ test("the switch applies to only one story and can be turned off again", async (
   await page.getByRole("button", { name: "Facts (f)" }).click();
   await toggle(page, false).waitFor();
   expect(requests).toHaveLength(0);
+}, 60_000);
+
+test("the terminal reads the web switch when the same local project reopens", async () => {
+  const { page, storyId, project, web } = await openFixture();
+  await enable(page);
+  await page.close();
+  web.child.kill("SIGINT");
+  expect((await web.exit).code).toBe(0);
+
+  const terminal = spawnSync(process.execPath, [
+    STANDALONE_ENTRY, "--data", project.dataDir, "--story", storyId,
+    "--render-once", "--size=96x24", "--keys", ":fact state suggestions\r"
+  ], { env: project.env, encoding: "utf8", timeout: 30_000 });
+  expect(terminal.status).toBe(0);
+  expect(terminal.stdout).toContain("Fact State suggestions on");
 }, 60_000);

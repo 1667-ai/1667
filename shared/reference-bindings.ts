@@ -124,6 +124,7 @@ const DEFINITIONS = {
   navToggleRail: route("nav-shifted", "F", "NAV", "toggle-rail", { shift: true }),
   navOpenMap: route("nav", "m", "NAV", "open-map"),
   navOpenFacts: route("nav", "f", "NAV", "open-facts"),
+  navFactSuggestions: route("nav-shifted", "S", "NAV", "open-fact-suggestions", { shift: true }),
   navOpenLibrary: route("nav", "o", "NAV", "open-library"),
   navOpenCommandsColon: route("nav", ":", "NAV", "open-commands"),
   navOpenCommandsCtrlP: route("global", "p", "NAV", "open-commands", { ctrl: true, global: true }),

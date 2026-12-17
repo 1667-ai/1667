@@ -150,6 +150,40 @@ In Library or Facts, press `/` to start a filter. The list changes when you
 type. A Fact search checks its Fact Name, tag, and all text states. Press
 `Enter` to close the filter.
 
+### Review Fact State proposals
+
+A Fact State proposal shows a possible change to a Fact after a model writes
+a take. The proposal includes a quote from the take.
+
+1. Press `Ctrl+P` to open the command palette.
+2. Select **Fact State suggestions**.
+3. Press `s` to turn on proposals for this story.
+4. Press `Escape` to close the panel.
+5. Use Continue, Direct, or Retake.
+6. Press `Shift+S` in navigation mode to review the proposals.
+7. Use the Up Arrow or Down Arrow key to select a proposal.
+8. Compare the quote with the current Fact State and the proposed Fact State.
+
+The Facts rail shows the number of proposals that need review. If the rail
+is closed, the status bar shows the number when there is sufficient space.
+You can also click the number in navigation mode to open the panel.
+
+Use `Page Up` and `Page Down` to read long proposals.
+
+- Press `a` to accept a proposal. 1667 adds a Fact State with its Anchor at
+  the quoted story part.
+- Press `r` to reject a proposal. 1667 removes only this proposal.
+
+If you change the quoted take, you cannot accept the old proposal.
+The TUI keeps proposals until you close the TUI.
+
+The switch is off by default. Press `s` again to turn it off. On this computer,
+the TUI and the web UI use the same setting for each story in a local project.
+If you use `--url`, the TUI keeps a separate setting for each story in the
+server data directory. A change to the server port does not change this setting.
+When the switch is on, 1667 sends one extra utility request for each completed
+model take with applicable Fact States. This request can increase the cost.
+
 ### Check prose against Facts
 
 Select a story part, and open the command palette. Select **check chapter
