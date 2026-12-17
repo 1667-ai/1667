@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import {
   proposalTarget, proposalVersion, reviewFactStateProposals, type ProposedChange
 } from "../../client/fact-state-review.js";
@@ -51,12 +52,22 @@ export function requestFactSuggestions(
   const request = { storyId, genId: take.genId ?? null, partId: take.id };
   const review = suggestionsFor(state.factSuggestions, storyId);
   const retained = () => state.factSuggestions?.get(storyId) === review;
+  const notify = (message: string) => {
+    if (state.payload.id === storyId && state.toast === null && state.mode !== "FACT-SUGGESTIONS") {
+      state.toast = message;
+    } else {
+      recordNotice(state.notices, "toast", payload.title + " · " + message);
+    }
+  };
   backend.runWhenIdle("fact-suggestions:" + (take.genId ?? take.id), async (ownsRequest) => {
     const isCurrent = () => ownsRequest() && retained();
     try {
       if (!await preference(storyId) || !isCurrent()) return;
       const expectedTextHash = await textHash(take.text);
       if (!isCurrent()) return;
+      // A batch of advisor directions can select a later sibling before
+      // this request gets the idle slot. Only the last version can succeed.
+      if (state.payload.id === storyId && !isDeepStrictEqual(state.payload.aggregateVersion, expectedAggregateVersion)) return;
       review.checking++;
       state.factSuggestionRequestsInFlight = (state.factSuggestionRequestsInFlight ?? 0) + 1;
       try {
@@ -66,18 +77,14 @@ export function requestFactSuggestions(
         const changes = reviewFactStateProposals(payload, request, proposals);
         if (!changes.length) return;
         review.changes.push(...changes);
-        if (state.payload.id === storyId && state.mode !== "FACT-SUGGESTIONS") {
-          state.toast = "New Fact State suggestions · Shift+S in NAV to review";
-        }
+        notify("New Fact State suggestions · Shift+S in NAV to review");
       } finally {
         review.checking--;
         state.factSuggestionRequestsInFlight--;
       }
     } catch (error) {
       if (!isCurrent()) return;
-      const notice = "Fact State suggestions failed · " + (error instanceof Error ? error.message : String(error));
-      if (state.payload.id === storyId) state.toast = notice;
-      else recordNotice(state.notices, "toast", payload.title + " · " + notice);
+      notify("Fact State suggestions failed · " + (error instanceof Error ? error.message : String(error)));
     } finally {
       if (isCurrent()) repaint();
     }

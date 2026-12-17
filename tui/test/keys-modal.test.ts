@@ -43,7 +43,8 @@ describe("keys reference", () => {
   });
 
   test("the minimum-width panel wraps every meaning instead of clipping it", () => {
-    const frame = text(20, 240);
+    // Fit the whole reference at once. The short panel test covers scrolling.
+    const frame = text(20, 500);
     // Read the interior of each row: the frame closes on both sides now, so a
     // leading-border-only strip would splice the right border into the prose.
     const rows = frame.split("\n")

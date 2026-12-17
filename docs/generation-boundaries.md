@@ -346,6 +346,8 @@ as a new take. The request starts after 1667 saves the complete take.
 A stopped request, a manual edit, or a Rewrite in place does not start this
 operation. The TUI also skips this request when you use `--render-once`.
 If the saved take has no story version, both clients skip the request.
+If you select more than one direction, the TUI checks the selected take
+when the last direction is complete.
 
 The HTTP route is `POST /api/stories/:id/fact-state-proposals`. The client
 and server must use HTTP API protocol 32. The request body identifies the

@@ -51,10 +51,13 @@ async function terminalSession(api: Awaited<ReturnType<typeof createWorkerStoryA
   const state = initialState(source, false);
   const cache = createWrapCache<ProseStyle>();
   const backend = new ActionRuntime(state, () => undefined);
-  const press = async (name: string, ctrl = false, shift = false, size?: { width: number; height: number }) => {
+  const dispatch = async (name: string, ctrl = false, shift = false, size?: { width: number; height: number }) => {
     const key = { name, sequence: ctrl ? String.fromCharCode(name.charCodeAt(0) - 96) : name, ctrl, shift, meta: false } as KeyEvent;
     await handleKey(key, state, source, cache, () => undefined, async () => undefined,
       () => undefined, size ? size as CliRenderer : null, undefined, undefined, backend);
+  };
+  const press = async (...args: Parameters<typeof dispatch>) => {
+    await dispatch(...args);
     await backend.settle();
   };
   const panel = (width = 96, height = 24) => frameText(renderStoryScreen(state, { width, height, wrapCache: cache }).lines);
@@ -68,7 +71,7 @@ async function terminalSession(api: Awaited<ReturnType<typeof createWorkerStoryA
     if (sibling) await press("s", true);
     else await press("return");
   };
-  return { api, root, id, preference, state, source, backend, cache, press, panel, rewrite };
+  return { api, root, id, preference, state, source, backend, cache, dispatch, press, panel, rewrite };
 }
 
 test("review generated Fact State suggestions through the terminal, then reload the saved branch", () =>
@@ -254,6 +257,63 @@ test("the log keeps a suggestion failure when the writer changes stories", () =>
     await press("!");
     expect(panel()).toContain("Bridge");
     expect(panel()).toContain("Utility model offline");
+  }), 30_000);
+
+test("advisor directions review only the selected sibling after the batch", () =>
+  withTerminal(async ({ api, state, id, preference, press, panel }) => {
+    await preference(id, true);
+    const requests: string[] = [];
+    const suggest = api.suggestFactStates!;
+    api.suggestFactStates = async (input) => {
+      requests.push(input.partId);
+      return await suggest(input);
+    };
+    await press("a", false, true);
+    expect(panel()).toContain("Plot editor");
+    await press("o", true);
+    await press("down");
+    await press("o", true);
+    await press("s", true);
+    expect(state.payload.nodes).toHaveLength(2);
+    expect(requests).toEqual([state.payload.path.at(-1)!.id]);
+    expect(panel()).toContain("1 suggestion");
+  }), 30_000);
+
+for (const outcome of ["success", "failure"]) {
+  test(`a suggestion ${outcome} leaves the active deletion confirmation visible`, () =>
+    withTerminal(async ({ api, state, id, preference, press, dispatch }) => {
+      await preference(id, true);
+      const suggest = api.suggestFactStates!;
+      api.suggestFactStates = async (input) => {
+        await dispatch("f");
+        await dispatch("x");
+        if (outcome === "failure") throw new Error("Utility model offline");
+        return await suggest(input);
+      };
+      await press("space");
+      expect(state.mode).toBe("FACTS");
+      expect(state.toast).toContain("delete this fact?");
+      await press("escape");
+      expect((await api.loadStory(id)).facts).toHaveLength(1);
+    }), 30_000);
+}
+
+test("a rename before the Rewrite reload cannot send the new Fact to the utility model", () =>
+  withTerminal(async ({ api, state, id, preference, press, rewrite }) => {
+    await press("space");
+    await preference(id, true);
+    let requests = 0;
+    api.suggestFactStates = async () => { requests++; return []; };
+    const replace = api.rewriteNode;
+    api.rewriteNode = async (...args) => {
+      const result = await replace(...args);
+      const sibling = await api.loadStory(id);
+      await api.patchFact(id, sibling.facts[0]!.id, { name: "Portcullis" });
+      return result;
+    };
+    await rewrite(true);
+    expect(state.payload.facts[0]!.name).toBe("Portcullis");
+    expect(requests).toBe(0);
   }), 30_000);
 
 test("a later append to a new Rewrite take does not start a review for the append", () =>
