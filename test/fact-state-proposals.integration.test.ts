@@ -40,7 +40,10 @@ providerTest("Fact State proposals read one selected take and verify each quote 
   assert.ok(result);
   const take = result.payload.path.at(-1)!;
   const partId = take.id;
-  const input = { storyId: id, partId, genId, expectedTextHash: await textHash(take.text) };
+  const input = {
+    storyId: id, partId, genId, expectedTextHash: await textHash(take.text),
+    expectedAggregateVersion: result.payload.aggregateVersion!
+  };
   const before = await api.loadStory(id);
   const proposals = await api.suggestFactStates!(input);
   assert.equal(model.requests.length, 2);
@@ -56,12 +59,17 @@ providerTest("Fact State proposals read one selected take and verify each quote 
     { factId: before.facts.at(-1)!.id, quote: "The gate swung open.", text: "The gate is open." }
   ]);
   assert.deepEqual(await api.loadStory(id), before);
+  await api.patchFact(id, fact.id, { name: "Lina" });
+  await assert.rejects(api.suggestFactStates!(input), /changed/u);
+  assert.equal(model.requests.length, 2);
   await api.switchLine(id, sibling);
   await assert.rejects(api.suggestFactStates!(input));
   await api.switchLine(id, partId);
   const edited = await api.editNode(id, take, { text: "Mira kept the key." });
   assert.equal(edited.path.at(-1)!.genId, genId);
-  await assert.rejects(api.suggestFactStates!(input), /changed/u);
+  await assert.rejects(api.suggestFactStates!({
+    ...input, expectedAggregateVersion: edited.aggregateVersion!
+  }), /changed/u);
   assert.equal(model.requests.length, 2);
 });
 
@@ -78,14 +86,21 @@ providerTest("no active Fact skips inference and a malformed proposal list leave
   const result = await api.continueStory(id, "", genId, { parentId: null }, () => {}, new AbortController().signal);
   assert.ok(result);
   const take = result.payload.path[0]!;
-  const input = { storyId: id, partId: take.id, genId, expectedTextHash: await textHash(take.text) };
+  const input = {
+    storyId: id, partId: take.id, genId, expectedTextHash: await textHash(take.text),
+    expectedAggregateVersion: result.payload.aggregateVersion!
+  };
   assert.deepEqual(await api.suggestFactStates!(input), []);
   assert.equal(model.requests.length, 1);
   const before = await api.createFact(id, { text: "The gate is shut." });
-  await assert.rejects(api.suggestFactStates!(input), /invalid list of Fact State changes/u);
+  await assert.rejects(api.suggestFactStates!({
+    ...input, expectedAggregateVersion: before.aggregateVersion!
+  }), /invalid list of Fact State changes/u);
   assert.equal(model.requests.length, 2);
   assert.deepEqual(await api.loadStory(id), before);
-  await api.createFactState!(id, before.facts[0]!.id, { anchorPartId: take.id, text: "The gate is open." });
-  assert.deepEqual(await api.suggestFactStates!(input), []);
+  const anchored = await api.createFactState!(id, before.facts[0]!.id, { anchorPartId: take.id, text: "The gate is open." });
+  assert.deepEqual(await api.suggestFactStates!({
+    ...input, expectedAggregateVersion: anchored.aggregateVersion!
+  }), []);
   assert.equal(model.requests.length, 2);
 });

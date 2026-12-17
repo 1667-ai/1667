@@ -42,7 +42,8 @@ export function requestFactSuggestions(
   repaint: () => void
 ): void {
   const preference = source.factProposalPreference;
-  if (state.renderOnce || !proposalVersion(payload)) return;
+  const expectedAggregateVersion = proposalVersion(payload);
+  if (state.renderOnce || !expectedAggregateVersion) return;
   if (!state.factSuggestions || !preference || !source.api.suggestFactStates || !source.api.createFactState) return;
   if (!take || take.role === "summary" || !payload.facts.length) return;
   if (take.genId === undefined && take.updatedAt !== undefined) return;
@@ -60,7 +61,7 @@ export function requestFactSuggestions(
       state.factSuggestionRequestsInFlight = (state.factSuggestionRequestsInFlight ?? 0) + 1;
       try {
         repaint();
-        const proposals = await source.api.suggestFactStates!({ ...request, expectedTextHash });
+        const proposals = await source.api.suggestFactStates!({ ...request, expectedTextHash, expectedAggregateVersion });
         if (!isCurrent()) return;
         const changes = reviewFactStateProposals(payload, request, proposals);
         if (!changes.length) return;

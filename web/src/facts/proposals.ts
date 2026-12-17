@@ -30,7 +30,8 @@ export function createProposalActions(store: Store<AppState>, deps: FactEditorAc
   async function suggest(payload: StoryPayload, genId: string): Promise<void> {
     const { connection } = store.get();
     const take = payload.path.find((part) => part.genId === genId);
-    if (!take || take.role === "summary" || !payload.facts.length || !proposalVersion(payload)
+    const expectedAggregateVersion = proposalVersion(payload);
+    if (!take || take.role === "summary" || !payload.facts.length || !expectedAggregateVersion
       || connection.kind !== "connected"
       || !connection.factProposalPreference || !connection.api.suggestFactStates) return;
     const storyId = payload.id;
@@ -40,7 +41,7 @@ export function createProposalActions(store: Store<AppState>, deps: FactEditorAc
       const expectedTextHash = await textHash(take.text);
       if (store.get().connection !== connection) return;
       update((facts) => ({ ...facts, checking: [...facts.checking, request] }));
-      const proposals = await connection.api.suggestFactStates({ ...request, expectedTextHash });
+      const proposals = await connection.api.suggestFactStates({ ...request, expectedTextHash, expectedAggregateVersion });
       if (store.get().connection !== connection) return;
       const changes = reviewFactStateProposals(payload, request, proposals);
       if (!changes.length) return;

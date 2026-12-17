@@ -351,8 +351,10 @@ The HTTP route is `POST /api/stories/:id/fact-state-proposals`. The client
 and server must use HTTP API protocol 31. The request body identifies the
 part with `partId` and the generation with `genId`.
 The `expectedTextHash` field contains the SHA-256 hash of the saved text.
-If the text changes before 1667 reads the take, 1667 stops before it sends
-the text to the model.
+The `expectedAggregateVersion` field identifies the story version that
+contains the take and its Facts. The web UI uses `1667.bridge.2` for the
+same checks. If the story version or text changes, 1667 stops before it
+sends the request to the model.
 For a Rewrite that creates a new take, `genId` is `null`. The new part has
 a unique `partId`. The operation does not change the story.
 

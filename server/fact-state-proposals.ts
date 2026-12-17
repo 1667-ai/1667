@@ -5,6 +5,7 @@ import { factConsistencyFactStateText } from "../shared/fact-consistency-prompt.
 import { factStateProposalCapacity } from "../shared/fact-state.js";
 import type { FactStateProposal } from "../shared/fact-state-proposals.js";
 import { renderPromptPlan, type PromptPlan } from "../shared/prompt-plan.js";
+import { parseStoryAggregateVersion } from "../shared/story-aggregate-version.js";
 import { activePath } from "../shared/story-tree.js";
 import { estimateTokens } from "../shared/tokens.js";
 import { hasUnpairedSurrogate, unicodeScalarLength } from "../shared/unicode.js";
@@ -12,6 +13,7 @@ import { ServiceError } from "./errors.js";
 import { factConsistencySettings, publicProviderFailure } from "./fact-consistency-prompts.js";
 import { createPromptCacheRequest } from "./provider-cache-policy.js";
 import { streamCompletion } from "./providers.js";
+import { sameStoryAggregateVersion } from "./story-aggregate-state.js";
 import { HASH_PATTERN, sha256 } from "./story-format.js";
 import { nodeRewriteId } from "./story-node-text.js";
 import type { FactConsistencyServiceDependencies } from "./story-service-fact-consistency.js";
@@ -91,7 +93,16 @@ export async function suggestFactStates(
   const genId = input.genId === null ? null : requireString(input.genId, "genId");
   const expectedTextHash = requireString(input.expectedTextHash, "expectedTextHash");
   if (!HASH_PATTERN.test(expectedTextHash)) throw new ServiceError(400, "Invalid expectedTextHash");
-  const story = await dependencies.stories.load(storyId);
+  let expectedVersion;
+  try {
+    expectedVersion = parseStoryAggregateVersion(input.expectedAggregateVersion);
+  } catch {
+    throw new ServiceError(400, "Invalid expectedAggregateVersion");
+  }
+  const { story, aggregateVersion } = await dependencies.stories.loadVersioned(storyId);
+  if (!aggregateVersion || !sameStoryAggregateVersion(aggregateVersion, expectedVersion)) {
+    throw new ServiceError(409, "The story changed before review.", "conflict");
+  }
   const path = activePath(story);
   const position = path.findIndex((part) => part.id === partId);
   const take = path[position];

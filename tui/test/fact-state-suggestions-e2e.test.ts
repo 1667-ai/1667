@@ -174,7 +174,8 @@ test("review generated Fact State suggestions through the terminal, then reload 
     expect(state.payload.path.at(-1)?.id).toBe(rewritten.id);
     expect(requests).toBe(4);
     await rejects(suggest({
-      storyId: id, partId: rewritten.id, genId: null, expectedTextHash: await textHash(rewritten.text)
+      storyId: id, partId: rewritten.id, genId: null, expectedTextHash: await textHash(rewritten.text),
+      expectedAggregateVersion: state.payload.aggregateVersion!
     }), /no longer/);
     await review();
     await press("s");

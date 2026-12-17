@@ -709,11 +709,11 @@ export function createApi(
       `/api/stories/${storyId}/nodes/${nodeId}/line`,
       decodeTakeLineResponse
     ),
-    suggestFactStates: ({ storyId, partId, genId, expectedTextHash }) => request(
+    suggestFactStates: ({ storyId, partId, genId, expectedTextHash, expectedAggregateVersion }) => request(
       "POST",
       `/api/stories/${storyId}/fact-state-proposals`,
       decodeFactStateProposals,
-      { partId, genId, expectedTextHash },
+      { partId, genId, expectedTextHash, expectedAggregateVersion },
       HTTP_GENERATION_REQUEST_TIMEOUT_MS
     ),
     planFactConsistency: (input) => request(
