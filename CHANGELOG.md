@@ -5,6 +5,8 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.11.7-beta.2 - 2026-12-17
+
 - **A change to a long story is faster.** Before this version, each change to
   a story read the full story file and the text of each story part on the
   story line from the disk again. Now 1667 keeps the text that it read and
