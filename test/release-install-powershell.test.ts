@@ -288,11 +288,10 @@ async function nativeReleaseArchive(
     await mkdir(path.dirname(destination), { recursive: true });
     await writeFile(destination, entry.body ?? Buffer.alloc(0));
   }
-  await execFileAsync("bash", [
-    "-lc",
-    'set -euo pipefail; COPYFILE_DISABLE=1 tar --format=ustar -czf "$1.tar.gz" -C stage "$1"',
-    "1667-native-release-tar",
-    stem
+  // Use the same Windows tar as the installer. No login shell is needed.
+  const tar = path.join(process.env.SystemRoot!, "System32", "tar.exe");
+  await execFileAsync(tar, [
+    "--format=ustar", "-czf", `${stem}.tar.gz`, "-C", "stage", stem
   ], { cwd: root });
   return await readFile(archivePath);
 }

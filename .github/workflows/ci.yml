@@ -1,12 +1,5 @@
 name: CI
 
-# Public repositories get unlimited standard-runner minutes, so the allowance
-# that ran out no longer applies. Timeouts still stop wedged jobs. The serial
-# gate needs 25 minutes for the runtime, TUI, standalone, and filesystem lanes.
-# Packaged-platform jobs keep the 15-minute limit, except Windows, the arm64
-# targets, and darwin-x64. Dependency installs can leave too little time for
-# the complete Windows and arm64 lanes, so they get 20 minutes. darwin-x64
-# keeps 25 minutes.
 on:
   pull_request:
   push:
@@ -108,16 +101,140 @@ jobs:
         working-directory: cli
         run: bun run test
 
-      - name: Build and smoke-test native standalone
+  # The gate runs the full suites. Each package job builds and runs its
+  # executable on the target host. Keep the required packaged-* check names.
+  packaged-platform:
+    name: packaged-${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "windows-x64"]
+        # A pull request must pass the native macOS ARM64 check before merge.
+        # Avoid a second request for a scarce runner on the push to main.
+        event: ["${{ github.event_name }}"]
+        exclude:
+          - target: darwin-arm64
+            event: push
+    runs-on: ${{ fromJSON('{"darwin-arm64":"macos-15","darwin-x64":"macos-15-intel","linux-arm64":"ubuntu-24.04-arm","linux-x64":"ubuntu-24.04","windows-x64":"windows-2025"}')[matrix.target] }}
+    timeout-minutes: ${{ matrix.target == 'darwin-x64' && 35 || (endsWith(matrix.target, 'arm64') || matrix.target == 'windows-x64') && 20 || 15 }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22.22.0
+          cache: npm
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.0
+
+      - name: Install runtime dependencies
+        run: npm ci
+
+      - name: Install TUI dependencies
+        working-directory: tui
+        run: bun install --frozen-lockfile
+
+      - name: Test native ARM64 file access, locks, images, and installation
+        if: endsWith(matrix.target, 'arm64')
+        run: >-
+          node --import tsx --import ./test/setup.ts --test
+          test/data-directory-retained-authority.test.ts
+          test/linux-mount-id.test.ts
+          test/machine-tier-privacy-darwin.integration.test.ts
+          test/os-file-lock-node.integration.test.ts
+          test/image-normalize.test.ts
+          test/release-install-script.test.ts
+          test/release-install-script-lock.test.ts
+          test/release-install-script-lock-crash.test.ts
+          test/release-launcher.test.ts
+
+      - name: Install and run the packed ARM64 npm launcher
+        if: endsWith(matrix.target, 'arm64')
+        run: >-
+          npm exec --offline --call="node --import tsx --import ./test/setup.ts
+          --test test/release-producer.test.ts"
+
+      - name: Run Windows platform, installer, and image tests
+        if: matrix.target == 'windows-x64'
+        run: >-
+          node --import tsx --import ./test/setup.ts --test
+          test/windows-platform-contract.test.ts
+          test/windows-platform-acl-edge-cases.test.ts
+          test/release-install-script.test.ts
+          test/release-install-powershell.test.ts
+          test/image-normalize.test.ts
+
+      - name: Run Intel macOS platform tests without benchmark contention
+        if: matrix.target == 'darwin-x64'
+        run: npm test -- --test-concurrency=1
+
+      - name: Test macOS clipboard
+        if: matrix.target == 'darwin-arm64'
+        working-directory: tui
+        run: >-
+          bun test --timeout 30000
+          test/clipboard-command-runner.test.ts
+          test/clipboard-macos.test.ts
+
+      - name: Test ARM64 upgrades
+        if: endsWith(matrix.target, 'arm64')
         working-directory: cli
+        run: >-
+          bun test --timeout 30000
+          test/managed-install-upgrade.test.ts
+          test/install-ownership-authority.test.ts
+
+      - name: Run Windows upgrade, ownership, and install tests
+        if: matrix.target == 'windows-x64'
+        working-directory: cli
+        run: >-
+          bun test --timeout 30000
+          test/upgrade-cli.test.ts
+          test/windows-powershell-upgrade.test.ts
+          test/windows-powershell-upgrade-recovery.test.ts
+          test/windows-powershell-upgrade-compat.test.ts
+          test/install-ownership-authority.test.ts
+
+      - name: Run Windows clipboard tests
+        if: matrix.target == 'windows-x64'
+        working-directory: tui
+        run: >-
+          bun test --timeout 30000
+          test/clipboard-command-runner.test.ts
+          test/clipboard-windows.test.ts
+
+      - name: Run Intel macOS TUI tests without filesystem contention
+        if: matrix.target == 'darwin-x64'
+        working-directory: tui
+        run: bun run test -- --max-concurrency=1
+
+      - name: Run Intel macOS CLI tests without filesystem contention
+        if: matrix.target == 'darwin-x64'
+        working-directory: cli
+        run: bun run test -- --max-concurrency=1
+
+      - name: Build and execute packaged candidate
+        working-directory: cli
+        env:
+          AI_1667_WINDOWS_DEFAULT_STATE_SMOKE: ${{ matrix.target == 'windows-x64' && '1' || '0' }}
         run: bun run build:standalone
 
       - name: Install Btrfs tools
+        if: matrix.target == 'linux-x64'
         run: |
           sudo apt-get update
           sudo apt-get install --yes btrfs-progs
 
       - name: Test packaged Btrfs identity
+        if: matrix.target == 'linux-x64'
         run: |
           set -euo pipefail
           image="${RUNNER_TEMP}/1667-btrfs-source.img"
@@ -156,6 +273,7 @@ jobs:
             "${first}" "${snapshot}" "${clone}"
 
       - name: Test non-Btrfs clone rejection
+        if: matrix.target == 'linux-x64'
         run: |
           set -euo pipefail
           source_image="${RUNNER_TEMP}/1667-ext4-source.img"
@@ -195,108 +313,6 @@ jobs:
           AI_1667_NON_BTRFS_TEST_MODE=verify \
             node --import tsx --test \
               test/http-non-btrfs-claim-integration.test.ts
-
-  # The packaged-platform matrix covers all five release targets on pull
-  # requests, pushes to main, and manual runs. darwin-x64 is the slowest target
-  # here by roughly ten times (6m13s against 2m14s for its arm64 sibling on the
-  # same commit) on macos-15-intel, so it has a 25-minute timeout. Windows runs
-  # native contracts and the packaged product. The full runtime and TUI suites
-  # have POSIX-only fixtures, so the Linux gate runs them.
-  packaged-platform:
-    name: packaged-${{ matrix.target }}
-    strategy:
-      fail-fast: false
-      matrix:
-        target: ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "windows-x64"]
-    runs-on: ${{ fromJSON('{"darwin-arm64":"macos-15","darwin-x64":"macos-15-intel","linux-arm64":"ubuntu-24.04-arm","linux-x64":"ubuntu-24.04","windows-x64":"windows-2025"}')[matrix.target] }}
-    timeout-minutes: ${{ matrix.target == 'darwin-x64' && 35 || (endsWith(matrix.target, 'arm64') || matrix.target == 'windows-x64') && 20 || 15 }}
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 22.22.0
-          cache: npm
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.0
-
-      - name: Install runtime dependencies
-        run: npm ci
-
-      - name: Install TUI dependencies
-        working-directory: tui
-        run: bun install --frozen-lockfile
-
-      - name: Run native platform tests
-        if: matrix.target != 'darwin-x64' && matrix.target != 'windows-x64'
-        run: npm test
-
-      - name: Run Windows platform, installer, and image tests
-        if: matrix.target == 'windows-x64'
-        run: >-
-          node --import tsx --import ./test/setup.ts --test
-          test/windows-platform-contract.test.ts
-          test/windows-platform-acl-edge-cases.test.ts
-          test/release-install-script.test.ts
-          test/release-install-powershell.test.ts
-          test/image-normalize.test.ts
-
-      - name: Run Intel macOS platform tests without benchmark contention
-        if: matrix.target == 'darwin-x64'
-        run: npm test -- --test-concurrency=1
-
-      - name: Run sharded TUI tests
-        if: matrix.target != 'darwin-x64' && matrix.target != 'windows-x64'
-        working-directory: tui
-        run: bun run test
-
-      - name: Run CLI tests
-        if: matrix.target != 'darwin-x64' && matrix.target != 'windows-x64'
-        working-directory: cli
-        run: bun run test
-
-      - name: Run Windows upgrade, ownership, and install tests
-        if: matrix.target == 'windows-x64'
-        working-directory: cli
-        run: >-
-          bun test --timeout 30000
-          test/upgrade-cli.test.ts
-          test/windows-powershell-upgrade.test.ts
-          test/windows-powershell-upgrade-recovery.test.ts
-          test/windows-powershell-upgrade-compat.test.ts
-          test/install-ownership-authority.test.ts
-
-      - name: Run Windows clipboard tests
-        if: matrix.target == 'windows-x64'
-        working-directory: tui
-        run: >-
-          bun test --timeout 30000
-          test/clipboard-command-runner.test.ts
-          test/clipboard-windows.test.ts
-
-      - name: Run Intel macOS TUI tests without filesystem contention
-        if: matrix.target == 'darwin-x64'
-        working-directory: tui
-        run: bun run test -- --max-concurrency=1
-
-      - name: Run Intel macOS CLI tests without filesystem contention
-        if: matrix.target == 'darwin-x64'
-        working-directory: cli
-        run: bun run test -- --max-concurrency=1
-
-      - name: Build and execute packaged candidate
-        working-directory: cli
-        env:
-          AI_1667_WINDOWS_DEFAULT_STATE_SMOKE: ${{ matrix.target == 'windows-x64' && '1' || '0' }}
-        run: bun run build:standalone
 
   web-ui:
     runs-on: ubuntu-latest
