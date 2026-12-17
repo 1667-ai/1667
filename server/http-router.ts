@@ -305,6 +305,10 @@ async function handleApi(
   })) {
     return;
   }
+  if (head === "stories" && id !== undefined && protectedRoute.method === "suggestFactStates") {
+    const { partId, genId } = await jsonBody();
+    return sendJson(response, 200, await service.suggestFactStates({ storyId: id, partId, genId }, operation.signal));
+  }
   if (head === "stories" && id !== undefined
     && await maybeHandleFactConsistencyApi({
       storyId: id,
@@ -430,6 +434,18 @@ async function handleApi(
     );
   }
 
+  if (head === "stories" && id !== undefined && sub === "advisors" && method === "PUT") {
+    const body = await jsonBody();
+    return sendJson(response, 200, await mutate("setStoryAdvisors", {
+      storyId: id, descriptions: requireStringValue(body.descriptions, "descriptions")
+    }));
+  }
+  if (head === "stories" && id !== undefined && sub === "directions" && method === "POST") {
+    const { parentId, reviewedVersion } = await jsonBody();
+    return sendJson(response, 200, await service.suggestDirections(
+      id, parentId === null ? null : requireString(parentId, "parentId"), reviewedVersion, operation.signal
+    ));
+  }
   if (head === "stories" && id !== undefined
     && sub === "author-brief" && method === "PUT") {
     const body = await jsonBody();

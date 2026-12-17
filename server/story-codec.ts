@@ -74,7 +74,7 @@ import {
   retainAsideSessionBucket
 } from "./aside-session-store.js";
 import { cloneAttribution, cloneGenerationRecordIds, cloneRewrittenSpans } from "./story-format-nodes.js";
-import { createStoryReadCache, StoryObjectStore } from "./story-objects.js";
+import { createStoryReadCache, StoryObjectStore, type StoryReadCache } from "./story-objects.js";
 import {
   attachStoredNodeText,
   hydrateStoredNodeText,
@@ -104,6 +104,10 @@ export interface DecodedStoryBundle {
    * at prepare time so hydrated-late nodes stay verified — so it must not be
    * snapshotted into a copy. */
   liveRevisions: ReadonlyMap<ObjectHash, TextRevisionV1>;
+  /** The decode's read cache. `hydrateStoryNodes` keeps adding to it, so a
+   * caller that passes it to a later decode as `warm` passes every body this
+   * Story read. */
+  readCache: StoryReadCache;
 }
 
 interface StoryBundleState {
@@ -478,6 +482,7 @@ export async function encodeStoryBundle(
     ...(authorsNote === undefined ? {} : { authorsNote }),
     ...(authorsNoteDepth === undefined ? {} : { authorsNoteDepth }),
     ...(authorBrief === undefined ? {} : { authorBrief }),
+    ...(story.advisorDescriptions === undefined ? {} : { advisorDescriptions: story.advisorDescriptions }),
     ...(phraseBias === undefined || phraseBias.length === 0 ? {} : { phraseBias }),
     ...(bannedStrings === undefined || bannedStrings.length === 0 ? {} : { bannedStrings }),
     ...(storyAutonameId(story) === undefined ? {} : { autonameId: storyAutonameId(story) }),
@@ -577,10 +582,10 @@ export async function encodeStoryBundle(
 export async function decodeStoryBundle(
   manifest: StoryManifestV5 | StoryManifestV7 | StoryManifestV9 | StoryManifestV11 | StoryManifestV13 | StoryManifestV15,
   bundleDir: string,
-  options: { activeOnly?: boolean } = {}
+  options: { activeOnly?: boolean; warm?: StoryReadCache | null } = {}
 ): Promise<DecodedStoryBundle> {
   const objects = new StoryObjectStore(bundleDir);
-  const cache = createStoryReadCache();
+  const cache = createStoryReadCache(options.warm ?? null);
   const hasStoredStubs = manifest.nodes.every(
     (node) => node.preview !== undefined && node.words !== undefined && node.tokens !== undefined
   );
@@ -707,6 +712,7 @@ export async function decodeStoryBundle(
     ...(storedAuthorBrief(manifest.authorBrief) === undefined
       ? {}
       : { authorBrief: manifest.authorBrief }),
+    ...(manifest.advisorDescriptions === undefined ? {} : { advisorDescriptions: manifest.advisorDescriptions }),
     ...(manifest.phraseBias === undefined || manifest.phraseBias.length === 0
       ? {}
       : { phraseBias: manifest.phraseBias.map((entry) => ({ ...entry })) }),
@@ -773,7 +779,7 @@ export async function decodeStoryBundle(
     nodesById: new Map(nodes.map((node) => [node.id, node] as const)),
     storedById: new Map(manifest.nodes.map((node) => [node.id, node] as const))
   });
-  return { story, liveRevisions: cache.revisions };
+  return { story, liveRevisions: cache.revisions, readCache: cache };
 }
 
 export async function hydrateStoryNodes(story: Story, nodeIds: readonly string[]): Promise<void> {

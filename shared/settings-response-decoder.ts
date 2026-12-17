@@ -16,10 +16,8 @@ import {
 import { CONTINUATION_PROMPT_LAYOUTS } from "./continuation-prompt-optimization.js";
 import { MAX_DISCOVERED_MODELS } from "./settings-scalar-policy.js";
 import type { GenerationSettings, Provider } from "./types.js";
-import {
-  WRITING_PROMPT_FIELD_IDS,
-  type WritingPromptSettings
-} from "./settings-v5-writing.js";
+import type { WritingPromptSettings } from "./settings-v5-writing.js";
+import { parseWritingPromptSettings } from "./settings-v5-writing-validation.js";
 import type { SettingsDocumentV5 } from "./settings-v5-types.js";
 
 export type SettingsDocumentResponseDecoder = (value: unknown) => SettingsDocumentV5;
@@ -156,12 +154,7 @@ export function decodeSettingsViewResponse(
 }
 
 function decodeActiveWriting(value: unknown): WritingPromptSettings {
-  const writing = closedRecord(value, "settings view.activeWriting", WRITING_PROMPT_FIELD_IDS);
-  const result = {} as { -readonly [Field in keyof WritingPromptSettings]: string };
-  for (const field of WRITING_PROMPT_FIELD_IDS) {
-    result[field] = stringValue(writing[field], `settings view.activeWriting.${field}`);
-  }
-  return result;
+  return parseWritingPromptSettings(value, "settings view.activeWriting");
 }
 
 function decodeSubscriptionAuth(value: unknown): SubscriptionAuthState {

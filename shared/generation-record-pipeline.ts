@@ -106,9 +106,11 @@ const OPERATION_WORD: Readonly<Record<PromptOperation, string>> = {
   continue: "continue",
   rewrite: "rewrite",
   title: "title",
+  directions: "directions",
   summary: "summary",
   aside: "aside",
-  "fact-check": "Fact check"
+  "fact-check": "Fact check",
+  "fact-state-proposals": "Fact State proposals"
 };
 
 export function generationRecordOperationLabel(operation: PromptOperation): string {

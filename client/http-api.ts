@@ -2,6 +2,7 @@ import { httpCapabilityScopeForApiPath } from "../shared/http-capability-scope.j
 import { parseCanonicalLoopbackOrigin } from "../shared/http-loopback-origin.js";
 import type { HttpFetch } from "./direct-loopback-http.js";
 import type { ReasoningDelta } from "./reasoning.js";
+import { decodeStoryDirections } from "../shared/story-advisors.js";
 import {
   readSseEvents,
   readSseText,
@@ -50,6 +51,7 @@ import type {
 } from "./fact-consistency-api.js";
 import {
   decodeFactConsistencyPlanResponse,
+  decodeFactStateProposals,
   decodeFactConsistencyCheckResponse,
   decodeFactConsistencyRunResponse
 } from "./fact-consistency-api.js";
@@ -706,6 +708,18 @@ export function createApi(
       "GET",
       `/api/stories/${storyId}/nodes/${nodeId}/line`,
       decodeTakeLineResponse
+    ),
+    suggestFactStates: ({ storyId, partId, genId }) => request(
+      "POST",
+      `/api/stories/${storyId}/fact-state-proposals`,
+      decodeFactStateProposals,
+      { partId, genId },
+      HTTP_GENERATION_REQUEST_TIMEOUT_MS
+    ),
+    suggestDirections: async (storyId, parentId, signal, reviewedVersion) => request(
+      "POST", `/api/stories/${storyId}/directions`, decodeStoryDirections,
+      { parentId, reviewedVersion: reviewedVersion ?? await expectedVersion(storyId, signal) },
+      HTTP_GENERATION_REQUEST_TIMEOUT_MS, undefined, signal
     ),
     planFactConsistency: (input) => request(
       "POST",

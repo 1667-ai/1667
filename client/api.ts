@@ -1,3 +1,4 @@
+import type { StoryDirection } from "../shared/story-advisors.js";
 import type { ReasoningDelta } from "./reasoning.js";
 import type { RemovedChapterBreak } from "./api-response-decoders.js";
 import type { SamplingBiasResolutionResult } from "../shared/sampling-capabilities.js";
@@ -5,6 +6,7 @@ import type { SamplingPhraseBiasEntryV2 } from "../shared/settings-v2-types.js";
 import type { LorebookImport } from "../shared/lorebook-entry.js";
 import type { CardImportPlan } from "../shared/card-import.js";
 import type { FactBudgetDrop } from "../shared/fact-budget.js";
+import type { FactStateProposal, FactStateProposalRequest } from "../shared/fact-state-proposals.js";
 import type { TokenProbabilityRecord } from "../shared/token-probabilities.js";
 import type { GenerationRecordSummary, ResolvedGenerationRecord } from "../shared/generation-record.js";
 import type { ReasoningRecord } from "../shared/reasoning.js";
@@ -154,6 +156,10 @@ export interface StoryApi {
   renameStory(id: string, title: string): Promise<StoryPayload>;
   setAuthorsNote(storyId: string, note: string, depth?: number): Promise<StoryPayload>;
   setAuthorBrief(storyId: string, brief: string): Promise<StoryPayload>;
+  setStoryAdvisors(storyId: string, descriptions: string): Promise<StoryPayload>;
+  suggestDirections(
+    storyId: string, parentId: string | null, signal: AbortSignal, reviewedVersion?: StoryPayload["aggregateVersion"]
+  ): Promise<readonly StoryDirection[]>;
   /** null clears the story's Facts budget. */
   setFactsBudget(storyId: string, budgetTokens: number | null): Promise<StoryPayload>;
   /** Adds to the routed profile's own phraseBias rather than replacing it —
@@ -293,8 +299,9 @@ export interface StoryApi {
   /** Idempotently remove one Draft Lease. Releasing an absent or already
    *  expired lease succeeds with no error. Not a story mutation. */
   releaseStoryImage(storyId: string, leaseId: string): Promise<void>;
-  /** Fact consistency is optional for predecessor embedders. The live
-   * adapters expose all three methods once the matching worker is present. */
+  /** Older embedders can omit these operations. The live adapters expose
+   * them with the matching worker. */
+  suggestFactStates?(input: FactStateProposalRequest): Promise<FactStateProposal[]>;
   planFactConsistency?(input: FactConsistencyInput): Promise<FactConsistencyPlan>;
   checkFactConsistency?(input: FactConsistencyCheckInput): Promise<FactConsistencyCheckResult>;
   getFactConsistencyRun?(storyId: string): Promise<import("../shared/fact-consistency-contract.js").FactConsistencyRun | null>;

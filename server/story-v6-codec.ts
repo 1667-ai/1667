@@ -312,6 +312,30 @@ export function formatV16(manifest: StoryManifestV16): string {
   return text;
 }
 
+/** One verified serialization of an envelope: the exact bytes a write
+ *  publishes, and the parse of those bytes that verified them. */
+export interface FormattedStoryEnvelope {
+  readonly bytes: Buffer;
+  readonly parsed: Exclude<ParsedStoryManifest, { kind: "v5" }>;
+}
+
+/**
+ * `formatV6` through `formatV16` in one call, chosen by the schema version
+ * that the manifest carries. The function returns the verifying parse with
+ * the bytes. A later read of the same bytes produces that same parse, so a
+ * caller that keeps the bytes can compare instead of parsing again (see
+ * `readStoredStorySlot`).
+ */
+export function formatStoryEnvelope(manifest: StoryEnvelopeManifest): FormattedStoryEnvelope {
+  const encoded = encodeUtf8Strict(canonicalJson(manifest), `story ${manifest.id} manifest`);
+  const bytes = Buffer.from(encoded.buffer, encoded.byteOffset, encoded.byteLength);
+  const parsed = parseStoryManifestBytes(bytes, manifest.id);
+  if (parsed.kind !== `v${manifest.schemaVersion}-${manifest.kind}`) {
+    throw new StoryFormatError(`Expected a V${manifest.schemaVersion} story manifest`);
+  }
+  return { bytes, parsed: parsed as FormattedStoryEnvelope["parsed"] };
+}
+
 /** Narrow a write-path result back to the plain V6 envelope for a caller that
  *  never produces the successor content payload, so it can keep the older,
  *  more specific type instead of holding `StoryEnvelopeManifest` everywhere.

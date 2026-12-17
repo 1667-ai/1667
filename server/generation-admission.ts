@@ -2,6 +2,7 @@ import {
   admitFactsWith,
   selectFactsForFixedContext,
   type FixedContextAdmission,
+  type FixedContextSelection,
   type FixedContextSettings
 } from "../shared/fact-admission.js";
 import {
@@ -59,11 +60,9 @@ export function assertFixedContextFits(
   /** Visual tokens for the active prompt's images. See
    *  shared/fact-admission.ts's `fixedContextTokens`. Defaults to 0. */
   fixedImageTokens = 0
-): FixedContextAdmission {
+): FixedContextSelection {
   const selection = selectFactsForFixedContext(settings, candidateFacts, authorsNote, otherFixed, fixedImageTokens);
-  if (selection.fits) {
-    return { facts: selection.facts, factsMessage: selection.factsMessage, dropped: selection.dropped };
-  }
+  if (selection.fits) return selection;
   const usable = selection.usableTokens ?? 0;
   const fixed = selection.fixedTokens;
   if (selection.overBudgetCause === "note") {

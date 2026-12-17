@@ -105,6 +105,7 @@ const DEFINITIONS = {
   navWrite: route("nav", "w", "NAV", "write"),
   navEdit: route("nav", "e", "NAV", "edit"),
   navAside: route("nav", "a", "NAV", "open-aside"),
+  navAskAdvisors: route("nav-shifted", "A", "NAV", "suggest-directions", { shift: true }),
   navAuthorsNote: route("nav", "n", "NAV", "open-authors-note"),
   navCopyPart: route("nav", "y", "NAV", "copy-part"),
   navCopyLine: route("nav-shifted", "Y", "NAV", "copy-line", { shift: true }),

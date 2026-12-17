@@ -31,6 +31,7 @@ export const UNSAVED_TOAST = "The last text is not saved yet. Retry or discard i
  * running any more. */
 export function storyRunLocked(state: AppState, storyId: string): boolean {
   return generationLocks(state.generation, storyId)
+    || state.directions?.payload.id === storyId
     || state.chapters.summaryRun?.storyId === storyId
     || state.aside.run?.storyId === storyId
     || state.notes.naming?.storyId === storyId
@@ -39,6 +40,7 @@ export function storyRunLocked(state: AppState, storyId: string): boolean {
 
 /** The toast for a change refused because `storyId` is locked. */
 export function lockedToast(state: AppState, storyId: string): string {
+  if (state.directions?.payload.id === storyId) return "Close the advisor directions first.";
   if (generationLocks(state.generation, storyId)) return STORY_LOCKED_TOAST;
   if (state.chapters.summaryRun?.storyId === storyId) return SUMMARY_LOCKED_TOAST;
   if (state.aside.run?.storyId === storyId) return ASIDE_LOCKED_TOAST;
@@ -49,6 +51,7 @@ export function lockedToast(state: AppState, storyId: string): string {
 /** Why a start of a run in `storyId` is refused by a run that already exists
  * (in any story), or `null` when none does. */
 export function runBusyToast(state: AppState, storyId: string): string | null {
+  if (state.directions != null) return "Close the advisor directions first.";
   const generation = state.generation;
   if (generation.kind !== "idle") {
     if (generation.storyId !== storyId) return `Already writing in ${generation.storyTitle}. Esc stops it.`;

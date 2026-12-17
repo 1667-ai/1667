@@ -78,7 +78,8 @@ import {
   LEAF_OBJECT_KINDS,
   StoryObjectStore,
   type LeafObjectKind,
-  type LiveStoryObjectIds
+  type LiveStoryObjectIds,
+  type StoryReadCache
 } from "./story-objects.js";
 import {
   addLivePins,
@@ -111,7 +112,7 @@ import {
   type StoredStorySlot
 } from "./story-storage-reader.js";
 import { buildStoryCatalogSummary } from "./story-summary.js";
-import { storySummaryFromLiveEnvelope } from "./story-v6-codec.js";
+import { storySummaryFromLiveEnvelope, type FormattedStoryEnvelope } from "./story-v6-codec.js";
 import {
   applyProviderStoryEffect,
   type ProviderStoryEffect,
@@ -145,6 +146,14 @@ export const STORY_UNCHANGED = Symbol("story-unchanged");
  * like this codebase's other per-process session bounds (see
  * shared/http-operation-protocol.ts's HTTP_OPERATION_SESSION_CAPACITY). */
 export const GENERATION_RECORD_GRAPH_CACHE_CAPACITY = 64;
+/** Stories whose last read cache a store keeps for its next decode. One entry
+ * holds the text of one story's active line, so the bound is small: an
+ * evicted story reads its text from disk again on its next decode. */
+export const WARM_STORY_READ_CACHE_CAPACITY = 4;
+/** Stories whose last published manifest a store keeps for the next session.
+ * One entry holds one manifest twice, as bytes and as a parse, and a
+ * manifest can be 16 MB, so the bound is smaller still. */
+export const PUBLISHED_ENVELOPE_CACHE_CAPACITY = 2;
 
 type ResolvedStory = Extract<
   StoredStorySlot,
@@ -161,6 +170,8 @@ export interface StoryStoreOptions {
   readonly sweep?: SweepObjects;
   readonly writeManifest?: WriteManifest;
   readonly generationRecordGraphCacheCapacity?: number;
+  readonly warmStoryReadCacheCapacity?: number;
+  readonly publishedEnvelopeCacheCapacity?: number;
   readonly liveGenerationRecordIds?: ChapterBreakUndoLiveness;
   /** Fact consistency run objects held by completed-receipt replay. */
   readonly liveFactConsistencyRunIds?: FactConsistencyRunLiveness;
@@ -226,6 +237,12 @@ export class StoryStore {
     this.generationRecordGraphs = new BoundedLruMap(
       options.generationRecordGraphCacheCapacity ?? GENERATION_RECORD_GRAPH_CACHE_CAPACITY
     );
+    this.warmReads = new BoundedLruMap(
+      options.warmStoryReadCacheCapacity ?? WARM_STORY_READ_CACHE_CAPACITY
+    );
+    this.publishedEnvelopes = new BoundedLruMap(
+      options.publishedEnvelopeCacheCapacity ?? PUBLISHED_ENVELOPE_CACHE_CAPACITY
+    );
   }
 
   private readonly draftImages: StoryDraftImageStore;
@@ -244,6 +261,22 @@ export class StoryStore {
    *  GENERATION_RECORD_GRAPH_CACHE_CAPACITY) so tests can force eviction
    *  without touching that many stories. */
   private readonly generationRecordGraphs: BoundedLruMap<string, GenerationRecordSourceRevisionSnapshot>;
+  /** One story's last decode read cache: the hash-verified text bodies its
+   *  active line used. The next decode of that story reads from disk only
+   *  the objects this cache does not hold (see `createStoryReadCache`).
+   *  Without it, every mutation of a story read and verified each text
+   *  object on its active line again: about 10,000 sealed object reads for
+   *  a 5,000-part line. Content-addressed bodies need no manifest guard, so
+   *  an entry is never stale, only unused; eviction costs one cold read. */
+  private readonly warmReads: BoundedLruMap<string, StoryReadCache>;
+  /** The manifest one story's last session published, as bytes with their
+   *  verifying parse. The next session for that story takes the entry out
+   *  and hands it to `readStoredStorySlot`, which uses the parse only if the
+   *  file still holds those exact bytes. Without it, each mutation of a
+   *  story parsed and validated its whole manifest again (8 MB for 16,000
+   *  parts). An entry serves one session only, so a parse that a session
+   *  can change is never handed to a second session. */
+  private readonly publishedEnvelopes: BoundedLruMap<string, FormattedStoryEnvelope>;
   /** One writer at a time per story. Read-modify-write is otherwise not atomic:
    *  a Stop and the stream's own commit can both load an unstamped story, both
    *  decide to write, and race — duplicating a node or losing the other's text.
@@ -265,7 +298,7 @@ export class StoryStore {
     options: AggregateSessionOptions = {}
   ): Promise<T> {
     return await this.withLock(id, async () => await this.withIo(id, async () => {
-      const slot = await readStoredStorySlot(this.dir, id);
+      const slot = await readStoredStorySlot(this.dir, id, this.takePublishedEnvelope(id));
       requirePresentStorySlot(
         slot,
         id,
@@ -273,7 +306,13 @@ export class StoryStore {
         this.asideActivation,
         options
       );
-      const session = new StoryAggregateSession(this.dir, id, slot, this.generationRecordGraphs.get(id) ?? null);
+      const session = new StoryAggregateSession(
+        this.dir,
+        id,
+        slot,
+        this.generationRecordGraphs.get(id) ?? null,
+        this.warmReads.get(id) ?? null
+      );
       await session.init();
       const result = await work(session);
       this.captureGenerationRecordGraph(id, session);
@@ -287,10 +326,16 @@ export class StoryStore {
     work: (session: StoryAggregateSession | null) => Promise<T>
   ): Promise<T> {
     return await this.withLock(id, async () => await this.withIo(id, async () => {
-      const slot = await readStoredStorySlot(this.dir, id);
+      const slot = await readStoredStorySlot(this.dir, id, this.takePublishedEnvelope(id));
       if (slot.kind === "absent") return await work(null);
       requirePresentStorySlot(slot, id, this.imageInputActivation, this.asideActivation);
-      const session = new StoryAggregateSession(this.dir, id, slot, this.generationRecordGraphs.get(id) ?? null);
+      const session = new StoryAggregateSession(
+        this.dir,
+        id,
+        slot,
+        this.generationRecordGraphs.get(id) ?? null,
+        this.warmReads.get(id) ?? null
+      );
       await session.init();
       const result = await work(session);
       this.captureGenerationRecordGraph(id, session);
@@ -306,10 +351,21 @@ export class StoryStore {
   private captureGenerationRecordGraph(id: string, session: StoryAggregateSession): void {
     if (session.snapshot.manifest.kind !== "live") {
       this.generationRecordGraphs.delete(id);
+      this.warmReads.delete(id);
       return;
     }
     const captured = session.capturedGenerationRecordGraph;
     if (captured !== null) this.generationRecordGraphs.set(id, captured);
+    const reads = session.capturedReadCache;
+    if (reads !== null) this.warmReads.set(id, reads);
+    const envelope = session.capturedPublishedEnvelope;
+    if (envelope !== null) this.publishedEnvelopes.set(id, envelope);
+  }
+
+  private takePublishedEnvelope(id: string): FormattedStoryEnvelope | null {
+    const envelope = this.publishedEnvelopes.get(id) ?? null;
+    this.publishedEnvelopes.delete(id);
+    return envelope;
   }
 
   async init(): Promise<void> {
@@ -707,12 +763,16 @@ export class StoryStore {
     });
   }
 
-  async loadVersioned(id: string): Promise<{
+  async loadVersioned(id: string, options?: { requireIdleProvider?: boolean }): Promise<{
     story: Story;
     aggregateVersion: StoryAggregateVersion | null;
   }> {
     return await this.withIo(id, async () => {
       const slot = await this.resolveUnlocked(id);
+      if (options?.requireIdleProvider && slot.kind !== "legacy" && slot.kind !== "v5"
+        && slot.manifest.unresolvedProvider !== null) {
+        throw new HttpError(409, "Wait for the current model request to finish.", "resource_busy");
+      }
       await this.schedulePendingCleanup(id);
       return {
         story: await this.hydrateResolved(slot),
@@ -1007,6 +1067,8 @@ export class StoryStore {
         requireDurableCommit(await unlinkDurable(this.legacyPath(id)), `Deleting legacy story ${id}`);
       }
       this.generationRecordGraphs.delete(id);
+      this.warmReads.delete(id);
+      this.publishedEnvelopes.delete(id);
     });
   }
 
@@ -1037,7 +1099,7 @@ export class StoryStore {
   private async hydrateResolved(resolved: ResolvedStory): Promise<Story> {
     if (resolved.kind === "legacy") return resolved.story;
     const manifest = resolved.kind === "v5" ? resolved.manifest : resolved.manifest.content;
-    return await this.hydrateManifest(manifest, this.bundlePath(manifest.id));
+    return await this.hydrateManifest(manifest, this.bundlePath(manifest.id), true);
   }
 
   private async hydrateMutableSlot(slot: MutableStorySlot, id: string): Promise<Story> {
@@ -1239,11 +1301,19 @@ export class StoryStore {
     }
   }
 
+  /** `warm` is true only for a decode of the canonical bundle of
+   * `manifest.id`, so the read caches a store keeps all come from that
+   * story's own reads. */
   private async hydrateManifest(
     manifest: StoryManifestV5 | StoryManifestV7 | StoryManifestV9 | StoryManifestV11 | StoryManifestV13 | StoryManifestV15,
-    bundleDir: string
+    bundleDir: string,
+    warm = false
   ): Promise<Story> {
-    const decoded = await decodeStoryBundle(manifest, bundleDir, { activeOnly: true });
+    const decoded = await decodeStoryBundle(manifest, bundleDir, {
+      activeOnly: true,
+      warm: warm ? this.warmReads.get(manifest.id) ?? null : null
+    });
+    if (warm) this.warmReads.set(manifest.id, decoded.readCache);
     this.snapshots.set(decoded.story, captureStorySnapshot(decoded.story, manifest, decoded.liveRevisions));
     return decoded.story;
   }

@@ -29,6 +29,7 @@ const HTTP_OPERATION_LIFETIME_BY_METHOD = {
   createStory: "local",
   loadStory: "local",
   planFactConsistency: "local",
+  suggestFactStates: "generation",
   checkFactConsistency: "fact-consistency",
   getFactConsistencyRun: "transfer",
   getUnknownOutcomeStatus: "local",
@@ -36,6 +37,8 @@ const HTTP_OPERATION_LIFETIME_BY_METHOD = {
   renameStory: "local",
   setAuthorsNote: "local",
   setAuthorBrief: "local",
+  setStoryAdvisors: "local",
+  suggestDirections: "generation",
   setFactsBudget: "local",
   setPhraseBias: "local",
   setBannedStrings: "local",
@@ -219,6 +222,9 @@ function httpWorkerMethod(httpMethod: string, path: string): WorkerMethod {
     if (httpMethod === "PATCH") return "renameStory";
     if (httpMethod === "DELETE") return "deleteStory";
   }
+  if (sub === "fact-state-proposals" && parts.length === 5 && httpMethod === "POST") {
+    return "suggestFactStates";
+  }
   if (sub === "fact-consistency") {
     if (subId === undefined && parts.length === 5 && httpMethod === "GET") {
       return "getFactConsistencyRun";
@@ -234,6 +240,8 @@ function httpWorkerMethod(httpMethod: string, path: string): WorkerMethod {
     && httpMethod === "GET") return "exportMarkdown";
   if (sub === "authors-note" && parts.length === 5
     && httpMethod === "PUT") return "setAuthorsNote";
+  if (sub === "advisors" && parts.length === 5 && httpMethod === "PUT") return "setStoryAdvisors";
+  if (sub === "directions" && parts.length === 5 && httpMethod === "POST") return "suggestDirections";
   if (sub === "author-brief" && parts.length === 5
     && httpMethod === "PUT") return "setAuthorBrief";
   if (sub === "facts-budget" && parts.length === 5

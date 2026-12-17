@@ -1,3 +1,4 @@
+import { advisorDescriptionError } from "../../shared/story-advisors.js";
 import { MAX_AUTHOR_BRIEF_CHARS } from "../../shared/author-brief.js";
 import { MAX_STORY_FACTS_BUDGET_TOKENS } from "../../shared/fact-budget.js";
 import { unicodeScalarLength } from "../../shared/unicode.js";
@@ -26,13 +27,14 @@ import {
  * forgotten, `targetExists`, failed silently by leaving a dead editor open
  * (issue #281 review finding B). The next story-level scalar is a row here.
  */
-export type StoryScalarField = "author-brief" | "facts-budget" | "phrase-bias" | "banned-strings";
+export type StoryScalarField = "author-brief" | "story-advisors" | "facts-budget" | "phrase-bias" | "banned-strings";
 
 /** What `validate` hands `save` and `toast` — not always the submitted text
  *  verbatim: the Facts budget validates into a parsed token count, and
  *  phrase bias/banned strings validate into their parsed entry lists. */
 interface StoryScalarFieldValue {
   "author-brief": string;
+  "story-advisors": string;
   "facts-budget": number | undefined;
   "phrase-bias": readonly SamplingPhraseBiasEntryV2[];
   "banned-strings": readonly string[];
@@ -51,6 +53,17 @@ export interface StoryScalarFieldSpec<F extends StoryScalarField> {
 }
 
 const STORY_SCALAR_FIELDS: { [F in StoryScalarField]: StoryScalarFieldSpec<F> } = {
+  "story-advisors": {
+    title: "story advisors · one per line · clear to use defaults",
+    placeholder: "Describe three advisors, one per line. Leave empty to use Settings.",
+    read: (payload) => payload.advisorDescriptions ?? "",
+    validate: (text) => {
+      const error = advisorDescriptionError(text);
+      return error === null ? { ok: true, value: text } : { ok: false, toast: error };
+    },
+    save: (api, storyId, text) => api.setStoryAdvisors(storyId, text),
+    toast: (text) => text.trim() ? "Story advisors saved" : "Using default advisors"
+  },
   "author-brief": {
     title: "author brief",
     placeholder: "Override the machine-wide author brief for this story. ⌃s keeps it.",

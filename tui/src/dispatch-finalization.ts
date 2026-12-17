@@ -1,4 +1,5 @@
 import { recordSessionNotices } from "./notice-log.js";
+import { resumeDirections } from "./story-directions.js";
 import type { ActionContext } from "./story-actions.js";
 import type { RuntimeState } from "./state.js";
 
@@ -8,6 +9,7 @@ export function finalizeDispatch(
   renderer: ActionContext["renderer"],
   repaint: () => void
 ): void {
+  resumeDirections(state);
   if (previousMode === "FACTS" && state.mode !== "FACTS" && state.mode !== "COMMANDS"
     && state.facts !== null
     && "storySelection" in state.facts) {

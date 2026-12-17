@@ -412,6 +412,9 @@ test("case 11: below 1200 px the panel is a drawer; Enter jumps and closes it; E
   expect(await poll(() => newTitle.evaluate((element) => element === document.activeElement))).toBeTrue();
   await page.keyboard.type("Early");
   await page.keyboard.press("Enter");
+  // The inspection connection can see the write while the input still owns the keyboard.
+  await newTitle.waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Early", exact: true }).waitFor();
   expect(await poll(async () => (await seeded.api.loadStory(seeded.storyId)).chapterBreaks.some((item) => item.title === "Early"))).toBeTrue();
 
   await page.keyboard.press("c");

@@ -1,0 +1,147 @@
+import { afterEach, expect, test } from "bun:test";
+import type { Browser, Page } from "playwright-core";
+import { DRY_RUN_WORD_DELAY_VARIABLE } from "../../server/providers.js";
+import { cleanupWebProcesses, scratchProject, spawnWeb } from "../test/web-e2e-fixture.js";
+import {
+  afterAllHook, cleanupWebUiPages, collectPageDiagnostics, launchChrome, openInspectionApi,
+  openTestPage, seedForkedStory
+} from "./web-ui-fixture.js";
+
+let browser: Browser | undefined;
+afterAllHook(async () => { await browser?.close(); });
+afterEach(async () => {
+  await cleanupWebUiPages();
+  await cleanupWebProcesses();
+});
+
+async function openFixture(wordDelay = 5) {
+  const project = await scratchProject();
+  const web = await spawnWeb(["--data", project.dataDir, "--port", "0", "--no-open"],
+    { ...project.env, [DRY_RUN_WORD_DELAY_VARIABLE]: String(wordDelay) });
+  const api = await openInspectionApi(web);
+  const { storyId, b1, b2 } = await seedForkedStory(api);
+  const fact = (await api.createFact(storyId, { name: "Mira", text: "Mira is at home." })).facts[0]!;
+  await api.createFactState!(storyId, fact.id, { anchorPartId: b1, text: "Mira is at the gate." });
+  await api.createFactState!(storyId, fact.id, { anchorPartId: b2, text: "Mira is dead." });
+  browser ??= await launchChrome();
+  const page = await openTestPage(browser, { viewport: { width: 1400, height: 900 } });
+  page.setDefaultTimeout(8_000);
+  const diagnostics = await collectPageDiagnostics(page);
+  const requests: string[] = [];
+  page.on("websocket", (socket) => socket.on("framesent", ({ payload }) => {
+    if (typeof payload === "string" && payload.includes('"suggestFactStates"')) requests.push(payload);
+  }));
+  await page.goto(web.url);
+  await page.getByRole("button", { name: "New story" }).waitFor();
+  await goToStory(page, storyId, "Forked Story");
+  return { page, storyId, api, requests, diagnostics };
+}
+
+async function goToStory(page: Page, storyId: string, title: string) {
+  await page.evaluate((id) => { location.hash = `#/story/${id}`; }, storyId);
+  await page.getByRole("heading", { name: title }).waitFor();
+}
+
+const toggle = (page: Page, enabled: boolean) =>
+  page.getByRole("switch", { name: "Suggest Fact State changes", checked: enabled, disabled: false });
+const changes = (page: Page) => page.getByRole("list", { name: "Proposed changes" });
+
+async function closeFacts(page: Page) {
+  const facts = page.getByRole("complementary", { name: "Facts" });
+  await facts.getByRole("button", { name: "Close (Esc)" }).click();
+  await facts.waitFor({ state: "detached" });
+}
+
+async function enable(page: Page) {
+  await page.getByRole("button", { name: "Facts (f)" }).click();
+  await toggle(page, false).click();
+  await toggle(page, true).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("complementary", { name: "Facts" }).waitFor({ state: "detached" });
+}
+
+async function generateTake(page: Page) {
+  await page.getByText("B1: the first take", { exact: false }).first().click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await changes(page).waitFor();
+}
+
+test("only Accept saves a state at the generated part, even after focus moves", async () => {
+  const { page, storyId, api, requests, diagnostics } = await openFixture();
+  await enable(page);
+  await page.reload();
+  await page.getByRole("heading", { name: "Forked Story" }).waitFor();
+  await generateTake(page);
+  expect(requests).toHaveLength(1);
+  const before = await api.loadStory(storyId);
+  const take = before.path.at(-1)!;
+  expect(before.facts[0]!.states).toHaveLength(3);
+  const list = changes(page);
+  expect(await list.innerText()).toContain("Mira is at the gate.");
+  expect(await list.innerText()).not.toContain("Mira is dead.");
+  expect(await list.innerText()).toContain("Dry-run Fact State.");
+  expect(await list.innerText()).toContain(take.text.split(". ")[0]!);
+  if (process.env.AI_1667_WEB_UI_SCREENSHOTS) {
+    await page.screenshot({ path: process.env.AI_1667_WEB_UI_SCREENSHOTS + "/fact-proposals.png" });
+  }
+  await page.getByText("A1: the opening part", { exact: false }).first().click();
+  await list.getByRole("button", { name: "Accept" }).click();
+  await list.waitFor({ state: "detached" });
+  const saved = await api.loadStory(storyId);
+  expect(saved.facts[0]!.states).toHaveLength(4);
+  expect(saved.facts[0]!.states.at(-1)).toMatchObject({ anchorPartId: take.id, text: "Dry-run Fact State." });
+  expect(saved.path.map((part) => part.text)).toEqual(before.path.map((part) => part.text));
+  expect(diagnostics.consoleErrors).toEqual([]);
+}, 60_000);
+
+test("switching takes disables Accept and Reject never writes a state", async () => {
+  const { page, storyId, api } = await openFixture();
+  await enable(page);
+  await generateTake(page);
+  const before = await api.loadStory(storyId);
+  await page.getByText("No model is connected", { exact: false }).first().click();
+  await page.keyboard.press("ArrowLeft");
+  await changes(page).getByText("Out of date").waitFor();
+  expect(await changes(page).getByRole("button", { name: "Accept" }).isDisabled()).toBeTrue();
+  await changes(page).getByRole("button", { name: "Reject" }).click();
+  await changes(page).waitFor({ state: "detached" });
+  expect((await api.loadStory(storyId)).facts).toEqual(before.facts);
+}, 60_000);
+
+test("stopping after prose arrives saves the partial take without a utility request", async () => {
+  const { page, storyId, api, requests } = await openFixture(30);
+  await enable(page);
+  await page.getByText("B1: the first take", { exact: false }).first().click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.locator(".prose").filter({ hasText: "No model is connected" }).first().waitFor();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await page.getByRole("button", { name: "Continue" }).waitFor();
+  expect((await api.loadStory(storyId)).path.at(-1)!.text).toContain("No model is connected");
+  await generateTake(page);
+  expect(requests).toHaveLength(1);
+}, 60_000);
+
+test("the switch applies to only one story and can be turned off again", async () => {
+  const { page, storyId, api, requests } = await openFixture();
+  await enable(page);
+  const other = await api.createStory("Other story");
+  await api.createFact(other.id, { text: "A second Fact." });
+  await goToStory(page, other.id, "Other story");
+  await page.getByRole("button", { name: "Facts (f)" }).click();
+  await toggle(page, false).waitFor();
+  await closeFacts(page);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Stop" }).waitFor();
+  await page.getByRole("button", { name: "Continue" }).waitFor();
+  await goToStory(page, storyId, "Forked Story");
+  await page.getByRole("button", { name: "Facts (f)" }).click();
+  await toggle(page, true).click();
+  await toggle(page, false).waitFor();
+  await closeFacts(page);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Stop" }).waitFor();
+  await page.getByRole("button", { name: "Continue" }).waitFor();
+  await page.getByRole("button", { name: "Facts (f)" }).click();
+  await toggle(page, false).waitFor();
+  expect(requests).toHaveLength(0);
+}, 60_000);

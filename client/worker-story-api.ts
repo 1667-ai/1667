@@ -3,6 +3,7 @@ import type {
   WorkerMethod,
   WorkerOutput
 } from "../shared/worker-protocol.js";
+import { decodeStoryDirections } from "../shared/story-advisors.js";
 import {
   storyAggregateVersionIsAtLeast,
   type StoryAggregateVersion
@@ -247,6 +248,16 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       { storyId, note, ...(depth === undefined ? {} : { depth }) },
       { expectedAggregateVersion: await expectedVersion(storyId) }
     )),
+    setStoryAdvisors: async (storyId, descriptions) => rememberPayload(await transport.call(
+      "setStoryAdvisors", { storyId, descriptions }, { expectedAggregateVersion: await expectedVersion(storyId) }
+    )),
+    suggestDirections: async (storyId, parentId, signal, reviewedVersion) => {
+      const result = await transport.call("suggestDirections", {
+        storyId, parentId, reviewedVersion: reviewedVersion ?? await expectedVersion(storyId, signal)
+      }, { signal });
+      signal.throwIfAborted();
+      return decodeStoryDirections(result);
+    },
     setAuthorBrief: async (storyId, brief) => rememberPayload(await transport.call(
       "setAuthorBrief",
       { storyId, brief },
@@ -490,6 +501,10 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       await transport.call("getTakeLine", { storyId, nodeId }),
     // The decoders load before the call is sent: a paid check must never run
     // and then fail to read its own answer.
+    suggestFactStates: async (input) => {
+      const decoders = await factConsistencyDecoders();
+      return decoders.decodeFactStateProposals(await transport.call("suggestFactStates", input));
+    },
     planFactConsistency: async (input) => {
       const decoders = await factConsistencyDecoders();
       return decoders.decodeFactConsistencyPlanResponse(await transport.call("planFactConsistency", input));

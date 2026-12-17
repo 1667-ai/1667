@@ -140,6 +140,34 @@ brief" to edit the Author Brief. Choose "autoname story" to ask for a title.
 Press `z` to turn typewriter mode on or off. Typewriter mode keeps the
 selected story part in the middle of the page.
 
+### Ask advisors for directions
+
+1. Select the story part where you want to continue.
+2. Press `Shift+A` to get three directions in one request. You can also
+   select "ask advisors" in the command palette.
+3. Check the directions against the goals of the characters.
+4. Edit the directions as necessary.
+5. Select the check box for each direction that you want to use.
+6. Select "Continue". Each selected direction gives you one sibling take.
+
+If the provider refuses a request, 1667 shows the directions again.
+Only the directions that still need a take stay selected. If 1667 saves a
+partial take after a timeout, it clears the selection for that direction.
+
+If the connection closes, you can copy your edits from "Unsaved work".
+Select "Reconnect". Check the last take before you start Continue again.
+Only unsent directions stay selected.
+
+To ask a question about the story, press `a` to open Aside.
+
+To change the default descriptions, open Settings. Edit "Default advisors".
+Write one description on each of three lines. Select "Save".
+
+To change the advisors for one story, open Settings from that story.
+Select "Advanced". In "This story", edit "Story advisors". Select
+"Save for this story". To use the default advisors again, clear the field.
+Then select "Save for this story".
+
 ### Part menu and the command palette
 
 Press `x` to open the part menu of a story part. These items change the
@@ -198,6 +226,28 @@ to change the Fact from that story part on. An End State stops the Fact on that
 story line. A Fact State shows an Anchor mark at its story part.
 
 Press `F` to show the Facts rail, or to set it to auto or off.
+
+### Fact State proposals
+
+A Fact State proposal gives you a possible new Fact State and a quote from
+the take. Only you can accept a proposal.
+
+1. Press `f` to open the Facts panel.
+2. Turn on "Suggest Fact State changes".
+3. Use Continue, Direct, or Retake.
+4. In the Facts panel, compare the quote with the current and proposed Fact
+   States.
+5. Choose Accept or Reject for each proposal.
+
+Accept adds a Fact State with its Anchor at the quoted story part. Reject
+removes the proposal. Neither action changes the prose. If you select a
+different take, you cannot accept a proposal for the previous take.
+
+The switch is off by default. This computer keeps the setting for each story
+in each project. When you turn it on, 1667 sends one extra model request
+after each completed take with applicable Fact States. The request can
+increase the cost. The browser keeps proposals until you reload or close
+the page.
 
 ### Fact consistency check
 

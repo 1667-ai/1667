@@ -1,0 +1,216 @@
+import { apiErrorCode } from "../../../client/api-error.js";
+import { sameAdvisorLine, writeDirections, type DirectionChoice } from "../../../shared/story-advisors.js";
+import { DEFAULT_INSTRUCTION } from "../../../shared/continuation-plan.js";
+import { storyAggregateVersionIsAtLeast } from "../../../shared/story-aggregate-version.js";
+import type { StoryPayload } from "../../../shared/types.js";
+import { isStoryPage } from "../app/router.js";
+import { runBusyToast } from "../app/run-lock.js";
+import type { AppState } from "../app/state.js";
+import type { Store } from "../app/store.js";
+import { errorMessage, pushToast } from "../app/toasts.js";
+import { effectiveFocusedPartId } from "../story/state.js";
+import { generationEditorRefusal } from "../story/part-policy.js";
+import type { GenerationActions } from "./actions.js";
+
+export interface DirectionDraft {
+  readonly parentId: string | null;
+  readonly reviewedVersion: StoryPayload["aggregateVersion"];
+  /** After a partial batch, continue beside the last completed take. */
+  readonly retakeOf?: string;
+  readonly pendingGenId?: string;
+  readonly pendingIndex?: number;
+  readonly pendingReview?: StoryPayload;
+  readonly interrupted?: boolean;
+  readonly inactive?: boolean;
+  readonly initial: readonly string[];
+  readonly choices: readonly DirectionChoice[] | null;
+}
+
+export interface DirectionSession extends DirectionDraft {
+  readonly payload: StoryPayload;
+}
+
+function sameSnapshot(before: DirectionDraft, after: StoryPayload): boolean {
+  const a = before.reviewedVersion;
+  const b = after.aggregateVersion;
+  if (a === b) return true;
+  return a !== undefined && b !== undefined
+    && storyAggregateVersionIsAtLeast(a, b) && storyAggregateVersionIsAtLeast(b, a);
+}
+
+export function createDirectionActions(
+  store: Store<AppState>, generation: GenerationActions, reload: (id: string) => Promise<void>
+) {
+  let pending: AbortController | null = null;
+  let submitting = false;
+
+  function onStory(storyId: string): boolean {
+    const { route } = store.get();
+    return route.kind === "story" && route.id === storyId;
+  }
+
+  store.subscribe(() => {
+    const { directions, directionDrafts, route, story, generation, connection } = store.get();
+    if (directions?.pendingGenId && directions.pendingIndex !== undefined && story.kind === "loaded"
+      && story.payload.id === directions.payload.id) {
+      const leaf = story.payload.path.at(-1);
+      if (leaf?.genId === directions.pendingGenId && leaf.parentId === directions.parentId) {
+        const { pendingGenId, pendingIndex, pendingReview, ...rest } = directions;
+        const inactive = pendingReview && !sameAdvisorLine(pendingReview, story.payload, directions.parentId);
+        const initial = rest.initial.map((text, i) => i === pendingIndex ? leaf.instruction : text);
+        store.set((state) => ({ ...state, directions: { ...rest, initial, inactive, retakeOf: leaf.id,
+          reviewedVersion: story.payload.aggregateVersion, payload: story.payload } }));
+        return;
+      }
+    }
+    if (directions && !onStory(directions.payload.id)) {
+      if (!directions.choices) return close();
+      const { payload, ...draft } = directions;
+      store.set((state) => ({ ...state, directions: null, directionDrafts: { ...directionDrafts, [payload.id]: draft } }));
+      return;
+    }
+    if (submitting || directions || generation.kind !== "idle" || connection.kind !== "connected"
+      || route.kind !== "story" || story.kind !== "loaded" || story.payload.id !== route.id) return;
+    if (!Object.hasOwn(directionDrafts, route.id)) return;
+    const saved = directionDrafts[route.id]!;
+    const { [route.id]: _, ...rest } = directionDrafts;
+    store.set((state) => ({ ...state, directionDrafts: rest, directions: { ...saved, payload: story.payload } }));
+  });
+
+  function close(): void {
+    pending?.abort();
+    pending = null;
+    store.set((state) => ({ ...state, directions: null }));
+  }
+
+  async function suggest(): Promise<void> {
+    const { story, route, connection } = store.get();
+    if (!isStoryPage(route) || story.kind !== "loaded" || story.payload.id !== route.id
+      || connection.kind !== "connected") return;
+    const busy = runBusyToast(store.get(), route.id);
+    if (busy !== null) {
+      pushToast(store, busy);
+      return;
+    }
+    const parentId = effectiveFocusedPartId(story);
+    // A direction is always a new take, even at the end of the line.
+    const refusal = generationEditorRefusal(store.get(), { focusedPartId: parentId, instruction: DEFAULT_INSTRUCTION });
+    if (refusal) {
+      pushToast(store, refusal);
+      return;
+    }
+    const controller = new AbortController();
+    pending = controller;
+    const session = { parentId, payload: story.payload, reviewedVersion: story.payload.aggregateVersion, choices: null, initial: [] };
+    store.set((state) => ({ ...state, directions: session }));
+    try {
+      const results = await connection.api.suggestDirections(route.id, parentId, controller.signal, session.reviewedVersion);
+      if (pending !== controller || store.get().directions !== session) return;
+      pending = null;
+      const choices = results.map((item) => ({ ...item, selected: false }));
+      const initial = choices.map((item) => item.direction);
+      store.set((state) => ({ ...state, directions: { ...session, choices, initial } }));
+    } catch (error) {
+      if (pending !== controller) return;
+      close();
+      if (apiErrorCode(error) === "revision_conflict") await reload(route.id);
+      pushToast(store, errorMessage(error));
+    }
+  }
+
+  function change(index: number, patch: { direction?: string; selected?: boolean }): void {
+    store.set((state) => {
+      const session = state.directions;
+      if (!session?.choices) return state;
+      const choices = session.choices.map((item, i) => i === index ? { ...item, ...patch } : item);
+      return { ...state, directions: { ...session, choices } };
+    });
+  }
+
+  async function submit(): Promise<void> {
+    const { story, route, directions, connection } = store.get();
+    if (!directions?.choices || directions.inactive) return;
+    const choices = directions.choices;
+    const selected = choices.filter((choice) => choice.selected);
+    if (!selected.length || selected.some((choice) => !choice.direction.trim())) return;
+    const retakeOf = directions.retakeOf;
+    const sibling = story.kind === "loaded" && retakeOf !== undefined
+      ? story.payload.path.find((part) => part.id === retakeOf) ?? null
+      : null;
+    if (route.kind !== "story" || story.kind !== "loaded" || route.id !== story.payload.id
+      || (!sameSnapshot(directions, story.payload)
+        && !(directions.pendingReview && sameAdvisorLine(directions.pendingReview, story.payload)))
+      || (retakeOf !== undefined && sibling?.parentId !== directions.parentId)) {
+      store.set((state) => ({ ...state, directions: { ...directions, inactive: true } }));
+      pushToast(store, "Story changed. Copy your edits and ask the advisors again.");
+      return;
+    }
+    if (connection.kind !== "connected") {
+      pushToast(store, "Reconnect to continue.");
+      return;
+    }
+    const { parentId } = directions;
+    let reviewed = story.payload;
+    let initial = directions.initial;
+    let reviewedVersion = reviewed.aggregateVersion;
+    let recover: DirectionDraft | null = null;
+    submitting = true;
+    try {
+      const retry = await writeDirections(choices, parentId, sibling, async (instruction, previous, index) => {
+        // Keep the edits available for Copy while the provider is working.
+        // A request already sent may have landed. Never preselect it for a retry.
+        const batch = { parentId, initial, reviewedVersion, ...(previous && { retakeOf: previous.id }),
+          choices: choices.map((item, i) => i <= index ? { ...item, selected: false } : item) };
+        store.set((state) => ({ ...state, directions: null,
+          directionDrafts: { ...state.directionDrafts, [route.id]: batch } }));
+        const result = await generation.continue(previous
+          ? { instruction, retakeOf: previous.id } : { instruction, parentId });
+        const current = store.get();
+        if (result.kind === "failed" && current.story.kind === "loaded"
+          && current.story.payload.id === route.id && !sameAdvisorLine(reviewed, current.story.payload)) {
+          recover = { ...batch, inactive: true, choices: choices.map((item, i) => i < index ? { ...item, selected: false } : item) };
+          return { kind: "stopped" };
+        }
+        if ("part" in result || result.kind === "inactive") {
+          initial = initial.map((text, i) => i === index ? choices[i]!.direction : text);
+        }
+        if (!("part" in result)) return result;
+        // The story may be off screen. Validate the returned context before
+        // using its revision to resume the remaining directions.
+        if (!sameAdvisorLine(reviewed, result.payload, parentId)) return { kind: "inactive" };
+        reviewedVersion = result.payload.aggregateVersion;
+        if (current.connection !== connection || !onStory(route.id)
+          || current.story.kind !== "loaded" || current.story.payload.id !== route.id
+          || current.story.payload.path.at(-1)?.id !== result.part.id) {
+          if (batch.choices.some((item) => item.selected)) {
+            recover = { ...batch, initial, reviewedVersion, interrupted: true, retakeOf: result.part.id };
+          }
+          return { kind: "stopped" };
+        }
+        if (current.story.payload !== result.payload
+          && !sameAdvisorLine(reviewed, current.story.payload, parentId)) return { kind: "inactive" };
+        reviewed = current.story.payload;
+        return result;
+      });
+      if (retry) {
+        // A refusal can advance the revision while the writer is elsewhere.
+        // Reconcile against the last reviewed line when the story reopens.
+        recover = { parentId, initial, reviewedVersion, pendingReview: reviewed, choices: retry.choices,
+          ...(retry.inactive && { inactive: true }),
+          ...(retry.sibling && { retakeOf: retry.sibling.id }),
+          ...(retry.pendingGenId && { interrupted: true, pendingGenId: retry.pendingGenId,
+            pendingIndex: retry.pendingIndex }) };
+      }
+    } finally {
+      submitting = false;
+      store.set((state) => {
+        const drafts = { ...state.directionDrafts };
+        if (recover) drafts[route.id] = recover;
+        else delete drafts[route.id];
+        return { ...state, directionDrafts: drafts };
+      });
+    }
+  }
+
+  return { suggest, close, change, submit };
+}

@@ -1,3 +1,4 @@
+import { suggestDirections } from "./story-directions.js";
 import { resolveRewriteDestination, type StoryPayload } from "../shared/types.js";
 import type { AsideAnchor } from "../shared/aside-session.js";
 import type {
@@ -76,6 +77,11 @@ export class StoryServiceGeneration {
     private readonly dependencies: StoryServiceGenerationDependencies
   ) {
     this.aside = new StoryServiceAside(dependencies);
+  }
+
+  async suggestDirections(id: string, parentId: string | null, reviewedVersion: unknown, signal: AbortSignal) {
+    return await this.dependencies.cancellable(signal, (active) =>
+      suggestDirections(this.dependencies, id, parentId, reviewedVersion, active));
   }
 
   async autonameStory(

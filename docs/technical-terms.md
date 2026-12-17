@@ -48,12 +48,16 @@ read_when:
 | scratch file | The temporary publication copy of one reserved file |
 | story part | One unit of story prose |
 | take | One alternative version of a story part |
+| sibling takes | Takes that start at the same position in a story line |
+| advisor | One role that the model uses to suggest a direction |
+| direction | An instruction for the next story part |
 | rewritten span | The range of prose in a story part that a rewrite replaced |
 | story line | The selected path through story parts |
 | tag | A name and a status on the end of one story line |
 | Fact | One note that 1667 sends with a provider request |
 | Fact Name | The optional display name of one Fact |
 | Fact State | One version of a Fact body that starts at an optional story-part Anchor |
+| Fact State proposal | A possible new Fact State and the quote from a take that supports the change |
 | End State | A Fact State that stops a Fact on one story line |
 | Anchor | The story part where a Fact State starts |
 | Fact priority | The rank 1667 uses to choose which Fact to drop first |

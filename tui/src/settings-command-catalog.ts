@@ -57,6 +57,7 @@ export const SETTINGS_COMMAND_CATALOG = {
     name: "default continue direction",
     description: "set the direction for a new empty Continue request"
   },
+  "advisor-descriptions": { name: "default advisors", description: "edit the three advisors for “ask advisors”" },
   "rewrite-guidance": { name: "rewrite guidance", description: "set standing Rewrite guidance" },
   "title-guidance": { name: "title guidance", description: "set standing Title guidance" },
   "summary-guidance": { name: "summary guidance", description: "set standing Summary guidance" },

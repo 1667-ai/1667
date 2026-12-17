@@ -340,7 +340,7 @@ export class WorkerTransport {
           : this.options.unaryTimeoutMs ?? WORKER_UNARY_TIMEOUT_MS;
       // Never reject while a live worker can keep committing. A mutation
       // deadline fails the transport, terminates the worker, and retains its outbox.
-      const timeoutMs = stream || mutating
+      const timeoutMs = stream || mutating || GENERATION_METHODS.has(method)
         ? null
         : readTimeoutMs;
       const deadlineAfterMs = GENERATION_METHODS.has(method)

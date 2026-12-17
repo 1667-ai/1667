@@ -1,3 +1,4 @@
+import type { StoryDirection } from "./story-advisors.js";
 import type {
   TagStatus,
   ChapterBreak,
@@ -65,6 +66,7 @@ import type {
   AsideSessionMutationResponse
 } from "./aside-transport.js";
 import type { AsideAnchor } from "./aside-session.js";
+import type { FactStateProposal, FactStateProposalRequest } from "./fact-state-proposals.js";
 import type {
   FactConsistencyRun,
   FactConsistencyScope
@@ -89,7 +91,11 @@ export const ASIDE_REPROMPT_WORKER_PROTOCOL_VERSION =
 export const PRE_FACT_STATES_WORKER_PROTOCOL_VERSION = 13;
 /** Last worker protocol before the Fact consistency routes and result payload. */
 export const PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION = 14;
-export const WORKER_PROTOCOL_VERSION = 15;
+/** Last worker protocol before the read-only Fact State proposal request. */
+export const PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION = 15;
+/** Last worker protocol before advisor settings and suggestions. */
+export const PRE_ADVISORS_WORKER_PROTOCOL_VERSION = 16;
+export const WORKER_PROTOCOL_VERSION = 17;
 /** Exact provider recovery changes the status and acknowledgement inputs. */
 export const MUTATION_INPUT_PROTOCOL_VERSION = WORKER_PROTOCOL_VERSION;
 export const WORKER_BUILD_IDENTITY = AI_1667_BUILD_IDENTITY;
@@ -133,6 +139,8 @@ export function isCurrentWorkerInputProtocolVersion(
     || value === PRE_ASIDE_REPROMPT_WORKER_PROTOCOL_VERSION
     || value === PRE_FACT_STATES_WORKER_PROTOCOL_VERSION
     || value === PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION
+    || value === PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION
+    || value === PRE_ADVISORS_WORKER_PROTOCOL_VERSION
     || value === WORKER_PROTOCOL_VERSION;
 }
 
@@ -151,6 +159,7 @@ export interface WorkerMethodContract {
   searchStories: { input: SearchRequest; output: SearchResponse };
   createStory: { input: { title?: string }; output: StoryPayload };
   loadStory: { input: { id: string }; output: StoryPayload };
+  suggestFactStates: { input: FactStateProposalRequest; output: FactStateProposal[] };
   planFactConsistency: {
     input: { storyId: string; focusedPartId: string; scope: FactConsistencyScope };
     output: { partCount: number; requestCount: number; planToken: string };
@@ -192,6 +201,11 @@ export interface WorkerMethodContract {
   renameStory: { input: { id: string; title: string }; output: StoryPayload };
   setAuthorsNote: { input: { storyId: string; note: string; depth?: number }; output: StoryPayload };
   setAuthorBrief: { input: { storyId: string; brief: string }; output: StoryPayload };
+  setStoryAdvisors: { input: { storyId: string; descriptions: string }; output: StoryPayload };
+  suggestDirections: {
+    input: { storyId: string; parentId: string | null; reviewedVersion: StoryAggregateVersion };
+    output: readonly StoryDirection[];
+  };
   /** budgetTokens: null clears the story's Facts budget. */
   setFactsBudget: { input: { storyId: string; budgetTokens: number | null }; output: StoryPayload };
   /** Adds to the routed profile's own phraseBias rather than replacing it
@@ -436,7 +450,7 @@ export type WorkerInput<M extends WorkerMethod> = WorkerMethodContract[M]["input
 export type WorkerOutput<M extends WorkerMethod> = WorkerMethodContract[M]["output"];
 
 export type MutatingWorkerMethod =
-  | "createStory" | "renameStory" | "setAuthorsNote" | "setAuthorBrief" | "setFactsBudget" | "setPhraseBias" | "setBannedStrings" | "autonameStory" | "acknowledgeUnknownOutcomes"
+  | "createStory" | "renameStory" | "setAuthorsNote" | "setAuthorBrief" | "setStoryAdvisors" | "setFactsBudget" | "setPhraseBias" | "setBannedStrings" | "autonameStory" | "acknowledgeUnknownOutcomes"
   | "deleteStory" | "switchLine"
   | "createNode" | "editNode" | "deleteNode" | "pruneUnusedTakes" | "takeFromCut" | "pasteStoryLine"
   | "putBookmark" | "deleteBookmark" | "createFact" | "patchFact" | "deleteFact" | "createFactState" | "patchFactState" | "deleteFactState" | "reorderFact"
@@ -452,7 +466,9 @@ export const STREAM_METHODS: ReadonlySet<WorkerMethod> = new Set([
  * response is unary rather than delta-streamed. */
 export const GENERATION_METHODS: ReadonlySet<WorkerMethod> = new Set([
   ...STREAM_METHODS,
+  "suggestDirections",
   "summarizeChapter",
+  "suggestFactStates",
   "checkFactConsistency"
 ]);
 
@@ -470,7 +486,7 @@ export const GENERATION_RECORD_READ_METHODS: ReadonlySet<WorkerMethod> = new Set
 ]);
 
 export const MUTATING_METHODS: ReadonlySet<MutatingWorkerMethod> = new Set([
-  "createStory", "renameStory", "setAuthorsNote", "setAuthorBrief", "setFactsBudget", "setPhraseBias", "setBannedStrings", "autonameStory", "acknowledgeUnknownOutcomes",
+  "createStory", "renameStory", "setAuthorsNote", "setAuthorBrief", "setStoryAdvisors", "setFactsBudget", "setPhraseBias", "setBannedStrings", "autonameStory", "acknowledgeUnknownOutcomes",
   "deleteStory", "switchLine",
   "createNode", "editNode", "deleteNode", "pruneUnusedTakes", "takeFromCut", "pasteStoryLine",
   "putBookmark", "deleteBookmark", "createFact", "patchFact", "deleteFact", "createFactState", "patchFactState", "deleteFactState", "reorderFact",
@@ -495,7 +511,7 @@ export function isMutatingWorkerMethod(method: WorkerMethod): method is Mutating
  * reaper tombstones, and the provider-fence protocol in the ledger.
  */
 export const LOCAL_DURABILITY_MUTATION_METHODS = [
-  "renameStory", "setAuthorsNote", "setAuthorBrief", "setFactsBudget", "setPhraseBias", "setBannedStrings", "switchLine",
+  "renameStory", "setAuthorsNote", "setAuthorBrief", "setStoryAdvisors", "setFactsBudget", "setPhraseBias", "setBannedStrings", "switchLine",
   "createNode", "editNode", "deleteNode", "pruneUnusedTakes", "takeFromCut", "pasteStoryLine", "commitPartialRewrite",
   "putBookmark", "deleteBookmark", "createFact", "patchFact", "deleteFact", "createFactState", "patchFactState", "deleteFactState", "reorderFact",
   "createChapterBreak", "renameChapterBreak", "moveChapterBreak", "removeChapterBreak", "restoreChapterBreak", "importLorebook", "importCard",
@@ -722,9 +738,10 @@ export type WorkerToMainMessage =
 
 const METHODS: ReadonlySet<string> = new Set<WorkerMethod>([
   "listStories", "listStoriesPage", "searchStories", "createStory", "loadStory",
-  "planFactConsistency", "checkFactConsistency", "getFactConsistencyRun",
+  "planFactConsistency", "checkFactConsistency", "getFactConsistencyRun", "suggestFactStates",
+  "suggestDirections",
   "getUnknownOutcomeStatus", "previewChapterBreakRemoval",
-  "renameStory", "setAuthorsNote", "setAuthorBrief", "setFactsBudget", "setPhraseBias", "setBannedStrings", "autonameStory",
+  "renameStory", "setAuthorsNote", "setAuthorBrief", "setStoryAdvisors", "setFactsBudget", "setPhraseBias", "setBannedStrings", "autonameStory",
   "acknowledgeUnknownOutcomes", "deleteStory",
   "exportMarkdown", "getTokenProbabilities", "getGenerationRecords", "getGenerationRecord", "getReasoning", "getTakeLine",
   "switchLine", "createNode", "editNode", "deleteNode", "pruneUnusedTakes", "takeFromCut", "pasteStoryLine",

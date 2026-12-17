@@ -6,6 +6,7 @@ import { settingsChangedPromptText, settingsDirty } from "../settings/unsaved.js
 import type { SettingsState } from "../settings/state.js";
 import { STORY_LIST_LABELS, type StoryListDrafts, type StoryListField } from "../settings/story-lists.js";
 import { factEditorCopyText, factEditorDirty, type FactsState } from "../facts/state.js";
+import type { DirectionDraft, DirectionSession } from "../generation/directions.js";
 
 /**
  * Writing that lives only in this page: a changed editor, a changed fact editor, changed settings, Aside questions, and any composer
@@ -26,9 +27,18 @@ export function unsavedWork(
   notes: NotesState,
   settings: SettingsState,
   aside: AsideState = initialAsideState(),
-  storyLists: StoryListDrafts = {}
+  storyLists: StoryListDrafts = {},
+  directions: DirectionSession | null = null,
+  directionDrafts: Readonly<Record<string, DirectionDraft>> = {}
 ): UnsavedItem[] {
   const items: UnsavedItem[] = [];
+  const drafts = directions ? { ...directionDrafts, [directions.payload.id]: directions } : directionDrafts;
+  for (const [storyId, draft] of Object.entries(drafts)) {
+    draft.choices?.forEach(({ direction }, index) => {
+      if (direction === draft.initial[index] || !direction.trim()) return;
+      items.push({ id: `advisor:${storyId}:${index}`, label: `Unsent advisor direction ${index + 1}`, text: direction });
+    });
+  }
   if (editor !== null && editorDirty(editor)) {
     items.push({ id: "editor", label: "Unsaved edit", text: editorCopyText(editor) });
   }
