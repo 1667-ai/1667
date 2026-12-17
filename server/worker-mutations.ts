@@ -141,7 +141,7 @@ const MUTATIONS: MutationRegistry = {
     parse: (value) => requiredStrings<"renameStory">(value, "renameStory", "id", "title"),
     storyId: (input) => input.id,
     execute: async (service, input, plan, context) => {
-      const recovered = await plan.reconcileStory(service.stories, input.id, (story) => story.title === input.title.trim());
+      const recovered = await plan.reconcileStory(service.stories, input.id, (story) => story.title === input.title.trim().normalize("NFC"));
       return recovered ?? await service.renameStory(
         input.id,
         input.title,

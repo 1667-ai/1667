@@ -113,7 +113,7 @@ export function autonamePrompt(
 export function normalizeGeneratedTitle(raw: string): string {
   const lines = raw.replace(/```(?:text|markdown)?/gi, "\n").split(/\r?\n/);
   for (const line of lines) {
-    let title = line.trim();
+    let title = line.trim().normalize("NFC");
     if (title.length === 0 || /^(?:here (?:is|are)|options?|suggestions?)\b[^:]*:?$/i.test(title)) continue;
     title = title
       .replace(/^#{1,6}\s*/, "")
