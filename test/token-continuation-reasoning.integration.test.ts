@@ -14,7 +14,7 @@ import { EMPTY_SAMPLING_V2 } from "../shared/settings-v2-types.js";
 import { currentDataFormatTestApp, fakeModel, modelSettings, providerTest } from "./provider-http-fixture.js";
 import { documentFor } from "./sampling-e2e-fixtures.js";
 import { initializedFormat2Directory } from "./settings-store-fixtures.js";
-import { renderTemplate, setTokenRoute, step } from "./token-continuation-fixture.js";
+import { renderTemplate, sendSteps, setTokenRoute, step } from "./token-continuation-fixture.js";
 
 providerTest("KoboldCpp keeps prose choices when the thought or a removed stop quotes the prose", async (t) => {
   const cases: {
@@ -76,6 +76,47 @@ providerTest("KoboldCpp keeps prose choices when the thought or a removed stop q
     assert.equal(textOffset + prefix.length, take.text.indexOf("Moon"));
     if (scenario.name === "partial") assert.equal(steps.at(-1)!.token, ".");
   }
+});
+
+providerTest("a partial stop preserves the space owned by an appended token after switching models", async (t) => {
+  const model = await fakeModel(t, (body, response) => {
+    if (body.continue_final_message) {
+      const messages = body.messages as { role: string; content: string }[];
+      assert.deepEqual(messages.at(-1), { role: "assistant", content: "A sun" });
+      return sendSteps(response, " rose.", [step(" rose.", " set.")]);
+    }
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    const choices = [
+      { delta: { reasoning_content: "Night" } },
+      { delta: { content: " moon rose." } },
+      { delta: { content: "" }, logprobs: { content: [
+        step("Night", "Day"), step("</think>", " "), step(" moon", " sun"), step(" rose", " set"), step('."', "!")
+      ] } }
+    ];
+    for (const choice of choices) response.write("data: " + JSON.stringify({ choices: [choice] }) + "\n\n");
+    response.end("data: [DONE]\n\n");
+  }, renderTemplate);
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-space-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  await setTokenRoute(api, model.baseUrl, "koboldcpp", ['"']);
+  const { id } = await api.createStory("Moonlight");
+  const draft = (await api.createNode(id, { parentId: null, text: "A" })).path[0]!;
+  const first = await api.continueStory(id, "", "append", {
+    appendTo: draft.id, expectedTextHash: sha256(draft.text)
+  }, () => {}, new AbortController().signal);
+  const original = first!.payload.path[0]!;
+  assert.equal(original.text, "A moon rose.");
+  const record = await api.getTokenProbabilities(id, original.id);
+  assert.equal(record.textOffset, 1);
+  assert.equal(record.steps[0]!.token, " moon");
+  await setTokenRoute(api, model.baseUrl);
+  const next = await api.continueStory(id, "", "sibling", {
+    parentId: null, expectedTextHash: sha256(original.text),
+    alternative: { sourceId: original.id, tokenIndex: 0, alternativeIndex: 2, token: " sun" }
+  }, () => {}, new AbortController().signal);
+  assert.equal(next!.payload.path[0]!.text, "A sun rose.");
 });
 
 providerTest("Stop during llama.cpp token lookup preserves the generation record and thought", async (t) => {

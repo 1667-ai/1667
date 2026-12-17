@@ -1,7 +1,6 @@
 import { isUtf8 } from "node:buffer";
 import type { GenerationSettings } from "../shared/types.js";
 import {
-  alignTokenProbabilities,
   MAX_ALTERNATIVE_TOKENS,
   MAX_TOKEN_PROBABILITY_STEPS,
   MAX_TOKEN_PROBABILITY_TEXT_CHARS,
@@ -233,14 +232,9 @@ function batchedProseSteps(steps: TokenProbabilityStep[], prose: string): readon
   const end = textStart + text.length;
   let last = first;
   while (cursor < end) cursor += steps[last++]!.token.length;
-  // Commit-time alignment can narrow a whitespace edge. A stop inside
-  // other text costs the last token. Align the remaining prefix without
-  // its outer whitespace so it fits both a trimmed take and a raw append.
-  if (recorded.slice(end, cursor).trim()) {
-    const complete = steps.slice(first, last - 1);
-    const prefix = complete.map((step) => step.token).join("").trim();
-    return alignTokenProbabilities(complete, prefix, 0)?.steps ?? [];
-  }
+  // Only commit-time alignment knows which whitespace the take kept.
+  // Omit a token cut through non-whitespace by a stop.
+  if (recorded.slice(end, cursor).trim()) last--;
   return steps.slice(first, last);
 }
 
