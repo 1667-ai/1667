@@ -206,7 +206,12 @@ export function createTokenProbabilityCapture(
       truncated = true;
       return;
     }
-    steps.push(step);
+    // Alignment can drop an empty step while trimming a take. Check for
+    // buffered output here, while the preceding empty step is still known.
+    const buffered = steps.at(-1)?.token === "" && !step.alternatives.some(
+      (candidate) => candidate.token === step.token && candidate.logprob === step.logprob
+    );
+    steps.push(buffered ? { ...step, alternatives: [] } : step);
   }
 
   return {

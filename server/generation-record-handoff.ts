@@ -8,7 +8,7 @@ import {
 } from "../shared/generation-record.js";
 import type { PromptOperation } from "../shared/prompt-plan.js";
 import type { CapturedReasoning } from "../shared/reasoning.js";
-import type { Provider, Story } from "../shared/types.js";
+import type { CreateNodeRequest, Provider, Story } from "../shared/types.js";
 import type { TakeCommit } from "./story-nodes.js";
 import type { GenerationRecordCollector } from "./generation-record-capture.js";
 import { finalizeGenerationRecord, unsupportedGenerationRecord } from "./generation-record-finalize.js";
@@ -220,9 +220,12 @@ export function finalizeHandoffGenerationRecord(
  * images belong to the unchanged prefix. Reasoning and the Generation
  * Record still require the digest of the entire output. */
 export function prefillForHandoff(
-  handoff: GenerationRecordHandoff | undefined, appendTo: string | null, text: string
+  handoff: GenerationRecordHandoff | undefined, appendTo: string | null, text: string, body: CreateNodeRequest
 ) {
   const prefix = handoff?.prefill;
+  if (!prefix && "prefilled" in body && body.prefilled) {
+    throw new ServiceError(409, "The server no longer has the stopped prefill. Copy the text before you discard it.");
+  }
   if (!prefix) return undefined;
   if (appendTo !== null || !text.slice(prefix.length).trim() || sha256(text.slice(0, prefix.length)) !== prefix.digest) {
     throw new ServiceError(409, "The stopped take must include the complete prefill and new prose.");

@@ -48,6 +48,11 @@ take. New token probabilities start after the assistant prefill. If the
 model returns no prose, 1667 does not make a take. Stop keeps the spaces
 at the start of the selected token.
 
+A stopped token continuation uses `createNode` with `prefilled: true`.
+The server checks the prefix before it saves the take. If the server
+restarts before the save, it cannot verify the prefix. The web UI keeps
+the unsaved text available for you to copy.
+
 ## HTTP stream liveness
 
 An HTTP generation sends one heartbeat comment each second while its SSE stream

@@ -52,6 +52,7 @@ import {
   applyHumanEdit,
   assertStoryLineCopySize,
   commitTake,
+  hasCommittedGeneration,
   createEditedTake,
   createTakeFromCut,
   countFactStatesAnchoredTo,
@@ -347,6 +348,7 @@ export class StoryServiceLocal {
               );
               return;
             }
+            if (genId !== null && hasCommittedGeneration(story, genId)) return STORY_UNCHANGED;
             const requestedAppendTo = body.appendTo ?? null;
             const appendCrossesBreak = requestedAppendTo !== null
               && story.chapterBreaks.some(
@@ -375,7 +377,7 @@ export class StoryServiceLocal {
               model,
               genId,
               generationRecord,
-              ...prefillForHandoff(handoff, appendTo, text),
+              ...prefillForHandoff(handoff, appendTo, text, body),
               reasoning,
               ...(nodeId === undefined ? {} : { nodeId })
             });

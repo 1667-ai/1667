@@ -13,7 +13,7 @@ import {
   type GenerationRecordHandoff
 } from "./generation-record-handoff.js";
 import type { SettingsStore } from "./settings.js";
-import { commitTake, createEditedTake } from "./story-nodes.js";
+import { commitTake, createEditedTake, hasCommittedGeneration } from "./story-nodes.js";
 import type { StoryStore } from "./stories.js";
 
 /** One locked commit path for human takes, generated takes, appends, and
@@ -61,6 +61,7 @@ export async function commitNode(
         await stories.save(story);
         return;
       }
+      if (genId !== null && hasCommittedGeneration(story, genId)) return;
       const model = genId === null
         ? "human"
         : generationAdmission.modelFor(id, genId) ?? await currentModel(settings);
@@ -89,7 +90,7 @@ export async function commitNode(
         model,
         genId,
         generationRecord,
-        ...prefillForHandoff(handoff, appendTo, text),
+        ...prefillForHandoff(handoff, appendTo, text, body),
         reasoning,
         ...(mutationNodeId === undefined ? {} : { nodeId: mutationNodeId })
       });

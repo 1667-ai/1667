@@ -43,7 +43,10 @@ export function stoppedGenerationSaveBody(
   if (target.mode === "append") {
     return { appendTo: target.appendTo, expectedTextHash: target.expectedTextHash, instruction: "", text, genId };
   }
-  return { parentId: target.parentId, instruction, text: newTakeText(text, target.prefilled), genId };
+  return {
+    parentId: target.parentId, instruction, text: newTakeText(text, target.prefilled), genId,
+    ...(target.prefilled ? { prefilled: true as const } : {})
+  };
 }
 
 export type StoppedTextDisposition = "save" | "keep-unsaved" | "discard";

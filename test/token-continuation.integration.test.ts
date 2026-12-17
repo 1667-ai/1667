@@ -97,8 +97,9 @@ providerTest("stopping preserves an alternative's leading space and keeps interi
       const moon = step(" moon", "moon");
       const first = step(" The", " A");
       first.top_logprobs[1] = { token: "The", logprob: -1 };
-      sendSteps(response, " The moon rose.", [
-        first, { ...moon, top_logprobs: moon.top_logprobs.slice(1) }, step(" rose.", " set.")
+      sendSteps(response, " The moon rose.#x", [
+        first, { ...moon, top_logprobs: moon.top_logprobs.slice(1) }, step(" rose.", " set."),
+        step("", ""), { ...step("#x", "y"), top_logprobs: [{ token: "y", logprob: -0.1 }] }
       ]);
     } else if (model.requests.length === 2) {
       sendSteps(response, "beam.", [step("beam.", "light.")]);
@@ -118,6 +119,9 @@ providerTest("stopping preserves an alternative's leading space and keeps interi
     new AbortController().signal, undefined, [{ leaseId: image.leaseId, objectId: image.attachment.objectId }]);
   const original = first!.payload.path[0]!;
   const target = { parentId: null, expectedTextHash: await textHash(original.text) };
+  const aligned = await api.getTokenProbabilities(id, original.id);
+  assert.equal(aligned.steps.at(-1)!.token, "#x");
+  assert.deepEqual(aligned.steps.at(-1)!.alternatives, []);
   await assert.rejects(api.continueStory(id, "Begin.", "sampled", {
     ...target, alternative: { sourceId: original.id, tokenIndex: 0, alternativeIndex: 0, token: " The" }
   }, () => {}, new AbortController().signal));
@@ -146,6 +150,11 @@ providerTest("stopping preserves an alternative's leading space and keeps interi
   assert.equal(saved.text, " A star");
   assert.deepEqual(saved.imageAttachments, [image.attachment]);
   assert.equal((await api.getGenerationRecords(id, saved.id)).length, 1);
+  assert.equal((await api.createNode(id, body)).path[0]!.id, saved.id);
+  const expired = stoppedGenerationSaveBody({ mode: "take", parentId: null, prefilled: true }, "expired", "Begin.", arrived);
+  assert.ok(expired);
+  await assert.rejects(api.createNode(id, expired), /no longer has the stopped prefill/u);
+  assert.equal((await api.loadStory(id)).path[0]!.id, saved.id);
 });
 
 providerTest("a failed alternative leaves the line intact, and a retry keeps the writer's prefix", async (t) => {

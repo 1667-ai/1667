@@ -938,6 +938,8 @@ interface CreateNodeRequestBase {
 
 export interface CreateChildNodeRequest extends CreateNodeRequestBase {
   parentId: string | null;
+  /** Saving a stopped token continuation requires its server handoff. */
+  prefilled?: true;
   appendTo?: never;
   sourceNodeId?: never;
   genId?: string;
