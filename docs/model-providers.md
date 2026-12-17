@@ -154,6 +154,7 @@ type. A Fact search checks its Fact Name, tag, and all text states. Press
 
 A Fact State proposal shows a possible change to a Fact after a model writes
 a take. The proposal includes a quote from the take.
+If the Fact has a tag, the TUI shows the tag after the name.
 
 1. Press `Ctrl+P` to open the command palette.
 2. Select **Fact State suggestions**.

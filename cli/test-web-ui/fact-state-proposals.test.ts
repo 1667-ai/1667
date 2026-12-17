@@ -22,7 +22,7 @@ async function openFixture(wordDelay = 5) {
     { ...project.env, [DRY_RUN_WORD_DELAY_VARIABLE]: String(wordDelay) });
   const api = await openInspectionApi(web);
   const { storyId, b1, b2 } = await seedForkedStory(api);
-  const fact = (await api.createFact(storyId, { name: "Mira", text: "Mira is at home." })).facts[0]!;
+  const fact = (await api.createFact(storyId, { name: "Mira", tag: "Residents", text: "Mira is at home." })).facts[0]!;
   await api.createFactState!(storyId, fact.id, { anchorPartId: b1, text: "Mira is at the gate." });
   await api.createFactState!(storyId, fact.id, { anchorPartId: b2, text: "Mira is dead." });
   browser ??= await launchChrome();
@@ -79,6 +79,7 @@ test("only Accept saves a state at the generated part, even after focus moves", 
   const take = before.path.at(-1)!;
   expect(before.facts[0]!.states).toHaveLength(3);
   const list = changes(page);
+  expect(await list.getByText("Residents", { exact: true }).isVisible()).toBeTrue();
   expect(await list.innerText()).toContain("Mira is at the gate.");
   expect(await list.innerText()).not.toContain("Mira is dead.");
   expect(await list.innerText()).toContain("Dry-run Fact State.");
@@ -94,6 +95,34 @@ test("only Accept saves a state at the generated part, even after focus moves", 
   expect(saved.facts[0]!.states.at(-1)).toMatchObject({ anchorPartId: take.id, text: "Dry-run Fact State." });
   expect(saved.path.map((part) => part.text)).toEqual(before.path.map((part) => part.text));
   expect(diagnostics.consoleErrors).toEqual([]);
+}, 60_000);
+
+test("a conflict during the proposal request refreshes Facts without another utility request", async () => {
+  const { page, storyId, api } = await openFixture();
+  await enable(page);
+  let requests = 0;
+  await page.routeWebSocket(/\/bridge/, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage(async (message) => {
+      if (typeof message === "string" && message.includes('"suggestFactStates"') && ++requests === 1) {
+        const story = await api.loadStory(storyId);
+        await api.patchFact(storyId, story.facts[0]!.id, { name: "Lina" });
+      }
+      server.send(message);
+    });
+    server.onMessage((message) => socket.send(message));
+  });
+  await page.reload();
+  await page.getByRole("heading", { name: "Forked Story" }).waitFor();
+  await page.getByText("B1: the first take", { exact: false }).first().click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByText(/Could not suggest Fact State changes/).first().waitFor();
+  await page.getByRole("button", { name: "Facts (f)" }).click();
+  await page.getByRole("list", { name: "Facts" }).getByText("Lina").first().waitFor();
+  expect(requests).toBe(1);
+  await closeFacts(page);
+  await generateTake(page);
+  expect(requests).toBe(2);
 }, 60_000);
 
 test("switching takes disables Accept and Reject never writes a state", async () => {

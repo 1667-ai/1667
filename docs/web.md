@@ -230,7 +230,8 @@ Press `F` to show the Facts rail, or to set it to auto or off.
 ### Fact State proposals
 
 A Fact State proposal gives you a possible new Fact State and a quote from
-the take. Only you can accept a proposal.
+the take. If the Fact has a tag, the proposal shows the tag beside the name.
+Only you can accept a proposal.
 
 1. Press `f` to open the Facts panel.
 2. Turn on "Suggest Fact State changes".

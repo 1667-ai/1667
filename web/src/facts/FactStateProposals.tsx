@@ -58,6 +58,7 @@ export function FactStateProposals({ payload }: { readonly payload: StoryPayload
               <li key={JSON.stringify([change.genId ?? change.partId, change.factId])} className="fact-proposal">
                 <div className="facts-summary">
                   <strong>{change.name}</strong>
+                  {change.sourceTag && <span className="label-chip">{change.sourceTag}</span>}
                   {target !== null
                     ? <button type="button" className="chip-btn" title="Go to the quoted take"
                         onClick={() => actions.story.focusPart(change.partId)}>Part {target.partNumber}</button>

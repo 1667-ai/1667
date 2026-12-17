@@ -26,7 +26,8 @@ export function factSuggestionPages(
   if (change) {
     content.push([]);
     const location = target ? "part " + target.partNumber : "out of date";
-    add(`${review.cursor + 1}/${review.changes.length} · ${change.name} · ${location}`, target ? "context facts" : "context warning");
+    const tag = change.sourceTag ? ` [${change.sourceTag}]` : "";
+    add(`${review.cursor + 1}/${review.changes.length} · ${change.name}${tag} · ${location}`, target ? "context facts" : "context warning");
     add("“" + change.quote + "”");
     content.push([]);
     add(target ? "Current" : "At generation", "chrome");

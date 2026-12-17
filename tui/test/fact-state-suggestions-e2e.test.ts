@@ -1,78 +1,21 @@
 import { expect, test } from "bun:test";
 import { rejects } from "node:assert/strict";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { CliRenderer, KeyEvent } from "@opentui/core";
-import { storyApiFromWorkerTransport } from "../../client/worker-story-api.js";
 import { factProposalPreference } from "../../host/fact-proposal-preference.js";
-import { createWorkerHost } from "../../host/worker-host.js";
-import { startHttpListener } from "../../server/http-listener.js";
-import { ActionRuntime } from "../src/action-runtime.js";
-import { createApi, textHash } from "../src/api.js";
-import { handleKey, initialState, renderOnce, requestQuitForState } from "../src/app.js";
+import { textHash } from "../src/api.js";
+import { ApiFailureError } from "../src/api-error.js";
+import { renderOnce, requestQuitForState } from "../src/app.js";
 import { createConnectionMonitor } from "../src/connection.js";
-import { demoAppSource } from "../src/demo.js";
-import { attachHttpServer } from "../src/http-attach.js";
 import { captureMouseActionState, mouseToAction } from "../src/mouse-actions.js";
 import { reconcilePresentedMouseAction, type FrozenMouseEvent } from "../src/presented-mouse-action.js";
 import { startRecoveryOrchestration } from "../src/recovery-orchestration.js";
 import { requestRewriteStop } from "../src/rewrite-action.js";
 import { renderStoryScreen } from "../src/screens/story.js";
 import { frameText } from "../src/screens/story/frame.js";
-import { currentPartActions, openActions, requestGenerationStop } from "../src/story-actions.js";
-import { createWorkerStoryApi } from "../src/worker-api.js";
-import { createWrapCache, type ProseStyle } from "../src/wrap.js";
-
-async function withTerminal(run: (terminal: Awaited<ReturnType<typeof terminalSession>>) => Promise<void>) {
-  const root = await mkdtemp(join(tmpdir(), "1667-suggestions-"));
-  await mkdir(join(root, "machine"), { mode: 0o700 });
-  const worker = await createWorkerStoryApi({
-    dataDir: join(root, "data"), machineDir: join(root, "machine"), printLogs: true
-  });
-  try {
-    const terminal = await terminalSession(worker.api, root);
-    try {
-      await run(terminal);
-    } finally {
-      terminal.backend.dispose();
-    }
-  } finally {
-    await worker.dispose();
-    await rm(root, { recursive: true, force: true });
-  }
-}
-
-async function terminalSession(api: Awaited<ReturnType<typeof createWorkerStoryApi>>["api"], root: string) {
-  const preference = factProposalPreference(root, join(root, "machine"));
-  const { id } = await api.createStory("Bridge");
-  const payload = await api.createFact(id, { name: "Gate", text: "The gate is shut." });
-  const source = { ...demoAppSource(), api, payload, demo: false, factProposalPreference: preference };
-  const state = initialState(source, false);
-  const cache = createWrapCache<ProseStyle>();
-  const backend = new ActionRuntime(state, () => undefined);
-  const dispatch = async (name: string, ctrl = false, shift = false, size?: { width: number; height: number }) => {
-    const key = { name, sequence: ctrl ? String.fromCharCode(name.charCodeAt(0) - 96) : name, ctrl, shift, meta: false } as KeyEvent;
-    await handleKey(key, state, source, cache, () => undefined, async () => undefined,
-      () => undefined, size ? size as CliRenderer : null, undefined, undefined, backend);
-  };
-  const press = async (...args: Parameters<typeof dispatch>) => {
-    await dispatch(...args);
-    await backend.settle();
-  };
-  const panel = (width = 96, height = 24) => frameText(renderStoryScreen(state, { width, height, wrapCache: cache }).lines);
-  const rewrite = async (sibling: boolean) => {
-    const take = state.payload.path.at(-1)!;
-    openActions(state, state.focusIndex, take.text.slice(0, 8), [
-      { key: take.id + ":text", text: take.text, start: 0, end: 8 }
-    ]);
-    state.actions!.cursor = currentPartActions(state).findIndex(({ id }) => id === "rewrite-selection");
-    await press("return");
-    if (sibling) await press("s", true);
-    else await press("return");
-  };
-  return { api, root, id, preference, state, source, backend, cache, dispatch, press, panel, rewrite };
-}
+import { requestGenerationStop } from "../src/story-actions.js";
+import { openClients, terminalSession, withTerminal } from "./fact-state-suggestions-fixture.js";
 
 test("review generated Fact State suggestions through the terminal, then reload the saved branch", () =>
   withTerminal(async ({ api, root, id, preference, state, press, panel, rewrite }) => {
@@ -119,6 +62,7 @@ test("review generated Fact State suggestions through the terminal, then reload 
     await press("p", true);
     await press("return");
     expect(panel()).toContain("Gate");
+    expect(panel()).toContain("North");
     expect(panel()).toContain("The gate is shut.");
     expect(panel()).toContain("Dry-run Fact State.");
     expect(panel()).toContain(state.payload.path[0]!.text.trim().slice(0, 12));
@@ -259,9 +203,20 @@ test("the log keeps a suggestion failure when the writer changes stories", () =>
     expect(panel()).toContain("Utility model offline");
   }), 30_000);
 
-test("advisor directions review only the selected sibling after the batch", () =>
+for (const refusal of [false, true]) test(`review the selected take after the advisor batch ${refusal ? "has a refusal" : "finishes"}`, () =>
   withTerminal(async ({ api, state, id, preference, press, panel }) => {
     await preference(id, true);
+    if (refusal) {
+      const generate = api.continueStory;
+      let calls = 0;
+      api.continueStory = async (...args) => {
+        if (++calls === 1) return generate(...args);
+        // Simulate the revision advance on refusal while keeping the same take and Facts.
+        await api.renameStory(id, "The bridge");
+        await api.renameStory(id, "Bridge");
+        throw new ApiFailureError({ kind: "plain", code: "provider_failure", status: 422, message: "Provider refused." });
+      };
+    }
     const requests: string[] = [];
     const suggest = api.suggestFactStates!;
     api.suggestFactStates = async (input) => {
@@ -274,7 +229,8 @@ test("advisor directions review only the selected sibling after the batch", () =
     await press("down");
     await press("o", true);
     await press("s", true);
-    expect(state.payload.nodes).toHaveLength(2);
+    expect(state.payload.nodes).toHaveLength(refusal ? 1 : 2);
+    if (refusal) await press("escape");
     expect(requests).toEqual([state.payload.path.at(-1)!.id]);
     expect(panel()).toContain("1 suggestion");
   }), 30_000);
@@ -422,27 +378,6 @@ test("a stop after commit keeps the model take without starting a utility reques
     expect(state.payload.path.at(-1)!.id).not.toBe(original.id);
     expect(requests).toBe(0);
   }), 30_000);
-
-async function openClients(root: string, transport: "worker" | "http") {
-  const dataDir = join(root, "data");
-  const machineDir = join(root, "machine");
-  await mkdir(machineDir, { mode: 0o700 });
-  if (transport === "worker") {
-    const host = await createWorkerHost({ dataDir, machineDir });
-    return {
-      reader: storyApiFromWorkerTransport(host.transport),
-      writer: storyApiFromWorkerTransport(host.transport),
-      dispose: () => host.dispose()
-    };
-  }
-  const listener = await startHttpListener({ dataDir, port: 0, authStore: { stateRoot: machineDir } });
-  const attach = await attachHttpServer(listener.origin, { stateRoot: machineDir });
-  return {
-    reader: createApi(attach.origin, undefined, attach),
-    writer: createApi(attach.origin, undefined, attach),
-    dispose: async () => { attach.dispose(); await listener.close(); }
-  };
-}
 
 for (const conflict of ["edit", "delete", "rename", "rename during Accept"]) {
   test.skipIf(process.platform !== "linux")(`a remote ${conflict} invalidates the suggestion and restores navigation`, async () => {

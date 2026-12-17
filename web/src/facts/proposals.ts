@@ -1,4 +1,5 @@
 import { textHash } from "../../../client/api.js";
+import { apiErrorCode } from "../../../client/api-error.js";
 import {
   proposalTarget, proposalVersion, reviewFactStateProposals, type ProposedChange
 } from "../../../client/fact-state-review.js";
@@ -50,6 +51,16 @@ export function createProposalActions(store: Store<AppState>, deps: FactEditorAc
       const where = isStoryPage(route) && route.id === storyId ? "Facts (f)" : `Facts for ${payload.title}`;
       pushToast(store, `Review ${changes.length} Fact State ${changes.length === 1 ? "change" : "changes"} in ${where}.`);
     } catch (error) {
+      const current = store.get();
+      if (current.connection !== connection) return;
+      if (apiErrorCode(error) === "revision_conflict" && isStoryPage(current.route) && current.route.id === storyId
+        && current.story.kind === "loaded" && current.story.payload.id === storyId) {
+        // adoptPayload checks that the reload still belongs to the open story
+        // and cannot replace a newer revision. Never retry a paid request.
+        const fresh = await connection.api.loadStory(storyId).catch(() => null);
+        if (store.get().connection !== connection) return;
+        if (fresh) deps.story.adoptPayload(storyId, fresh);
+      }
       pushToast(store, `Could not suggest Fact State changes for ${payload.title}. ${errorMessage(error)}`);
     } finally {
       if (store.get().facts.checking.includes(request)) {

@@ -66,8 +66,7 @@ export function requestFactSuggestions(
       if (!await preference(storyId) || !isCurrent()) return;
       const expectedTextHash = await textHash(take.text);
       if (!isCurrent()) return;
-      // A batch of advisor directions can select a later sibling before
-      // this request gets the idle slot. Only the last version can succeed.
+      // Do not request a version already superseded while waiting for the idle slot.
       if (state.payload.id === storyId && !isDeepStrictEqual(state.payload.aggregateVersion, expectedAggregateVersion)) return;
       review.failure = null;
       review.checking++;
