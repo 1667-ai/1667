@@ -207,7 +207,7 @@ export function createTokenProbabilityCapture(
   requestedAlternatives: number | null,
   secrets: readonly string[],
   lookupPieces?: (ids: readonly number[]) => Promise<unknown>
-): { observe(choice: unknown): void; push(step: TokenProbabilityStep): void; finish(): Promise<void> } {
+): { observe(choice: unknown, stopRelease: boolean): void; push(step: TokenProbabilityStep): void; finish(): Promise<void> } {
   const active = collector !== undefined && requestedAlternatives !== null;
   const steps: TokenProbabilityStep[] = [];
   const unlisted: { index: number; id: number }[] = [];
@@ -279,7 +279,7 @@ export function createTokenProbabilityCapture(
   }
 
   return {
-    observe(choice: unknown): void {
+    observe(choice: unknown, stopRelease: boolean): void {
       if (!active || truncated) return;
       // A thought can quote the eventual prose. Its probabilities would
       // then match that prose before the actual output does.
@@ -300,7 +300,9 @@ export function createTokenProbabilityCapture(
         const step = parseOpenAiLogprobsEntry(entry, lookupPieces !== undefined);
         // A malformed entry is skipped, not thrown: a broken diagnostic must
         // never cost the writer their prose (issue #291 phase 2, point 3).
-        if (step !== null) observeStep(entry, step);
+        // A removed stop can have the same spelling as the released text.
+        // In that case even a matching token ID refers to a later position.
+        if (step !== null) observeStep(entry, stopRelease ? { ...step, alternatives: [] } : step);
       }
     },
     push,

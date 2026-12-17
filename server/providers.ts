@@ -270,7 +270,11 @@ async function* streamOpenAiCompatible(
           if (isObject(choice) && typeof choice.finish_reason === "string" && outcome !== undefined) {
             outcome.finishReason = choice.finish_reason === "length" ? "length" : "stop";
           }
-          capture.observe(choice);
+          // With per-token timings off, llama.cpp includes timings on a
+          // content chunk when a stop releases previously buffered text.
+          const stopRelease = runtime.preset === "llama-cpp" && body.timings_per_token !== true
+            && isObject(parsed.timings) && isObject(choice) && choice.finish_reason == null;
+          capture.observe(choice, stopRelease);
           const delta = isObject(choice) && isObject(choice.delta) ? choice.delta.content : undefined;
           if (typeof delta === "string" && delta.length > 0) {
             decodedBytes = requireOutputWithinLimit(settings, decodedBytes, delta);

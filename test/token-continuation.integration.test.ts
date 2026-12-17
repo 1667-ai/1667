@@ -268,6 +268,35 @@ providerTest("one token lookup distinguishes stop text from complete samples out
   assert.equal(lookups, 2);
 });
 
+providerTest("a buffered closing quote cannot use the probabilities of a matching quote in a stop", async (t) => {
+  const model = await fakeModel(t, (_body, response) => {
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    const quote = {
+      ...step('"', "She", [34]), id: 1,
+      top_logprobs: [{ id: 1, token: '"', bytes: [34], logprob: -0.5 }, { id: 42, token: "She", logprob: -1 }]
+    };
+    for (const [index, item] of [quote, step("End", "Start"), quote].entries()) {
+      const choice = { delta: { content: item.token }, logprobs: { content: [item] }, finish_reason: null };
+      const timings = index === 2 ? { predicted_n: 4 } : undefined;
+      response.write("data: " + JSON.stringify({ choices: [choice], timings }) + "\n\n");
+    }
+    response.write('data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n');
+    response.end("data: [DONE]\n\n");
+  });
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-quotes-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  await setTokenRoute(api, model.baseUrl, "llama-cpp", ['\n"']);
+  const { id } = await api.createStory("Dialogue");
+  const result = await api.continueStory(id, "", "quotes", { parentId: null }, () => {}, new AbortController().signal);
+  const take = result!.payload.path[0]!;
+  const { steps } = await api.getTokenProbabilities(id, take.id);
+  assert.equal(take.text, '"End"');
+  assert.equal(steps[0]!.alternatives[1]!.token, "She");
+  assert.deepEqual(steps.at(-1)!.alternatives, []);
+});
+
 providerTest("a trimmed token outside the top choices keeps its distinct boundary alternatives", async (t) => {
   const model = await llamaModel(t, (_body, response) => {
     if (model.requests.length === 1) {
