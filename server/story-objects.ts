@@ -133,14 +133,35 @@ export interface StoryReadCache {
   revisions: Map<ObjectHash, TextRevisionV1>;
   pendingChunks: Map<ObjectHash, Promise<string>>;
   pendingRevisions: Map<ObjectHash, Promise<TextRevisionV1>>;
+  /** Hash-verified bodies an earlier read kept. A miss above consults these
+   * before it opens a file and never writes them, so a read cache holds
+   * only the objects its own read used. */
+  readonly warm: WarmStoryReads | null;
 }
 
-export function createStoryReadCache(): StoryReadCache {
+/** Hash-verified object bodies, keyed by the content hash that names them. */
+export interface WarmStoryReads {
+  readonly chunks: ReadonlyMap<ObjectHash, string>;
+  readonly revisions: ReadonlyMap<ObjectHash, TextRevisionV1>;
+}
+
+/**
+ * A read cache for one decode. `warm` passes the bodies of an earlier read
+ * cache in, so a decode reads from disk only the objects that cache did not
+ * hold. An object is immutable and its name is the SHA-256 of its exact
+ * bytes, so a body verified once is the body of that name everywhere.
+ *
+ * Only the earlier cache's own entries pass in, never its `warm` sources: a
+ * warm hit is copied into the new cache, so each cache holds exactly the
+ * objects one decode and its hydrations used.
+ */
+export function createStoryReadCache(warm: StoryReadCache | null = null): StoryReadCache {
   return {
     chunks: new Map(),
     revisions: new Map(),
     pendingChunks: new Map(),
-    pendingRevisions: new Map()
+    pendingRevisions: new Map(),
+    warm: warm === null ? null : { chunks: warm.chunks, revisions: warm.revisions }
   };
 }
 
@@ -629,6 +650,11 @@ export class StoryObjectStore {
     requireHash(hash, "revision id");
     const cached = cache.revisions.get(hash);
     if (cached !== undefined) return cached;
+    const warm = cache.warm?.revisions.get(hash);
+    if (warm !== undefined) {
+      cache.revisions.set(hash, warm);
+      return warm;
+    }
     const pending = cache.pendingRevisions.get(hash);
     if (pending !== undefined) return await pending;
     const operation = (async () => {
@@ -649,6 +675,11 @@ export class StoryObjectStore {
     requireHash(hash, "chunk id");
     const cached = cache.chunks.get(hash);
     if (cached !== undefined) return cached;
+    const warm = cache.warm?.chunks.get(hash);
+    if (warm !== undefined) {
+      cache.chunks.set(hash, warm);
+      return warm;
+    }
     const pending = cache.pendingChunks.get(hash);
     if (pending !== undefined) return await pending;
     const operation = (async () => {

@@ -14,7 +14,7 @@ import {
 import type { LiveStoryObjectIds } from "./story-objects.js";
 import { readOversizeLegacyManifestBytes } from "./json-schema-version.js";
 import { MAX_STORY_MANIFEST_BYTES } from "./story-v5-strict.js";
-import { parseStoryManifestBytes } from "./story-v6-codec.js";
+import { parseStoryManifestBytes, type FormattedStoryEnvelope } from "./story-v6-codec.js";
 import { readUnsealedFile } from "./vault-file-read.js";
 import type { DeletedStoryManifestV6, LiveStoryManifestV6, ParsedStoryManifest } from "./story-v6-types.js";
 import type { DeletedStoryManifestV8, LiveStoryManifestV8 } from "./story-v8-types.js";
@@ -239,7 +239,17 @@ function assertNeverStorySlotKind(slot: never): never {
 }
 
 /** Resolve canonical state and reserved successor siblings as one filesystem slot. */
-export async function readStoredStorySlot(root: string, storyId: string): Promise<StoredStorySlot> {
+/**
+ * `published` is the envelope that this process published last for the
+ * story, from `StoryAggregateSession.capturedPublishedEnvelope`. When the
+ * manifest file holds exactly its bytes, the read takes its verifying parse
+ * and does not parse again. Any other bytes parse as usual.
+ */
+export async function readStoredStorySlot(
+  root: string,
+  storyId: string,
+  published: FormattedStoryEnvelope | null = null
+): Promise<StoredStorySlot> {
   requireStoryId(storyId);
   const bundle = path.join(root, storyId);
   const canonical = await lstatIfPresent(bundle);
@@ -259,7 +269,7 @@ export async function readStoredStorySlot(root: string, storyId: string): Promis
   }
   if (canonical !== null) {
     const manifestFile = path.join(bundle, "manifest.json");
-    const parsed = await parseStoredManifest(manifestFile, storyId);
+    const parsed = await parseStoredManifest(manifestFile, storyId, published);
     const slot = slotFromParsedManifest(parsed);
     return residues.length === 0 ? slot : { ...slot, mutationBlockedByResidue: true };
   }
@@ -324,9 +334,18 @@ function slotFromParsedManifest(
   return { kind: "v8-deleted", manifest: parsed.manifest, manifestBytes: parsed.manifestBytes };
 }
 
-async function parseStoredManifest(file: string, storyId: string) {
+async function parseStoredManifest(
+  file: string,
+  storyId: string,
+  published: FormattedStoryEnvelope | null
+) {
   try {
     const bytes = await readBoundedFile(file, MAX_STORY_MANIFEST_BYTES, `story ${storyId} manifest`);
+    if (published !== null
+      && published.parsed.manifest.id === storyId
+      && bytes.equals(published.bytes)) {
+      return { ...published.parsed, manifestBytes: bytes };
+    }
     return { ...parseStoryManifestBytes(bytes, storyId), manifestBytes: bytes };
   } catch (error) {
     if (!(error instanceof FileSizeLimitError)) throw error;
