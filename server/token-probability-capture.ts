@@ -1,6 +1,7 @@
 import { isUtf8 } from "node:buffer";
 import type { GenerationSettings } from "../shared/types.js";
 import {
+  alignTokenProbabilities,
   MAX_ALTERNATIVE_TOKENS,
   MAX_TOKEN_PROBABILITY_STEPS,
   MAX_TOKEN_PROBABILITY_TEXT_CHARS,
@@ -190,19 +191,20 @@ function carriesProviderSecret(
   return redactProviderSecrets(captured, secrets) !== captured;
 }
 
-// KoboldCpp removes the thought delimiter and, for Inkling, the message
+// KoboldCpp removes the thought delimiter and, for Inkling and Muse, the message
 // header (koboldcpp.py, thinkformats and strip_address_headers). The
 // probability batch retains the original tokens.
 const THOUGHT_ENDS = [
   "</think>", "</seed:think>", "<|END_THINKING|>", "<channel|>", "[/THINK]", "<|end_message|>",
   "<|end_message|><|message_model|><|content_text|>",
-  "<|start|>assistant<|channel|>final<|message|>", "<|eom|><|start|>assistant"
+  "<|start|>assistant<|channel|>final<|message|>", "<|eom|><|start|>assistant",
+  "<|eom|><|start|>assistant to=user<|message|>"
 ];
 
 /** Both the thought and a removed stop can quote the prose. The thought
  * itself can lose split UTF-8 bytes in the batch, so match the delimiter
  * and prose together. Refuse an ambiguous boundary. */
-function batchedProseSteps(steps: TokenProbabilityStep[], prose: string): TokenProbabilityStep[] {
+function batchedProseSteps(steps: TokenProbabilityStep[], prose: string): readonly TokenProbabilityStep[] {
   const text = prose.trimStart();
   if (!text) return [];
   const recorded = steps.map((step) => step.token).join("");
@@ -231,9 +233,14 @@ function batchedProseSteps(steps: TokenProbabilityStep[], prose: string): TokenP
   const end = textStart + text.length;
   let last = first;
   while (cursor < end) cursor += steps[last++]!.token.length;
-  // Commit-time alignment narrows a whitespace edge. Omit a token cut
-  // through other text, keeping the complete steps before it.
-  if (recorded.slice(end, cursor).trim()) last--;
+  // Commit-time alignment can narrow a whitespace edge. A stop inside
+  // other text costs the last token. Align the remaining prefix without
+  // its outer whitespace so it fits both a trimmed take and a raw append.
+  if (recorded.slice(end, cursor).trim()) {
+    const complete = steps.slice(first, last - 1);
+    const prefix = complete.map((step) => step.token).join("").trim();
+    return alignTokenProbabilities(complete, prefix, 0)?.steps ?? [];
+  }
   return steps.slice(first, last);
 }
 
