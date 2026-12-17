@@ -17,17 +17,22 @@ import { initializedFormat2Directory } from "./settings-store-fixtures.js";
 import { renderTemplate, setTokenRoute, step } from "./token-continuation-fixture.js";
 
 providerTest("KoboldCpp keeps prose choices when the thought or a removed stop quotes the prose", async (t) => {
-  let tail: ReturnType<typeof step>[] = [];
+  let stop = "";
+  let split = false;
   const model = await fakeModel(t, (_body, response) => {
     response.writeHead(200, { "content-type": "text/event-stream" });
+    const punctuation = stop === "Chapter";
+    const tail = stop ? [step(punctuation ? ".\n" : "\n", " "), step(stop, "Sky")] : [];
     const choices = [
-      { delta: { reasoning_content: "Try Moon" } },
+      { delta: { reasoning_content: split ? "Try 灯Moon" : "Try Moon" } },
       { delta: { content: "Mo" } },
       { delta: { content: "" }, logprobs: { content: [
-        step("<think>", ""), step("Try ", "Pick "), step("Moon", "Star"), step("</think>", " "), step("Moon", "Sun"),
-        ...tail
+        step("<think>", ""), step("Try ", "Pick "),
+        // KoboldCpp drops incomplete UTF-8 bytes from each probability entry.
+        ...(split ? [step("", "", []), step("", "", [])] : []),
+        step("Moon", "Star"), step("</think>", " "), step("Moon", "Sun"), ...tail
       ] } },
-      { delta: { content: "on" } }
+      { delta: { content: punctuation ? "on." : "on" } }
     ];
     for (const choice of choices) response.write("data: " + JSON.stringify({ choices: [choice] }) + "\n\n");
     response.end("data: [DONE]\n\n");
@@ -37,14 +42,16 @@ providerTest("KoboldCpp keeps prose choices when the thought or a removed stop q
   t.after(() => attach.dispose());
   const api = createApi(base, undefined, attach);
   await setTokenRoute(api, model.baseUrl, "koboldcpp", ["\nMoon", "\nChapter"]);
-  for (const stop of ["", "Moon", "Chapter"]) {
-    tail = stop ? [step("\n", " "), step(stop, "Sky")] : [];
+  for (const ending of ["", "Moon", "Chapter", "split"]) {
+    split = ending === "split";
+    stop = split ? "" : ending;
     const { id } = await api.createStory("Moonlight");
-    const result = await api.continueStory(id, "", "batch-" + stop, { parentId: null }, () => {}, new AbortController().signal);
+    const result = await api.continueStory(id, "", "batch-" + ending, { parentId: null }, () => {}, new AbortController().signal);
     const take = result!.payload.path[0]!;
     const { steps } = await api.getTokenProbabilities(id, take.id);
-    assert.equal(take.text, "Moon");
-    assert.deepEqual(steps.map((entry) => entry.alternatives[2]!.token), ["Sun"]);
+    assert.equal(take.text, stop === "Chapter" ? "Moon." : "Moon");
+    assert.equal(steps.map((entry) => entry.token).join(""), take.text);
+    assert.equal(steps[0]!.alternatives[2]!.token, "Sun");
   }
 });
 

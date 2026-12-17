@@ -197,24 +197,33 @@ const THOUGHT_ENDS = [
   "<|start|>assistant<|channel|>final<|message|>", "<|eom|><|start|>assistant"
 ];
 
-/** Match forward from the thought. Both the thought and a suppressed
- * stop sequence at the end of the batch can quote the entire prose. */
-function batchedProseSteps(steps: TokenProbabilityStep[], reasoning: string, prose: string): TokenProbabilityStep[] {
+/** Both the thought and a removed stop can quote the prose. The thought
+ * itself can lose split UTF-8 bytes in the batch, so match the delimiter
+ * and prose together. Refuse an ambiguous boundary. */
+function batchedProseSteps(steps: TokenProbabilityStep[], prose: string): TokenProbabilityStep[] {
+  if (!prose) return [];
   const recorded = steps.map((step) => step.token).join("");
-  const thoughtStart = recorded.indexOf(reasoning);
-  if (thoughtStart < 0 || !prose) return [];
-  const thoughtEnd = thoughtStart + reasoning.length;
-  const delimiter = THOUGHT_ENDS.find((end) => recorded.startsWith(end, thoughtEnd));
-  const start = thoughtEnd + (delimiter?.length ?? 0);
-  if (!recorded.startsWith(prose, start)) return [];
-  // Neither boundary may cut through a sampled token.
+  if (recorded === prose) return steps;
+  let start = -1;
+  for (const delimiter of THOUGHT_ENDS) {
+    const boundary = delimiter + prose;
+    const index = recorded.indexOf(boundary);
+    if (index < 0) continue;
+    if (start >= 0 || recorded.indexOf(boundary, index + 1) >= 0) return [];
+    start = index + delimiter.length;
+  }
+  if (start < 0) return [];
   let cursor = 0;
   let first = 0;
   while (cursor < start) cursor += steps[first++]!.token.length;
   if (cursor !== start) return [];
+  const end = start + prose.length;
   let last = first;
-  while (cursor < start + prose.length) cursor += steps[last++]!.token.length;
-  return cursor === start + prose.length ? steps.slice(first, last) : [];
+  while (cursor < end) cursor += steps[last++]!.token.length;
+  // Commit-time alignment narrows a whitespace edge. Omit a token cut
+  // through other text, keeping the complete steps before it.
+  if (recorded.slice(end, cursor).trim()) last--;
+  return steps.slice(first, last);
 }
 
 /** Owns one attempt's capture state end to end, so neither the state nor its
@@ -239,7 +248,7 @@ export function createTokenProbabilityCapture(
   const steps: TokenProbabilityStep[] = [];
   const unlisted: { index: number; id: number }[] = [];
   let truncated = false;
-  let reasoning = "";
+  let sawReasoning = false;
   let batched = false;
   let prose = "";
   let pending: { bytes: Buffer; token: string; logprob: number } | null = null;
@@ -315,7 +324,7 @@ export function createTokenProbabilityCapture(
       // then match that prose before the actual output does.
       const delta = isObject(choice) && isObject(choice.delta) ? choice.delta : undefined;
       if (typeof delta?.reasoning_content === "string" && delta.reasoning_content) {
-        reasoning += delta.reasoning_content;
+        sawReasoning = true;
         if (!delta.content) return;
       }
       if (typeof delta?.content === "string") prose += delta.content;
@@ -365,7 +374,7 @@ export function createTokenProbabilityCapture(
         });
       }
       // The combined batch can arrive before the last prose delta.
-      const visible = reasoning && batched ? batchedProseSteps(steps, reasoning, prose) : steps;
+      const visible = sawReasoning && batched ? batchedProseSteps(steps, prose) : steps;
       collector.record = visible.length === 0 || carriesProviderSecret(steps, secrets)
         ? null
         : { requested: requestedAlternatives, steps: visible, truncated };
