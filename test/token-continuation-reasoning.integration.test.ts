@@ -195,6 +195,43 @@ for (const { prefix, token, listed, legacy } of [
   });
 }
 
+providerTest("a buffered llama.cpp thought marker leaves the first prose word selectable", async (t) => {
+  const model = await fakeModel(t, (body, response) => {
+    if (body.with_pieces) {
+      assert.deepEqual(body.content, [818]);
+      response.writeHead(200, { "content-type": "application/json" });
+      return void response.end(JSON.stringify({ tokens: [{ id: 818, piece: "The" }] }));
+    }
+    if (body.continue_final_message) return sendSteps(response, " star rose.", [step(" star rose.", " comet fell.")]);
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    const marker = { ...step("", "", []), id: 100, top_logprobs: [{ id: 100, token: "<|channel>", logprob: -0.5 }] };
+    const first = { ...step("The", "A"), id: 818, top_logprobs: [{ id: 42, token: "A", logprob: -0.1 }] };
+    const choices = [
+      { delta: { role: "assistant", content: null }, logprobs: { content: [marker] } },
+      { delta: { reasoning_content: "Pick the moon." } },
+      { delta: { content: "The" }, logprobs: { content: [first] } },
+      { delta: { content: " moon rose." }, logprobs: { content: [step(" moon rose.", " sun set.")] } }
+    ];
+    for (const choice of choices) response.write("data: " + JSON.stringify({ choices: [choice] }) + "\n\n");
+    response.end("data: [DONE]\n\n");
+  }, renderTemplate);
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-marker-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  await setTokenRoute(api, model.baseUrl, "llama-cpp", ["<|channel>thought\n<channel|>"]);
+  const { id } = await api.createStory("Moonlight");
+  const first = await api.continueStory(id, "", "marker", { parentId: null }, () => {}, new AbortController().signal);
+  const take = first!.payload.path[0]!;
+  const record = await api.getTokenProbabilities(id, take.id);
+  const tokenIndex = record.steps.findIndex((entry) => entry.token === "The");
+  const next = await api.continueStory(id, "", "sibling", {
+    parentId: null, expectedTextHash: sha256(take.text),
+    alternative: { sourceId: take.id, tokenIndex, alternativeIndex: 0, token: "A" }
+  }, () => {}, new AbortController().signal);
+  assert.equal(next!.payload.path[0]!.text, "A star rose.");
+});
+
 providerTest("Stop during llama.cpp token lookup preserves the generation record and thought", async (t) => {
   const cancel = new AbortController();
   let received!: () => void;

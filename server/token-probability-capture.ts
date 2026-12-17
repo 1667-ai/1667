@@ -358,6 +358,13 @@ export function createTokenProbabilityCapture(
       // then match that prose before the actual output does.
       const delta = isObject(choice) && isObject(choice.delta) ? choice.delta : undefined;
       if (typeof delta?.reasoning_content === "string" && delta.reasoning_content) {
+        // llama.cpp can attach a buffered thought marker to the initial
+        // role event. Once reasoning starts, no earlier step describes prose.
+        if (lookupPieces && !prose && !sawReasoning) {
+          steps.length = 0;
+          unlisted.length = 0;
+          pending = null;
+        }
         sawReasoning = true;
         if (!delta.content) return;
       }
