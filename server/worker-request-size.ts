@@ -246,6 +246,7 @@ function logicalRequestBody(
     case "getReasoning":
     case "getTakeLine":
     case "planFactConsistency":
+    case "suggestFactStates":
     case "checkFactConsistency":
     case "getFactConsistencyRun":
     case "pasteStoryLine":

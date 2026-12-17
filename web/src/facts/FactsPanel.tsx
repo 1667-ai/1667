@@ -6,6 +6,7 @@ import { useStore } from "../app/store.js";
 import { Icon, ICONS } from "../ui/icons.js";
 import { FactEditor } from "./FactEditor.js";
 import { FactRow } from "./FactRow.js";
+import { FactStateProposals } from "./FactStateProposals.js";
 import { FactsBudget } from "./FactsBudget.js";
 import { filterActive } from "./rows.js";
 
@@ -41,7 +42,12 @@ export function FactsPanel(
   const pick = useStore(store, (state) => state.facts.pick);
   const selectedRow = useRef<HTMLLIElement | null>(null);
 
-  useEffect(() => { selectedRow.current?.scrollIntoView({ block: "nearest" }); }, [cursor, rows.length]);
+  const reviewing = useStore(store, (state) => state.facts.proposals.some((item) => item.storyId === payload.id));
+  const lastCursor = useRef(cursor);
+  useEffect(() => {
+    if (!reviewing || lastCursor.current !== cursor) selectedRow.current?.scrollIntoView({ block: "nearest" });
+    lastCursor.current = cursor;
+  }, [cursor, rows.length, reviewing]);
 
   if (editor !== null && editor.storyId === payload.id) return <FactEditor payload={payload} editor={editor} />;
 
@@ -56,6 +62,7 @@ export function FactsPanel(
           <span className="facts-count">{payload.facts.length} {payload.facts.length === 1 ? "fact" : "facts"}</span>
           <FactsBudget payload={payload} />
         </div>
+        {pick === null && <FactStateProposals key={payload.id} payload={payload} />}
         <div className="facts-scopes" role="group" aria-label="Scope">
           {FACT_SCOPE_FILTERS.map((scope) => (
             <button

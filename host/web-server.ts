@@ -10,6 +10,7 @@ import {
 import { listenLoopback } from "../server/loopback-listen.js";
 import { ownedLoopbackHttpSupportedOn } from "../shared/provider-transport-capability.js";
 import type { ReadingPositions } from "../shared/reading-position.js";
+import { factProposalPreferenceRoute } from "./web-fact-proposal-preference.js";
 import type { UpdateNoticeStatus } from "../shared/update-notice.js";
 import {
   WEB_BRIDGE_SUBPROTOCOL,
@@ -233,7 +234,8 @@ const ROUTES: readonly Route[] = [
     })
   },
   readingPositionsGetRoute,
-  readingPositionsPutRoute
+  readingPositionsPutRoute,
+  factProposalPreferenceRoute
 ];
 
 function findRoute(pathname: string): { route: Route; params: Readonly<Record<string, string>> } | undefined {
