@@ -70,11 +70,12 @@ function sampledAlternativeIndex(step: TokenProbabilityStep, boundary?: "start" 
   // Without a position, there is no evidence to override an exact match.
   if (boundary === "neither" || !step.token.trim()
     || (exact !== -1 && (!boundary || step.alternatives[exact]?.logprob === step.logprob))) return exact;
-  const narrowed = step.alternatives.findIndex(({ token, logprob }) => logprob === step.logprob
+  // The sampled token can fall outside the provider's top choices. In
+  // that case a spelling that matches only after trimming is still a choice.
+  return step.alternatives.findIndex(({ token, logprob }) => logprob === step.logprob
     && ((boundary !== "end" && token.trimStart() === step.token)
       || (boundary !== "start" && token.trimEnd() === step.token)
       || (boundary === "both" && token.trim() === step.token)));
-  return narrowed === -1 ? exact : narrowed;
 }
 
 /** Whitespace-only content renders as nothing in a plain text cell — this

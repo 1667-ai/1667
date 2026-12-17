@@ -130,6 +130,36 @@ providerTest("invalid bytes and partial sampled tokens do not hide later complet
   ]);
 });
 
+providerTest("a trimmed token outside the top choices keeps its distinct boundary alternatives", async (t) => {
+  const model = await fakeModel(t, (_body, response) => {
+    if (model.requests.length === 1) {
+      sendSteps(response, " The moon ", [
+        { ...step(" The", "The"), logprob: -3, top_logprobs: [{ token: "The", logprob: -0.5 }] },
+        { ...step(" moon ", " moon"), logprob: -4, top_logprobs: [{ token: " moon", logprob: -0.7 }] }
+      ]);
+    } else sendSteps(response, " rose.", [step(" rose.", " sank.")]);
+  });
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-edge-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  await setTokenRoute(api, model.baseUrl);
+  const { id } = await api.createStory("Moon");
+  const write = (target: Parameters<typeof api.continueStory>[3], genId: string) =>
+    api.continueStory(id, "", genId, target, () => {}, new AbortController().signal);
+  const first = await write({ parentId: null }, "original");
+  const source = first!.payload.path[0]!;
+  assert.equal(source.text, "The moon");
+  for (const [tokenIndex, token] of ["The", " moon"].entries()) {
+    const result = await write({
+      parentId: null, expectedTextHash: await textHash(source.text),
+      alternative: { sourceId: source.id, tokenIndex, alternativeIndex: 0, token }
+    }, `edge-${tokenIndex}`);
+    assert.equal(result!.payload.path[0]!.text, tokenIndex === 0 ? "The rose." : "The moon rose.");
+    await api.switchLine(id, source.id);
+  }
+});
+
 providerTest("stopping preserves an alternative's leading space and keeps interior spacing choices distinct", async (t) => {
   const model = await fakeModel(t, (_body, response) => {
     if (model.requests.length === 1) {
