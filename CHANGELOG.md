@@ -5,6 +5,8 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.11.7-beta.1 - 2026-12-17
+
 - **1667 accepts text that has decomposed accents.** Text that you paste from
   some sources can keep a letter and its accent as two characters, for example
   "e" and a combining diaeresis in place of "ë". Before this change, 1667 did
