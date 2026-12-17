@@ -1,3 +1,4 @@
+import { advisorDescriptionError, MAX_ADVISOR_DESCRIPTION_CHARS } from "../shared/story-advisors.js";
 import {
   MAX_FACTS,
   MAX_FACT_TAG_CHARS,
@@ -46,7 +47,7 @@ export const ROOT = closedShape([
   "format", "schemaVersion", "id", "title", "createdAt", "updatedAt", "activeWordCount",
   "nodes", "facts", "activeRootId", "bookmarks", "recentNodeIds", "chapterBreaks"
 ], [
-  "origin", "authorsNote", "authorsNoteDepth", "authorBrief", "phraseBias", "bannedStrings",
+  "origin", "authorsNote", "authorsNoteDepth", "authorBrief", "advisorDescriptions", "phraseBias", "bannedStrings",
   "autonameId", "firstChapterTitle", "factsBudgetTokens"
 ]);
 const ORIGIN = closedShape(["storyId", "storyTitle", "partId", "offset", "createdAt"]);
@@ -118,6 +119,11 @@ export function assertManifestCommonFields(
     safeInteger(manifest.authorsNoteDepth, "manifest.authorsNoteDepth", { min: 1, max: MAX_AUTHORS_NOTE_DEPTH });
   }
   optionalBoundedString(manifest.authorBrief, "manifest.authorBrief", MAX_AUTHOR_BRIEF_CHARS);
+  if (manifest.advisorDescriptions !== undefined) {
+    const text = boundedString(manifest.advisorDescriptions, "manifest.advisorDescriptions", MAX_ADVISOR_DESCRIPTION_CHARS);
+    const error = advisorDescriptionError(text);
+    if (error !== null) throw new StoryFormatError(error);
+  }
   if (manifest.phraseBias !== undefined) {
     boundedArray(manifest.phraseBias, "manifest.phraseBias", SAMPLING_PHRASE_BIAS_POLICY.maxEntries)
       .forEach((entry, index) => assertPhraseBiasEntry(entry, `manifest.phraseBias[${index}]`));

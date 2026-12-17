@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import type { Browser } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import { cleanupWebProcesses, scratchProject, spawnWeb } from "../test/web-e2e-fixture.js";
 import {
   afterAllHook,
@@ -105,13 +105,7 @@ test("case 10: theme follows the OS by default; the toggle sets an explicit over
     .toBe("rgb(247, 248, 250)");
 }, 30_000);
 
-test("a Reconnect after the connection drops (backend still running) reloads "
-  + "the Library (review fix A2)", async () => {
-  const project = await scratchProject();
-  const web = await spawnWeb(["--data", project.dataDir, "--port", "0", "--no-open"], project.env);
-  const api = await openInspectionApi(web);
-
-  const page = await openTestPage(await sharedBrowser());
+async function trackSockets(page: Page): Promise<void> {
   // Records every WebSocket the page opens, installed before any page
   // script runs (so it is armed before the app's own bridge connection) —
   // lets this test force-close the bridge socket itself, a client-side
@@ -129,15 +123,59 @@ test("a Reconnect after the connection drops (backend still running) reloads "
     }
     window.WebSocket = RecordingWebSocket as unknown as typeof WebSocket;
   });
+}
 
-  await page.goto(web.url);
-  await page.getByRole("button", { name: "New story" }).waitFor();
-
+async function disconnect(page: Page): Promise<void> {
   await page.evaluate(() => {
     const sockets = (window as unknown as { __testSockets: WebSocket[] }).__testSockets;
     sockets[sockets.length - 1]?.close();
   });
   await page.getByText("The connection to 1667 closed.").waitFor();
+}
+
+test("edited advisor directions survive a disconnect and Reconnect and warn before reload", async () => {
+  const project = await scratchProject();
+  const web = await spawnWeb(["--data", project.dataDir, "--port", "0", "--no-open"],
+    { ...project.env, AI_1667_DRY_RUN_WORD_DELAY_MS: "0" });
+  const api = await openInspectionApi(web);
+  const story = await api.createStory("North Light");
+  const page = await openTestPage(await sharedBrowser());
+  await trackSockets(page);
+  await page.goto(web.url);
+  await page.getByRole("button", { name: /North Light/ }).first().click();
+  await page.getByRole("heading", { name: "North Light" }).waitFor();
+  await page.keyboard.press("Shift+A");
+  const dialog = page.getByRole("dialog", { name: "Suggested directions" });
+  const edit = "Stop the boat at the lighthouse.";
+  await dialog.getByRole("textbox", { name: "Direction 1" }).fill(edit);
+  await dialog.getByRole("checkbox").first().check();
+  const warning = page.waitForEvent("dialog", { timeout: 5000 });
+  const reload = page.evaluate(() => location.reload());
+  const prompt = await warning;
+  expect(prompt.type()).toBe("beforeunload");
+  await prompt.dismiss();
+  await reload;
+  await disconnect(page);
+  const recovery = page.getByRole("region", { name: "Unsaved work" });
+  expect(await recovery.getByRole("textbox", { name: "Unsent advisor direction 1" }).inputValue()).toBe(edit);
+  await page.getByRole("button", { name: "Reconnect" }).click();
+  expect(await dialog.getByRole("textbox", { name: "Direction 1" }).inputValue()).toBe(edit);
+  await dialog.getByRole("button", { name: "Continue · 1 take" }).click();
+  await page.locator(".part").first().waitFor();
+  await page.locator(".part-streaming").waitFor({ state: "detached" });
+  expect((await api.loadStory(story.id)).path[0]?.instruction).toBe(edit);
+}, 30_000);
+
+test("a Reconnect after the connection drops (backend still running) reloads "
+  + "the Library (review fix A2)", async () => {
+  const project = await scratchProject();
+  const web = await spawnWeb(["--data", project.dataDir, "--port", "0", "--no-open"], project.env);
+  const api = await openInspectionApi(web);
+  const page = await openTestPage(await sharedBrowser());
+  await trackSockets(page);
+  await page.goto(web.url);
+  await page.getByRole("button", { name: "New story" }).waitFor();
+  await disconnect(page);
 
   // Created while disconnected, so the page has never seen it: only an
   // actual re-fetch after Reconnect can show this row, not the Closed

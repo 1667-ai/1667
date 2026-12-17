@@ -106,6 +106,7 @@ const OPERATION_WORD: Readonly<Record<PromptOperation, string>> = {
   continue: "continue",
   rewrite: "rewrite",
   title: "title",
+  directions: "directions",
   summary: "summary",
   aside: "aside",
   "fact-check": "Fact check",

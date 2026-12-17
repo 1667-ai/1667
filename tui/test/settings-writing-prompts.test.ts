@@ -35,6 +35,7 @@ import {
 } from "./settings-test-harness.js";
 
 const CUSTOM_WRITING: WritingPromptSettings = {
+  advisorDescriptions: "Editor\nReader\nCritic",
   defaultAuthorBrief: "Keep the voice dry.",
   defaultContinueDirection: "Keep walking west.",
   rewriteGuidance: "Tighten the selected sentence.",
@@ -82,7 +83,7 @@ async function draftAllWriting(
   writing: WritingPromptSettings
 ): Promise<void> {
   for (const definition of WRITING_PROMPT_FIELD_DEFINITIONS) {
-    await draftWritingRow(press, state, definition.row, writing[definition.field]);
+    await draftWritingRow(press, state, definition.row, writing[definition.field] ?? definition.defaultValue);
   }
 }
 
@@ -149,6 +150,17 @@ describe("table-driven Settings writing prompts", () => {
         .toBe(DEFAULT_WRITING_PROMPT_SETTINGS[definition.field]);
       expect(settingsDraftChanged(state.settings!)).toBeFalse();
     }
+  });
+
+  test("accepting the default advisor list without edits leaves Settings unchanged", async () => {
+    const { state, press } = settingsHarness();
+    await openSettings(press);
+    await selectRow(press, state, "advisor-descriptions");
+    await press(key("return"));
+    expect(promptEdit(state).composer.text).toContain("Plot editor");
+    await press(key("s", { ctrl: true }));
+    expect(state.mode).toBe("SETTINGS");
+    expect(settingsDraftChanged(state.settings!)).toBeFalse();
   });
 
   test("Ctrl+S keeps a writing draft and s publishes the complete writing object", async () => {

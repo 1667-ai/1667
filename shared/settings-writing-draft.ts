@@ -1,3 +1,4 @@
+import { advisorDescriptionError } from "./story-advisors.js";
 import { canonicalJson } from "./canonical-json-core.js";
 import { MAX_WRITING_OBJECT_BYTES } from "./settings-v5-limits.js";
 import {
@@ -54,7 +55,9 @@ export function mergeUneditedWritingPrompts(
 ): WritingPromptSettings {
   const merged = { ...local };
   for (const field of WRITING_PROMPT_FIELD_IDS) {
-    if (local[field] === base[field]) merged[field] = remote[field];
+    if (local[field] !== base[field]) continue;
+    if (field === "advisorDescriptions" && remote[field] === undefined) delete merged[field];
+    else merged[field] = remote[field]!;
   }
   return merged;
 }
@@ -91,6 +94,10 @@ export function validateWritingPromptValue(
   value: string,
   writing: WritingPromptSettings
 ): string | null {
+  if (definition.field === "advisorDescriptions") {
+    const error = advisorDescriptionError(value);
+    if (error !== null) return error;
+  }
   if (hasUnpairedSurrogate(value)) {
     return `${definition.title} has an unpaired Unicode surrogate.`;
   }
@@ -116,6 +123,9 @@ export function writingPromptBudgetStatus(
 ): { text: string; role: "danger text" | "context note" } | undefined {
   const error = validateWritingPromptValue(definition, value, writing);
   if (error !== null) {
+    if (definition.field === "advisorDescriptions" && advisorDescriptionError(value)) {
+      return { text: error, role: "danger text" };
+    }
     const overScalar = unicodeScalarLength(value, definition.maxScalars) > definition.maxScalars;
     const candidates = overScalar
       ? [

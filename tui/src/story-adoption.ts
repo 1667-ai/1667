@@ -507,6 +507,7 @@ function reconcileStoryBoundIntent(
         id === (target.savedNode ?? target.node).id))
       || (target.kind === "chapter-summary"
         && state.payload.nodes.some(({ id }) => id === target.summaryId))
+      || target.kind === "directions"
       || target.kind === "authors-note"
       || target.kind === "story-scalar";
     if (!targetExists) {
@@ -554,6 +555,7 @@ export function adoptStoryState(state: RuntimeState, payload: StoryPayload, cach
   state.historyIndex = 0;
   state.historyDraft = null;
   state.pendingGenerationDraft = null;
+  state.pendingDirections = undefined;
   state.composerClaimEpoch += 1;
   state.freshLandedAt = new Map();
   state.map = null;

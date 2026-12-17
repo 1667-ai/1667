@@ -241,10 +241,11 @@ describe("generation errors", () => {
       await gate.promise;
       throw new Error("cancellation control failed");
     };
-    source.api.createNode = async (_storyId, body) => {
+    const createNode = source.api.createNode;
+    source.api.createNode = async (storyId, body) => {
       saves += 1;
       savedText = body.text;
-      return source.payload;
+      return createNode(storyId, body);
     };
 
     const pending = backend.run("generating prose", (task) =>

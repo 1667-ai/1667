@@ -1,3 +1,4 @@
+import { advisorDescriptionError } from "../shared/story-advisors.js";
 import { activePath, descendantLine, unusedTakePruneSelection } from "../shared/story-tree.js";
 import { activeLineFingerprintSource } from "../shared/story-text.js";
 import type { Story, StoryPayload } from "../shared/types.js";
@@ -186,6 +187,22 @@ export class StoryServiceLocal {
     ));
   }
 
+  async setStoryAdvisors(id: string, descriptions: string, mutationRequest?: unknown): Promise<StoryPayload> {
+    this.dependencies.ensureOpen();
+    const text = descriptions.normalize("NFC");
+    const error = advisorDescriptionError(text);
+    if (error !== null) throw new ServiceError(400, error);
+    const request = mutationRequest ?? await mintStoryMutationRequest(
+      this.dependencies.stories, id, "setStoryAdvisors", text
+    );
+    return await this.localStoryPayload(request, "setStoryAdvisors", (story) => {
+      const value = text.trim() === "" ? undefined : text;
+      if (story.advisorDescriptions === value) return STORY_UNCHANGED;
+      if (value === undefined) delete story.advisorDescriptions;
+      else story.advisorDescriptions = value;
+    });
+  }
+
   async setFactsBudget(
     id: string,
     budgetTokens: number | null,
@@ -361,6 +378,7 @@ export class StoryServiceLocal {
             const generationRecord = generationRecordForHandoff(handoff, appendTo, text, new Date().toISOString());
             const reasoning = reasoningForHandoff(handoff, appendTo, text);
             const commit = commitTake(story, {
+              expectedLineFingerprint: handoff?.lineFingerprint,
               parentId: appendCrossesBreak
                 ? requestedAppendTo
                 : appendTo === null ? body.parentId ?? null : null,

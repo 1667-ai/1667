@@ -1,3 +1,4 @@
+import { continueDirections, toggleDirection } from "./story-directions.js";
 import { countWords } from "../../shared/story-text.js";
 import {
   MAX_AUTHORS_NOTE_CHARS,
@@ -285,6 +286,11 @@ async function saveInlineEditor(
     return;
   }
   const target = editor.target;
+  if (target.kind === "directions") {
+    if (partSave === "inplace") return toggleDirection(editor.composer);
+    return await continueDirections(state, source, context, target, editor.composer.text,
+      () => closeInlineEditor(state, editor));
+  }
   if (target.kind === "authors-note" || target.kind === "story-scalar") composeBuffer(editor.composer);
   const submitted = editor.composer.text;
   if (target.kind === "settings-prompt") {

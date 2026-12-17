@@ -45,6 +45,9 @@ read_when:
 | scratch file | The temporary publication copy of one reserved file |
 | story part | One unit of story prose |
 | take | One alternative version of a story part |
+| sibling takes | Takes that start at the same position in a story line |
+| advisor | One role that the model uses to suggest a direction |
+| direction | An instruction for the next story part |
 | rewritten span | The range of prose in a story part that a rewrite replaced |
 | story line | The selected path through story parts |
 | tag | A name and a status on the end of one story line |

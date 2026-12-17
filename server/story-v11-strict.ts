@@ -18,7 +18,7 @@ const ROOT11 = closedShape(
   ["format", "schemaVersion", "id", "title", "createdAt", "updatedAt", "activeWordCount", "nodes", "facts",
     "activeRootId", "bookmarks", "recentNodeIds", "chapterBreaks", "asideDocumentId",
     "asideSessionRefs", "asideUnanchoredSessionRefs"],
-  ["origin", "authorsNote", "authorsNoteDepth", "authorBrief", "phraseBias", "bannedStrings", "autonameId",
+  ["origin", "authorsNote", "authorsNoteDepth", "authorBrief", "advisorDescriptions", "phraseBias", "bannedStrings", "autonameId",
     "firstChapterTitle", "factsBudgetTokens"]
 );
 

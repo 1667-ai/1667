@@ -69,3 +69,21 @@ dialog.modal::backdrop {
   position: fixed; z-index: 90;
 }
 .import-drop-hint { color: var(--dim); font: var(--font-meta); }
+
+.direction-modal {
+  width: min(660px, 100%);
+  max-height: calc(100dvh - 2 * var(--s-12));
+  overflow-y: auto;
+}
+.direction-choice { display: flex; flex-direction: column; gap: var(--s-2); }
+.direction-choice label {
+  display: flex; align-items: baseline; gap: var(--s-2);
+  font-size: var(--fs-ui); cursor: pointer; overflow-wrap: anywhere;
+}
+.direction-choice input { accent-color: var(--accent); flex-shrink: 0; }
+.direction-choice input:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset); }
+.direction-choice textarea {
+  width: 100%; padding: var(--s-2) var(--s-3); resize: vertical;
+  font: var(--fs-body)/1.5 var(--prose);
+}
+.direction-choice:has(:checked) textarea { border-color: var(--accent); }

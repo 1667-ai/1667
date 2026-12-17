@@ -45,6 +45,7 @@ import { createBreakAtFocus, jumpAdjacentChapter } from "./chapter-actions.js";
 import { partHasThought } from "./reasoning-model.js";
 import { ensureThoughtLoaded } from "./reasoning-actions.js";
 import { generate, generationBusy } from "./generation-action.js";
+import { openDirections } from "./story-directions.js";
 import { blockUncertainRootCreation } from "./first-take-guard.js";
 import { blockFactConsistencyCheck } from "./fact-consistency-guard.js";
 import {
@@ -181,6 +182,7 @@ export async function navAction(
     if (!openDirectComposer(state)) state.toast = "stream running · esc stops it first";
   }
   else if (resolved.action === "new-item") await createNewStory(state, source, context);
+  else if (resolved.action === "suggest-directions") await openDirections(state, source, context);
   else if (resolved.action === "continue") {
     if (blockFactConsistencyCheck(state)) return;
     if (generationBusy(state)) state.toast = "stream running · esc stops it first";
