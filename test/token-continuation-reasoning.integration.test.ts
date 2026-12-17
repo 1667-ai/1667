@@ -19,7 +19,7 @@ import { renderTemplate, setTokenRoute, step } from "./token-continuation-fixtur
 providerTest("KoboldCpp keeps prose choices when the thought or a removed stop quotes the prose", async (t) => {
   const cases = [
     { name: "plain" }, { name: "repeated", stop: "Moon" }, { name: "partial", stop: "Chapter" },
-    { name: "split" }, { name: "inkling" }
+    { name: "split" }, { name: "inkling" }, { name: "leading" }, { name: "line-break" }
   ];
   let scenario = cases[0]!;
   const model = await fakeModel(t, (_body, response) => {
@@ -27,13 +27,19 @@ providerTest("KoboldCpp keeps prose choices when the thought or a removed stop q
     const { name, stop } = scenario;
     const split = name === "split";
     const inkling = name === "inkling";
-    const boundary = inkling ? ["<|end_message|>", "<|message_model|>", "<|content_text|>"] : ["</think>"];
+    const lineBreak = name === "line-break";
+    const leading = name === "leading" || lineBreak;
+    const boundary = inkling
+      ? ["<|end_message|>", "<|message_model|>", "<|content_text|>"]
+      : [lineBreak ? "</think>\n" : "</think>"];
     const punctuation = stop === "Chapter";
     const tail = stop ? [step(punctuation ? ".\n" : "\n", " "), step(stop, "Sky")] : [];
     const choices = [
+      ...(leading ? [{ delta: { content: "\n" } }] : []),
       { delta: { reasoning_content: split ? "Try 灯Moon" : "Try Moon" } },
-      { delta: { content: "Mo" } },
+      { delta: { content: lineBreak ? "\nMo" : "Mo" } },
       { delta: { content: "" }, logprobs: { content: [
+        ...(leading ? [step("\n", " ")] : []),
         step(inkling ? "<|content_thinking|>" : "<think>", ""), step("Try ", "Pick "),
         // KoboldCpp drops incomplete UTF-8 bytes from each probability entry.
         ...(split ? [step("", "", []), step("", "", [])] : []),
@@ -58,6 +64,40 @@ providerTest("KoboldCpp keeps prose choices when the thought or a removed stop q
     assert.equal(steps.map((entry) => entry.token).join(""), take.text);
     assert.equal(steps[0]!.alternatives[2]!.token, "Sun");
   }
+});
+
+providerTest("Stop during llama.cpp token lookup preserves the generation record and thought", async (t) => {
+  const cancel = new AbortController();
+  let received!: () => void;
+  const displayed = new Promise<void>((resolve) => { received = resolve; });
+  const model = await fakeModel(t, async (body, response) => {
+    if (body.with_pieces) {
+      await displayed;
+      cancel.abort();
+      return;
+    }
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.write('data: {"choices":[{"delta":{"reasoning_content":"Start at night."}}]}\n\n');
+    const sample = { ...step("Moon", "Sun"), id: 45, top_logprobs: [{ id: 46, token: "Sun", logprob: -0.1 }] };
+    const choice = { delta: { content: "Moon" }, logprobs: { content: [sample] } };
+    response.end("data: " + JSON.stringify({ choices: [choice] }) + "\n\ndata: [DONE]\n\n");
+  });
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-cancel-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  await setTokenRoute(api, model.baseUrl);
+  const { id } = await api.createStory("Moonlight");
+  let text = "";
+  const stopped = await api.continueStory(id, "", "lookup", { parentId: null }, (delta) => {
+    text += delta;
+    received();
+  }, cancel.signal);
+  assert.equal(stopped, null);
+  assert.equal(text, "Moon");
+  const take = (await api.createNode(id, { parentId: null, text, genId: "lookup", instruction: "" })).path[0]!;
+  assert.equal((await api.getGenerationRecords(id, take.id)).length, 1);
+  assert.equal((await api.getReasoning(id, take.id)).text, "Start at night.");
 });
 
 for (const stop of [false, true]) {

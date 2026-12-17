@@ -203,23 +203,32 @@ const THOUGHT_ENDS = [
  * itself can lose split UTF-8 bytes in the batch, so match the delimiter
  * and prose together. Refuse an ambiguous boundary. */
 function batchedProseSteps(steps: TokenProbabilityStep[], prose: string): TokenProbabilityStep[] {
-  if (!prose) return [];
+  const text = prose.trimStart();
+  if (!text) return [];
   const recorded = steps.map((step) => step.token).join("");
   if (recorded === prose) return steps;
   let start = -1;
+  let textStart = -1;
   for (const delimiter of THOUGHT_ENDS) {
-    const boundary = delimiter + prose;
-    const index = recorded.indexOf(boundary);
-    if (index < 0) continue;
-    if (start >= 0 || recorded.indexOf(boundary, index + 1) >= 0) return [];
-    start = index + delimiter.length;
+    for (let i = recorded.indexOf(delimiter); i >= 0; i = recorded.indexOf(delimiter, i + delimiter.length)) {
+      // The stream joins whitespace from both sides of the thought.
+      // Keep only the whitespace actually sampled after the delimiter.
+      const boundary = i + delimiter.length;
+      let firstText = boundary;
+      while (firstText < recorded.length && /\s/u.test(recorded[firstText]!)) firstText++;
+      if (!recorded.startsWith(text, firstText)) continue;
+      if (start >= 0) return [];
+      start = boundary;
+      textStart = firstText;
+    }
   }
   if (start < 0) return [];
   let cursor = 0;
   let first = 0;
   while (cursor < start) cursor += steps[first++]!.token.length;
-  if (cursor !== start) return [];
-  const end = start + prose.length;
+  // A delimiter can share its last token with a line break.
+  if (cursor > textStart) return [];
+  const end = textStart + text.length;
   let last = first;
   while (cursor < end) cursor += steps[last++]!.token.length;
   // Commit-time alignment narrows a whitespace edge. Omit a token cut

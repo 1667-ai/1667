@@ -634,9 +634,9 @@ export async function continueStory(
     generationAdmission.discardSupersededGenerationRecordHandoff(id, genId);
     return committed;
   } catch (error) {
-    // Stop can arrive after the provider terminal but before the story
-    // accepts the result. The stopped save still needs the original prefix.
-    if (prefill && error instanceof GenerationStoppedError) rememberStoppedGenerationHandoff();
+    // Stop can arrive during token lookup, after the provider terminal.
+    // The later save needs the same metadata as a stop during streaming.
+    if (error instanceof GenerationStoppedError) rememberStoppedGenerationHandoff();
     if (error instanceof HttpError
       && error.code === "story_manifest_requires_successor") {
       throw error;
