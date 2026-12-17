@@ -353,11 +353,14 @@ export class StoryAggregateSession {
     if (this.liveGraph !== null && this.liveGraph.manifestHash === this.snapshot.manifestHash) {
       // Trust by induction: every committed manifest passed verifyGraph
       // before it could publish, so the ids it references are durable
-      // without re-reading them, and this session's loadLive additionally
-      // read and hash-verified the graph it decoded. Objects written by
-      // THIS mutation are still read back and hash-verified; pre-existing
-      // corruption on inactive branches surfaces at read time instead of
-      // blocking unrelated saves.
+      // without re-reading them. The bodies of the graph that loadLive
+      // decoded were read and hash-verified, but only on their first read
+      // in this process: a later session takes them from the store's warm
+      // read cache without disk access. Damage to such an object after that
+      // first read is therefore found on the next fresh load, not here.
+      // Objects written by THIS mutation are still read back and
+      // hash-verified; pre-existing corruption on inactive branches surfaces
+      // at read time instead of blocking unrelated saves.
       objects.adoptKnownGraph(this.liveGraph.revisions, { committed: true });
       objects.adoptCommittedIds("revisions", previousLive.revisions);
       for (const kind of LEAF_OBJECT_KINDS) objects.adoptCommittedIds(kind, previousLive.leaves[kind]);
