@@ -67,7 +67,7 @@ export function forgetRefusedTokenProbabilities(): void {
  *  phase 2, point 3): a broken diagnostic must never cost the writer their
  *  prose, and one bad entry among thousands must not discard the rest.
  *  Private: only `createTokenProbabilityCapture`'s `observe` calls this. */
-function parseOpenAiLogprobsEntry(value: unknown, stopStarts?: readonly string[]): TokenProbabilityStep | null {
+function parseOpenAiLogprobsEntry(value: unknown, llamaCpp: boolean): TokenProbabilityStep | null {
   if (!isObject(value)) return null;
   if (!isValidTokenProbabilityText(value.token) || !isValidLogprob(value.logprob)) return null;
   const rawAlternatives = value.top_logprobs;
@@ -109,11 +109,10 @@ function parseOpenAiLogprobsEntry(value: unknown, stopStarts?: readonly string[]
       alternatives.push({ token: raw.token, logprob: raw.logprob });
     }
   }
-  // llama.cpp reports the bytes it released, which can include buffered
-  // UTF-8 or a partial stop before the sampled piece. Other providers can
-  // report a single complete token outside the requested top choices.
-  const possiblyBuffered = stopStarts !== undefined && sampledBytes != null
-    && (displayed.length > token.length || stopStarts.some((start) => token.slice(0, -1).includes(start)));
+  // Without an ID we cannot look up a buffered UTF-8 sample. OpenAI
+  // reports the bytes of a single token, even outside the top choices.
+  const possiblyBuffered = llamaCpp && value.id == null && value.token_id == null
+    && sampledBytes != null && displayed.length > token.length;
   const step = { token, logprob: value.logprob, alternatives };
   return incomplete || ((sampledSuffix || possiblyBuffered) && !hasWholeSample(step))
     ? { ...step, alternatives: [] } : step;
@@ -207,15 +206,12 @@ export function createTokenProbabilityCapture(
   collector: TokenProbabilityCollector | undefined,
   requestedAlternatives: number | null,
   secrets: readonly string[],
-  llamaCppStops?: readonly string[]
-): { observe(choice: unknown): void; push(step: TokenProbabilityStep): void; finish(): void } {
+  lookupPieces?: (ids: readonly number[]) => Promise<unknown>
+): { observe(choice: unknown): void; push(step: TokenProbabilityStep): void; finish(): Promise<void> } {
   const active = collector !== undefined && requestedAlternatives !== null;
-  // Even a single character can cause a partial stop. llama.cpp can also
-  // add </assistant> for the Laguna template without a user stop.
-  const stopStarts = llamaCppStops && ["<", ...llamaCppStops.filter((stop) => stop.length > 1).map((stop) => stop[0]!)];
   const steps: TokenProbabilityStep[] = [];
+  const unlisted: { index: number; id: number }[] = [];
   let truncated = false;
-  let stopped = false;
   let pending: { bytes: Buffer; token: string; logprob: number } | null = null;
 
   function flushIncomplete(): void {
@@ -234,7 +230,17 @@ export function createTokenProbabilityCapture(
       if (pending) {
         flushIncomplete();
         push({ ...step, alternatives: [] });
-      } else push(step);
+      } else {
+        push(step);
+        if (lookupPieces && step.token && step.alternatives.length && isObject(entry) && steps.at(-1) === step) {
+          const id = entry.id ?? entry.token_id;
+          if (typeof id === "number" && Number.isSafeInteger(id) && id >= 0 && id <= 0x7fff_ffff
+            && Array.isArray(entry.top_logprobs)
+            && !entry.top_logprobs.some((item) => isObject(item) && (item.id ?? item.token_id) === id)) {
+            unlisted.push({ index: steps.length - 1, id });
+          }
+        }
+      }
       return;
     }
     if ((pending?.bytes.length ?? 0) + bytes.length > MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4) {
@@ -275,7 +281,6 @@ export function createTokenProbabilityCapture(
   return {
     observe(choice: unknown): void {
       if (!active || truncated) return;
-      if (isObject(choice) && choice.finish_reason === "stop") stopped = true;
       // A thought can quote the eventual prose. Its probabilities would
       // then match that prose before the actual output does.
       const delta = isObject(choice) && isObject(choice.delta) ? choice.delta : undefined;
@@ -292,14 +297,14 @@ export function createTokenProbabilityCapture(
           truncated = true;
           break;
         }
-        const step = parseOpenAiLogprobsEntry(entry, stopStarts);
+        const step = parseOpenAiLogprobsEntry(entry, lookupPieces !== undefined);
         // A malformed entry is skipped, not thrown: a broken diagnostic must
         // never cost the writer their prose (issue #291 phase 2, point 3).
         if (step !== null) observeStep(entry, step);
       }
     },
     push,
-    finish(): void {
+    async finish(): Promise<void> {
       // Leaves the box null, rather than storing an empty capture, when
       // nothing usable ever arrived (point 7) or when the provider returned
       // its own credential inside one.
@@ -308,12 +313,19 @@ export function createTokenProbabilityCapture(
         flushIncomplete();
         truncated = true;
       }
-      // llama.cpp strips a completed stop from the released text, but
-      // the last probabilities can still belong to the removed token.
-      if (stopped && llamaCppStops?.length) {
-        const index = steps.findLastIndex((step) => step.token.length > 0);
-        const last = steps[index];
-        if (last && !hasWholeSample(last)) steps[index] = { ...last, alternatives: [] };
+      // llama.cpp reports released text, which can include buffered bytes
+      // or omit a stop set on the server. Check unlisted IDs in one batch.
+      // Failure costs only the choices whose boundaries we cannot verify.
+      if (lookupPieces && unlisted.length) {
+        const result = await lookupPieces(unlisted.map(({ id }) => id)).catch(() => null);
+        const tokens = isObject(result) && Array.isArray(result.tokens) ? result.tokens : [];
+        unlisted.forEach(({ index, id }, position) => {
+          const piece = tokens[position];
+          const step = steps[index]!;
+          if (!isObject(piece) || piece.id !== id || piece.piece !== step.token) {
+            steps[index] = { ...step, alternatives: [] };
+          }
+        });
       }
       collector.record = steps.length === 0 || carriesProviderSecret(steps, secrets)
         ? null

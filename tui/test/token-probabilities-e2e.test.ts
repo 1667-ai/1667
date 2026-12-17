@@ -181,7 +181,7 @@ test("the viewer marks a selected line break and blocks a fragment in an older r
   await setTokenRoute(api, "http://127.0.0.1:8080/v1");
   const { id } = await api.createStory("Stored probabilities");
   const prefix = "A distant light.\n".repeat(12) + "Beacon";
-  const payload = await api.createNode(id, { parentId: null, text: prefix + "\n#x café灯" });
+  const payload = await api.createNode(id, { parentId: null, text: prefix + "\n#x café灯." });
   const source = appSource({
     ...api, getTokenProbabilities: async () => ({
       format: "1667-token-probabilities", schemaVersion: 1, requested: 2, textOffset: prefix.length,
@@ -189,7 +189,8 @@ test("the viewer marks a selected line break and blocks a fragment in an older r
         { token: "\n", logprob: -0.5, alternatives: [{ token: " ", logprob: -1 }] },
         { token: "#x", logprob: -0.5, alternatives: [{ token: "x", logprob: -0.5 }, { token: "y", logprob: -1 }] },
         { token: " café", logprob: -3, alternatives: [{ token: " coffee", logprob: -0.5 }, { token: "\\xe7\\xab", logprob: -1 }] },
-        { token: "灯", logprob: -0.5, alternatives: [{ token: "<0xAF>", logprob: -0.5 }, { token: "Z", logprob: -1 }] }
+        { token: "灯", logprob: -0.5, alternatives: [{ token: "<0xAF>", logprob: -0.5 }, { token: "Z", logprob: -1 }] },
+        { token: ".", logprob: -0.5, alternatives: [{ token: "Chapter", logprob: -0.5 }, { token: "Part", logprob: -1 }] }
       ]
     })
   }, await api.getSettings());
@@ -210,6 +211,9 @@ test("the viewer marks a selected line break and blocks a fragment in an older r
   expect(frame()).toContain("continue as new take");
   await press("down");
   expect(frame()).toContain("Select a complete token.");
+  await press("right");
+  await press("down");
+  expect(frame()).toContain("Cannot verify a complete sampled token");
   await press("right");
   await press("down");
   expect(frame()).toContain("Cannot verify a complete sampled token");

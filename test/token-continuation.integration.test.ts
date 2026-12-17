@@ -13,7 +13,12 @@ function llamaModel(t: Parameters<typeof fakeModel>[0], reply: Parameters<typeof
 
 providerTest("a token alternative prefills a sibling and places the new probabilities after the prefix", async (t) => {
   let closed = false;
-  const model = await fakeModel(t, (_body, response) => {
+  const model = await fakeModel(t, (body, response) => {
+    if (body.with_pieces) {
+      assert.deepEqual(body.content, [54]);
+      response.writeHead(200, { "content-type": "application/json" });
+      return void response.end(JSON.stringify({ tokens: [{ id: 54, piece: [182] }] }));
+    }
     if (model.requests.length === 1) {
       const lights = step(" light", " glow");
       const merged = {
@@ -41,6 +46,7 @@ providerTest("a token alternative prefills a sibling and places the new probabil
       sendSteps(response, "ed. Café😀 glowed.", [step("ed.", "s."), step(" Café😀 glowed.", " Again.")]);
     }
   }, (body) => renderTemplate(body) + (closed ? "<|im_end|>" : ""));
+  const prompts = () => model.requests.filter((body) => body.messages);
   const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-choice-");
   const attach = await attachHttpServer(base);
   t.after(() => attach.dispose());
@@ -75,20 +81,20 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   await assert.rejects(write({ ...target, alternative: { ...alternative, alternativeIndex: 0, token: " light" } }, "sampled"));
   await setTokenRoute(api, model.baseUrl, "openai");
   await assert.rejects(write(target, "disabled"), /OpenAI/u);
-  assert.equal(model.requests.length, 1);
+  assert.equal(prompts().length, 1);
   await setTokenRoute(api, model.baseUrl);
   closed = true;
   await assert.rejects(write(target, "closed-template"), /assistant prefill/u);
-  assert.equal(model.requests.length, 1);
+  assert.equal(prompts().length, 1);
   assert.equal((await api.loadStory(id)).path[0]!.id, original.id);
   closed = false;
   let streamed = "";
   const second = await write(target, "sibling", (delta) => { streamed += delta; });
   assert.ok(second);
-  assert.equal(model.requests.length, 2);
-  const messages = model.requests[1]!.messages as { role: string; content: string }[];
-  assert.equal(model.requests[1]!.continue_final_message, true);
-  assert.equal(model.requests[1]!.add_generation_prompt, false);
+  assert.equal(prompts().length, 2);
+  const messages = prompts()[1]!.messages as { role: string; content: string }[];
+  assert.equal(prompts()[1]!.continue_final_message, true);
+  assert.equal(prompts()[1]!.add_generation_prompt, false);
   assert.deepEqual(messages.at(-1), { role: "assistant", content: "Café😀灯\n灯\n glow" });
   assert.ok(!JSON.stringify(messages).includes("lights."));
   const sibling = second.payload.path[0]!;
@@ -176,7 +182,8 @@ providerTest("a complete token outside the OpenAI top choices can be replaced af
 });
 
 providerTest("invalid bytes and partial sampled tokens do not hide later complete choices", async (t) => {
-  const model = await fakeModel(t, (_body, response) => {
+  const model = await fakeModel(t, (body, response) => {
+    if (body.with_pieces) return void response.writeHead(404).end();
     const tail = step(" safe", " sound");
     const buffered = {
       ...step("#x", "y"), id: 47,
@@ -213,17 +220,32 @@ providerTest("invalid bytes and partial sampled tokens do not hide later complet
   ]);
 });
 
-providerTest("a configured stop can leave the last visible text with the stop token's probabilities", async (t) => {
+providerTest("one token lookup distinguishes stop text from complete samples outside the top choices", async (t) => {
+  let lookups = 0;
+  let generations = 0;
   const model = await fakeModel(t, (body, response) => {
-    assert.deepEqual(body.stop, ["\nChapter"]);
+    if (body.with_pieces) {
+      lookups++;
+      const pieces = new Map([[42, "She"], [47, "Chapter"], [48, "."]]);
+      const ids = body.content as number[];
+      assert.deepEqual(ids, [42, generations === 1 ? 47 : 48]);
+      response.writeHead(200, { "content-type": "application/json" });
+      return void response.end(JSON.stringify({ tokens: ids.map((id) => ({ id, piece: pieces.get(id) })) }));
+    }
+    generations++;
+    assert.deepEqual(body.stop, generations === 1 ? ["\nChapter"] : undefined);
+    const buffered = {
+      ...step("\nShe", "He", [10, 83, 104, 101]), id: 42,
+      top_logprobs: [{ id: 98, token: "He", logprob: -0.1 }]
+    };
     const period = {
-      ...step(".", "Part", [46]), id: 47,
+      ...step(".", "Part", [46]), id: generations === 1 ? 47 : 48,
       top_logprobs: [{ id: 99, token: "Part", logprob: -0.1 }]
     };
     response.writeHead(200, { "content-type": "text/event-stream" });
-    const choice = { delta: { content: "End." }, logprobs: { content: [step("End", "Start"), period] } };
+    const choice = { delta: { content: "End\nShe." }, logprobs: { content: [step("End", "Start"), buffered, period] } };
     response.write("data: " + JSON.stringify({ choices: [choice] }) + "\n\n");
-    const reason = model.requests.length === 1 ? "stop" : "length";
+    const reason = generations === 1 ? "stop" : "length";
     response.write("data: " + JSON.stringify({ choices: [{ delta: {}, finish_reason: reason }] }) + "\n\n");
     response.end("data: [DONE]\n\n");
   });
@@ -234,13 +256,16 @@ providerTest("a configured stop can leave the last visible text with the stop to
   await setTokenRoute(api, model.baseUrl, "llama-cpp", ["\nChapter"]);
   const { id } = await api.createStory("Last sentence");
   for (const reason of ["stop", "length"]) {
+    if (reason === "length") await setTokenRoute(api, model.baseUrl, "llama-cpp", []);
     const result = await api.continueStory(id, "", reason, { parentId: null }, () => {}, new AbortController().signal);
     const take = result!.payload.path[0]!;
     const { steps } = await api.getTokenProbabilities(id, take.id);
-    assert.equal(take.text, "End.");
+    assert.equal(take.text, "End\nShe.");
     assert.equal(steps[0]!.alternatives[2]!.token, "Start");
-    assert.deepEqual(steps[1]!.alternatives.map((item) => item.token), reason === "stop" ? [] : ["Part"]);
+    assert.deepEqual(steps[1]!.alternatives, []);
+    assert.deepEqual(steps[2]!.alternatives.map((item) => item.token), reason === "stop" ? [] : ["Part"]);
   }
+  assert.equal(lookups, 2);
 });
 
 providerTest("a trimmed token outside the top choices keeps its distinct boundary alternatives", async (t) => {

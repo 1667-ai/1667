@@ -751,6 +751,11 @@ A token that contains only part of a character cannot replace a complete
 character. A stop sequence can also remove part of a token. If 1667
 cannot verify the complete token, select a different position.
 
+The llama.cpp server can select a token outside the list of alternatives.
+After generation, 1667 sends these token IDs in one request to
+`POST /tokenize`. If this check fails, 1667 keeps the prose. The viewer
+omits the alternatives at the positions that 1667 could not verify.
+
 ## Thoughts
 
 Some models write reasoning text before they write prose. 1667 calls this

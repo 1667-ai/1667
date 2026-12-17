@@ -81,11 +81,12 @@ export function tokenSelectionRefusal(
   if (!step?.token) return "This step has no text to replace.";
   if (!row) return "This step has no complete alternatives.";
   if (row.kind === "collapsed") return "Expand the list to select a token.";
-  // Older records have no bytes. The sampled candidate can still identify
-  // the last fragment of a buffered step by its probability.
+  // An old record can identify a fragment or a removed stop by its
+  // probability. Allow legitimate whitespace trimming at either boundary.
+  const matches = step.alternatives.filter((item) => item.logprob === step.logprob);
   const possiblyMerged = record.steps[index - 1]?.token === ""
-    || step.alternatives.some(({ token, logprob }) => logprob === step.logprob
-      && (incompleteToken(token) || (token.length < step.token.length && step.token.endsWith(token))));
+    || (index === record.steps.length - 1 && matches.length === 1)
+    || matches.some(({ token }) => incompleteToken(token) || (token.length < step.token.length && step.token.endsWith(token)));
   if (incompleteToken(step.token)
     || (possiblyMerged && !tokenRows(record, index, true).some((candidate) =>
       candidate.kind === "alternative" && candidate.sampled && candidate.logprob === step.logprob))) {

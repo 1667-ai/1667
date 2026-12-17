@@ -22,6 +22,7 @@ import {
 } from "./provider-stream-output.js";
 import { streamTextCompletion } from "./text-completion-provider.js";
 import { checkLlamaCppChatPrefill } from "./llama-cpp-template.js";
+import { postLlamaCppTokenize } from "./context-probe.js";
 import { providerUrl } from "./provider-url.js";
 import {
   PROMPT_CACHE_POLICY_OFF,
@@ -233,7 +234,9 @@ async function* streamOpenAiCompatible(
       // (if any) is never mixed with the one that succeeds.
       const capture = createTokenProbabilityCapture(
         tokenProbabilities, requestedAlternatives, secrets,
-        runtime.preset === "llama-cpp" ? (Array.isArray(body.stop) ? body.stop : []) : undefined
+        runtime.preset === "llama-cpp" ? (ids) => postLlamaCppTokenize(
+          settings, ids, { with_pieces: true }, AbortSignal.any([requestSignal, AbortSignal.timeout(1500)])
+        ) : undefined
       );
       try {
         let decodedBytes = 0;
@@ -258,7 +261,7 @@ async function* streamOpenAiCompatible(
             const tail = outputRedactor.finish();
             if (tail.length > 0) yield tail;
             await reasoning.finish();
-            capture.finish();
+            await capture.finish();
             generationRecord.finish(body);
             return;
           }
@@ -284,7 +287,7 @@ async function* streamOpenAiCompatible(
         const tail = outputRedactor.finish();
         if (tail.length > 0) yield tail;
         await reasoning.finish();
-        capture.finish();
+        await capture.finish();
         generationRecord.finish(body);
         return;
       } catch (error) {
@@ -693,7 +696,7 @@ async function* streamDryRun(
     outcome.finishReason = "stop";
     outcome.providerTerminal = true;
   }
-  capture.finish();
+  await capture.finish();
 }
 
 /** Short and obviously fabricated: dry-run reasoning exists to exercise the
