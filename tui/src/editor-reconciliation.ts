@@ -104,8 +104,7 @@ export function reconcileStoryScalarEditor(state: RuntimeState): void {
 }
 
 /** The story stores Fact text as NFC, so a recovered Fact matches the
- * editor's draft only in that form. The buffers themselves keep what the
- * writer typed. */
+ * editor's draft only in that form. */
 function storedFormOf(draft: FactDraft | null): FactDraft | null {
   if (draft === null) return null;
   return {
@@ -137,11 +136,15 @@ function reconcileFactDocument(
   // listed here a third time — issue #281 review finding A. An editor whose
   // buffers do not currently parse to any FactDraft (empty body, an invalid
   // keys or budget entry) plainly is not already showing this one.
-  const liveDraft = storedFormOf(factDraftFromEditor(editor));
+  const typedDraft = factDraftFromEditor(editor);
+  const liveDraft = storedFormOf(typedDraft);
   const nameMatches = editor.name === undefined
     || editor.name.text.normalize("NFC") === (current.name ?? "");
   const draftMatches = liveDraft !== null && nameMatches && sameFactDraft(liveDraft, draft);
   if (draftMatches) {
+    // Matched only in NFC form: take the stored text, so the buffers and
+    // the baselines set below agree and the draft is not left dirty.
+    if (!sameFactDraft(typedDraft!, draft)) applyFactDraftToEditor(editor, draft);
     if (editor.name !== undefined) {
       editor.name.text = current.name ?? "";
       editor.initialName = current.name ?? null;
@@ -222,7 +225,10 @@ function reconcileEditorDocument(
   message: string,
   otherFieldsMatch: boolean
 ): void {
-  if (editor.composer.text === authoritative && otherFieldsMatch) {
+  // The story stores this text as NFC. A draft that matches only in that
+  // form takes the stored text, so its buffer and baseline agree.
+  if (editor.composer.text.normalize("NFC") === authoritative && otherFieldsMatch) {
+    if (editor.composer.text !== authoritative) setComposerText(editor.composer, authoritative);
     editor.initial = authoritative;
     editor.conflict = null;
     return;
