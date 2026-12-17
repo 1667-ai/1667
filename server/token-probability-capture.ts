@@ -81,6 +81,7 @@ function parseOpenAiLogprobsEntry(value: unknown): TokenProbabilityStep | null {
   const displayed = Buffer.from(token);
   const alternatives: AlternativeToken[] = [];
   let incomplete = buffered || sampledBytes === null;
+  let sampledSuffix = false;
   for (const raw of rawAlternatives) {
     if (!isObject(raw) || !isValidTokenProbabilityText(raw.token) || !isValidLogprob(raw.logprob)) return null;
     // llama.cpp can omit an incomplete UTF-8 suffix from the display text.
@@ -88,21 +89,30 @@ function parseOpenAiLogprobsEntry(value: unknown): TokenProbabilityStep | null {
     const bytes = tokenBytes(raw, raw.token);
     // A buffered sample can carry only the final fragment's distribution.
     // Its ID identifies the fragment even on endpoints that omit bytes.
-    const sameId = (raw.id != null && raw.id === value.id)
-      || (raw.token_id != null && raw.token_id === value.token_id);
-    if (sameId && (bytes === undefined ? raw.token !== token : !bytes?.equals(displayed))) incomplete = true;
+    const sampleId = value.id ?? value.token_id;
+    const candidateId = raw.id ?? raw.token_id;
+    if (sampleId != null && candidateId != null) {
+      if (candidateId === sampleId && (bytes === undefined ? raw.token !== token : !bytes?.equals(displayed))) {
+        incomplete = true;
+      }
+    } else if (raw.logprob === value.logprob) {
+      const fragment = bytes === undefined ? Buffer.from(raw.token) : bytes;
+      if (fragment?.length && displayed.length > fragment.length
+        && displayed.subarray(-fragment.length).equals(fragment)) sampledSuffix = true;
+    }
     if (bytes === null) continue;
     if (bytes) {
-      if (!isUtf8(bytes)) {
-        if (raw.logprob === value.logprob && displayed.length > bytes.length
-          && displayed.subarray(-bytes.length).equals(bytes)) incomplete = true;
-        continue;
-      }
+      if (!isUtf8(bytes)) continue;
       const alternative = bytes.toString("utf8");
       if (isValidTokenProbabilityText(alternative)) alternatives.push({ token: alternative, logprob: raw.logprob });
     } else {
       alternatives.push({ token: raw.token, logprob: raw.logprob });
     }
+  }
+  // Two candidates can have the same log probability. A matching whole
+  // sample takes precedence over a suffix with that probability.
+  if (sampledSuffix && !alternatives.some((item) => item.token === token && item.logprob === value.logprob)) {
+    incomplete = true;
   }
   return { token, logprob: value.logprob, alternatives: incomplete ? [] : alternatives };
 }
@@ -135,12 +145,11 @@ function tokenBytes(entry: unknown, token: string): Buffer | null | undefined {
 
 /** Streaming decode accepts an unfinished character, but rejects a byte
  * sequence that no later fragment can complete. */
-function canCompleteUtf8(bytes: Buffer): boolean {
+function decodedUtf8Prefix(bytes: Buffer): string | null {
   try {
-    new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: true });
-    return true;
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes, { stream: true });
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -196,45 +205,48 @@ export function createTokenProbabilityCapture(
   const active = collector !== undefined && requestedAlternatives !== null;
   const steps: TokenProbabilityStep[] = [];
   let truncated = false;
-  let pending: Buffer | null = null;
-  let byteLogprob = 0;
+  let pending: { bytes: Buffer; token: string; logprob: number } | null = null;
+
+  function flushIncomplete(): void {
+    if (!pending) return;
+    const { token, logprob } = pending;
+    pending = null;
+    if (token) push({ token, logprob, alternatives: [] });
+  }
 
   function observeStep(entry: unknown, step: TokenProbabilityStep): void {
     const bytes = tokenBytes(entry, step.token);
     if (pending && !step.token && (bytes === undefined || bytes?.length === 0)) return;
     if (bytes == null || isUtf8(bytes)) {
-      // A standalone token cannot finish a pending character. Let alignment
-      // check the displayed text against the saved prose.
-      pending = null;
-      byteLogprob = 0;
-      push(step);
+      // Some providers switch back to text after the first bytes of a
+      // character. Keep the decoded prefix, including any leading spaces.
+      if (pending) {
+        flushIncomplete();
+        push({ ...step, alternatives: [] });
+      } else push(step);
       return;
     }
-    if ((pending?.length ?? 0) + bytes.length > MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4) {
+    if ((pending?.bytes.length ?? 0) + bytes.length > MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4) {
       truncated = true;
       return;
     }
-    const combined = pending === null ? bytes : Buffer.concat([pending, bytes]);
-    if (!isUtf8(combined)) {
-      if (canCompleteUtf8(combined)) {
-        pending = combined;
-        byteLogprob += step.logprob;
-        return;
-      }
+    const combined = pending === null ? bytes : Buffer.concat([pending.bytes, bytes]);
+    const logprob = (pending?.logprob ?? 0) + step.logprob;
+    const token = decodedUtf8Prefix(combined);
+    if (token === null) {
       // Some providers display a whole character but report only its
       // final byte. Its probabilities cannot describe the whole character.
-      pending = null;
-      byteLogprob = 0;
+      flushIncomplete();
       push({ ...step, alternatives: [] });
       return;
     }
-    const token = combined.toString("utf8");
-    byteLogprob += step.logprob;
     // Alternatives to individual fragments cannot replace the merged text.
-    if (!isValidTokenProbabilityText(token) || !isValidLogprob(byteLogprob)) truncated = true;
-    else push({ token, logprob: byteLogprob, alternatives: [] });
-    pending = null;
-    byteLogprob = 0;
+    if (!isValidTokenProbabilityText(token) || !isValidLogprob(logprob)) truncated = true;
+    else if (!isUtf8(combined)) pending = { bytes: combined, token, logprob };
+    else {
+      pending = null;
+      push({ token, logprob, alternatives: [] });
+    }
   }
 
   function push(step: TokenProbabilityStep): void {
@@ -278,9 +290,13 @@ export function createTokenProbabilityCapture(
       // nothing usable ever arrived (point 7) or when the provider returned
       // its own credential inside one.
       if (collector === undefined || requestedAlternatives === null) return;
+      if (pending) {
+        flushIncomplete();
+        truncated = true;
+      }
       collector.record = steps.length === 0 || carriesProviderSecret(steps, secrets)
         ? null
-        : { requested: requestedAlternatives, steps, truncated: truncated || pending !== null };
+        : { requested: requestedAlternatives, steps, truncated };
     }
   };
 }
