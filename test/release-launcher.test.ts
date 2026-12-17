@@ -108,7 +108,7 @@ test("launcher refuses a held target as withheld, never as an unsupported platfo
     const alternative = descriptor.heldAlternative === null
       ? ""
       : `${descriptor.heldAlternative} `;
-    const expected = `${descriptor.packageName} is not published yet: `
+    const expected = `${descriptor.packageName} is not published for this version: `
       + `${descriptor.heldFromPublication}. ${alternative}The ${target} target `
       + "is supported and builds from source: https://github.com/1667-ai/1667";
     assert.equal(heldTargetRefusal(descriptor), expected);

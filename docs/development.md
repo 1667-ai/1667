@@ -78,6 +78,7 @@ The `web-ui` job runs the browser tests on Linux x64.
 CI does not run the frame performance gate.
 
 Each package job builds and tests the standalone executable on its target platform.
+CI does not build or test macOS x64, because the release does not publish that target.
 CI runs the macOS arm64 job for pull requests and manual runs.
 After a merge, CI does not repeat that job on `main`.
 The Linux x64 job also tests file system identity on Btrfs and ext4.
