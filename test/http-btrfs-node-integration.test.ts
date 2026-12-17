@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, open, rename } from "node:fs/promises";
+import { chmod, mkdir, open, rename } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
@@ -27,6 +27,7 @@ test("Node Btrfs identity stays on a retained directory after replacement", {
   const machine = path.join(btrfsRoot, "machine");
   await mkdir(machine, { mode: 0o700 });
   await createSubvolume(selected);
+  await chmod(selected, 0o700);
   const before = await readHttpDataDirectoryIdentity(selected, machine);
   const localProject = await localFactProposalProject(selected);
   await execFileAsync("btrfs", ["subvolume", "snapshot", selected, replacement]);
