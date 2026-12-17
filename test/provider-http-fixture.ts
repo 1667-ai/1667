@@ -19,6 +19,7 @@ import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import { formatGenerationSettingsV1 } from "../server/settings-v1-codec.js";
 import { applyBasicSettingsDraft } from "../shared/settings-basic-draft.js";
 import { createDurableMutationId } from "../shared/durable-mutation-id.js";
+import { splitSseEvents } from "../shared/sse.js";
 import type {
   GenerationSettings,
   StoryPayload
@@ -134,6 +135,29 @@ export function doneStory(events: string): StoryPayload {
     if (event.type === "done") return event.story as StoryPayload;
   }
   assert.fail(`missing done story in ${events}`);
+}
+
+export async function providerFailureMessage(response: Response): Promise<string> {
+  if (response.status === 502) {
+    const body = await response.json() as { code: string; error: string };
+    assert.equal(body.code, "provider_failure");
+    return body.error;
+  }
+
+  // The first heartbeat commits HTTP 200. Only the terminal event can
+  // carry the failure status after that point.
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /^text\/event-stream\b/);
+  const body = await response.text();
+  assert.match(body, /^: heartbeat\n\n/);
+  const { events, rest } = splitSseEvents(body);
+  assert.equal(rest, "");
+  assert.equal(events.length, 1);
+  const failure = JSON.parse(events[0]!);
+  assert.equal(failure.type, "error");
+  assert.equal(failure.status, 502);
+  assert.equal(failure.code, "provider_failure");
+  return failure.message;
 }
 
 export function post(body: unknown): RequestInit {
