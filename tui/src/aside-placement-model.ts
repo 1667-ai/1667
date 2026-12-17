@@ -57,7 +57,7 @@ export function findSubmittedPlacementNode(
   return payload.path.find((node) =>
     !submission.knownNodeIds.has(node.id)
     && node.parentId === submission.parentId
-    && node.instruction === submission.instruction
+    && node.instruction === submission.instruction.normalize("NFC")
     && node.text === submission.text
   );
 }

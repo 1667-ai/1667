@@ -179,7 +179,7 @@ export function createChapterActions(store: Store<AppState>, deps: ChapterAction
         api,
         storyId,
         async () => ({ payload: await api.renameChapterBreak(storyId, rename.breakId, title) }),
-        (reloaded) => (storedChapterTitle(reloaded, rename.breakId) === title ? {} : null)
+        (reloaded) => (storedChapterTitle(reloaded, rename.breakId) === title.normalize("NFC") ? {} : null)
       );
       // The text the writer typed while the call ran is theirs: only the
       // flag comes off, unless the save went through.

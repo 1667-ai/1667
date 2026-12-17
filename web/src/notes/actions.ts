@@ -150,7 +150,7 @@ export function createNotesActions(store: Store<AppState>, deps: NotesActionDepe
       (reloaded) => {
         const held = storedNote(reloaded, field);
         const empty = text.trim().length === 0;
-        const sameText = held.text === (empty ? "" : text);
+        const sameText = held.text === (empty ? "" : text.normalize("NFC"));
         return sameText && (field === "brief" || empty || held.depth === depth) ? {} : null;
       }
     );
