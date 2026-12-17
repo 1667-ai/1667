@@ -103,7 +103,8 @@ providerTest("invalid bytes and partial sampled tokens do not hide later complet
       ...step("#x", "y"), id: 47,
       top_logprobs: [{ id: 47, token: "x", logprob: -0.5 }, { token: "y", logprob: -1 }]
     };
-    sendSteps(response, "#x stays safe", [
+    sendSteps(response, "灯é#x stays safe", [
+      step("灯", "Z", [175]), step("<0xC3>", "a"), step("", ""), step("<0xA9>", "b"),
       buffered, step(" stays", " was", [256]),
       { ...tail, top_logprobs: tail.top_logprobs.map((item, index) =>
         index === 1 ? { ...item, token: "<0x41>", bytes: [-1] } : item) }
@@ -117,9 +118,10 @@ providerTest("invalid bytes and partial sampled tokens do not hide later complet
   const { id } = await api.createStory("Bytes");
   const result = await api.continueStory(id, "", "original", { parentId: null }, () => {}, new AbortController().signal);
   const take = result!.payload.path[0]!;
-  assert.equal(take.text, "#x stays safe");
+  assert.equal(take.text, "灯é#x stays safe");
   const { steps } = await api.getTokenProbabilities(id, take.id);
-  assert.deepEqual(steps.map((entry) => entry.alternatives.map((item) => item.token)), [[], [], [" safe", " sound"]]);
+  assert.deepEqual(steps.map((entry) => entry.token), ["灯", "é", "#x", " stays", " safe"]);
+  assert.deepEqual(steps.map((entry) => entry.alternatives.map((item) => item.token)), [[], [], [], [], [" safe", " sound"]]);
 });
 
 providerTest("stopping preserves an alternative's leading space and keeps interior spacing choices distinct", async (t) => {

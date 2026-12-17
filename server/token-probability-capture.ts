@@ -73,11 +73,14 @@ function parseOpenAiLogprobsEntry(value: unknown): TokenProbabilityStep | null {
   const rawAlternatives = value.top_logprobs;
   if (!Array.isArray(rawAlternatives) || rawAlternatives.length > MAX_ALTERNATIVE_TOKENS) return null;
   const sampledBytes = tokenBytes(value, value.token);
-  const token = sampledBytes && isUtf8(sampledBytes) ? sampledBytes.toString("utf8") : value.token;
+  const decoded = sampledBytes && isUtf8(sampledBytes) ? sampledBytes.toString("utf8") : value.token;
+  // A buffered sample can include earlier text before its last byte fragment.
+  const buffered = value.token !== decoded && value.token.endsWith(decoded);
+  const token = buffered ? value.token : decoded;
   if (!isValidTokenProbabilityText(token)) return null;
   const displayed = Buffer.from(token);
   const alternatives: AlternativeToken[] = [];
-  let incomplete = sampledBytes === null;
+  let incomplete = buffered || sampledBytes === null;
   for (const raw of rawAlternatives) {
     if (!isObject(raw) || !isValidTokenProbabilityText(raw.token) || !isValidLogprob(raw.logprob)) return null;
     // llama.cpp can omit an incomplete UTF-8 suffix from the display text.
@@ -128,6 +131,17 @@ function tokenBytes(entry: unknown, token: string): Buffer | null | undefined {
   }
   const hex = /^<0x([0-9a-f]{2})>$/iu.exec(token);
   return hex ? Buffer.from([Number.parseInt(hex[1]!, 16)]) : undefined;
+}
+
+/** Streaming decode accepts an unfinished character, but rejects a byte
+ * sequence that no later fragment can complete. */
+function canCompleteUtf8(bytes: Buffer): boolean {
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: true });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Every string a provider put in this record, in the order it sent them.
@@ -187,20 +201,35 @@ export function createTokenProbabilityCapture(
 
   function observeStep(entry: unknown, step: TokenProbabilityStep): void {
     const bytes = tokenBytes(entry, step.token);
-    if (pending === null && (bytes == null || isUtf8(bytes))) {
+    if (pending && !step.token && (bytes === undefined || bytes?.length === 0)) return;
+    if (bytes == null || isUtf8(bytes)) {
+      // A standalone token cannot finish a pending character. Let alignment
+      // check the displayed text against the saved prose.
+      pending = null;
+      byteLogprob = 0;
       push(step);
       return;
     }
-    // A verified empty step contributes no bytes to the pending character.
-    if (bytes?.length === 0) return;
-    if (bytes == null || (pending?.length ?? 0) + bytes.length > MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4) {
+    if ((pending?.length ?? 0) + bytes.length > MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4) {
       truncated = true;
       return;
     }
-    pending = pending === null ? bytes : Buffer.concat([pending, bytes]);
+    const combined = pending === null ? bytes : Buffer.concat([pending, bytes]);
+    if (!isUtf8(combined)) {
+      if (canCompleteUtf8(combined)) {
+        pending = combined;
+        byteLogprob += step.logprob;
+        return;
+      }
+      // Some providers display a whole character but report only its
+      // final byte. Its probabilities cannot describe the whole character.
+      pending = null;
+      byteLogprob = 0;
+      push({ ...step, alternatives: [] });
+      return;
+    }
+    const token = combined.toString("utf8");
     byteLogprob += step.logprob;
-    if (!isUtf8(pending)) return;
-    const token = pending.toString("utf8");
     // Alternatives to individual fragments cannot replace the merged text.
     if (!isValidTokenProbabilityText(token) || !isValidLogprob(byteLogprob)) truncated = true;
     else push({ token, logprob: byteLogprob, alternatives: [] });
