@@ -1,6 +1,7 @@
 import { factStateProposalCapacity, resolveFactState } from "../shared/fact-state.js";
 import type { FactStateProposal, FactStateProposalTarget } from "../shared/fact-state-proposals.js";
 import { factName } from "../shared/fact-view.js";
+import { sameAdvisorLine } from "../shared/story-advisors.js";
 import type { StoryPayload } from "../shared/types.js";
 import { unicodeScalarLength } from "../shared/unicode.js";
 
@@ -16,6 +17,17 @@ export interface ProposedChange extends FactStateProposal, FactStateProposalTarg
 export function proposalVersion(payload: StoryPayload) {
   const version = payload.aggregateVersion;
   return version && version.kind !== "absent" ? version : null;
+}
+
+/** A refused direction may advance the revision without replacing the
+ * selected take. Only review the last completed sibling and its own Facts. */
+export function selectedAdvisorTake(completed: StoryPayload | undefined, current: StoryPayload) {
+  if (!completed || !proposalVersion(completed) || !proposalVersion(current)) return null;
+  const saved = completed.path.at(-1);
+  const selected = current.path.at(-1);
+  if (!saved?.genId || !selected || saved.genId !== selected.genId || saved.updatedAt !== selected.updatedAt) return null;
+  if (completed !== current && !sameAdvisorLine(completed, current)) return null;
+  return selected;
 }
 
 /** Check the originating part, even after the writer moves on. An edit,

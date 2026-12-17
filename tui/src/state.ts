@@ -627,7 +627,7 @@ export interface InlineEditorSession extends EditorSessionBase {
   returnMode: "NAV" | "FACTS" | "SETTINGS";
   conflict: {
     message: string;
-    resolution: "overwrite" | "create";
+    resolution: "overwrite" | "create" | "copy";
     armed: boolean;
   } | null;
 }

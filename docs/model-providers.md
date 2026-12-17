@@ -176,6 +176,8 @@ Use `Page Up` and `Page Down` to read long proposals.
 - Press `r` to reject a proposal. 1667 removes only this proposal.
 
 If you change the quoted take, you cannot accept the old proposal.
+If another writer deletes a part while you edit it, the TUI keeps your
+unsaved text in the editor. Copy the text before you close the editor.
 The TUI keeps proposals until you close the TUI.
 If a request fails, the panel shows the error message.
 The message stays until you close the panel or the next request starts.

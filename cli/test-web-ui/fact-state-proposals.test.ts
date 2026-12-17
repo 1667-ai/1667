@@ -125,6 +125,26 @@ test("a conflict during the proposal request refreshes Facts without another uti
   expect(requests).toBe(2);
 }, 60_000);
 
+test("the web advisor batch requests suggestions only for the final selected take", async () => {
+  const { page, storyId, api, requests } = await openFixture();
+  const before = await api.loadStory(storyId);
+  await enable(page);
+  await page.getByText("B1: the first take", { exact: false }).first().click();
+  await page.keyboard.press("Shift+A");
+  const dialog = page.getByRole("dialog", { name: "Suggested directions" });
+  const choices = dialog.getByRole("checkbox");
+  await choices.first().check();
+  await choices.last().check();
+  await dialog.getByRole("button", { name: "Continue · 2 takes" }).click();
+  await changes(page).waitFor();
+  await page.getByRole("button", { name: "Continue", exact: true }).waitFor();
+  const saved = await api.loadStory(storyId);
+  expect(saved.nodes).toHaveLength(before.nodes.length + 2);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toContain(saved.path.at(-1)!.id);
+  expect(await changes(page).getByRole("button", { name: "Accept" }).isEnabled()).toBeTrue();
+}, 60_000);
+
 test("switching takes disables Accept and Reject never writes a state", async () => {
   const { page, storyId, api } = await openFixture();
   await enable(page);

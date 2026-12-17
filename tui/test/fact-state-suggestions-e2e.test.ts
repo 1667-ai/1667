@@ -379,7 +379,7 @@ test("a stop after commit keeps the model take without starting a utility reques
     expect(requests).toBe(0);
   }), 30_000);
 
-for (const conflict of ["edit", "delete", "rename", "rename during Accept"]) {
+for (const conflict of ["edit", "delete", "delete while editing", "rename", "rename during Accept"]) {
   test.skipIf(process.platform !== "linux")(`a remote ${conflict} invalidates the suggestion and restores navigation`, async () => {
     const root = await mkdtemp(join(tmpdir(), "1667-suggestions-"));
     const { reader, writer, dispose } = await openClients(root, conflict === "edit" ? "http" : "worker");
@@ -430,6 +430,17 @@ for (const conflict of ["edit", "delete", "rename", "rename during Accept"]) {
           await writer.editNode(id, current.path.at(-1)!, { text: "The gate remains shut." });
           await api.listStories();
           await press("s", false, true);
+        } else if (conflict === "delete while editing") {
+          await press("s", false, true);
+          await writer.deleteNode(id, current.path.at(-1)!.id, 1);
+          const save = reader.createFactState!;
+          reader.createFactState = async (...args) => {
+            await dispatch("escape");
+            await dispatch("e");
+            for (const key of "orchard") await dispatch(key);
+            expect(panel()).toContain("orchard");
+            return save(...args);
+          };
         } else {
           await press("m");
           expect(state.mode).toBe("MAP");
@@ -443,6 +454,16 @@ for (const conflict of ["edit", "delete", "rename", "rename during Accept"]) {
         const deadline = Date.now() + 5_000;
         while (state.payload.path.at(-1)?.text === current.path.at(-1)?.text && Date.now() < deadline) {
           await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        if (conflict === "delete while editing") {
+          expect(state.payload.path).toHaveLength(0);
+          expect(panel()).toContain("orchard");
+          await press("s", true);
+          expect(panel()).toContain("copy your draft");
+          await press("s", true);
+          expect(panel()).toContain("orchard");
+          expect((await writer.loadStory(id)).nodes).toHaveLength(0);
+          return;
         }
         expect(panel()).toContain("out of date");
         expect(panel()).not.toContain("a accept");

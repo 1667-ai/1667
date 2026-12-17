@@ -54,6 +54,8 @@ export interface DraftHandle {
  * sibling. */
 export interface GenerationContinueRequest {
   readonly instruction?: string;
+  /** The advisor batch reviews the selected sibling after all attempts settle. */
+  readonly deferFactReview?: boolean;
   /** A reviewed direction keeps its parent even if the reader moves focus. */
   readonly parentId?: string | null;
   readonly retakeOf?: string;
@@ -507,7 +509,6 @@ export function createGenerationActions(
       const location = adoptContinuation(run, result.payload, `Part ${n} written.`);
       endRun(run, "landed");
       if (location === "background") pushToast(store, `Part ${n} written in ${run.storyTitle}.`);
-      if (connectionCurrent(run)) deps.onTakeComplete?.(result.payload, run.genId);
       return;
     }
 
@@ -739,6 +740,7 @@ export function createGenerationActions(
         await finishRun(run, result, null);
         if (controller.signal.aborted) return { kind: "stopped" };
         if (!connectionCurrent(run)) return { kind: "uncertain", genId };
+        if (result && !request.deferFactReview) deps.onTakeComplete?.(result.payload, run.genId);
         return result ? savedContinuation(result.payload, genId) : { kind: "failed" };
       } catch (error) {
         const outcome = await finishRun(run, null, error);

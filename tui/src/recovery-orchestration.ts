@@ -250,7 +250,9 @@ export function startRecoveryOrchestration(options: RecoveryOrchestrationOptions
           if (disposition === "offline") return;
           // A revision conflict can queue this reload behind a save. The
           // writer can arm a confirmation before the reload takes ownership.
-          if (outcome.result.interactionStable && state.toast === null) {
+          const connectionNotice = state.toast === null || state.toast.startsWith("offline · ")
+            || state.toast === "reconnect failed · retry scheduled";
+          if (outcome.result.interactionStable && connectionNotice) {
             state.toast = "reconnected · story reloaded";
           }
           refreshed = true;

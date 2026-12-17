@@ -1,5 +1,4 @@
-import { isDeepStrictEqual } from "node:util";
-import { proposalVersion } from "../../client/fact-state-review.js";
+import { selectedAdvisorTake } from "../../client/fact-state-review.js";
 import { sameAdvisorLine, writeDirections, type DirectionChoice } from "../../shared/story-advisors.js";
 import { storyAggregateVersionIsAtLeast } from "../../shared/story-aggregate-version.js";
 import type { ActionContext } from "./action-context.js";
@@ -139,15 +138,11 @@ export async function continueDirections(
     }
     let reviewed = state.payload;
     let savedElsewhere = false;
-    let completed = false;
-    // Review only the last selected take. A refusal may advance the story
-    // revision without changing that take or its applicable Facts.
+    let completed: typeof reviewed | undefined;
     const reviewSelectedTake = () => {
-      if (!completed || !proposalVersion(reviewed) || !task.storyCurrent()) return;
-      const take = reviewed.path.at(-1);
-      if (!take?.genId || (reviewed !== state.payload && (!sameAdvisorLine(reviewed, state.payload)
-        || !isDeepStrictEqual(take, state.payload.path.at(-1))))) return;
-      requestFactSuggestions(state, source, state.payload, take, context.backend, context.repaint);
+      if (!task.storyCurrent()) return;
+      const take = selectedAdvisorTake(completed, state.payload);
+      if (take) requestFactSuggestions(state, source, state.payload, take, context.backend, context.repaint);
     };
     const retry = await writeDirections(choices, target.parentId, target.sibling ?? null, async (instruction, sibling) => {
       const result = await generateTake(
@@ -157,7 +152,7 @@ export async function continueDirections(
       if ("part" in result) {
         if (!sameAdvisorLine(reviewed, state.payload, target.parentId)) return { kind: "inactive" };
         reviewed = state.payload;
-        completed = result.kind === "written";
+        completed = result.kind === "written" ? result.payload : undefined;
       }
       return result;
     });
