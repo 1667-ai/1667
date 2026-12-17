@@ -66,8 +66,11 @@ export const RELEASE_TARGETS = Object.freeze([
     minimumCpuFeature: "sse4.2",
     minimumMacosVersion: "13.0",
     minimumGlibcVersion: null,
-    heldFromPublication: null,
-    heldAlternative: null
+    heldFromPublication: "CI does not build or test the macOS x64 target any more",
+    // 0.11.6 is the last stable release with a darwin-x64 package. Its
+    // launcher still runs on an Intel Mac, so a user needs no compiler.
+    heldAlternative: "To use 1667 on an Intel Mac, install version 0.11.6: "
+      + "npm install -g @1667-ai/cli@0.11.6"
   }),
   Object.freeze({
     artifactTarget: "linux-arm64",
@@ -213,7 +216,7 @@ export function heldTargetRefusal(descriptor: CanonicalReleaseTarget): string {
   const alternative = descriptor.heldAlternative === null
     ? ""
     : `${descriptor.heldAlternative} `;
-  return `${descriptor.packageName} is not published yet: ${descriptor.heldFromPublication}. `
+  return `${descriptor.packageName} is not published for this version: ${descriptor.heldFromPublication}. `
     + alternative
     + `The ${descriptor.artifactTarget} target is supported and builds from source: `
     + RELEASE_SOURCE_URL;
