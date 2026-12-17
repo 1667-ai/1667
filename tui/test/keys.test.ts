@@ -480,6 +480,7 @@ describe("text surfaces and palette", () => {
       ["f", "toggle-rail"],
       ["g", "leaf"],
       ["r", "retake-with-prompt"],
+      ["s", "open-fact-suggestions"],
       ["t", "toggle-thought"],
       ["y", "copy-line"]
     ]);

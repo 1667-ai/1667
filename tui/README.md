@@ -30,6 +30,10 @@ The command palette provides contextual Fact workflows. It shows the Fact
 commands that apply to the current surface, such as opening Facts, adding a
 Fact State, editing a Fact, and using the Map Fact lens.
 
+Select **Fact State suggestions** in the command palette. Press `s` to turn on
+[Fact State proposals](../docs/model-providers.md#review-fact-state-proposals)
+for this story. Press `Shift+S` in navigation mode to review proposals.
+
 Press `Ctrl+R` to open the request viewer. The request viewer shows the next
 request plan in provider order. It shows each message and its estimated token
 count. It also shows chapter summary replacements and the latest summary take

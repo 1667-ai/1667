@@ -230,7 +230,8 @@ Press `F` to show the Facts rail, or to set it to auto or off.
 ### Fact State proposals
 
 A Fact State proposal gives you a possible new Fact State and a quote from
-the take. Only you can accept a proposal.
+the take. If the Fact has a tag, the proposal shows the tag beside the name.
+Only you can accept a proposal.
 
 1. Press `f` to open the Facts panel.
 2. Turn on "Suggest Fact State changes".
@@ -244,10 +245,10 @@ removes the proposal. Neither action changes the prose. If you select a
 different take, you cannot accept a proposal for the previous take.
 
 The switch is off by default. This computer keeps the setting for each story
-in each project. When you turn it on, 1667 sends one extra model request
-after each completed take with applicable Fact States. The request can
-increase the cost. The browser keeps proposals until you reload or close
-the page.
+in each project. When you turn it on, 1667 can send one extra model request
+after each completed take. This request can increase the cost. If no
+applicable Fact can receive a new Fact State at this part, 1667 skips the
+request. The browser keeps proposals until you reload or close the page.
 
 ### Fact consistency check
 

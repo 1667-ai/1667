@@ -631,7 +631,7 @@ export interface InlineEditorSession extends EditorSessionBase {
   returnMode: "NAV" | "FACTS" | "SETTINGS";
   conflict: {
     message: string;
-    resolution: "overwrite" | "create";
+    resolution: "overwrite" | "create" | "copy";
     armed: boolean;
   } | null;
 }
@@ -737,6 +737,7 @@ export interface OverlayState {
   connection: ConnectionState;
   /** Optional for predecessor embedders that do not expose Fact checks. */
   factConsistency?: FactConsistencyOverlayState | null;
+  factSuggestions?: Map<string, import("./fact-suggestions.js").FactSuggestions>;
 }
 
 /** Everything the story screen renders from. */
@@ -942,6 +943,8 @@ export interface RetakePromptSession {
 
 /** Screen state plus runtime-only bookkeeping the renderer never reads. */
 export interface RuntimeState extends StoryScreenState {
+  /** One-shot frames have no session in which to review a late reply. */
+  readonly renderOnce?: boolean;
   undo: UndoEntry[];
   history: string[];
   historyIndex: number;
@@ -956,6 +959,8 @@ export interface RuntimeState extends StoryScreenState {
   /** Fact consistency provider checks that have not settled yet. Entries are
    * overlay identities so a hidden run remains tracked across story changes. */
   factConsistencyRunsInFlight?: Set<FactConsistencyOverlayState>;
+  /** Requests can outlive their review panel and even their story. */
+  factSuggestionRequestsInFlight?: number;
   /** Retryable Fact consistency failures retained while another story is open. */
   factConsistencyFailuresByStory?: Map<string, FactConsistencyOverlayState>;
   quitArmed: boolean;

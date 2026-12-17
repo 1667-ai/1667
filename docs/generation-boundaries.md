@@ -373,19 +373,33 @@ run. Only the Fact consistency result reader can load its findings.
 
 ## Fact State proposals
 
-The web UI can request Fact State proposals after Continue, Direct, or
-Retake. The request starts after 1667 saves the complete take. A stopped
-request or a manual edit does not start this operation.
+The TUI and the web UI can request Fact State proposals after Continue,
+Direct, or Retake. The TUI also requests proposals when you save a Rewrite
+as a new take. The request starts after 1667 saves the complete take.
+A stopped request, a manual edit, or a Rewrite in place does not start this
+operation. The TUI also skips this request when you use `--render-once`.
+If the saved take has no story version, both clients skip the request.
+If you select more than one direction, 1667 checks the last complete
+take on the selected story line. If the provider refuses a later direction,
+1667 first checks that the take and its Facts did not change.
 
-The HTTP route is `POST /api/stories/:id/fact-state-proposals`. The request
-body identifies the part with `partId` and the generation with `genId`.
-The operation does not change the story.
+The HTTP route is `POST /api/stories/:id/fact-state-proposals`. The client
+and server must use HTTP API protocol 32. The request body identifies the
+part with `partId` and the generation with `genId`.
+The `expectedTextHash` field contains the SHA-256 hash of the saved text.
+The `expectedAggregateVersion` field identifies the story version that
+contains the take and its Facts. The web UI uses `1667.bridge.2` for the
+same checks. If the story version or text changes, 1667 stops before it
+sends the request to the model.
+For a Rewrite that creates a new take, `genId` is `null`. The new part has
+a unique `partId`. The operation does not change the story.
 
 The `utility` Generation Profile receives the take and all Fact States that
 apply at its position on the selected story line. The request excludes the
 Author Brief, the Author's Note, Side Notes, phrase bias, and banned strings.
-If no Fact State applies, 1667 sends no request to the model. If the input
-exceeds the context window, 1667 reports the problem.
+If no applicable Fact can receive a new Fact State at this part, 1667
+sends no request to the model. If the input exceeds the context window,
+1667 reports the problem.
 
 1667 checks each quote against the exact text of the take. It discards a
 proposal if the quote is empty or does not match. A proposal cannot enter

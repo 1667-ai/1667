@@ -321,7 +321,8 @@ export function renderStoryScreen(state: StoryScreenState, options: StoryScreenO
       frameLayout.railRight ?? frameLayout.fullWidth,
       narrow,
       estimate,
-      options.deadlines
+      options.deadlines,
+      rail
     ),
     frameLayout.fullWidth
   );
@@ -374,7 +375,7 @@ export function renderStoryScreen(state: StoryScreenState, options: StoryScreenO
         rowPart(view, state.focusIndex)?.id ?? null
       ),
       hitRows, surfaceRows, frameLayout, state.contextMeterExpanded, state.now, options.deadlines,
-      growthPulse);
+      growthPulse, pendingSuggestions(state));
   }
   if (state.mode === "COMPOSE") {
     lines = applyComposePageMode(
@@ -957,15 +958,30 @@ function composerPartNumber(state: StoryScreenState, view: StoryViewModel): numb
   return rowPart(view, index)?.number ?? null;
 }
 
+function pendingSuggestions(state: StoryScreenState): FrameLine | undefined {
+  if (state.mode !== "NAV" && state.mode !== "COMPOSE") return undefined;
+  const count = state.factSuggestions?.get(state.payload.id)?.changes.length ?? 0;
+  if (!count) return undefined;
+  const label = ` ${count} suggestion${count === 1 ? "" : "s"}`;
+  return [state.mode === "NAV"
+    ? actionHint(label + " · ⇧S ", "open-fact-suggestions", "context facts")
+    : segment(label + " ", "context facts")];
+}
+
 function renderStoryStatus(
   state: StoryScreenState,
   view: StoryViewModel,
   width: number,
   narrow: boolean,
   estimate: NextRequestEstimate,
-  deadlines?: FrameDeadlineCollector
+  deadlines?: FrameDeadlineCollector,
+  rail = false
 ): FrameLine {
-  const status = renderCanonicalStatus(state, view, width, narrow, estimate, deadlines);
+  const hint = rail || state.prune !== null ? undefined : pendingSuggestions(state);
+  const hintWidth = hint ? visibleWidth(plainLine(hint)) : 0;
+  const room = hint && width - hintWidth >= 32 ? width - hintWidth : width;
+  const status = renderCanonicalStatus(state, view, room, narrow, estimate, deadlines);
+  if (hint && room < width) status.push(...hint);
   const prompt = state.mode === "COMPOSE" ? state.retakePrompt : null;
   if (prompt === null) return status;
   const [modeBlock, ...rest] = status;

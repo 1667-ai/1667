@@ -74,7 +74,8 @@ export async function tokenProbabilitiesAction(
       const target = await tokenRetakeTarget(part, probs.tokenIndex, row);
       if (state.probs !== probs || !task.storyCurrent()) return;
       closeTokenProbabilities(state);
-      await generate(state, source, context.cache, context.repaint, part.instruction, part, null, task, { target, viewer: probs });
+      await generate(state, source, context.cache, context.repaint, part.instruction, part, null, task, context.backend,
+        { target, viewer: probs });
     });
     return;
   }
