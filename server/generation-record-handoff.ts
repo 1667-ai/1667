@@ -9,7 +9,7 @@ import {
 import type { PromptOperation } from "../shared/prompt-plan.js";
 import type { CapturedReasoning } from "../shared/reasoning.js";
 import type { CreateNodeRequest, Provider, Story } from "../shared/types.js";
-import type { TakeCommit } from "./story-nodes.js";
+import { activeProseFingerprint, type TakeCommit } from "./story-nodes.js";
 import type { GenerationRecordCollector } from "./generation-record-capture.js";
 import { finalizeGenerationRecord, unsupportedGenerationRecord } from "./generation-record-finalize.js";
 import { continuationRecordEntries } from "./generation-record-prompt.js";
@@ -43,6 +43,8 @@ export interface GenerationRecordHandoff {
     readonly digest: string;
     readonly metadata: Pick<TakeCommit, "prefillEdits" | "imageAttachments">;
   };
+  /** Preserve a different active line chosen before the partial save. */
+  readonly lineFingerprint?: string;
   readonly provider: Provider;
   readonly model: string;
   readonly operation: PromptOperation;
@@ -128,6 +130,7 @@ export function captureGenerationRecordHandoff(input: {
     };
   }
   return {
+    lineFingerprint: activeProseFingerprint(input.story),
     provider: input.provider,
     model: input.model,
     operation: input.operation,

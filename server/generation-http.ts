@@ -52,7 +52,7 @@ import { DEFAULT_WRITING_PROMPT_SETTINGS } from "../shared/settings-v5-writing.j
 import type { FactBudgetDrop } from "../shared/fact-budget.js";
 import type { SettingsStore } from "./settings.js";
 import type { ProviderStoryRuntime } from "./story-mutation-runtime.js";
-import { hasCommittedGeneration, requireNode } from "./story-nodes.js";
+import { activeProseFingerprint, hasCommittedGeneration, requireNode } from "./story-nodes.js";
 import {
   activeImageContext,
   loadActiveImageBytes,
@@ -614,6 +614,7 @@ export async function continueStory(
         : nodeById(story, appendTo)?.activeChildId ?? null,
       expectedActiveRootId: story.activeRootId,
       expectedActiveLeafId: activePath(story).at(-1)?.id ?? null,
+      expectedLineFingerprint: appendTo === null ? activeProseFingerprint(story) : undefined,
       tokenProbabilities: tokenProbabilities.record,
       ...(prefill === null ? {} : { tokenProbabilityOffset: prefix.length, prefillEdits: prefill.edits }),
       generationRecord,

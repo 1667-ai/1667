@@ -482,6 +482,7 @@ export async function encodeStoryBundle(
     ...(authorsNote === undefined ? {} : { authorsNote }),
     ...(authorsNoteDepth === undefined ? {} : { authorsNoteDepth }),
     ...(authorBrief === undefined ? {} : { authorBrief }),
+    ...(story.advisorDescriptions === undefined ? {} : { advisorDescriptions: story.advisorDescriptions }),
     ...(phraseBias === undefined || phraseBias.length === 0 ? {} : { phraseBias }),
     ...(bannedStrings === undefined || bannedStrings.length === 0 ? {} : { bannedStrings }),
     ...(storyAutonameId(story) === undefined ? {} : { autonameId: storyAutonameId(story) }),
@@ -711,6 +712,7 @@ export async function decodeStoryBundle(
     ...(storedAuthorBrief(manifest.authorBrief) === undefined
       ? {}
       : { authorBrief: manifest.authorBrief }),
+    ...(manifest.advisorDescriptions === undefined ? {} : { advisorDescriptions: manifest.advisorDescriptions }),
     ...(manifest.phraseBias === undefined || manifest.phraseBias.length === 0
       ? {}
       : { phraseBias: manifest.phraseBias.map((entry) => ({ ...entry })) }),

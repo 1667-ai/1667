@@ -97,6 +97,7 @@ import {
   type StorySelectionProjection
 } from "../selection-projection.js";
 import {
+  advisorStatus,
   authorNoteStatus,
   composerHitTarget,
   editorFooterHints,
@@ -848,7 +849,7 @@ function renderInlineEditor(
     ? host.target.owner.conflict?.message
     : host.conflict?.message;
   const footerNotice = state.toast ?? editorConflict ?? null;
-  const status = authorNoteStatus(host, width) ?? writingPromptEditorStatus(host, width);
+  const status = advisorStatus(host, width) ?? authorNoteStatus(host, width) ?? writingPromptEditorStatus(host, width);
   const layout = host.kind === "fact"
     ? renderFactEditorLayout(host, {
         width,

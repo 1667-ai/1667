@@ -756,8 +756,8 @@ describe("hit map clickable chrome", () => {
     const state = initialState(source, false);
     state.stream = null;
     footerCases.at(-1)!.setup(state, source);
-    // Tall enough to paint the whole sectioned form, so every choice is sampled.
-    const frame = render(state, 120, 48);
+    // Include the advisors row and the first 19 closed choices.
+    const frame = render(state, 120, 49);
 
     // Each closed choice opens on the first cell of its value, so the opening
     // arrows share a column exactly when the labels all fit theirs.

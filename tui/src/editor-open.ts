@@ -1,3 +1,4 @@
+import { resolveAdvisors } from "../../shared/story-advisors.js";
 import type { StoryFact } from "../../shared/types.js";
 import { EMPTY_FACT_DRAFT, factDraftOf } from "../../shared/fact-draft.js";
 import {
@@ -296,17 +297,20 @@ export function openBannedStringsEditor(state: RuntimeState): void {
 /** Author Brief and the Facts budget both open through this one path,
  *  table-driven by STORY_SCALAR_FIELDS (see story-scalar-fields.ts) — the
  *  next story-level scalar is a table row, not a new open function. */
-function openStoryScalarEditor(state: RuntimeState, field: StoryScalarField): void {
+export function openStoryScalarEditor(state: RuntimeState, field: StoryScalarField): void {
   const spec = storyScalarFieldSpec(field);
   const expected = spec.read(state.payload);
-  const composer = createComposer(expected);
+  const initial = field === "story-advisors" && !expected
+    ? resolveAdvisors(undefined, state.activeWriting.advisorDescriptions).join("\n")
+    : expected;
+  const composer = createComposer(initial);
   // Numeric Settings fields select their current value when they open, so a
   // first digit replaces it instead of silently appending to the old cap.
   if (field === "facts-budget" && expected.length > 0) composer.anchor = 0;
   openInlineEditor(state, {
     target: { kind: "story-scalar", field, expected },
     composer,
-    initial: expected,
+    initial,
     title: spec.title,
     placeholder: spec.placeholder,
     returnMode: "NAV",
@@ -314,7 +318,7 @@ function openStoryScalarEditor(state: RuntimeState, field: StoryScalarField): vo
   });
 }
 
-function openInlineEditor(
+export function openInlineEditor(
   state: RuntimeState,
   editor: Omit<InlineEditorSession, "kind">
 ): void {

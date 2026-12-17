@@ -1,3 +1,4 @@
+import type { StoryDirection } from "../shared/story-advisors.js";
 import type { ReasoningDelta } from "./reasoning.js";
 import type { RemovedChapterBreak } from "./api-response-decoders.js";
 import type { SamplingBiasResolutionResult } from "../shared/sampling-capabilities.js";
@@ -167,6 +168,10 @@ export interface StoryApi {
   renameStory(id: string, title: string): Promise<StoryPayload>;
   setAuthorsNote(storyId: string, note: string, depth?: number): Promise<StoryPayload>;
   setAuthorBrief(storyId: string, brief: string): Promise<StoryPayload>;
+  setStoryAdvisors(storyId: string, descriptions: string): Promise<StoryPayload>;
+  suggestDirections(
+    storyId: string, parentId: string | null, signal: AbortSignal, reviewedVersion?: StoryPayload["aggregateVersion"]
+  ): Promise<readonly StoryDirection[]>;
   /** null clears the story's Facts budget. */
   setFactsBudget(storyId: string, budgetTokens: number | null): Promise<StoryPayload>;
   /** Adds to the routed profile's own phraseBias rather than replacing it —

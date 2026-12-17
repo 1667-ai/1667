@@ -146,7 +146,7 @@ const SECTIONS: readonly KeysModalSection[] = [
     entries: [
       entry("map of the whole story", [binding("navOpenMap")]),
       entry("facts kept for context", [binding("navOpenFacts")]),
-      entry("aside", [binding("navAside")]),
+      entry("aside · ask advisors", [binding("navAside"), binding("navAskAdvisors")]),
       entry("switch story · library", [binding("navOpenLibrary")]),
       entry("command palette", [
         binding("navOpenCommandsColon"),

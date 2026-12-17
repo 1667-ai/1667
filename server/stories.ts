@@ -763,12 +763,16 @@ export class StoryStore {
     });
   }
 
-  async loadVersioned(id: string): Promise<{
+  async loadVersioned(id: string, options?: { requireIdleProvider?: boolean }): Promise<{
     story: Story;
     aggregateVersion: StoryAggregateVersion | null;
   }> {
     return await this.withIo(id, async () => {
       const slot = await this.resolveUnlocked(id);
+      if (options?.requireIdleProvider && slot.kind !== "legacy" && slot.kind !== "v5"
+        && slot.manifest.unresolvedProvider !== null) {
+        throw new HttpError(409, "Wait for the current model request to finish.", "resource_busy");
+      }
       await this.schedulePendingCleanup(id);
       return {
         story: await this.hydrateResolved(slot),

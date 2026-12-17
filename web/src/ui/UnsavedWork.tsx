@@ -9,7 +9,7 @@ import { unsavedWork } from "../app/unsaved-work.js";
  * composer text — on the screens that replace or cover the story, each with a
  * Copy button. Renders nothing when there is none.
  */
-export function UnsavedWork() {
+function useUnsavedItems() {
   const { store } = useAppContext();
   const editor = useStore(store, (state) => state.editor);
   const compose = useStore(store, (state) => state.compose);
@@ -18,7 +18,15 @@ export function UnsavedWork() {
   const settings = useStore(store, (state) => state.settings);
   const aside = useStore(store, (state) => state.aside);
   const storyLists = useStore(store, (state) => state.storyListDrafts);
-  const items = useMemo(() => unsavedWork(editor, compose, facts, notes, settings, aside, storyLists), [editor, compose, facts, notes, settings, aside, storyLists]);
+  const directions = useStore(store, (state) => state.directions);
+  const drafts = useStore(store, (state) => state.directionDrafts);
+  return useMemo(() => unsavedWork(editor, compose, facts, notes, settings, aside, storyLists, directions, drafts),
+    [editor, compose, facts, notes, settings, aside, storyLists, directions, drafts]);
+}
+
+export function UnsavedWork() {
+  const { store } = useAppContext();
+  const items = useUnsavedItems();
   if (items.length === 0) return null;
   return (
     <section className="unsaved-work" aria-label="Unsaved work">
@@ -51,13 +59,5 @@ export function UnsavedWork() {
 
 /** True when `UnsavedWork` has something to show. */
 export function useHasUnsavedWork(): boolean {
-  const { store } = useAppContext();
-  const editor = useStore(store, (state) => state.editor);
-  const compose = useStore(store, (state) => state.compose);
-  const facts = useStore(store, (state) => state.facts);
-  const notes = useStore(store, (state) => state.notes);
-  const settings = useStore(store, (state) => state.settings);
-  const aside = useStore(store, (state) => state.aside);
-  const storyLists = useStore(store, (state) => state.storyListDrafts);
-  return useMemo(() => unsavedWork(editor, compose, facts, notes, settings, aside, storyLists).length > 0, [editor, compose, facts, notes, settings, aside, storyLists]);
+  return useUnsavedItems().length > 0;
 }

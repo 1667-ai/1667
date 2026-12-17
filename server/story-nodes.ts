@@ -12,7 +12,7 @@ import {
   subtreeIds,
   switchToNode
 } from "../shared/story-tree.js";
-import { appendContinuationText } from "../shared/story-text.js";
+import { activeLineFingerprintSource, appendContinuationText } from "../shared/story-text.js";
 import {
   MAX_STORY_LINE_COPY_PARTS,
   type CoveredExtent,
@@ -263,7 +263,14 @@ function createCutTake(
   return createTake(story, node, { activate });
 }
 
+/** A rename does not change the prose that the writer continued from. */
+export function activeProseFingerprint(story: Story): string {
+  return sha256(activeLineFingerprintSource("", activePath(story)));
+}
+
 export interface TakeCommit {
+  /** A generated take only becomes active if the writer stayed on the same prose. */
+  expectedLineFingerprint?: string;
   parentId: string | null;
   appendTo: string | null;
   expectedTextHash: string | null;
@@ -370,7 +377,9 @@ export function commitTake(story: Story, commit: TakeCommit): { duplicate: boole
   );
   if (commit.committedAt !== undefined) node.createdAt = commit.committedAt;
   if (commit.prefillEdits) Object.assign(node, commit.prefillEdits);
-  createTake(story, node);
+  const activate = commit.expectedLineFingerprint === undefined
+    || activeProseFingerprint(story) === commit.expectedLineFingerprint;
+  createTake(story, node, { activate });
   if (commit.tokenProbabilities !== undefined && commit.tokenProbabilities !== null) {
     const offset = commit.tokenProbabilityOffset ?? 0;
     attachTakeTokenProbabilities(node, commit.tokenProbabilities, commit.text.slice(offset), offset);

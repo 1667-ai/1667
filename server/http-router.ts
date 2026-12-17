@@ -442,6 +442,18 @@ async function handleApi(
     );
   }
 
+  if (head === "stories" && id !== undefined && sub === "advisors" && method === "PUT") {
+    const body = await jsonBody();
+    return sendJson(response, 200, await mutate("setStoryAdvisors", {
+      storyId: id, descriptions: requireStringValue(body.descriptions, "descriptions")
+    }));
+  }
+  if (head === "stories" && id !== undefined && sub === "directions" && method === "POST") {
+    const { parentId, reviewedVersion } = await jsonBody();
+    return sendJson(response, 200, await service.suggestDirections(
+      id, parentId === null ? null : requireString(parentId, "parentId"), reviewedVersion, operation.signal
+    ));
+  }
   if (head === "stories" && id !== undefined
     && sub === "author-brief" && method === "PUT") {
     const body = await jsonBody();

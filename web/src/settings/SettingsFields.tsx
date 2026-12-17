@@ -147,6 +147,7 @@ function promptLabel(definition: WritingPromptFieldDefinition): string {
 }
 
 function emptyHelp(definition: WritingPromptFieldDefinition): string {
+  if (definition.emptyBehavior === "default-advisors") return "Empty uses the built-in advisors.";
   return definition.emptyBehavior === "omit-global-brief"
     ? "Empty leaves out the global brief."
     : definition.emptyBehavior === "reset-to-builtin"

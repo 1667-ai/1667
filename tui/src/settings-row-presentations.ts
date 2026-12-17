@@ -337,7 +337,7 @@ function writingPromptRows(
     id: definition.row,
     section: "prompt" as const,
     label: definition.label,
-    value: writingPromptRowValue(writing[definition.field]),
+    value: writingPromptRowValue(writing[definition.field] ?? definition.defaultValue),
     hint: writingPromptRowHelp(definition)
   }));
 }

@@ -1,5 +1,6 @@
-import { apiErrorCode } from "../../../client/api-error.js";
+import { apiErrorCode, generationOutcomeUncertain } from "../../../client/api-error.js";
 import type { ContinueTarget, StoryApi, TokenRetakeTarget } from "../../../client/api.js";
+import { INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../../shared/continuation-intent.js";
 import type { StoryNode, StoryPayload } from "../../../shared/types.js";
 import { resolveRewriteRange } from "../../../shared/rewrite-target.js";
 import { stoppedTextDisposition, type GenerationTarget } from "../../../shared/stopped-generation.js";
@@ -9,7 +10,6 @@ import type { ConnectionState } from "../app/connection.js";
 import { retryWhenBusy } from "../app/busy-retry.js";
 import type { Store } from "../app/store.js";
 import { errorMessage, pushToast } from "../app/toasts.js";
-import { WebBridgeTransportError } from "../../../client/web-bridge-transport.js";
 import { forgetLiveThought } from "../inspect/thoughts.js";
 import { effectiveFocusedPartId } from "../story/state.js";
 import { STORY_RELOADED_TOAST, type AdoptFocus } from "../story/actions.js";
@@ -54,6 +54,8 @@ export interface DraftHandle {
  * sibling. */
 export interface GenerationContinueRequest {
   readonly instruction?: string;
+  /** A reviewed direction keeps its parent even if the reader moves focus. */
+  readonly parentId?: string | null;
   readonly retakeOf?: string;
   readonly tokenTarget?: TokenRetakeTarget;
   readonly draft?: DraftHandle;
@@ -98,7 +100,7 @@ export interface GenerationActions {
    *  every caller (the Space key, `GenerationBar`'s Continue button, and
    *  step 6's composer submit) just calls this unconditionally; none of them
    *  needs its own copy of the busy check or the exact wording. */
-  continue(request?: GenerationContinueRequest): Promise<void>;
+  continue(request?: GenerationContinueRequest): Promise<ContinueResult>;
   /** Rewrites a passage of a part in place, streaming the replacement into
    * the part. It joins the same run slot, Stop and Esc as `continue`. */
   rewrite(request: GenerationRewriteRequest): Promise<void>;
@@ -302,8 +304,17 @@ export function createGenerationActions(
     });
   }
 
-  function partNumberOf(payload: StoryPayload): number {
-    return payload.path.length;
+  function adoptContinuation(run: ActiveRun, payload: StoryPayload, announcement: string) {
+    const active = payload.path.at(-1)?.genId === run.genId;
+    const applied = deps.adoptPayload(run.storyId, payload, {
+      focus: active ? { kind: "new-leaf-if", partId: run.focusAtStart } : null,
+      announcement: active ? announcement : INACTIVE_TAKE_NOTICE
+    });
+    if (!active) {
+      pushToast(store, applied ? INACTIVE_TAKE_NOTICE : `${run.storyTitle} · ${INACTIVE_TAKE_NOTICE}`);
+      return "inactive";
+    }
+    return applied ? "active" : "background";
   }
 
   function saveRequestOf(run: ActiveRun, target: GenerationTarget): StopSaveRequest {
@@ -340,11 +351,7 @@ export function createGenerationActions(
   function applyOutcome(run: ActiveRun, outcome: StopSaveOutcome, failureMessage: string | null): void {
     if (!isCurrentRun(run)) return;
     if (outcome.kind === "saved") {
-      const n = partNumberOf(outcome.payload);
-      const applied = deps.adoptPayload(run.storyId, outcome.payload, {
-        focus: { kind: "new-leaf-if", partId: run.focusAtStart },
-        announcement: `Stopped. Part ${n} kept.`
-      });
+      const location = adoptContinuation(run, outcome.payload, `Stopped. Part ${outcome.payload.path.length} kept.`);
       endRun(run, "landed");
       if (run.draft.handle?.restoreImages !== undefined) {
         run.draft.handle.restoreImages();
@@ -352,7 +359,7 @@ export function createGenerationActions(
       }
       if (failureMessage !== null) {
         pushToast(store, `${failureMessage} · generation stopped · text kept in ${run.storyTitle}.`);
-      } else if (!applied) {
+      } else if (location === "background") {
         pushToast(store, `Stopped writing in ${run.storyTitle}. Text kept.`);
       }
       return;
@@ -372,12 +379,13 @@ export function createGenerationActions(
     pushToast(store, notSavedToast(run.message));
   }
 
-  async function settleStopped(run: ActiveRun, failureMessage: string | null): Promise<void> {
+  async function settleStopped(run: ActiveRun, failureMessage: string | null): Promise<StopSaveOutcome | void> {
     if (run.target.mode === "rewrite") return await settleStoppedRewrite(run, run.target, failureMessage);
     run.phase = "settling";
     publish(run);
     const outcome = await saveStopped(run.api, saveRequestOf(run, run.target));
     applyOutcome(run, outcome, failureMessage);
+    return outcome;
   }
 
   // ----- rewrite -----
@@ -487,7 +495,7 @@ export function createGenerationActions(
     run: ActiveRun,
     result: { readonly payload: StoryPayload } | null,
     error: unknown
-  ): Promise<void> {
+  ): Promise<StopSaveOutcome | void> {
     if (!isCurrentRun(run)) return;
     run.scheduler.cancel();
 
@@ -496,13 +504,10 @@ export function createGenerationActions(
       // meantime — an in-flight Stop that loses the race to a real result is
       // still a success: adopt it, and never fall through to a createNode
       // save (that would risk a duplicate part under a second, different id).
-      const n = partNumberOf(result.payload);
-      const applied = deps.adoptPayload(run.storyId, result.payload, {
-        focus: { kind: "new-leaf-if", partId: run.focusAtStart },
-        announcement: `Part ${n} written.`
-      });
+      const n = result.payload.path.length;
+      const location = adoptContinuation(run, result.payload, `Part ${n} written.`);
       endRun(run, "landed");
-      if (!applied) pushToast(store, `Part ${n} written in ${run.storyTitle}.`);
+      if (location === "background") pushToast(store, `Part ${n} written in ${run.storyTitle}.`);
       if (connectionCurrent(run)) deps.onTakeComplete?.(result.payload, run.genId);
       return;
     }
@@ -538,8 +543,7 @@ export function createGenerationActions(
 
     const disposition = stoppedTextDisposition(error);
     if (disposition === "save") {
-      await settleStopped(run, failureText(error) || null);
-      return;
+      return await settleStopped(run, failureText(error) || null);
     }
     if (disposition === "keep-unsaved" && run.buffer.text.trim().length > 0) {
       // The connection itself is gone (not a structured API failure at
@@ -600,7 +604,7 @@ export function createGenerationActions(
         refused: plan !== undefined
           ? planEditorRefusal(state, story.payload.id, plan)
           : generationEditorRefusal(state, {
-            focusedPartId: effectiveFocusedPartId(story),
+            focusedPartId: request.parentId === undefined ? effectiveFocusedPartId(story) : request.parentId,
             instruction,
             ...(request.retakeOf === undefined ? {} : { retakeOf: request.retakeOf })
           }),
@@ -616,7 +620,10 @@ export function createGenerationActions(
     if (state.connection.kind !== "connected" || state.story.kind !== "loaded") return refuse();
     const connection = state.connection;
     const story = state.story;
-    const focusedPartId = effectiveFocusedPartId(story);
+    const focusedPartId = request.parentId === undefined ? effectiveFocusedPartId(story) : request.parentId;
+    if (request.parentId !== undefined && (request.parentId === null
+      ? story.payload.path.length !== 0
+      : !story.payload.path.some((part) => part.id === request.parentId))) return refuse(STORY_RELOADED_TOAST);
 
     // A retake replaces a part that must still be on the line, and must not
     // be a summary (summaries are rewritten, not retaken).
@@ -661,7 +668,7 @@ export function createGenerationActions(
     continue: async (request = {}) => {
       const draft: DraftSlot = { handle: request.draft ?? null, restored: false, applied: false, cleared: false };
       const admission = await admit(request, draft);
-      if (admission === null) return;
+      if (admission === null) return { kind: "failed" };
       const { connection, storyId, storyTitle, focusedPartId, plan } = admission;
       const requestedInstruction = request.instruction ?? "";
 
@@ -731,8 +738,15 @@ export function createGenerationActions(
             : request.images.map((image) => ({ leaseId: image.leaseId, objectId: image.attachment.objectId }))
         ));
         await finishRun(run, result, null);
+        if (controller.signal.aborted) return { kind: "stopped" };
+        if (!connectionCurrent(run)) return { kind: "uncertain", genId };
+        return result ? savedContinuation(result.payload, genId) : { kind: "failed" };
       } catch (error) {
-        await finishRun(run, null, error);
+        const outcome = await finishRun(run, null, error);
+        if (controller.signal.aborted) return { kind: "stopped" };
+        if (outcome?.kind === "saved") return savedContinuation(outcome.payload, genId, true);
+        if (run.phase === "unsaved" || generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
+        return { kind: "failed" };
       }
     },
 

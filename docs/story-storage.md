@@ -184,6 +184,10 @@ story can also hold these other kinds of stored object:
 1667 names each stored object with the SHA-256 of its exact bytes. Each time
 1667 saves the project, it removes a stored object that no take refers to.
 
+1667 stores custom advisor descriptions with the story. If you clear the
+descriptions, 1667 removes them from the story. An advisor request does
+not change the story. Continue stores the selected direction with each take.
+
 Each Fact has a list of Fact States. Each text state refers to one text
 revision. An End State has no text revision. A Fact Name is optional metadata.
 1667 reads an older Fact as one unscoped state. It keeps the older storage

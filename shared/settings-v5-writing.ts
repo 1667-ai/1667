@@ -1,3 +1,4 @@
+import { DEFAULT_ADVISORS, MAX_ADVISOR_DESCRIPTION_CHARS } from "./story-advisors.js";
 import {
   MAX_DEFAULT_CONTINUE_DIRECTION_SCALARS,
   MAX_WRITING_PROMPT_SCALARS
@@ -7,7 +8,7 @@ export const DEFAULT_AUTHOR_BRIEF =
   "Continue the story in its established voice.";
 export const DEFAULT_CONTINUE_DIRECTION = "Continue the story.";
 
-export const WRITING_PROMPT_FIELD_IDS = [
+export const REQUIRED_WRITING_FIELDS = [
   "defaultAuthorBrief",
   "defaultContinueDirection",
   "rewriteGuidance",
@@ -15,11 +16,13 @@ export const WRITING_PROMPT_FIELD_IDS = [
   "summaryGuidance",
   "asideGuidance"
 ] as const;
+export const WRITING_PROMPT_FIELD_IDS = [...REQUIRED_WRITING_FIELDS, "advisorDescriptions"] as const;
 export type WritingPromptFieldId = (typeof WRITING_PROMPT_FIELD_IDS)[number];
 
 export type WritingPromptEmptyBehavior =
   | "omit-global-brief"
   | "reset-to-builtin"
+  | "default-advisors"
   | "omit-block";
 
 export type WritingPromptViewVisibility = "simple" | "advanced";
@@ -27,6 +30,7 @@ export type WritingPromptViewVisibility = "simple" | "advanced";
 export const WRITING_PROMPT_ROW_IDS = [
   "default-author-brief",
   "default-continue-direction",
+  "advisor-descriptions",
   "rewrite-guidance",
   "title-guidance",
   "summary-guidance",
@@ -48,6 +52,7 @@ export interface WritingPromptFieldDefinition {
 }
 
 const EMPTY_BEHAVIOR_HELP: Record<WritingPromptEmptyBehavior, string> = {
+  "default-advisors": "Empty uses the built-in advisors.",
   "omit-global-brief": "Empty omits the global brief.",
   "reset-to-builtin": `Empty uses ${DEFAULT_CONTINUE_DIRECTION}`,
   "omit-block": "Empty adds no request block."
@@ -78,6 +83,18 @@ export const WRITING_PROMPT_FIELD_DEFINITIONS = [
     maxScalars: MAX_DEFAULT_CONTINUE_DIRECTION_SCALARS,
     defaultValue: DEFAULT_CONTINUE_DIRECTION,
     emptyBehavior: "reset-to-builtin",
+    view: "simple"
+  },
+  {
+    row: "advisor-descriptions",
+    field: "advisorDescriptions",
+    label: "advisors",
+    title: "Default advisors",
+    placeholder: DEFAULT_ADVISORS,
+    help: "Describe three advisors, one per line. Use “ask advisors” to get suggestions.",
+    maxScalars: MAX_ADVISOR_DESCRIPTION_CHARS,
+    defaultValue: DEFAULT_ADVISORS,
+    emptyBehavior: "default-advisors",
     view: "simple"
   },
   {
@@ -131,8 +148,8 @@ export const WRITING_PROMPT_FIELD_DEFINITIONS = [
 ] as const satisfies readonly WritingPromptFieldDefinition[];
 
 export type WritingPromptSettings = {
-  readonly [Field in WritingPromptFieldId]: string;
-};
+  readonly [Field in (typeof REQUIRED_WRITING_FIELDS)[number]]: string;
+} & { readonly advisorDescriptions?: string };
 
 export const DEFAULT_WRITING_PROMPT_SETTINGS: WritingPromptSettings = Object.freeze({
   defaultAuthorBrief: DEFAULT_AUTHOR_BRIEF,
