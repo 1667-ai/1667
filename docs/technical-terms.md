@@ -51,6 +51,7 @@ read_when:
 | Fact | One note that 1667 sends with a provider request |
 | Fact Name | The optional display name of one Fact |
 | Fact State | One version of a Fact body that starts at an optional story-part Anchor |
+| Fact State proposal | A possible new Fact State and the quote from a take that supports the change |
 | End State | A Fact State that stops a Fact on one story line |
 | Anchor | The story part where a Fact State starts |
 | Fact priority | The rank 1667 uses to choose which Fact to drop first |

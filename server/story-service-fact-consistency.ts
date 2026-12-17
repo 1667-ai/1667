@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { suggestFactStates } from "./fact-state-proposals.js";
 import type { GenerationSettings, Story, StoryPayload } from "../shared/types.js";
 import { activePath } from "../shared/story-tree.js";
 import {
@@ -87,6 +88,10 @@ export interface FactConsistencyServiceDependencies {
 
 export class StoryServiceFactConsistency {
   constructor(private readonly dependencies: FactConsistencyServiceDependencies) {}
+
+  async suggest(input: unknown, signal: AbortSignal) {
+    return this.dependencies.cancellable(signal, (active) => suggestFactStates(this.dependencies, input, active));
+  }
 
   async plan(input: unknown): Promise<{
     partCount: number;

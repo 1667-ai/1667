@@ -95,8 +95,11 @@ export function createContentActions(
     isLocked: (storyId) => storyRunLocked(store.get(), storyId)
   });
   const library = createLibraryActions(store, { titleChanged: story.titleChanged });
+  const panel = createPanelActions(store);
+  const facts = createFactActions(store, { story, panel });
   const generation = createGenerationActions(store, {
     adoptPayload: story.adoptPayload,
+    onTakeComplete: facts.suggest,
     ...(deps.createScheduler === undefined ? {} : { createScheduler: deps.createScheduler })
   });
   const compose = createComposeActions(store, { story, generation });
@@ -104,8 +107,6 @@ export function createContentActions(
   const editor = createEditorActions(store, { story });
   const tags = createTagActions(store, { story });
   const chapters = createChapterActions(store, { story });
-  const panel = createPanelActions(store);
-  const facts = createFactActions(store, { story, panel });
   const factCheck = createFactCheckActions(store, { story, panel });
   const aside = { ...createAsideActions(store, { story, panel }), ...createAsideUseActions(store, { story, compose, facts, panel }) };
   const imports = createImportActions(store, { story, library });

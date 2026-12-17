@@ -84,10 +84,12 @@ export const AI_1667_PRODUCT = "1667" as const;
  * a v27 server would otherwise receive a Fact with no state history and could
  * write a state mutation that the older server cannot apply. v29 adds the Fact
  * consistency routes and payload presence field. A v29 client must not send a
- * paid check to a server that cannot store or reopen its result. */
-export const HTTP_API_PROTOCOL_VERSION = 29;
-export const HTTP_MIN_CLIENT_PROTOCOL_VERSION = 29;
-export const HTTP_MAX_CLIENT_PROTOCOL_VERSION = 29;
+ * paid check to a server that cannot store or reopen its result. v30 adds
+ * the Fact State proposals route. A v29 server cannot run this request
+ * after the client has already paid for the take. */
+export const HTTP_API_PROTOCOL_VERSION = 30;
+export const HTTP_MIN_CLIENT_PROTOCOL_VERSION = 30;
+export const HTTP_MAX_CLIENT_PROTOCOL_VERSION = 30;
 
 export type ArtifactTarget = "source" | BuiltArtifactTarget;
 
