@@ -34,6 +34,7 @@ export type FactSaveRequest =
       readonly storyId: string;
       readonly factId: string;
       readonly body: FactStateInput;
+      readonly reviewedVersion?: StoryPayload["aggregateVersion"];
       readonly knownStateIds: ReadonlySet<string>;
     };
 
@@ -106,7 +107,7 @@ export async function runFactSave(api: StoryApi, request: FactSaveRequest): Prom
         api,
         storyId,
         async () => {
-          const payload = await api.createFactState!(storyId, request.factId, request.body);
+          const payload = await api.createFactState!(storyId, request.factId, request.body, request.reviewedVersion);
           const fact = payload.facts.find((candidate) => candidate.id === request.factId);
           const made = fact === undefined ? undefined : newStateOf(fact, request.body, request.knownStateIds);
           return { payload, factId: request.factId, stateId: made?.id ?? null };

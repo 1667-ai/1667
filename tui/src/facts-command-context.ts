@@ -50,11 +50,14 @@ function focusedStoryPartId(state: FactsAnchorState): string | null {
  *  target picker or a parallel mutation path. */
 export function factsPaletteContext(state: {
   facts: RuntimeState["facts"];
+  factSuggestions?: RuntimeState["factSuggestions"];
+  factSuggestionCount?: number;
   payload: RuntimeState["payload"];
   map?: RuntimeState["map"];
   mode: RuntimeState["mode"];
   commands?: RuntimeState["commands"];
 }): {
+  factSuggestionCount?: number;
   factsPanel: boolean;
   factsDossier: boolean;
   factsFiltering: boolean;
@@ -68,9 +71,13 @@ export function factsPaletteContext(state: {
   const owner = state.commands?.returnMode ?? state.mode;
   const mapTree = owner === "MAP" && state.map?.view === "tree";
   const mapFactLens = mapTree && state.map?.factLensFactId != null;
+  const suggestions = state.factSuggestions === undefined
+    ? { factSuggestionCount: state.factSuggestionCount }
+    : { factSuggestionCount: state.factSuggestions.get(state.payload.id)?.changes.length ?? 0 };
   const overlay = owner === "FACTS" ? state.facts : null;
   if (overlay === null) {
     return {
+      ...suggestions,
       factsPanel: false,
       factsDossier: false,
       factsFiltering: false,
@@ -85,6 +92,7 @@ export function factsPaletteContext(state: {
   const factsDossier = overlay.dossier != null;
   if (factsDossier) {
     return {
+      ...suggestions,
       factsPanel: true,
       factsDossier: true,
       factsFiltering: false,
@@ -109,6 +117,7 @@ export function factsPaletteContext(state: {
     : state.payload.facts.findIndex(({ id }) => id === selected.id);
   const canReorder = !overlay.filtering && overlay.query.length === 0 && overlay.selectedTag === null;
   return {
+    ...suggestions,
     factsPanel: true,
     factsDossier: false,
     factsFiltering: overlay.filtering,

@@ -111,6 +111,7 @@ const SECTIONS: readonly KeysModalSection[] = [
       entry("write a take yourself", [binding("navWrite")]),
       entry("edit prose and prompt", [binding("navEdit")]),
       entry("author's note", [binding("navAuthorsNote")]),
+      entry("Fact State proposals", [binding("navFactSuggestions")]),
       entry("copy part · whole line", [
         binding("navCopyPart"),
         binding("navCopyLine")

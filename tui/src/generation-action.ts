@@ -6,7 +6,8 @@ import {
   stoppedTextDisposition,
   type GenerationTarget
 } from "../../shared/stopped-generation.js";
-import type { ActionTask } from "./action-runtime.js";
+import { requestFactSuggestions } from "./fact-suggestions.js";
+import type { ActionRunner, ActionTask } from "./action-runtime.js";
 import { blockUncertainRootCreation } from "./first-take-guard.js";
 import { ApiFailureError } from "./api-error.js";
 import { textHash } from "./api.js";
@@ -149,7 +150,8 @@ export async function generateTake(
   instruction: string,
   regenerateNode: StoryNode | null,
   pendingDraft: PendingGenerationDraft | null,
-  task: ActionTask
+  task: ActionTask,
+  backend?: ActionRunner
 ): Promise<ContinueResult> {
   if (regenerateNode === null && blockUncertainRootCreation(state)) {
     restorePendingGenerationDraft(state, pendingDraft);
@@ -353,6 +355,10 @@ export async function generateTake(
       }
       adopted = true;
       clearPendingGenerationDraft(state, pendingDraft, stream);
+      if (backend && !signal.aborted) {
+        const take = updated.path.find((part) => part.genId === genId);
+        requestFactSuggestions(state, source, updated, take, backend, repaint);
+      }
       // Admission's real, post-shedding drop set — not the pre-flight guess
       // the context meter shows before the request is sent (see issue #281
       // review finding C). A toast is the one honest way to say what this

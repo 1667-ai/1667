@@ -58,6 +58,7 @@ const APP_MODES = Object.keys({
   RECORD: true,
   ASIDE: true,
   PLACE: true,
+  "FACT-SUGGESTIONS": true,
   "FACT-CONSISTENCY": true
 } satisfies Record<AppMode, true>) as AppMode[];
 

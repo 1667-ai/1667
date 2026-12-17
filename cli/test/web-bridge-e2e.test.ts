@@ -529,6 +529,10 @@ test("the bridge refuses a wrong token, no token protocol, a missing bridge prot
   const goodOrigin = { origin: web.origin };
 
   await expectRefused(openSocket(web, {
+    protocols: ["1667.bridge.1", `${WEB_BRIDGE_TOKEN_PREFIX}${web.token}`],
+    headers: goodOrigin
+  }));
+  await expectRefused(openSocket(web, {
     protocols: webBridgeProtocols("0".repeat(64)),
     headers: goodOrigin
   }));

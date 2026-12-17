@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
-import { createTestApi as createApi } from "./http-api-fixture.js";
+import { createTestApi as createApi, testHttpMetadata } from "./http-api-fixture.js";
 import type { StoryNode, StoryPayload } from "../../shared/types.js";
-import { AI_1667_BUILD_IDENTITY } from "../../shared/build-identity.js";
 
 test("HTTP chapter transport covers create, rename, remove, restore, summarize, and summary edit", async () => {
   const original = globalThis.fetch;
@@ -15,13 +14,7 @@ test("HTTP chapter transport covers create, rename, remove, restore, summarize, 
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.endsWith("/api/health")) {
-      return Response.json({
-        buildIdentity: AI_1667_BUILD_IDENTITY,
-        dataDirectoryClaimId: "ca".repeat(32),
-        dataDirectoryId: "aa".repeat(32),
-        serverInstanceId: "11111111-1111-4111-8111-111111111111",
-        recoveryWarnings: []
-      });
+      return Response.json(testHttpMetadata());
     }
     if (url.endsWith("/preview")) {
       calls.push({ url, method: init?.method ?? "GET", body: undefined });

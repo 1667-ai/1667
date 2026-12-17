@@ -12,6 +12,12 @@ export function factStatesTextLength(states: readonly FactState[]): number {
   );
 }
 
+/** Characters available for a new text state at this part. */
+export function factStateProposalCapacity(states: readonly FactState[], partId: string): number {
+  if (states.length >= MAX_FACT_STATES || states.some((state) => state.anchorPartId === partId)) return 0;
+  return MAX_FACT_TEXT_CHARS - factStatesTextLength(states);
+}
+
 export function factStatesTextWithinLimit(states: readonly FactState[]): boolean {
   let total = 0;
   for (const state of states) {

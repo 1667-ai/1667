@@ -119,6 +119,7 @@ export { requestQuitForState };
 export interface AppSource {
   payload: StoryPayload;
   api: StoryApi;
+  factProposalPreference?: import("../../client/fact-proposal-preference.js").FactProposalPreference;
   demo: boolean;
   stories: StorySummary[];
   settingsView: SettingsView;
@@ -903,6 +904,7 @@ export function initialState(source: AppSource, renderMode: boolean): RuntimeSta
     uncertainFirstTakeStoryId: null,
     toast: null,
     notices: createNoticeLog(),
+    renderOnce: renderMode,
     stream: renderMode && source.demo ? leafStreamView(source.payload) : null,
     freshLandedAt: new Map(),
     now: 1_667_000_000_000,
@@ -950,6 +952,8 @@ export function initialState(source: AppSource, renderMode: boolean): RuntimeSta
     pendingGenerationDraft: null,
     pendingUpdateNotice: null,
     composerClaimEpoch: 0,
+    factSuggestions: source.factProposalPreference && source.api.suggestFactStates && source.api.createFactState
+      ? new Map() : undefined,
     factConsistencyRunsInFlight: new Set(),
     factConsistencyFailuresByStory: new Map(),
     quitArmed: false,

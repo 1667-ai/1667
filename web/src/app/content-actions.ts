@@ -104,7 +104,7 @@ export function createContentActions(
     onTakeComplete: facts.suggest,
     ...(deps.createScheduler === undefined ? {} : { createScheduler: deps.createScheduler })
   });
-  const directions = createDirectionActions(store, generation, story.load);
+  const directions = createDirectionActions(store, generation, story.load, facts.suggest);
   const compose = createComposeActions(store, { story, generation });
   const context = createContextActions(store);
   const editor = createEditorActions(store, { story });

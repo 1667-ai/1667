@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import {
   open,
   readFile,
@@ -42,6 +42,7 @@ export interface HttpDataDirectoryClaimInput {
 
 export interface HttpDataDirectoryClaimAuthority {
   readonly authorityPath: string;
+  readonly dataDirectoryPreferenceId: string;
   readonly machineKey: string;
   readonly ownershipNamespace: string;
   release(): Promise<void>;
@@ -66,6 +67,7 @@ export async function readMachineLocalHttpDataDirectoryIdentity(
 ): Promise<{
   readonly dataDirectoryId: string;
   readonly dataDirectoryClaimId: string;
+  readonly dataDirectoryPreferenceId: string;
 }> {
   const authority = await acquireHttpDataDirectoryClaimAuthority(input);
   try {
@@ -78,6 +80,7 @@ export async function readMachineLocalHttpDataDirectoryIdentity(
       .digest("hex");
     return {
       dataDirectoryId,
+      dataDirectoryPreferenceId: authority.dataDirectoryPreferenceId,
       dataDirectoryClaimId: claimIdForAuthority(
         authority,
         dataDirectoryId
@@ -113,22 +116,23 @@ export async function acquireHttpDataDirectoryClaimAuthority(input: {
         );
       }
     }
-    const ownershipNamespace = process.platform === "linux"
-      ? await readLinuxOwnershipNamespace(
+    const { ownershipNamespace, preferenceNamespace } = process.platform === "linux"
+      ? await readLinuxDirectoryNamespaces(
           canonicalFile,
           handle.fd,
           info.dev,
           info.ino
         )
-      : [
-          process.platform,
-          canonicalFile,
-          `device:${info.dev}`,
-          `inode:${info.ino}`
-        ].join("\0");
+      : {
+          ownershipNamespace: [process.platform, canonicalFile, `device:${info.dev}`, `inode:${info.ino}`].join("\0"),
+          preferenceNamespace: [process.platform, canonicalFile, `inode:${info.ino}`].join("\0")
+        };
     let released = false;
     return {
       authorityPath,
+      // Only the live claim can authorize a retry.
+      dataDirectoryPreferenceId: createHmac("sha256", Buffer.from(machineKey, "hex"))
+        .update("1667-directory-preferences-v1\0").update(preferenceNamespace).digest("hex"),
       machineKey,
       ownershipNamespace,
       release: async () => {
@@ -190,7 +194,7 @@ export function linuxMountOwnershipNamespace(
     readonly btrfsIdentity?: BtrfsIdentity;
   }
 ): string {
-  return formatLinuxOwnershipNamespace(
+  return formatLinuxDirectoryNamespaces(
     input.canonicalPath,
     selectLinuxMount(
       input.canonicalPath,
@@ -203,15 +207,20 @@ export function linuxMountOwnershipNamespace(
     input.bootId,
     input.uniqueMountId,
     input.fileHandle
-  );
+  ).ownershipNamespace;
 }
 
-async function readLinuxOwnershipNamespace(
+interface DirectoryNamespaces {
+  readonly ownershipNamespace: string;
+  readonly preferenceNamespace: string;
+}
+
+async function readLinuxDirectoryNamespaces(
   canonicalPath: string,
   fileDescriptor: number,
   device: bigint,
   inode: bigint
-): Promise<string> {
+): Promise<DirectoryNamespaces> {
   const [
     mountInfo,
     descriptorInfo,
@@ -247,7 +256,7 @@ async function readLinuxOwnershipNamespace(
       `HTTP server mode requires durable Linux file handles for ${canonicalPath}`
     );
   }
-  return formatLinuxOwnershipNamespace(
+  return formatLinuxDirectoryNamespaces(
     canonicalPath,
     mount,
     device,
@@ -300,7 +309,7 @@ function selectLinuxMount(
   );
 }
 
-function formatLinuxOwnershipNamespace(
+function formatLinuxDirectoryNamespaces(
   canonicalPath: string,
   mount: LinuxMountIdentity,
   device: bigint,
@@ -309,7 +318,7 @@ function formatLinuxOwnershipNamespace(
   bootId: string,
   uniqueMountId: string,
   fileHandle: string
-): string {
+): DirectoryNamespaces {
   const isBtrfs = mount.fileSystemType === "btrfs";
   if (isBtrfs !== (btrfsIdentity !== undefined)
     || !isLinuxBootId(bootId)
@@ -324,31 +333,22 @@ function formatLinuxOwnershipNamespace(
       `1667 cannot identify the filesystem for ${canonicalPath}`
     );
   }
-  const mountLifetimeIdentity = [
-    `boot:${bootId}`,
-    `mount:${uniqueMountId}`,
-    `file-handle:${fileHandle}`
+  // A Btrfs snapshot can reuse both the path and the inode of the original.
+  // Keep the durable handle and subvolume identity across boots and mounts.
+  const subvolume = btrfsIdentity === undefined ? [] : [
+    `btrfs-filesystem:${btrfsIdentity.fileSystemId}`,
+    `btrfs-root:${btrfsIdentity.rootId}`
   ];
-  const storageIdentity = btrfsIdentity === undefined
-    ? [
-        ...mountLifetimeIdentity,
-        `device:${device}`,
-        `inode:${inode}`
-      ]
-    : [
-        ...mountLifetimeIdentity,
-        `btrfs-filesystem:${btrfsIdentity.fileSystemId}`,
-        `btrfs-root:${btrfsIdentity.rootId}`,
-        `inode:${inode}`
-      ];
-  return [
-    "linux-filesystem-v4",
-    mount.fileSystemType,
-    mount.root,
-    mount.mountPoint,
-    canonicalPath,
-    ...storageIdentity
-  ].join("\0");
+  const handle = `file-handle:${fileHandle}`;
+  const node = `inode:${inode}`;
+  return {
+    ownershipNamespace: [
+      "linux-filesystem-v4", mount.fileSystemType, mount.root, mount.mountPoint, canonicalPath,
+      `boot:${bootId}`, `mount:${uniqueMountId}`, handle,
+      ...(btrfsIdentity === undefined ? [`device:${device}`] : subvolume), node
+    ].join("\0"),
+    preferenceNamespace: [mount.fileSystemType, canonicalPath, handle, ...subvolume, node].join("\0")
+  };
 }
 
 function isLinuxBootId(value: string): boolean {

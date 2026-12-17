@@ -865,6 +865,10 @@ function confirmOverwrite(
   editor: DocumentEditorSession
 ): boolean {
   const conflict = editor.conflict;
+  if (conflict?.resolution === "copy") {
+    state.toast = conflict.message;
+    return false;
+  }
   if (conflict === null || conflict.armed) return true;
   conflict.armed = true;
   const resolution = conflict.resolution === "create" ? "creates a new fact" : "overwrites";

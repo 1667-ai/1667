@@ -11,6 +11,7 @@ import {
   type HttpListenerBinding,
   type OperationFetch
 } from "../shared/http-listener-authority.js";
+import { readHttpDataDirectoryIdentity } from "../server/data-directory-id.js";
 import { readHttpAuthRecord } from "../server/http-auth-record.js";
 import {
   startHttpListener,
@@ -295,7 +296,7 @@ linuxTest("TUI attach waits for supervised replacement admission", async (t) => 
   );
 });
 
-linuxTest("TUI attach classifies an incompatible proven listener as replaced", async (t) => {
+linuxTest("TUI refuses to attach or reconnect to a server that ignores the proposal text hash", async (t) => {
   const stateRoot = await temporaryDirectory(t);
   const dataDir = path.join(await temporaryDirectory(t), "data");
   const initial = await startHttpListener({
@@ -309,6 +310,7 @@ linuxTest("TUI attach classifies an incompatible proven listener as replaced", a
   const oldInstanceId = initial.authRecord.instanceId;
   const port = Number(new URL(initial.origin).port);
   await initial.close();
+  const { dataDirectoryId, dataDirectoryClaimId } = await readHttpDataDirectoryIdentity(dataDir, stateRoot);
 
   await startProvenReplacementServer(
     t,
@@ -319,15 +321,18 @@ linuxTest("TUI attach classifies an incompatible proven listener as replaced", a
       ok: true,
       buildIdentity: {
         ...AI_1667_BUILD_IDENTITY,
-        apiProtocolVersion: 7,
-        minClientProtocolVersion: 7,
-        maxClientProtocolVersion: 7
+        apiProtocolVersion: 31,
+        minClientProtocolVersion: 31,
+        maxClientProtocolVersion: 31
       },
+      dataDirectoryId,
+      dataDirectoryClaimId,
       serverInstanceId: candidate.instanceId,
       recoveryWarnings: []
     })
   );
 
+  await assert.rejects(attachHttpServer(initial.origin, { stateRoot }), /Incompatible 1667 server API 31/);
   assert.equal(
     (await attach.confirmListenerReplacement(oldInstanceId)).kind,
     "replaced"

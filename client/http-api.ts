@@ -427,14 +427,15 @@ export function createApi(
     path: string,
     body?: unknown,
     timeoutMs = HTTP_REQUEST_TIMEOUT_MS,
-    callerSignal?: AbortSignal
+    callerSignal?: AbortSignal,
+    reviewedVersion?: StoryAggregateVersion
   ): Promise<StoryPayload> => versions.rememberPayload(await request(
     method,
     path,
     decodeStoryResponse,
     body,
     timeoutMs,
-    await expectedVersion(storyId, callerSignal),
+    reviewedVersion ?? await expectedVersion(storyId, callerSignal),
     callerSignal
   ));
 
@@ -709,11 +710,11 @@ export function createApi(
       `/api/stories/${storyId}/nodes/${nodeId}/line`,
       decodeTakeLineResponse
     ),
-    suggestFactStates: ({ storyId, partId, genId }) => request(
+    suggestFactStates: ({ storyId, partId, genId, expectedTextHash, expectedAggregateVersion }) => request(
       "POST",
       `/api/stories/${storyId}/fact-state-proposals`,
       decodeFactStateProposals,
-      { partId, genId },
+      { partId, genId, expectedTextHash, expectedAggregateVersion },
       HTTP_GENERATION_REQUEST_TIMEOUT_MS
     ),
     suggestDirections: async (storyId, parentId, signal, reviewedVersion) => request(
@@ -1036,11 +1037,11 @@ export function createApi(
       "DELETE",
       `/api/stories/${storyId}/facts/${factId}`
     ),
-    createFactState: (storyId, factId, body) => mutateStoryPayload(
+    createFactState: (storyId, factId, body, reviewedVersion) => mutateStoryPayload(
       storyId,
       "POST",
       `/api/stories/${storyId}/facts/${factId}/states`,
-      body
+      body, HTTP_REQUEST_TIMEOUT_MS, undefined, reviewedVersion
     ),
     patchFactState: (storyId, factId, stateId, body) => mutateStoryPayload(
       storyId,
