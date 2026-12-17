@@ -4,6 +4,7 @@ import {
 import type { StoryPayload } from "../../shared/types.js";
 import type { ActionContext } from "./action-context.js";
 import type { ActionRunner } from "./action-runtime.js";
+import { textHash } from "./api.js";
 import type { AppSource } from "./app.js";
 import type { ResolvedKey } from "./keys.js";
 import { factSuggestionPages } from "./screens/fact-suggestions-panel.js";
@@ -51,11 +52,13 @@ export function requestFactSuggestions(
     const isCurrent = () => ownsRequest() && retained();
     try {
       if (!await preference(storyId) || !isCurrent()) return;
+      const expectedTextHash = await textHash(take.text);
+      if (!isCurrent()) return;
       review.checking++;
       state.factSuggestionRequestsInFlight = (state.factSuggestionRequestsInFlight ?? 0) + 1;
       try {
         repaint();
-        const proposals = await source.api.suggestFactStates!(request);
+        const proposals = await source.api.suggestFactStates!({ ...request, expectedTextHash });
         if (!isCurrent()) return;
         const changes = reviewFactStateProposals(payload, request, proposals);
         if (!changes.length) return;
@@ -108,7 +111,7 @@ export async function factSuggestionAction(
   const review = state.factSuggestions?.get(storyId);
   if (!review) return;
   if (action === "cancel") {
-    state.mode = review.returnMode;
+    state.mode = review.returnMode === "MAP" && state.map === null ? "NAV" : review.returnMode;
     return;
   }
   if (review.busy) return;

@@ -348,14 +348,18 @@ operation.
 
 The HTTP route is `POST /api/stories/:id/fact-state-proposals`. The request
 body identifies the part with `partId` and the generation with `genId`.
+The `expectedTextHash` field contains the SHA-256 hash of the saved text.
+If the text changes before 1667 reads the take, 1667 stops before it sends
+the text to the model.
 For a Rewrite that creates a new take, `genId` is `null`. The new part has
 a unique `partId`. The operation does not change the story.
 
 The `utility` Generation Profile receives the take and all Fact States that
 apply at its position on the selected story line. The request excludes the
 Author Brief, the Author's Note, Side Notes, phrase bias, and banned strings.
-If no Fact State applies, 1667 sends no request to the model. If the input
-exceeds the context window, 1667 reports the problem.
+If no applicable Fact can receive a new Fact State at this part, 1667
+sends no request to the model. If the input exceeds the context window,
+1667 reports the problem.
 
 1667 checks each quote against the exact text of the take. It discards a
 proposal if the quote is empty or does not match. A proposal cannot enter

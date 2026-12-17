@@ -216,10 +216,10 @@ removes the proposal. Neither action changes the prose. If you select a
 different take, you cannot accept a proposal for the previous take.
 
 The switch is off by default. This computer keeps the setting for each story
-in each project. When you turn it on, 1667 sends one extra model request
-after each completed take with applicable Fact States. The request can
-increase the cost. The browser keeps proposals until you reload or close
-the page.
+in each project. When you turn it on, 1667 can send one extra model request
+after each completed take. This request can increase the cost. If no
+applicable Fact can receive a new Fact State at this part, 1667 skips the
+request. The browser keeps proposals until you reload or close the page.
 
 ### Fact consistency check
 

@@ -181,8 +181,9 @@ The switch is off by default. Press `s` again to turn it off. On this computer,
 the TUI and the web UI use the same setting for each story in a local project.
 If you use `--url`, the TUI keeps a separate setting for each story in the
 server data directory. A change to the server port does not change this setting.
-When the switch is on, 1667 sends one extra utility request for each completed
-model take with applicable Fact States. This request can increase the cost.
+When the switch is on, 1667 can send one extra utility request for each
+completed model take. This request can increase the cost. If no applicable
+Fact can receive a new Fact State at this part, 1667 skips the request.
 
 ### Check prose against Facts
 

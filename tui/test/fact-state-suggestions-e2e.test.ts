@@ -4,10 +4,12 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { KeyEvent } from "@opentui/core";
+import { storyApiFromWorkerTransport } from "../../client/worker-story-api.js";
 import { factProposalPreference } from "../../host/fact-proposal-preference.js";
+import { createWorkerHost } from "../../host/worker-host.js";
 import { startHttpListener } from "../../server/http-listener.js";
 import { ActionRuntime } from "../src/action-runtime.js";
-import { createApi } from "../src/api.js";
+import { createApi, textHash } from "../src/api.js";
 import { handleKey, initialState, requestQuitForState } from "../src/app.js";
 import { createConnectionMonitor } from "../src/connection.js";
 import { demoAppSource } from "../src/demo.js";
@@ -171,7 +173,9 @@ test("review generated Fact State suggestions through the terminal, then reload 
     await rewrite(false);
     expect(state.payload.path.at(-1)?.id).toBe(rewritten.id);
     expect(requests).toBe(4);
-    await rejects(suggest({ storyId: id, partId: rewritten.id, genId: null }), /no longer/);
+    await rejects(suggest({
+      storyId: id, partId: rewritten.id, genId: null, expectedTextHash: await textHash(rewritten.text)
+    }), /no longer/);
     await review();
     await press("s");
     expect(panel()).toContain("suggestions off");
@@ -240,43 +244,72 @@ test("a stop after commit keeps the model take without starting a utility reques
     expect(requests).toBe(0);
   }), 30_000);
 
-test.skipIf(process.platform !== "linux")("a Library refresh cannot authorize a stale suggestion over HTTP", async () => {
-  const root = await mkdtemp(join(tmpdir(), "1667-suggestions-http-"));
-  const stateRoot = join(root, "machine");
-  await mkdir(stateRoot, { mode: 0o700 });
-  const listener = await startHttpListener({ dataDir: join(root, "data"), port: 0, authStore: { stateRoot } });
-  try {
-    const attach = await attachHttpServer(listener.origin, { stateRoot });
-    const connection = createConnectionMonitor(createApi(attach.origin, undefined, attach));
-    const writer = createApi(attach.origin, undefined, attach);
-    const { api, state, source, backend, cache, id, press, preference, panel } = await terminalSession(connection.api, root);
-    source.connection = connection;
-    const stopRecovery = startRecoveryOrchestration({ state, source, backend, cache, repaint: () => undefined });
-    try {
-      await preference(id, true);
-      await press("space");
-      expect(panel()).toContain("1 suggestion");
-      const current = await writer.loadStory(id);
-      await writer.editNode(id, current.path.at(-1)!, { text: "The gate remains shut." });
-      await api.listStories();
-      await press("s", false, true);
-      expect(panel()).toContain("a accept");
-      await press("a");
-      const deadline = Date.now() + 5_000;
-      while (state.payload.path.at(-1)?.text !== "The gate remains shut." && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      expect(panel()).toContain("out of date");
-      expect(panel()).not.toContain("a accept");
-      expect((await writer.loadStory(id)).facts[0]!.states).toHaveLength(1);
-    } finally {
-      stopRecovery();
-      backend.dispose();
-      connection.dispose();
-      attach.dispose();
-    }
-  } finally {
-    await listener.close();
-    await rm(root, { recursive: true, force: true });
+async function openClients(root: string, transport: "worker" | "http") {
+  const dataDir = join(root, "data");
+  const machineDir = join(root, "machine");
+  await mkdir(machineDir, { mode: 0o700 });
+  if (transport === "worker") {
+    const host = await createWorkerHost({ dataDir, machineDir });
+    return {
+      reader: storyApiFromWorkerTransport(host.transport),
+      writer: storyApiFromWorkerTransport(host.transport),
+      dispose: () => host.dispose()
+    };
   }
-}, 30_000);
+  const listener = await startHttpListener({ dataDir, port: 0, authStore: { stateRoot: machineDir } });
+  const attach = await attachHttpServer(listener.origin, { stateRoot: machineDir });
+  return {
+    reader: createApi(attach.origin, undefined, attach),
+    writer: createApi(attach.origin, undefined, attach),
+    dispose: async () => { attach.dispose(); await listener.close(); }
+  };
+}
+
+for (const conflict of ["edit", "delete"]) {
+  test.skipIf(process.platform !== "linux")(`a remote ${conflict} invalidates the suggestion and restores navigation`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "1667-suggestions-"));
+    const { reader, writer, dispose } = await openClients(root, conflict === "edit" ? "http" : "worker");
+    const connection = createConnectionMonitor(reader);
+    try {
+      const { api, state, source, backend, cache, id, press, preference, panel } = await terminalSession(connection.api, root);
+      source.connection = connection;
+      const stopRecovery = startRecoveryOrchestration({ state, source, backend, cache, repaint: () => undefined });
+      try {
+        await preference(id, true);
+        await press("space");
+        expect(panel()).toContain("1 suggestion");
+        const current = await writer.loadStory(id);
+        if (conflict === "edit") {
+          await writer.editNode(id, current.path.at(-1)!, { text: "The gate remains shut." });
+          await api.listStories();
+          await press("s", false, true);
+        } else {
+          await press("m");
+          expect(state.mode).toBe("MAP");
+          await press("p", true);
+          for (const character of "fact state suggestions") await press(character);
+          await press("return");
+          await writer.deleteNode(id, current.path.at(-1)!.id, 1);
+        }
+        expect(panel()).toContain("a accept");
+        await press("a");
+        const deadline = Date.now() + 5_000;
+        while (state.payload.path.at(-1)?.text === current.path.at(-1)?.text && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        expect(panel()).toContain("out of date");
+        expect(panel()).not.toContain("a accept");
+        expect((await writer.loadStory(id)).facts[0]!.states).toHaveLength(1);
+        await press("escape");
+        expect(state.mode).toBe("NAV");
+      } finally {
+        stopRecovery();
+        backend.dispose();
+      }
+    } finally {
+      connection.dispose();
+      await dispose();
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 30_000);
+}

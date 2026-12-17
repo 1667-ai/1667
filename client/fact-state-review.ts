@@ -1,9 +1,10 @@
-import { resolveFactState } from "../shared/fact-state.js";
-import type { FactStateProposal, FactStateProposalRequest } from "../shared/fact-state-proposals.js";
+import { factStateProposalCapacity, resolveFactState } from "../shared/fact-state.js";
+import type { FactStateProposal, FactStateProposalTarget } from "../shared/fact-state-proposals.js";
 import { factName } from "../shared/fact-view.js";
 import type { StoryPayload } from "../shared/types.js";
+import { unicodeScalarLength } from "../shared/unicode.js";
 
-export interface ProposedChange extends FactStateProposal, FactStateProposalRequest {
+export interface ProposedChange extends FactStateProposal, FactStateProposalTarget {
   readonly name: string;
   readonly sourceName?: string;
   readonly sourceTag: string | null;
@@ -22,13 +23,14 @@ export function proposalTarget(payload: StoryPayload, proposal: ProposedChange) 
   if (!fact || fact.name !== proposal.sourceName || fact.tag !== proposal.sourceTag) return null;
   const current = resolveFactState(fact, payload.path.slice(0, index + 1));
   if (current.kind !== "active" || current.state.id !== proposal.stateId
-    || current.state.text !== proposal.currentText || current.state.anchorPartId === take.id) return null;
+    || current.state.text !== proposal.currentText
+    || unicodeScalarLength(proposal.text) > factStateProposalCapacity(fact.states, take.id)) return null;
   return { fact, partNumber: index + 1 };
 }
 
 export function reviewFactStateProposals(
   payload: StoryPayload,
-  request: FactStateProposalRequest,
+  request: FactStateProposalTarget,
   proposals: readonly FactStateProposal[]
 ): ProposedChange[] {
   const index = payload.path.findIndex((part) => part.id === request.partId);

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { textHash } from "../client/api.js";
 import { createApi } from "../client/http-api.js";
 import { attachHttpServer } from "../client/http-attach.js";
 import { currentDataFormatTestApp, fakeModel, modelSettings, providerTest, stream } from "./provider-http-fixture.js";
@@ -37,9 +38,11 @@ providerTest("Fact State proposals read one selected take and verify each quote 
   const result = await api.continueStory(id, "Write the next scene.", genId, { parentId: root },
     () => {}, new AbortController().signal);
   assert.ok(result);
-  const partId = result.payload.path.at(-1)!.id;
+  const take = result.payload.path.at(-1)!;
+  const partId = take.id;
+  const input = { storyId: id, partId, genId, expectedTextHash: await textHash(take.text) };
   const before = await api.loadStory(id);
-  const proposals = await api.suggestFactStates!({ storyId: id, partId, genId });
+  const proposals = await api.suggestFactStates!(input);
   assert.equal(model.requests.length, 2);
   const request = model.requests[1]!;
   const prompt = (request.messages as { content: string }[]).map((message) => message.content).join("\n");
@@ -54,7 +57,11 @@ providerTest("Fact State proposals read one selected take and verify each quote 
   ]);
   assert.deepEqual(await api.loadStory(id), before);
   await api.switchLine(id, sibling);
-  await assert.rejects(api.suggestFactStates!({ storyId: id, partId, genId }));
+  await assert.rejects(api.suggestFactStates!(input));
+  await api.switchLine(id, partId);
+  const edited = await api.editNode(id, take, { text: "Mira kept the key." });
+  assert.equal(edited.path.at(-1)!.genId, genId);
+  await assert.rejects(api.suggestFactStates!(input), /changed/u);
   assert.equal(model.requests.length, 2);
 });
 
@@ -70,11 +77,15 @@ providerTest("no active Fact skips inference and a malformed proposal list leave
   const genId = "gate-generation";
   const result = await api.continueStory(id, "", genId, { parentId: null }, () => {}, new AbortController().signal);
   assert.ok(result);
-  const input = { storyId: id, partId: result.payload.path[0]!.id, genId };
+  const take = result.payload.path[0]!;
+  const input = { storyId: id, partId: take.id, genId, expectedTextHash: await textHash(take.text) };
   assert.deepEqual(await api.suggestFactStates!(input), []);
   assert.equal(model.requests.length, 1);
   const before = await api.createFact(id, { text: "The gate is shut." });
   await assert.rejects(api.suggestFactStates!(input), /invalid list of Fact State changes/u);
   assert.equal(model.requests.length, 2);
   assert.deepEqual(await api.loadStory(id), before);
+  await api.createFactState!(id, before.facts[0]!.id, { anchorPartId: take.id, text: "The gate is open." });
+  assert.deepEqual(await api.suggestFactStates!(input), []);
+  assert.equal(model.requests.length, 2);
 });

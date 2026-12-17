@@ -1,3 +1,4 @@
+import { textHash } from "../../../client/api.js";
 import { proposalTarget, reviewFactStateProposals, type ProposedChange } from "../../../client/fact-state-review.js";
 import type { StoryPayload } from "../../../shared/types.js";
 import { isStoryPage } from "../app/router.js";
@@ -33,8 +34,10 @@ export function createProposalActions(store: Store<AppState>, deps: FactEditorAc
     const request = { storyId, genId, partId: take.id };
     try {
       if (!await connection.factProposalPreference(storyId) || store.get().connection !== connection) return;
+      const expectedTextHash = await textHash(take.text);
+      if (store.get().connection !== connection) return;
       update((facts) => ({ ...facts, checking: [...facts.checking, request] }));
-      const proposals = await connection.api.suggestFactStates(request);
+      const proposals = await connection.api.suggestFactStates({ ...request, expectedTextHash });
       if (store.get().connection !== connection) return;
       const changes = reviewFactStateProposals(payload, request, proposals);
       if (!changes.length) return;

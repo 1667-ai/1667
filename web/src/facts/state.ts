@@ -1,6 +1,6 @@
 import type { FactScopeFilter } from "../../../shared/fact-view.js";
 import type { FactInput } from "../../../shared/types.js";
-import type { FactStateProposalRequest } from "../../../shared/fact-state-proposals.js";
+import type { FactStateProposalTarget } from "../../../shared/fact-state-proposals.js";
 import type { ProposedChange } from "../../../client/fact-state-review.js";
 import type { FactForm } from "./form.js";
 
@@ -83,7 +83,7 @@ export interface FactPick {
 
 export interface FactsState {
   readonly proposals: readonly ProposedChange[];
-  readonly checking: readonly FactStateProposalRequest[];
+  readonly checking: readonly FactStateProposalTarget[];
   readonly filter: FactsFilter;
   readonly editor: FactEditor | null;
   readonly pick: FactPick | null;
