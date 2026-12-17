@@ -16,6 +16,7 @@ export function storyFieldApi(mutate: MutateStoryPayload): {
   renameStory: (id: string, title: string) => Promise<StoryPayload>;
   setAuthorsNote: (storyId: string, note: string, depth?: number) => Promise<StoryPayload>;
   setAuthorBrief: (storyId: string, brief: string) => Promise<StoryPayload>;
+  setStoryAdvisors: (storyId: string, descriptions: string) => Promise<StoryPayload>;
   setFactsBudget: (storyId: string, budgetTokens: number | null) => Promise<StoryPayload>;
   setPhraseBias: (storyId: string, phraseBias: readonly SamplingPhraseBiasEntryV2[]) => Promise<StoryPayload>;
   setBannedStrings: (storyId: string, bannedStrings: readonly string[]) => Promise<StoryPayload>;
@@ -27,6 +28,9 @@ export function storyFieldApi(mutate: MutateStoryPayload): {
       "PUT",
       `/api/stories/${storyId}/authors-note`,
       { note, ...(depth === undefined ? {} : { depth }) }
+    ),
+    setStoryAdvisors: (storyId, descriptions) => mutate(
+      storyId, "PUT", `/api/stories/${storyId}/advisors`, { descriptions }
     ),
     setAuthorBrief: (storyId, brief) => mutate(
       storyId,

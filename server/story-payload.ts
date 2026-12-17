@@ -74,6 +74,7 @@ export function buildStoryPayload(
     ...(authorsNote === undefined ? {} : { authorsNote }),
     ...(authorsNoteDepth === undefined ? {} : { authorsNoteDepth }),
     ...(authorBrief === undefined ? {} : { authorBrief }),
+    ...(story.advisorDescriptions === undefined ? {} : { advisorDescriptions: story.advisorDescriptions }),
     ...(story.phraseBias === undefined || story.phraseBias.length === 0
       ? {}
       : { phraseBias: story.phraseBias.map((entry) => ({ ...entry })) }),

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import test from "node:test";
 import {
   MUTATION_INPUT_PROTOCOL_VERSION,
+  PRE_ADVISORS_WORKER_PROTOCOL_VERSION,
   PRE_ASIDE_REPROMPT_WORKER_PROTOCOL_VERSION,
   PRE_ASIDE_WORKER_PROTOCOL_VERSION,
   PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION,
@@ -36,14 +37,16 @@ test("HTTP retries receipts retained across worker protocol bumps", async (t) =>
   });
 
   const signal = new AbortController().signal;
-  for (const [legacyProtocol, title] of [
+  const legacyCases = [
     [PRE_ASIDE_WORKER_PROTOCOL_VERSION, "Retained before Aside"],
     [PRE_SETTINGS_SCHEMA5_WORKER_PROTOCOL_VERSION, "Retained before Settings schema 5"],
     [PRE_ASIDE_REPROMPT_WORKER_PROTOCOL_VERSION, "Retained before Reprompt"],
     [PRE_FACT_STATES_WORKER_PROTOCOL_VERSION, "Retained before Fact States"],
     [PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION, "Retained before Fact consistency"],
-    [PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION, "Retained before Fact State proposals"]
-  ] as const) {
+    [PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION, "Retained before Fact State proposals"],
+    [PRE_ADVISORS_WORKER_PROTOCOL_VERSION, "Retained before advisor suggestions"]
+  ] as const;
+  for (const [legacyProtocol, title] of legacyCases) {
     const mutationId = createDurableMutationId();
     const input = { title };
     const parsed = parseWorkerMutation("createStory", input, legacyProtocol);
@@ -94,7 +97,7 @@ test("HTTP retries receipts retained across worker protocol bumps", async (t) =>
     );
     assert.equal(replayed.id, storyIdForMutation(mutationId));
   }
-  assert.equal((await service.listStories()).length, 6);
+  assert.equal((await service.listStories()).length, legacyCases.length);
 
   const freshMutationId = createDurableMutationId();
   const fresh = await runHttpOperationMutation(

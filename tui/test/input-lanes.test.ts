@@ -510,10 +510,14 @@ describe("responsive input lanes", () => {
     const source = demoAppSource();
     const entered = deferred<void>();
     const gate = deferred<void>();
-    source.api.continueStory = async () => {
+    source.api.continueStory = async (id, instruction, genId, target) => {
       entered.resolve();
       await gate.promise;
-      return { payload: source.payload, droppedFacts: [] };
+      const body = { instruction, genId, text: "The keeper returned." };
+      const payload = await source.api.createNode(id, target.appendTo === undefined
+        ? { ...body, parentId: target.parentId ?? null }
+        : { ...body, appendTo: target.appendTo, expectedTextHash: target.expectedTextHash! });
+      return { payload, droppedFacts: [] };
     };
     const { state, press } = harness(source);
     state.mode = "COMPOSE";

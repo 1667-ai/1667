@@ -6,7 +6,7 @@ import {
   GENERATION_EFFORT_V4_VALUES,
   THINKING_MODE_V4_VALUES
 } from "../shared/settings-v4-types.js";
-import { WRITING_PROMPT_FIELD_DEFINITIONS } from "../shared/settings-v5-writing.js";
+import { REQUIRED_WRITING_FIELDS, WRITING_PROMPT_FIELD_DEFINITIONS } from "../shared/settings-v5-writing.js";
 
 type Schema = Record<string, unknown>;
 
@@ -49,7 +49,7 @@ export function settingsV5Schema(): Schema {
     type: "object",
     additionalProperties: false,
     properties: writingProperties,
-    required: WRITING_PROMPT_FIELD_DEFINITIONS.map((definition) => definition.field)
+    required: REQUIRED_WRITING_FIELDS
   };
   defs.ModelsV5 = {
     type: "object",

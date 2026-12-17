@@ -17,6 +17,7 @@ interface MutationEntityNamespaces {
   renameStory: never;
   setAuthorsNote: never;
   setAuthorBrief: never;
+  setStoryAdvisors: never;
   setFactsBudget: never;
   setPhraseBias: never;
   setBannedStrings: never;

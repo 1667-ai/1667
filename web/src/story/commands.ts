@@ -43,6 +43,15 @@ function partCommand(
 
 registerCommands([
   {
+    id: "suggest-directions",
+    title: "ask advisors",
+    description: "choose and edit a suggested direction for each sibling take",
+    section: "take",
+    shortcut: "A",
+    available: onStoryPage,
+    run: ({ actions }) => void actions.directions.suggest()
+  },
+  {
     id: "direct-take",
     title: "direct take",
     description: "write the next take from an instruction",

@@ -79,6 +79,7 @@ export async function commitNode(
       const generationRecord = generationRecordForHandoff(handoff, appendTo, text, new Date().toISOString());
       const reasoning = reasoningForHandoff(handoff, appendTo, text);
       const { duplicate } = commitTake(story, {
+        expectedLineFingerprint: handoff?.lineFingerprint,
         parentId: appendCrossesBreak ? requestedAppendTo : appendTo === null ? parentId : null,
         appendTo,
         expectedTextHash,

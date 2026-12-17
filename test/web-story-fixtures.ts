@@ -116,7 +116,7 @@ export function connectedState(api: StoryApi): ConnectionState {
 }
 
 export function storeOpenOn(initial: StoryPayload, focusedPartId: string | null): Store<AppState> {
-  const store = createStore(initialAppState({ kind: "story", id: STORY_ID }, null, "ink"));
+  const store = createStore(initialAppState({ kind: "story", id: initial.id }, null, "ink"));
   store.set((state) => ({ ...state, story: loadedStoryState(initial, focusedPartId) }));
   return store;
 }

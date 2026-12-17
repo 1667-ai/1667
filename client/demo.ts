@@ -37,6 +37,7 @@ import type {
   SettingsView
 } from "../shared/settings-v2-types.js";
 import type { SettingsDocumentV5 } from "../shared/settings-v5-types.js";
+import { resolveAdvisors, SAMPLE_DIRECTIONS } from "../shared/story-advisors.js";
 import { writingPromptSettingsFromAuthorBrief } from "../shared/settings-v5-writing.js";
 import { legacyGenerationReasoningV5 } from "../shared/settings-v5-reasoning.js";
 import {
@@ -124,6 +125,7 @@ export interface DemoController {
   renameStory(title: string): StoryPayload;
   setAuthorsNote(authorsNote: string, depth?: number): StoryPayload;
   setAuthorBrief(authorBrief: string): StoryPayload;
+  setStoryAdvisors(descriptions: string): StoryPayload;
   setFactsBudget(budgetTokens: number | null): StoryPayload;
   setPhraseBias(phraseBias: readonly SamplingPhraseBiasEntryV2[]): StoryPayload;
   setBannedStrings(bannedStrings: readonly string[]): StoryPayload;
@@ -327,6 +329,11 @@ export function createDemoController(dense = false): DemoController {
         }
       }
       story.updatedAt = EDITED;
+      return payloadFrom(story);
+    },
+    setStoryAdvisors(descriptions) {
+      if (descriptions.trim()) story.advisorDescriptions = descriptions;
+      else delete story.advisorDescriptions;
       return payloadFrom(story);
     },
     setAuthorBrief(authorBrief) {
@@ -613,6 +620,7 @@ function payloadFrom(story: Story): StoryPayload {
       || story.authorsNoteDepth === undefined
       ? {}
       : { authorsNoteDepth: story.authorsNoteDepth }),
+    ...(story.advisorDescriptions === undefined ? {} : { advisorDescriptions: story.advisorDescriptions }),
     ...(story.authorBrief === undefined || story.authorBrief.trim() === ""
       ? {}
       : { authorBrief: story.authorBrief }),
@@ -763,6 +771,10 @@ export function demoStoryApi(demo: DemoController): StoryApi {
     loadStory: async (id) => openStory(id),
     renameStory: async (_id, title) => demo.renameStory(title),
     setAuthorsNote: async (_storyId, authorsNote, depth) => demo.setAuthorsNote(authorsNote, depth),
+    setStoryAdvisors: async (_storyId, descriptions) => demo.setStoryAdvisors(descriptions),
+    suggestDirections: async () => resolveAdvisors(
+      demo.payload().advisorDescriptions, settingsView.activeWriting.advisorDescriptions
+    ).map((advisor, index) => ({ advisor, direction: SAMPLE_DIRECTIONS[index]! })),
     setAuthorBrief: async (_storyId, authorBrief) => demo.setAuthorBrief(authorBrief),
     setFactsBudget: async (_storyId, budgetTokens) => demo.setFactsBudget(budgetTokens),
     setPhraseBias: async (_storyId, phraseBias) => demo.setPhraseBias(phraseBias),

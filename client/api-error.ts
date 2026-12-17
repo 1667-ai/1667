@@ -134,3 +134,13 @@ export function apiErrorCode(error: unknown): string | null {
     ? error.code
     : null;
 }
+
+/** A lost reply is not proof that the server discarded a generation.
+ * The worker and browser bridge both publish a mutation settlement. */
+export function generationOutcomeUncertain(error: unknown): boolean {
+  if (isExplicitMutationUnsent(error)) return false;
+  if (!(error instanceof ApiError)) return true;
+  if ("mutationOutcome" in error) return error.mutationOutcome !== "terminal";
+  const code = apiErrorCode(error);
+  return code === "operation_unknown" || code === "mutation_outcome_unknown" || code === "generation_outcome_unknown";
+}

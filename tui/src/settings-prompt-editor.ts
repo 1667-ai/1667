@@ -21,7 +21,7 @@ export function openWritingPromptEditor(
   const overlay = state.settings;
   if (overlay === null) return;
   const definition = writingPromptFieldDefinitionForRow(row);
-  const initial = draftWriting(overlay.draft)[definition.field];
+  const initial = draftWriting(overlay.draft)[definition.field] ?? definition.defaultValue;
   const composer = createComposer(initial);
   if (initial.length > 0) composer.anchor = 0;
   const editor: InlineEditorSession = {
