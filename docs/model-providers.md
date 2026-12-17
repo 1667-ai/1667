@@ -739,6 +739,9 @@ token to this text. The model continues from the last character. The new
 take has the same parent as the original take. The original take and its
 story line stay available.
 
+The new take keeps the human edit marks before the selected token. In
+the TUI, press Esc before the first new text to return to your selection.
+
 This operation requires assistant prefill. The viewer shows why the
 command is unavailable for other presets. A token that contains only part
 of a character cannot replace a complete character.

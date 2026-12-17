@@ -5,6 +5,7 @@ import type { Story, StoryNode } from "../shared/types.js";
 import { ServiceError } from "./errors.js";
 import type { StoryStore } from "./stories.js";
 import { sha256 } from "./story-format.js";
+import { clipAttribution } from "./story-nodes.js";
 import { parseTokenAlternative } from "./worker-continue-target.js";
 
 export type TokenRecordReader = Pick<StoryStore, "loadTokenProbabilities">;
@@ -31,7 +32,8 @@ export async function prepareTokenContinuation(
   const part: StoryNode = {
     id: `prefill:${source.id}`, parentId: source.parentId, activeChildId: null,
     text: prefix, instruction: source.instruction, createdAt: source.createdAt, model: source.model,
-    imageAttachments: source.imageAttachments
+    imageAttachments: source.imageAttachments,
+    attribution: clipAttribution(source.attribution, prefix.length - choice.token.length)
   };
   return { part, contextParts: [...path.slice(0, position), part] };
 }

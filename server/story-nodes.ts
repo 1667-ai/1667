@@ -285,6 +285,8 @@ export interface TakeCommit {
   tokenProbabilities?: CapturedTokenProbabilities | null;
   /** The prefilled part of a sibling has no newly sampled tokens. */
   tokenProbabilityOffset?: number;
+  /** Only the unchanged portion before the chosen token can retain edits. */
+  prefillAttribution?: HumanEditAttribution | null;
   /** The Generation Record this commit's model request produced, when the
    *  caller captured one (server/generation-record-finalize.ts). Absent or
    *  null for a human take or a commit source unconcerned with this feature
@@ -366,6 +368,7 @@ export function commitTake(story: Story, commit: TakeCommit): { duplicate: boole
     }
   );
   if (commit.committedAt !== undefined) node.createdAt = commit.committedAt;
+  if (commit.prefillAttribution) node.attribution = commit.prefillAttribution;
   createTake(story, node);
   if (commit.tokenProbabilities !== undefined && commit.tokenProbabilities !== null) {
     const offset = commit.tokenProbabilityOffset ?? 0;

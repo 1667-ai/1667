@@ -38,7 +38,7 @@ export type TokenProbabilityAlternativeRow =
 export function tokenProbabilityAlternativeRows(
   step: TokenProbabilityStep,
   expanded: boolean,
-  boundary = true
+  boundary?: "start" | "end" | "both" | "neither"
 ): readonly TokenProbabilityAlternativeRow[] {
   const sampledAt = sampledAlternativeIndex(step, boundary);
   const shown: TokenProbabilityAlternativeRow[] = [];
@@ -58,21 +58,23 @@ export function tokenProbabilityAlternativeRows(
   return [...shown, { kind: "collapsed", hiddenCount: hidden.length }];
 }
 
-/** Exact match first, everywhere in the list. `alignTokenProbabilities`
+/** `alignTokenProbabilities`
  *  (shared/token-probabilities.ts) narrows a boundary step's own `token` to
  *  drop leading or trailing whitespace the take's stored text already
  *  discarded, but it leaves every alternative — this one included — exactly
  *  as the provider returned it, so the sampled entry for a narrowed step no
- *  longer matches byte for byte. A trimmed fallback recovers it, guarded to
- *  the whole list only once no exact match exists anywhere, so a provider
- *  that genuinely lists both `"the"` and `" the"` as distinct candidates
- *  keeps them distinct whenever an exact match is possible at all. */
-function sampledAlternativeIndex(step: TokenProbabilityStep, boundary: boolean): number {
+ *  longer matches byte for byte. Its log probability still distinguishes
+ *  it from a different candidate that spells the narrowed text exactly. */
+function sampledAlternativeIndex(step: TokenProbabilityStep, boundary?: "start" | "end" | "both" | "neither"): number {
   const exact = step.alternatives.findIndex((alternative) => alternative.token === step.token);
-  if (exact !== -1 || !boundary || !step.token.trim()) return exact;
-  return step.alternatives.findIndex((alternative) => alternative.logprob === step.logprob
-    && (alternative.token.trimStart() === step.token || alternative.token.trimEnd() === step.token
-      || alternative.token.trim() === step.token));
+  // Without a position, there is no evidence to override an exact match.
+  if (boundary === "neither" || !step.token.trim()
+    || (exact !== -1 && (!boundary || step.alternatives[exact]?.logprob === step.logprob))) return exact;
+  const narrowed = step.alternatives.findIndex(({ token, logprob }) => logprob === step.logprob
+    && ((boundary !== "end" && token.trimStart() === step.token)
+      || (boundary !== "start" && token.trimEnd() === step.token)
+      || (boundary === "both" && token.trim() === step.token)));
+  return narrowed === -1 ? exact : narrowed;
 }
 
 /** Whitespace-only content renders as nothing in a plain text cell — this

@@ -7,6 +7,7 @@ import { createDurableMutationId } from "../../shared/durable-mutation-id.js";
 import { ownedLoopbackHttpSupported } from "../../server/provider-fetch.js";
 import { setTokenRoute, tokenProvider } from "../../test/token-continuation-fixture.js";
 import { handleKey, initialState } from "../src/app.js";
+import { requestGenerationStop } from "../src/generation-action.js";
 import type { AppSource } from "../src/app.js";
 import { normalizeUserConfig } from "../src/config.js";
 import { createStoryViewModel, rowIndexForNode } from "../src/model.js";
@@ -95,7 +96,9 @@ function appSource(api: WorkerStoryApi["api"], settingsView: Awaited<ReturnType<
 
 test("Enter continues from the selected alternative and leaves the original take available", async () => {
   if (!ownedLoopbackHttpSupported()) return;
-  const provider = await tokenProvider();
+  let arrived!: () => void;
+  const pending = new Promise<void>((resolve) => { arrived = resolve; });
+  const provider = await tokenProvider(arrived);
   try {
     const { api } = await embeddedBackend();
     await setTokenRoute(api, provider.baseUrl);
@@ -107,17 +110,32 @@ test("Enter continues from the selected alternative and leaves the original take
     const state = initialState(source, false);
     state.focusIndex = rowIndexForNode(createStoryViewModel(source.payload), original.id);
     const cache = createWrapCache<ProseStyle>();
-    const press = (name: string) => handleKey(key(name), state, source, cache, () => {}, async () => {}, () => {});
+    const press = (name: string) => handleKey(key(name), state, source, cache, () => {},
+      async () => requestGenerationStop(state, () => {}), () => {});
+    await setTokenRoute(api, provider.baseUrl, "openai");
+    await press("l");
+    expect(frameText(renderStoryScreen(state, { width: 80, height: 24, wrapCache: cache }).lines)).toContain("OpenAI");
+    await press("escape");
+    await setTokenRoute(api, provider.baseUrl);
     await press("l");
     await press("right");
     await press("return");
     expect(state.mode).toBe("PROBS");
     await press("down");
     expect(frameText(renderStoryScreen(state, { width: 80, height: 24, wrapCache: cache }).lines)).toContain("new take");
+    const writing = press("return");
+    await pending;
+    await press("escape");
+    await writing;
+    expect(state.mode).toBe("PROBS");
+    expect(state.probs?.tokenIndex).toBe(1);
+    expect(state.probs?.altIndex).toBe(1);
+    expect((await api.loadStory(id)).path[0]!.id).toBe(original.id);
     await press("return");
     expect(state.mode).toBe("NAV");
-    expect(provider.prompts).toHaveLength(2);
+    expect(provider.prompts).toHaveLength(3);
     expect(provider.prompts[1]!.at(-1)).toEqual({ role: "assistant", content: "The sun" });
+    expect(provider.prompts[2]!.at(-1)).toEqual({ role: "assistant", content: "The sun" });
     const sibling = (await api.loadStory(id)).path[0]!;
     expect(sibling.id).not.toBe(original.id);
     expect(sibling.parentId).toBeNull();
@@ -129,7 +147,7 @@ test("Enter continues from the selected alternative and leaves the original take
     expect(frameText(renderStoryScreen(state, { width: 80, height: 24, wrapCache: cache }).lines)).toContain("no longer match");
     await press("down");
     await press("return");
-    expect(provider.prompts).toHaveLength(2);
+    expect(provider.prompts).toHaveLength(3);
   } finally {
     provider.close();
   }

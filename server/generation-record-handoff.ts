@@ -8,7 +8,7 @@ import {
 } from "../shared/generation-record.js";
 import type { PromptOperation } from "../shared/prompt-plan.js";
 import type { CapturedReasoning } from "../shared/reasoning.js";
-import type { Provider, Story } from "../shared/types.js";
+import type { HumanEditAttribution, Provider, Story } from "../shared/types.js";
 import type { GenerationRecordCollector } from "./generation-record-capture.js";
 import { finalizeGenerationRecord, unsupportedGenerationRecord } from "./generation-record-finalize.js";
 import { continuationRecordEntries } from "./generation-record-prompt.js";
@@ -36,6 +36,7 @@ import { sha256 } from "./story-format.js";
  */
 export interface GenerationRecordHandoff {
   readonly prefilled?: boolean;
+  readonly prefillAttribution?: HumanEditAttribution | null;
   readonly provider: Provider;
   readonly model: string;
   readonly operation: PromptOperation;
@@ -102,6 +103,7 @@ export function captureGenerationRecordHandoff(input: {
    *  retained. */
   readonly emittedText: string;
   readonly prefilled?: boolean;
+  readonly prefillAttribution?: HumanEditAttribution | null;
   /** Already checked against the raw and trimmed emitted prose for provider
    *  credentials. */
   readonly reasoning: CapturedReasoning | null;
@@ -129,6 +131,7 @@ export function captureGenerationRecordHandoff(input: {
     entries,
     emittedRawDigest: sha256(input.emittedText),
     prefilled: input.prefilled,
+    prefillAttribution: input.prefillAttribution,
     emittedTrimmedDigest: sha256(newTakeText(input.emittedText, input.prefilled)),
     reasoning: input.reasoning
   };
@@ -208,6 +211,13 @@ export function finalizeHandoffGenerationRecord(
   // collector it reads has none — never returns null here.
   if (record === null) throw new Error("Unreachable: a Generation Record handoff always carries effective parameters");
   return record;
+}
+
+export function attributionForHandoff(
+  handoff: GenerationRecordHandoff | undefined, appendTo: string | null, text: string
+): HumanEditAttribution | undefined {
+  if (!handoff?.prefillAttribution || appendTo !== null) return undefined;
+  return handoffMatchesCommittedText(handoff, appendTo, text) ? handoff.prefillAttribution : undefined;
 }
 
 /** Returns a stopped generation's thought only for the prose that the same

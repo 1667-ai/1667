@@ -31,7 +31,9 @@ export function tokenRows(record: TokenProbabilityRecord, index: number, expande
   const step = record.steps[index];
   if (!step) return [];
   // Only an edge of the recorded segment can have lost whitespace on save.
-  return tokenProbabilityAlternativeRows(step, expanded, index === 0 || index === record.steps.length - 1);
+  const first = index === 0 && record.textOffset === 0;
+  const last = index === record.steps.length - 1;
+  return tokenProbabilityAlternativeRows(step, expanded, first ? last ? "both" : "start" : last ? "end" : "neither");
 }
 
 export function tokenPrefillRefusal(preset: SettingsPresetV2, supported: boolean): string | null {
@@ -64,7 +66,9 @@ export function tokenSelectionRefusal(
   if (!step?.token) return "This step has no text to replace.";
   if (!row) return "This step has no complete alternatives.";
   if (row.kind === "collapsed") return "Expand the list to select a token.";
-  if (row.sampled || row.token === step.token) return "Select a different token.";
+  if (row.sampled || (row.token === step.token && step.alternatives.findIndex((alt) => alt.token === row.token) !== row.index)) {
+    return "Select a different token.";
+  }
   if (!row.token || /�|<0x[0-9a-f]{2}>/iu.test(row.token)) return "Select a complete token.";
   if (tokenProbabilitySpan(record, index).start === 0 && !row.token.trim()) return "Select a token with text.";
   return null;

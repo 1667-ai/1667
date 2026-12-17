@@ -10,9 +10,14 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   const model = await fakeModel(t, (_body, response) => {
     if (model.requests.length === 1) {
       const lights = step(" light", " glow");
-      sendSteps(response, "Café😀 lights.", [
+      const merged = {
+        ...step("灯", "Z", [231, 129, 175]), id: 47,
+        top_logprobs: [{ id: 47, token: "", bytes: [175], logprob: -0.5 }, { token: "Z", logprob: -1 }]
+      };
+      sendSteps(response, "Café😀灯 lights.", [
         step("Caf", "Tea"), step("�", "a", [195]), step("�", "b", [169]),
         step("", "c", [240, 159]), step("�", "d", [152, 128]),
+        merged,
         { ...lights, top_logprobs: lights.top_logprobs.map((item, i) =>
           i === 1 ? { ...item, token: " ", bytes: [32, 195] } : item) },
         step("s.", "ed."), step("", "extra")
@@ -35,6 +40,7 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   const record = await api.getTokenProbabilities(id, original.id);
   assert.equal(record.steps.map((item) => item.token).join(""), original.text);
   const index = record.steps.findIndex((item) => item.token === " light");
+  assert.deepEqual(record.steps.find((item) => item.token === "灯")!.alternatives, []);
   assert.deepEqual(record.steps[index]!.alternatives.map((item) => item.token), [" light", " glow"]);
   const alternative = { sourceId: original.id, tokenIndex: index, alternativeIndex: 1, token: " glow" };
   const target = { parentId: null, expectedTextHash: await textHash(original.text), alternative };
@@ -52,16 +58,16 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   assert.ok(second);
   assert.equal(model.requests.length, 2);
   const messages = model.requests[1]!.messages as { role: string; content: string }[];
-  assert.deepEqual(messages.at(-1), { role: "assistant", content: "Café😀 glow" });
+  assert.deepEqual(messages.at(-1), { role: "assistant", content: "Café😀灯 glow" });
   assert.ok(!JSON.stringify(messages).includes("lights."));
   const sibling = second.payload.path[0]!;
   assert.notEqual(sibling.id, original.id);
   assert.equal(sibling.parentId, null);
-  assert.equal(sibling.text, "Café😀 glowed. Café😀 glowed.");
+  assert.equal(sibling.text, "Café😀灯 glowed. Café😀 glowed.");
   assert.equal(streamed, sibling.text);
-  assert.equal((await api.getTokenProbabilities(id, sibling.id)).textOffset, "Café😀 glow".length);
+  assert.equal((await api.getTokenProbabilities(id, sibling.id)).textOffset, "Café😀灯 glow".length);
   const [event] = await api.getGenerationRecords(id, sibling.id);
-  assert.match(JSON.stringify(await api.getGenerationRecord(id, sibling.id, event!.id)), /Café😀 glow/u);
+  assert.match(JSON.stringify(await api.getGenerationRecord(id, sibling.id, event!.id)), /Café😀灯 glow/u);
   assert.equal((await api.switchLine(id, original.id)).path[0]!.text, original.text);
   assert.deepEqual(await api.getTokenProbabilities(id, original.id), record);
 });
@@ -70,8 +76,10 @@ providerTest("stopping preserves an alternative's leading space and keeps interi
   const model = await fakeModel(t, (_body, response) => {
     if (model.requests.length === 1) {
       const moon = step(" moon", "moon");
-      sendSteps(response, "The moon rose.", [
-        step("The", " A"), { ...moon, top_logprobs: moon.top_logprobs.slice(1) }, step(" rose.", " set.")
+      const first = step(" The", " A");
+      first.top_logprobs[1] = { token: "The", logprob: -1 };
+      sendSteps(response, " The moon rose.", [
+        first, { ...moon, top_logprobs: moon.top_logprobs.slice(1) }, step(" rose.", " set.")
       ]);
     } else if (model.requests.length === 2) {
       sendSteps(response, "beam.", [step("beam.", "light.")]);
@@ -89,6 +97,10 @@ providerTest("stopping preserves an alternative's leading space and keeps interi
   const first = await api.continueStory(id, "Begin.", "original", { parentId: null }, () => {}, new AbortController().signal);
   const original = first!.payload.path[0]!;
   const target = { parentId: null, expectedTextHash: await textHash(original.text) };
+  await assert.rejects(api.continueStory(id, "Begin.", "sampled", {
+    ...target, alternative: { sourceId: original.id, tokenIndex: 0, alternativeIndex: 0, token: " The" }
+  }, () => {}, new AbortController().signal));
+  assert.equal(model.requests.length, 1);
   const fused = await api.continueStory(id, "Begin.", "fused", {
     ...target, alternative: { sourceId: original.id, tokenIndex: 1, alternativeIndex: 1, token: "moon" }
   }, () => {}, new AbortController().signal);
@@ -117,6 +129,9 @@ providerTest("a failed alternative leaves the line intact, and a retry keeps the
       response.end(JSON.stringify({ error: { message: "Invalid request." } }));
     } else if (model.requests.length === 3) {
       sendSteps(response, " ", [step(" ", " a")]);
+    } else if (model.requests.length === 5) {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.write('data: {"choices":[{"delta":{"content":" sank"},"finish_reason":null}]}\n\n');
     } else {
       sendSteps(response, " set.", [step(" set.", " rose.")]);
     }
@@ -128,7 +143,9 @@ providerTest("a failed alternative leaves the line intact, and a retry keeps the
   await setTokenRoute(api, model.baseUrl);
   const { id } = await api.createStory("Stars");
   const parent = (await api.createNode(id, { parentId: null, text: "Stars faded." })).path[0]!;
-  const draft = (await api.createNode(id, { parentId: parent.id, text: "The" })).path[1]!;
+  const initial = (await api.createNode(id, { parentId: parent.id, text: "A" })).path[1]!;
+  const draft = (await api.editNode(id, initial, { text: "The" })).path[1]!;
+  assert.deepEqual(draft.attribution?.ranges, [{ start: 0, end: 3 }]);
   const first = await api.continueStory(id, "", "append", {
     appendTo: draft.id, expectedTextHash: await textHash(draft.text)
   }, () => {}, new AbortController().signal);
@@ -155,6 +172,19 @@ providerTest("a failed alternative leaves the line intact, and a retry keeps the
   assert.equal(streamed, "The sun set.");
   assert.deepEqual(second.payload.path.map((part) => part.text), ["Stars faded.", streamed]);
   assert.equal(second.payload.path[1]!.parentId, parent.id);
+  assert.deepEqual(second.payload.path[1]!.attribution, draft.attribution);
   const previous = await api.switchLine(id, original.id);
   assert.deepEqual(previous.path.map((part) => part.text), ["Stars faded.", "The moon rose.", "Wolves howled."]);
+  const stop = new AbortController();
+  let partial = "";
+  const stopped = await api.continueStory(id, "", "stopped", target, (delta) => {
+    partial += delta;
+    stop.abort();
+  }, stop.signal);
+  assert.equal(stopped, null);
+  const body = stoppedGenerationSaveBody({ mode: "take", parentId: parent.id, prefilled: true }, "stopped", "", partial);
+  assert.ok(body);
+  const saved = (await api.createNode(id, body)).path[1]!;
+  assert.equal(saved.text, "The sun sank");
+  assert.deepEqual(saved.attribution, draft.attribution);
 });

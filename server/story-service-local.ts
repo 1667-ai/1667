@@ -7,6 +7,7 @@ import { currentModel } from "./generation-http.js";
 import { generatedTakeInstruction } from "./generation-admission.js";
 import type { GenerationAdmissionRegistry } from "./generation-admission.js";
 import {
+  attributionForHandoff,
   generationRecordForHandoff,
   reasoningForHandoff,
   type GenerationRecordHandoff
@@ -374,6 +375,7 @@ export class StoryServiceLocal {
               model,
               genId,
               generationRecord,
+              prefillAttribution: attributionForHandoff(handoff, appendTo, text),
               reasoning,
               ...(nodeId === undefined ? {} : { nodeId })
             });

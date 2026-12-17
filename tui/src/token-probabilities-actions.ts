@@ -72,7 +72,7 @@ export async function tokenProbabilitiesAction(
       const target = await tokenRetakeTarget(part, probs.tokenIndex, row);
       if (state.probs !== probs || !task.storyCurrent()) return;
       closeTokenProbabilities(state);
-      await generate(state, source, context.cache, context.repaint, part.instruction, part, null, task, target);
+      await generate(state, source, context.cache, context.repaint, part.instruction, part, null, task, { target, viewer: probs });
     });
     return;
   }
@@ -131,27 +131,21 @@ async function showTake(
   part: StoryPart
 ): Promise<void> {
   state.mode = "PROBS";
-  state.probs = initialProbsState(part.id, part.stub.tokenProbabilities === true, source);
+  state.probs = initialProbsState(part.id);
   context.repaint();
-  if (part.stub.tokenProbabilities === true) {
-    await loadTokenProbabilities(state, source, context, part.id);
-  }
+  await loadTokenProbabilities(state, source, context, part.id, part.stub.tokenProbabilities === true);
 }
 
-function initialProbsState(
-  nodeId: string,
-  hasRecord: boolean,
-  source: AppSource
-): TokenProbabilitiesViewerState {
+function initialProbsState(nodeId: string): TokenProbabilitiesViewerState {
   return {
     nodeId,
-    prefillRefusal: tokenRouteRefusal(source.settingsView),
+    prefillRefusal: null,
     tokenIndex: 0,
     altIndex: 0,
     expanded: false,
     record: null,
-    loading: hasRecord,
-    empty: hasRecord ? null : resolveTokenProbabilityEmptyReason(source.settingsView)
+    loading: true,
+    empty: null
   };
 }
 
@@ -159,12 +153,14 @@ async function loadTokenProbabilities(
   state: RuntimeState,
   source: AppSource,
   context: ActionContext,
-  nodeId: string
+  nodeId: string,
+  hasRecord: boolean
 ): Promise<void> {
   const ran = await context.backend.run("loading token probabilities", async (task) => {
+    const settings = source.demo ? source.settingsView : await source.api.getSettings().catch(() => null);
     let record: TokenProbabilityRecord | null = null;
     try {
-      record = visibleTokenRecord(await source.api.getTokenProbabilities(task.storyId, nodeId));
+      if (hasRecord) record = visibleTokenRecord(await source.api.getTokenProbabilities(task.storyId, nodeId));
     } catch {
       // The stub said the take had one; a 404 here is a race (pruned, or the
       // object failed to write) rather than a capability question. Either
@@ -174,6 +170,7 @@ async function loadTokenProbabilities(
       record = null;
     }
     if (state.probs === null || state.probs.nodeId !== nodeId) return;
+    state.probs.prefillRefusal = settings ? tokenRouteRefusal(settings) : "Cannot check the prose model.";
     const part = state.payload.path.find((node) => node.id === nodeId);
     if (record && (!part || !tokenRecordMatches(record, part.text))) {
       state.probs.empty = { text: STALE_TOKEN_RECORD };
@@ -181,7 +178,7 @@ async function loadTokenProbabilities(
       return;
     }
     state.probs.record = record;
-    state.probs.empty = record === null ? resolveTokenProbabilityEmptyReason(source.settingsView) : null;
+    state.probs.empty = record === null ? resolveTokenProbabilityEmptyReason(settings ?? source.settingsView) : null;
     state.probs.loading = false;
   });
   if (!ran && state.probs !== null && state.probs.nodeId === nodeId) {

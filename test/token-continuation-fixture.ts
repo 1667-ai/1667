@@ -39,7 +39,7 @@ export function sendSteps(response: ServerResponse, text: string, steps: ReturnT
   response.end("data: [DONE]\n\n");
 }
 
-export async function tokenProvider() {
+export async function tokenProvider(holdSecondRequest?: () => void) {
   const prompts: { role: string; content: string }[][] = [];
   const server = createServer(async (request, response) => {
     if (request.method !== "POST" || !request.url?.endsWith("/chat/completions")) {
@@ -50,6 +50,8 @@ export async function tokenProvider() {
     prompts.push(JSON.parse(body).messages);
     if (prompts.length === 1) {
       sendSteps(response, "The moon rose.", [step("The", "A"), step(" moon", " sun"), step(" rose.", " fell."), step("", "")]);
+    } else if (prompts.length === 2 && holdSecondRequest) {
+      holdSecondRequest();
     } else {
       sendSteps(response, " set.", [step(" set.", " rose.")]);
     }

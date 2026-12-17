@@ -474,6 +474,7 @@ export async function continueStory(
       entries: continuationRecordSourceEntries,
       emittedText,
       prefilled: prefill !== null,
+      prefillAttribution: prefill?.part.attribution,
       // A chapter break can change an append into a trimmed new take before
       // the client saves it. Check both possible saved forms now, while the
       // provider credentials are still available.
@@ -602,7 +603,7 @@ export async function continueStory(
       expectedActiveRootId: story.activeRootId,
       expectedActiveLeafId: activePath(story).at(-1)?.id ?? null,
       tokenProbabilities: tokenProbabilities.record,
-      ...(prefill === null ? {} : { tokenProbabilityOffset: prefix.length }),
+      ...(prefill === null ? {} : { tokenProbabilityOffset: prefix.length, prefillAttribution: prefill.part.attribution }),
       generationRecord,
       reasoning: reasoningSafeToStore(reasoning.collector.record, committedText, providerSecrets.secrets),
       imageAttachments: resolvedImages.attachments.length === 0 ? undefined : resolvedImages.attachments,

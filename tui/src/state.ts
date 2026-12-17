@@ -66,7 +66,8 @@ export interface StreamView {
   targetId: string;
   parentId: string | null;
   append: boolean;
-  prefilled?: boolean;
+  /** Restore the selected token if Stop precedes the first prose. */
+  tokenViewer?: TokenProbabilitiesViewerState;
   /** Set for a highlighted rewrite: the node keeps its id, and the streamed
    *  replacement splices into [start, end) of its settled text in place. */
   rewrite?: Readonly<TextRange>;

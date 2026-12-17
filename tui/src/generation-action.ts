@@ -146,7 +146,7 @@ export async function generate(
   regenerateNode: StoryNode | null,
   pendingDraft: PendingGenerationDraft | null,
   task: ActionTask,
-  tokenTarget?: TokenRetakeTarget
+  tokenChoice?: { target: TokenRetakeTarget; viewer: NonNullable<RuntimeState["probs"]> }
 ): Promise<void> {
   if (regenerateNode === null && blockUncertainRootCreation(state)) {
     restorePendingGenerationDraft(state, pendingDraft);
@@ -236,7 +236,7 @@ export async function generate(
     targetId,
     parentId,
     append,
-    ...(tokenTarget ? { prefilled: true } : {}),
+    ...(tokenChoice ? { tokenViewer: tokenChoice.viewer } : {}),
     startedAt: new Date().toISOString(),
     composerClaimEpoch,
     instruction: append ? instruction : intent.instruction,
@@ -268,7 +268,7 @@ export async function generate(
   try {
     const apiTarget = append
       ? { appendTo: leaf!.id, expectedTextHash: appendBaseHash! }
-      : { parentId, ...tokenTarget };
+      : { parentId, ...tokenChoice?.target };
     // The ordered Draft Images this submission captured. They come from the
     // pending draft rather than from the live composer, because the composer
     // is cleared the moment the request goes out and a retry after a failure
@@ -533,6 +533,14 @@ export function restoreStoppedGenerationDraft(
   // An abort in generate's pre-stream await has no StreamView yet; generate's
   // finally block still holds and restores that request's exact draft object.
   if (stream === null) return false;
+  if (stream.tokenViewer) {
+    if (!revealIfUnclaimed || !isPlainNavigation(state) || stream.composerClaimEpoch !== state.composerClaimEpoch) {
+      return false;
+    }
+    state.probs = stream.tokenViewer;
+    state.mode = "PROBS";
+    return true;
+  }
   if (stream.pendingDraft !== undefined) {
     return restorePendingGenerationDraft(state, stream.pendingDraft, revealIfUnclaimed);
   }
@@ -583,7 +591,7 @@ async function settleStoppedGeneration(
   readonly committed: boolean;
 }> {
   const substantive = streamHasSubstantiveText(stream);
-  const text = stream.append || stream.prefilled ? stream.text : streamTrimmedText(stream);
+  const text = stream.append || stream.tokenViewer ? stream.text : streamTrimmedText(stream);
   // A story-mutation gate rejects every other mutating call while a
   // recovery warning is outstanding (tui/src/worker-transport.ts's
   // `beginCall`) — including this one, if a deadline (or any other stopped
@@ -635,7 +643,7 @@ async function settleStoppedGeneration(
         if (expectedTextHash === undefined) throw new Error("Stopped append lost its source hash");
         target = { mode: "append", appendTo: stream.targetId, expectedTextHash };
       } else {
-        target = { mode: "take", parentId: stream.parentId, prefilled: stream.prefilled };
+        target = { mode: "take", parentId: stream.parentId, prefilled: stream.tokenViewer !== undefined };
       }
       // Shared with the web's own `settle.ts` (#409 step 5 review item 7) —
       // both surfaces build the exact same `createNode` body from a stopped

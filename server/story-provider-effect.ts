@@ -551,6 +551,7 @@ async function applyContinuation(
       if (commit.committedAt !== undefined) {
         added.createdAt = commit.committedAt;
       }
+      if (commit.prefillAttribution) added.attribution = commit.prefillAttribution;
       createTake(story, added, { activate: false });
       if (commit.tokenProbabilities !== undefined && commit.tokenProbabilities !== null) {
         const offset = commit.tokenProbabilityOffset ?? 0;

@@ -7,6 +7,7 @@ import {
   type GenerationAdmissionRegistry
 } from "./generation-admission.js";
 import {
+  attributionForHandoff,
   generationRecordForHandoff,
   reasoningForHandoff,
   type GenerationRecordHandoff
@@ -88,6 +89,7 @@ export async function commitNode(
         model,
         genId,
         generationRecord,
+        prefillAttribution: attributionForHandoff(handoff, appendTo, text),
         reasoning,
         ...(mutationNodeId === undefined ? {} : { nodeId: mutationNodeId })
       });

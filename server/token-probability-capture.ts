@@ -73,14 +73,27 @@ function parseOpenAiLogprobsEntry(value: unknown): TokenProbabilityStep | null {
   const rawAlternatives = value.top_logprobs;
   if (!Array.isArray(rawAlternatives) || rawAlternatives.length > MAX_ALTERNATIVE_TOKENS) return null;
   const alternatives: AlternativeToken[] = [];
+  let merged = false;
   for (const raw of rawAlternatives) {
     if (!isObject(raw) || !isValidTokenProbabilityText(raw.token) || !isValidLogprob(raw.logprob)) return null;
     // llama.cpp can omit an incomplete UTF-8 suffix from the display text.
     // Only offer the token when its text represents every recorded byte.
-    if (raw.bytes != null && !tokenBytes(raw, raw.token)?.equals(Buffer.from(raw.token))) continue;
+    if (raw.bytes != null) {
+      const bytes = tokenBytes(raw, raw.token);
+      if (!bytes) continue;
+      // llama.cpp can buffer a split character and report the entire text
+      // with only the final fragment's probabilities. No candidate from
+      // that distribution is an alternative to the whole displayed token.
+      if (raw.id != null && raw.id === value.id && !bytes.equals(Buffer.from(value.token))) merged = true;
+      if (!isUtf8(bytes) && raw.logprob === value.logprob) {
+        const displayed = Buffer.from(value.token);
+        if (displayed.length > bytes.length && displayed.subarray(-bytes.length).equals(bytes)) merged = true;
+      }
+      if (!bytes.equals(Buffer.from(raw.token))) continue;
+    }
     alternatives.push({ token: raw.token, logprob: raw.logprob });
   }
-  return { token: value.token, logprob: value.logprob, alternatives };
+  return { token: value.token, logprob: value.logprob, alternatives: merged ? [] : alternatives };
 }
 
 function isValidTokenProbabilityText(value: unknown): value is string {
