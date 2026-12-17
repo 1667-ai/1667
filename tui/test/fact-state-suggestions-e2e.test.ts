@@ -444,31 +444,48 @@ async function openClients(root: string, transport: "worker" | "http") {
   };
 }
 
-for (const conflict of ["edit", "delete", "rename"]) {
+for (const conflict of ["edit", "delete", "rename", "rename during Accept"]) {
   test.skipIf(process.platform !== "linux")(`a remote ${conflict} invalidates the suggestion and restores navigation`, async () => {
     const root = await mkdtemp(join(tmpdir(), "1667-suggestions-"));
     const { reader, writer, dispose } = await openClients(root, conflict === "edit" ? "http" : "worker");
     const connection = createConnectionMonitor(reader);
     try {
-      const { api, state, source, backend, cache, id, press, preference, panel } = await terminalSession(connection.api, root);
+      const { api, state, source, backend, cache, id, press, dispatch, preference, panel } = await terminalSession(connection.api, root);
       source.connection = connection;
       const stopRecovery = startRecoveryOrchestration({ state, source, backend, cache, repaint: () => undefined });
       try {
         await preference(id, true);
-        if (conflict === "rename") {
-          const suggest = reader.suggestFactStates!;
-          reader.suggestFactStates = async (input) => {
+        if (conflict.startsWith("rename")) {
+          const rename = async () => {
             const story = await writer.loadStory(id);
             await writer.patchFact(id, story.facts[0]!.id, { name: "Portcullis" });
-            return suggest(input);
           };
-          await press("space");
+          if (conflict === "rename") {
+            const suggest = reader.suggestFactStates!;
+            reader.suggestFactStates = async (input) => { await rename(); return suggest(input); };
+            await press("space");
+          } else {
+            await press("space");
+            await press("s", false, true);
+            await rename();
+            const save = reader.createFactState!;
+            reader.createFactState = async (...args) => {
+              await dispatch("escape");
+              await dispatch("f");
+              await dispatch("x");
+              return save(...args);
+            };
+            await press("a");
+          }
           const deadline = Date.now() + 5_000;
-          while (state.payload.facts[0]!.name !== "Portcullis" && Date.now() < deadline) {
+          while ((state.payload.facts[0]!.name !== "Portcullis" || state.backendTask) && Date.now() < deadline) {
             await new Promise((resolve) => setTimeout(resolve, 10));
           }
-          await press("f");
+          if (conflict === "rename") await press("f");
+          else expect(state.toast).toContain("delete this fact?");
           expect(panel(150)).toContain("Portcullis");
+          await press("escape");
+          expect((await writer.loadStory(id)).facts).toHaveLength(1);
           return;
         }
         await press("space");
