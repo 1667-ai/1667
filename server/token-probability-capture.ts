@@ -190,10 +190,12 @@ function carriesProviderSecret(
   return redactProviderSecrets(captured, secrets) !== captured;
 }
 
-// KoboldCpp strips these delimiters from the stream (koboldcpp.py,
-// thinkformats). The final probability batch can still contain them.
+// KoboldCpp removes the thought delimiter and, for Inkling, the message
+// header (koboldcpp.py, thinkformats and strip_address_headers). The
+// probability batch retains the original tokens.
 const THOUGHT_ENDS = [
   "</think>", "</seed:think>", "<|END_THINKING|>", "<channel|>", "[/THINK]", "<|end_message|>",
+  "<|end_message|><|message_model|><|content_text|>",
   "<|start|>assistant<|channel|>final<|message|>", "<|eom|><|start|>assistant"
 ];
 
