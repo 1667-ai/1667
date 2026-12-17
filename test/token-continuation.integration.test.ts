@@ -96,6 +96,32 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   assert.equal(newline!.payload.path[0]!.text, "\ned. Café😀 glowed.");
 });
 
+providerTest("invalid bytes and partial sampled tokens do not hide later complete choices", async (t) => {
+  const model = await fakeModel(t, (_body, response) => {
+    const tail = step(" safe", " sound");
+    const buffered = {
+      ...step("#x", "y"), id: 47,
+      top_logprobs: [{ id: 47, token: "x", logprob: -0.5 }, { token: "y", logprob: -1 }]
+    };
+    sendSteps(response, "#x stays safe", [
+      buffered, step(" stays", " was", [256]),
+      { ...tail, top_logprobs: tail.top_logprobs.map((item, index) =>
+        index === 1 ? { ...item, token: "<0x41>", bytes: [-1] } : item) }
+    ]);
+  });
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-bytes-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  await setTokenRoute(api, model.baseUrl);
+  const { id } = await api.createStory("Bytes");
+  const result = await api.continueStory(id, "", "original", { parentId: null }, () => {}, new AbortController().signal);
+  const take = result!.payload.path[0]!;
+  assert.equal(take.text, "#x stays safe");
+  const { steps } = await api.getTokenProbabilities(id, take.id);
+  assert.deepEqual(steps.map((entry) => entry.alternatives.map((item) => item.token)), [[], [], [" safe", " sound"]]);
+});
+
 providerTest("stopping preserves an alternative's leading space and keeps interior spacing choices distinct", async (t) => {
   const model = await fakeModel(t, (_body, response) => {
     if (model.requests.length === 1) {

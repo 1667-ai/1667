@@ -77,29 +77,31 @@ function parseOpenAiLogprobsEntry(value: unknown): TokenProbabilityStep | null {
   if (!isValidTokenProbabilityText(token)) return null;
   const displayed = Buffer.from(token);
   const alternatives: AlternativeToken[] = [];
-  let merged = false;
+  let incomplete = sampledBytes === null;
   for (const raw of rawAlternatives) {
     if (!isObject(raw) || !isValidTokenProbabilityText(raw.token) || !isValidLogprob(raw.logprob)) return null;
     // llama.cpp can omit an incomplete UTF-8 suffix from the display text.
     // Only offer the token when its text represents every recorded byte.
     const bytes = tokenBytes(raw, raw.token);
+    // A buffered sample can carry only the final fragment's distribution.
+    // Its ID identifies the fragment even on endpoints that omit bytes.
+    const sameId = (raw.id != null && raw.id === value.id)
+      || (raw.token_id != null && raw.token_id === value.token_id);
+    if (sameId && (bytes === undefined ? raw.token !== token : !bytes?.equals(displayed))) incomplete = true;
+    if (bytes === null) continue;
     if (bytes) {
-      // llama.cpp can buffer a split character and report the entire text
-      // with only the final fragment's probabilities. No candidate from
-      // that distribution is an alternative to the whole displayed token.
-      if (raw.id != null && raw.id === value.id && !bytes.equals(displayed)) merged = true;
       if (!isUtf8(bytes)) {
         if (raw.logprob === value.logprob && displayed.length > bytes.length
-          && displayed.subarray(-bytes.length).equals(bytes)) merged = true;
+          && displayed.subarray(-bytes.length).equals(bytes)) incomplete = true;
         continue;
       }
       const alternative = bytes.toString("utf8");
       if (isValidTokenProbabilityText(alternative)) alternatives.push({ token: alternative, logprob: raw.logprob });
-    } else if (raw.bytes == null) {
+    } else {
       alternatives.push({ token: raw.token, logprob: raw.logprob });
     }
   }
-  return { token, logprob: value.logprob, alternatives: merged ? [] : alternatives };
+  return { token, logprob: value.logprob, alternatives: incomplete ? [] : alternatives };
 }
 
 function isValidTokenProbabilityText(value: unknown): value is string {
@@ -116,12 +118,16 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function tokenBytes(entry: unknown, token: string): Buffer | null {
+/** Undefined means text only. Null means the provider supplied invalid bytes. */
+function tokenBytes(entry: unknown, token: string): Buffer | null | undefined {
   const bytes = isObject(entry) ? entry.bytes : null;
-  if (Array.isArray(bytes) && bytes.length <= MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4
-    && bytes.every((byte) => Number.isInteger(byte) && byte >= 0 && byte <= 255)) return Buffer.from(bytes);
+  if (bytes != null) {
+    if (!Array.isArray(bytes) || bytes.length > MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4
+      || !bytes.every((byte) => Number.isInteger(byte) && byte >= 0 && byte <= 255)) return null;
+    return Buffer.from(bytes);
+  }
   const hex = /^<0x([0-9a-f]{2})>$/iu.exec(token);
-  return hex ? Buffer.from([Number.parseInt(hex[1]!, 16)]) : null;
+  return hex ? Buffer.from([Number.parseInt(hex[1]!, 16)]) : undefined;
 }
 
 /** Every string a provider put in this record, in the order it sent them.
@@ -181,13 +187,13 @@ export function createTokenProbabilityCapture(
 
   function observeStep(entry: unknown, step: TokenProbabilityStep): void {
     const bytes = tokenBytes(entry, step.token);
-    if (pending === null && (bytes === null || isUtf8(bytes))) {
+    if (pending === null && (bytes == null || isUtf8(bytes))) {
       push(step);
       return;
     }
     // A verified empty step contributes no bytes to the pending character.
     if (bytes?.length === 0) return;
-    if (bytes === null || (pending?.length ?? 0) + bytes.length > MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4) {
+    if (bytes == null || (pending?.length ?? 0) + bytes.length > MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4) {
       truncated = true;
       return;
     }
