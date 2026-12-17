@@ -35,8 +35,10 @@ export type ConnectionState =
       readonly kind: "connected";
       readonly status: WebBridgeStatus;
       readonly api: StoryApi;
-      readonly transport: WebBridgeTransport;
       readonly readingPositions: ReadingPositionSync;
+      /** The recovery banner's Dismiss: the bridge transport's own call on
+       * a live connection, a no-op in the demo. */
+      readonly dismissArchivedMutation: (mutationId: string) => Promise<void>;
     }
   | { readonly kind: "closed"; readonly message: string };
 
@@ -84,6 +86,14 @@ export function connect(store: Store<AppState>, onConnected: () => void): () => 
   };
 
   async function run(): Promise<void> {
+    if (isDemoPage()) {
+      const { demoConnection } = await import("./demo-connection.js");
+      if (disposed) return;
+      store.set((state) => ({ ...state, connection: demoConnection() }));
+      everConnected = true;
+      onConnected();
+      return;
+    }
     const outcome = await connectWebBridge({
       location,
       storage: guardedSessionStorage(),
@@ -131,8 +141,8 @@ export function connect(store: Store<AppState>, onConnected: () => void): () => 
         kind: "connected",
         status: outcome.status,
         api,
-        transport: outcome.transport,
-        readingPositions
+        readingPositions,
+        dismissArchivedMutation: (mutationId) => outcome.transport.dismissArchivedMutation(mutationId)
       },
       recoveryWarnings: outcome.recoveryWarnings
     }));
@@ -159,6 +169,13 @@ export function connect(store: Store<AppState>, onConnected: () => void): () => 
 export function reconnect(store: Store<AppState>, onConnected: () => void): () => void {
   store.set((state) => ({ ...state, connection: { kind: "connecting" } }));
   return connect(store, onConnected);
+}
+
+/** `1667 web --demo` prints its address with this query
+ * (`cli/src/web-command.ts`). The page then runs the demo fixture and never
+ * opens the bridge. */
+function isDemoPage(): boolean {
+  return new URLSearchParams(location.search).has("demo");
 }
 
 function guardedSessionStorage(): WebBridgeStorage {

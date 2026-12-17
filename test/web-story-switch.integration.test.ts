@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { StoryApi } from "../client/api.js";
 import { ApiFailureError } from "../client/api-error.js";
-import type { WebBridgeTransport } from "../client/web-bridge-transport.js";
 import type { NodeStub, StoryPathNode, StoryPayload } from "../shared/types.js";
 import type { StoryAggregateVersion } from "../shared/story-aggregate-version.js";
 import { createStoryActions } from "../web/src/story/actions.js";
@@ -99,7 +98,7 @@ function connectedState(api: Partial<StoryApi>): ConnectionState {
     kind: "connected",
     status: { project: "test", version: "0.0.0" },
     api: api as unknown as StoryApi,
-    transport: {} as unknown as WebBridgeTransport,
+    dismissArchivedMutation: async () => undefined,
     readingPositions
   };
 }

@@ -70,3 +70,14 @@ bun start -- --demo --render-once --size 120x36 --keys "m"
 
 `--render-once` writes one frame to standard output. It then stops. `--keys`
 sends each character to the normal key handler before the frame capture.
+
+The web UI has the same demo mode:
+
+```sh
+bun start -- web --demo
+```
+
+The command does not open a project. It serves the web UI and prints an
+address that ends in `/?demo`. The page runs the sample story in the browser
+tab. The page does not send a story change to the server, and the command
+writes no files. A reload of the page starts the sample story again.

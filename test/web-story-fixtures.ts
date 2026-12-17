@@ -1,6 +1,6 @@
 import type { ContinueTarget, StoryApi, StreamCallbacks } from "../client/api.js";
 import { ApiFailureError } from "../client/api-error.js";
-import { WebBridgeTransportError, type WebBridgeTransport } from "../client/web-bridge-transport.js";
+import { WebBridgeTransportError } from "../client/web-bridge-transport.js";
 import type { CreateNodeRequest, NodeStub, StoryNode, StoryPathNode, StoryPayload } from "../shared/types.js";
 import type { ConnectionState } from "../web/src/app/connection.js";
 import { createContentActions, type ContentActions } from "../web/src/app/content-actions.js";
@@ -110,7 +110,7 @@ export function connectedState(api: StoryApi): ConnectionState {
     kind: "connected",
     status: { project: "test", version: "0.0.0" },
     api,
-    transport: {} as unknown as WebBridgeTransport,
+    dismissArchivedMutation: async () => undefined,
     readingPositions
   };
 }
