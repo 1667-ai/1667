@@ -293,13 +293,13 @@ export async function buildEdgeStories(service: StoryService, pool: string[], sc
       const payload = await service.loadStory(spine);
       return `${payload.path.length} parts on the line in ${Date.now() - started} ms`;
     }, (value) => value);
-    // A copied story line holds at most 5,000 parts.
-    if (scale.spineParts > 5_001) {
+    // A paste copies the story line below the source part, at most 5,000 parts.
+    if (scale.spineParts > 5_002) {
       await attempt("spine", "paste 5,001 parts", () => service.pasteStoryLine(spine, step(0),
-        { sourceNodeId: step(last - 5_000), expectedLeafId: step(last) }));
+        { sourceNodeId: step(last - 5_001), expectedLeafId: step(last) }));
     }
     await attempt("spine", "paste a 50-part line", () => service.pasteStoryLine(spine, step(10),
-      { sourceNodeId: step(last - 49), expectedLeafId: step(last) }));
+      { sourceNodeId: step(last - 50), expectedLeafId: step(last) }));
     await attempt("spine", `switch back to the ${length}-part line`, () => service.switchLine(spine, step(last)));
   }
 
