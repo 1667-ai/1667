@@ -114,13 +114,13 @@ export function ThisStorySection({ loaded, storyId }: { readonly loaded: LoadedS
     if (outcome.kind === "saved") {
       setStory(outcome.payload);
       store.set((state) => ({ ...state, storyListDrafts: withStoryListDraft(state.storyListDrafts, storyId, field, null) }));
-      actions.story.adoptPayload(storyId, outcome.payload);
+      actions.story.adoptPayload(storyId, outcome.payload, { fromSettings: true });
       pushToast(store, `${STORY_LIST_LABELS[field]} saved for this story`);
       return;
     }
     if (outcome.kind !== "unresolved" && outcome.payload !== null) {
       setStory(outcome.payload);
-      actions.story.adoptPayload(storyId, outcome.payload);
+      actions.story.adoptPayload(storyId, outcome.payload, { fromSettings: true });
     }
     pushToast(store, failureToast(outcome, `Saving the ${STORY_LIST_LABELS[field].toLowerCase()}`, " Your text is kept."));
   };
