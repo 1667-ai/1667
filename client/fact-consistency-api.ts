@@ -1,4 +1,5 @@
 import type { StoryPayload } from "../shared/types.js";
+import type { FactStateProposal } from "../shared/fact-state-proposals.js";
 import {
   assertFactConsistencyRun,
   type FactConsistencyRun,
@@ -38,6 +39,18 @@ export interface FactConsistencyApi {
   planFactConsistency(input: FactConsistencyInput): Promise<FactConsistencyPlan>;
   checkFactConsistency(input: FactConsistencyCheckInput): Promise<FactConsistencyCheckResult>;
   getFactConsistencyRun(storyId: string): Promise<FactConsistencyRun | null>;
+}
+
+export function decodeFactStateProposals(value: unknown): FactStateProposal[] {
+  if (!Array.isArray(value)) throw new Error("The server returned an invalid list of Fact State changes.");
+  return value.map((item) => {
+    const { factId, stateId, currentText, text, quote } = responseRecord(item, "Fact State proposal");
+    if (typeof factId !== "string" || typeof stateId !== "string" || typeof currentText !== "string"
+      || typeof text !== "string" || typeof quote !== "string" || !quote.trim() || !text.trim()) {
+      throw new Error("The server returned an invalid Fact State proposal.");
+    }
+    return { factId, stateId, currentText, text, quote };
+  });
 }
 
 export function decodeFactConsistencyPlanResponse(value: unknown): FactConsistencyPlan {

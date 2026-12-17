@@ -79,3 +79,25 @@
 .fact-diff-line { font-size: var(--fs-small); margin: 0; overflow-wrap: anywhere; }
 .fact-diff-line.removed { color: var(--stale-amber); }
 .fact-diff-line.added { color: var(--accent); }
+
+/* Review the evidence above the two versions of the Fact. */
+.fact-proposals { border-bottom: var(--border); padding-block: var(--s-1) var(--s-3); }
+.proposal-toggle {
+  align-items: center; background: none; border: 0; color: var(--ink); cursor: pointer; display: flex;
+  font: inherit; font-size: var(--fs-ui); gap: var(--s-2); justify-content: space-between;
+  min-height: var(--btn-sm); padding: 0; text-align: left; width: 100%;
+}
+.proposal-toggle span {
+  background: var(--chip); border-radius: var(--r-pill); color: var(--dim); font: var(--font-meta);
+  min-width: 4ch; padding: var(--s-1) var(--s-2); text-align: center;
+}
+.proposal-toggle[aria-checked="true"] span { background: var(--accent-soft); color: var(--accent); }
+.proposal-toggle:disabled { cursor: default; opacity: var(--disabled-opacity); }
+.fact-proposal {
+  border-top: var(--border); display: grid; font-size: var(--fs-ui); gap: var(--s-2);
+  margin-top: var(--s-3); overflow-wrap: anywhere; padding-top: var(--s-3);
+}
+.fact-proposal .finding-quote { border-left: 2px solid var(--accent); padding-left: var(--s-3); white-space: pre-wrap; }
+.fact-proposal dl { display: grid; gap: var(--s-1); margin: 0; }
+.fact-proposal dd { line-height: 1.45; margin: 0; white-space: pre-wrap; }
+.fact-proposal dd + dt { color: var(--accent); margin-top: var(--s-1); }

@@ -50,6 +50,7 @@ import type {
 } from "./fact-consistency-api.js";
 import {
   decodeFactConsistencyPlanResponse,
+  decodeFactStateProposals,
   decodeFactConsistencyCheckResponse,
   decodeFactConsistencyRunResponse
 } from "./fact-consistency-api.js";
@@ -706,6 +707,13 @@ export function createApi(
       "GET",
       `/api/stories/${storyId}/nodes/${nodeId}/line`,
       decodeTakeLineResponse
+    ),
+    suggestFactStates: ({ storyId, partId, genId }) => request(
+      "POST",
+      `/api/stories/${storyId}/fact-state-proposals`,
+      decodeFactStateProposals,
+      { partId, genId },
+      HTTP_GENERATION_REQUEST_TIMEOUT_MS
     ),
     planFactConsistency: (input) => request(
       "POST",

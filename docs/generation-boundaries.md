@@ -370,3 +370,24 @@ bias, banned strings, or Side Notes. It does not send other story parts.
 Fact consistency findings never enter Write prompts. Continue, Direct,
 Retake, Rewrite, title, and summary builders cannot read a Fact consistency
 run. Only the Fact consistency result reader can load its findings.
+
+## Fact State proposals
+
+The web UI can request Fact State proposals after Continue, Direct, or
+Retake. The request starts after 1667 saves the complete take. A stopped
+request or a manual edit does not start this operation.
+
+The HTTP route is `POST /api/stories/:id/fact-state-proposals`. The request
+body identifies the part with `partId` and the generation with `genId`.
+The operation does not change the story.
+
+The `utility` Generation Profile receives the take and all Fact States that
+apply at its position on the selected story line. The request excludes the
+Author Brief, the Author's Note, Side Notes, phrase bias, and banned strings.
+If no Fact State applies, 1667 sends no request to the model. If the input
+exceeds the context window, 1667 reports the problem.
+
+1667 checks each quote against the exact text of the take. It discards a
+proposal if the quote is empty or does not match. A proposal cannot enter
+a Write prompt. After you accept it, the new Fact State follows the usual
+rules for its Anchor.

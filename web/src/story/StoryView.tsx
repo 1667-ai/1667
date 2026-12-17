@@ -74,7 +74,8 @@ export function StoryView(
   const summaryRun = useStore(store, (state) => state.chapters.summaryRun);
   // Only a panel the writer opened holds keys while it downloads; a restored dock never does.
   const panelAsked = useStore(store, (state) => state.panel.view !== null);
-  const panelWanted = useStore(store, (state) => state.panel.view !== null || state.panel.factsDocked);
+  const panelWanted = useStore(store, (state) => state.panel.view !== null || state.panel.factsDocked
+    || state.facts.proposals.some((item) => item.storyId === storyId));
   const placementPick = useStore(store, (state) => (state.aside.placement?.storyId === storyId ? state.aside.placement.pick : null));
   // Primitives and stable references only: this view must not redraw on every
   // change to the editor's text or the menu's state.

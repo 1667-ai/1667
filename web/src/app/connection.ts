@@ -5,6 +5,7 @@ import {
 } from "../../../client/web-bridge-connect.js";
 import { storyApiFromWorkerTransport } from "../../../client/worker-story-api.js";
 import type { StoryApi } from "../../../client/api.js";
+import { createFactProposalPreference, type FactProposalPreference } from "../../../client/fact-proposal-preference.js";
 import { createReadingPositionsApi } from "../../../client/reading-positions-api.js";
 import { createUpdateNoticeApi } from "../../../client/update-notice-api.js";
 import type { WebBridgeTransport } from "../../../client/web-bridge-transport.js";
@@ -37,6 +38,7 @@ export type ConnectionState =
       readonly api: StoryApi;
       readonly transport: WebBridgeTransport;
       readonly readingPositions: ReadingPositionSync;
+      readonly factProposalPreference?: FactProposalPreference;
     }
   | { readonly kind: "closed"; readonly message: string };
 
@@ -132,6 +134,7 @@ export function connect(store: Store<AppState>, onConnected: () => void): () => 
         status: outcome.status,
         api,
         transport: outcome.transport,
+        factProposalPreference: createFactProposalPreference(fetch, outcome.token),
         readingPositions
       },
       recoveryWarnings: outcome.recoveryWarnings

@@ -8,6 +8,7 @@ import {
   PRE_ASIDE_REPROMPT_WORKER_PROTOCOL_VERSION,
   PRE_ASIDE_WORKER_PROTOCOL_VERSION,
   PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION,
+  PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION,
   PRE_FACT_STATES_WORKER_PROTOCOL_VERSION,
   PRE_SETTINGS_SCHEMA5_WORKER_PROTOCOL_VERSION
 } from "../shared/worker-protocol.js";
@@ -40,7 +41,8 @@ test("HTTP retries receipts retained across worker protocol bumps", async (t) =>
     [PRE_SETTINGS_SCHEMA5_WORKER_PROTOCOL_VERSION, "Retained before Settings schema 5"],
     [PRE_ASIDE_REPROMPT_WORKER_PROTOCOL_VERSION, "Retained before Reprompt"],
     [PRE_FACT_STATES_WORKER_PROTOCOL_VERSION, "Retained before Fact States"],
-    [PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION, "Retained before Fact consistency"]
+    [PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION, "Retained before Fact consistency"],
+    [PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION, "Retained before Fact State proposals"]
   ] as const) {
     const mutationId = createDurableMutationId();
     const input = { title };
@@ -92,7 +94,7 @@ test("HTTP retries receipts retained across worker protocol bumps", async (t) =>
     );
     assert.equal(replayed.id, storyIdForMutation(mutationId));
   }
-  assert.equal((await service.listStories()).length, 5);
+  assert.equal((await service.listStories()).length, 6);
 
   const freshMutationId = createDurableMutationId();
   const fresh = await runHttpOperationMutation(

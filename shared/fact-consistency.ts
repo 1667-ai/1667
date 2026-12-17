@@ -90,6 +90,26 @@ export function selectFactConsistencyStructure<Node extends TreeNode & ChapterPa
   };
 }
 
+/** Both utility operations read every state in effect at the take, including
+ * keyed Facts that a writing prompt might omit. */
+export function applicableFactStates(
+  facts: Story["facts"],
+  positions: ReadonlyMap<string, number>,
+  position: number
+): FactConsistencyApplicableFact[] {
+  return facts.flatMap((fact): FactConsistencyApplicableFact[] => {
+    const resolved = resolveFactStateAtPathPosition(fact, positions, position);
+    if (resolved.kind !== "active") return [];
+    return [{
+      factId: fact.id,
+      name: fact.name ?? null,
+      tag: fact.tag ?? null,
+      stateId: resolved.state.id,
+      text: resolved.state.text
+    }];
+  });
+}
+
 /** Select the focused chapter or selected line and resolve Fact States once
  * for each selected take. The path index is shared, and its prefix boundary
  * keeps a future Anchor from affecting prose that appears before it. */
@@ -101,17 +121,7 @@ export function selectFactConsistencyParts(
   return selection.eligibleParts.flatMap((node) => {
     const position = selection.pathPositions.get(node.id);
     if (position === undefined) return [];
-    const facts = story.facts.flatMap((fact): FactConsistencyApplicableFact[] => {
-      const resolved = resolveFactStateAtPathPosition(fact, selection.pathPositions, position);
-      if (resolved.kind !== "active") return [];
-      return [{
-        factId: fact.id,
-        name: fact.name ?? null,
-        tag: fact.tag ?? null,
-        stateId: resolved.state.id,
-        text: resolved.state.text
-      }];
-    });
+    const facts = applicableFactStates(story.facts, selection.pathPositions, position);
     if (facts.length === 0) return [];
     return [{
       partId: node.id,

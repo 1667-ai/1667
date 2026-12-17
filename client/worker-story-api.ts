@@ -490,6 +490,10 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       await transport.call("getTakeLine", { storyId, nodeId }),
     // The decoders load before the call is sent: a paid check must never run
     // and then fail to read its own answer.
+    suggestFactStates: async (input) => {
+      const decoders = await factConsistencyDecoders();
+      return decoders.decodeFactStateProposals(await transport.call("suggestFactStates", input));
+    },
     planFactConsistency: async (input) => {
       const decoders = await factConsistencyDecoders();
       return decoders.decodeFactConsistencyPlanResponse(await transport.call("planFactConsistency", input));

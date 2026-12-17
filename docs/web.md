@@ -199,6 +199,28 @@ story line. A Fact State shows an Anchor mark at its story part.
 
 Press `F` to show the Facts rail, or to set it to auto or off.
 
+### Fact State proposals
+
+A Fact State proposal gives you a possible new Fact State and a quote from
+the take. Only you can accept a proposal.
+
+1. Press `f` to open the Facts panel.
+2. Turn on "Suggest Fact State changes".
+3. Use Continue, Direct, or Retake.
+4. In the Facts panel, compare the quote with the current and proposed Fact
+   States.
+5. Choose Accept or Reject for each proposal.
+
+Accept adds a Fact State with its Anchor at the quoted story part. Reject
+removes the proposal. Neither action changes the prose. If you select a
+different take, you cannot accept a proposal for the previous take.
+
+The switch is off by default. This computer keeps the setting for each story
+in each project. When you turn it on, 1667 sends one extra model request
+after each completed take with applicable Fact States. The request can
+increase the cost. The browser keeps proposals until you reload or close
+the page.
+
 ### Fact consistency check
 
 A Fact consistency check reads a chapter or a story line. It reports prose that

@@ -626,12 +626,17 @@ async function* streamDryRun(
   // authorizes images (shared/image-input-capabilities.ts), so any image on
   // this prompt is refused here rather than silently dropped.
   assertImageContextAdmitted(prompt);
-  if (prompt.operation === "fact-check") {
+  if (prompt.operation === "fact-check" || prompt.operation === "fact-state-proposals") {
     if (outcome !== undefined) {
       outcome.finishReason = "stop";
       outcome.providerTerminal = true;
     }
-    yield* dryRunFactConsistency(prompt);
+    if (prompt.operation === "fact-check") yield* dryRunFactConsistency(prompt);
+    else {
+      const source = textBlocksOf(prompt).find((block) => block.kind === "source")!.text.trim();
+      const quote = source.split(/(?<=[.!?])\s/u)[0]!;
+      yield JSON.stringify([{ fact: 1, quote, text: "Dry-run Fact State." }]);
+    }
     return;
   }
   requireLogitBiasFamilyAvailable(settings, "dry-run", storySampling);

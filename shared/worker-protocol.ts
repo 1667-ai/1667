@@ -65,6 +65,7 @@ import type {
   AsideSessionMutationResponse
 } from "./aside-transport.js";
 import type { AsideAnchor } from "./aside-session.js";
+import type { FactStateProposal, FactStateProposalRequest } from "./fact-state-proposals.js";
 import type {
   FactConsistencyRun,
   FactConsistencyScope
@@ -89,7 +90,9 @@ export const ASIDE_REPROMPT_WORKER_PROTOCOL_VERSION =
 export const PRE_FACT_STATES_WORKER_PROTOCOL_VERSION = 13;
 /** Last worker protocol before the Fact consistency routes and result payload. */
 export const PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION = 14;
-export const WORKER_PROTOCOL_VERSION = 15;
+/** Last worker protocol before the read-only Fact State proposal request. */
+export const PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION = 15;
+export const WORKER_PROTOCOL_VERSION = 16;
 /** Exact provider recovery changes the status and acknowledgement inputs. */
 export const MUTATION_INPUT_PROTOCOL_VERSION = WORKER_PROTOCOL_VERSION;
 export const WORKER_BUILD_IDENTITY = AI_1667_BUILD_IDENTITY;
@@ -133,6 +136,7 @@ export function isCurrentWorkerInputProtocolVersion(
     || value === PRE_ASIDE_REPROMPT_WORKER_PROTOCOL_VERSION
     || value === PRE_FACT_STATES_WORKER_PROTOCOL_VERSION
     || value === PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION
+    || value === PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION
     || value === WORKER_PROTOCOL_VERSION;
 }
 
@@ -151,6 +155,7 @@ export interface WorkerMethodContract {
   searchStories: { input: SearchRequest; output: SearchResponse };
   createStory: { input: { title?: string }; output: StoryPayload };
   loadStory: { input: { id: string }; output: StoryPayload };
+  suggestFactStates: { input: FactStateProposalRequest; output: FactStateProposal[] };
   planFactConsistency: {
     input: { storyId: string; focusedPartId: string; scope: FactConsistencyScope };
     output: { partCount: number; requestCount: number; planToken: string };
@@ -458,6 +463,7 @@ export const STREAM_METHODS: ReadonlySet<WorkerMethod> = new Set([
 export const GENERATION_METHODS: ReadonlySet<WorkerMethod> = new Set([
   ...STREAM_METHODS,
   "summarizeChapter",
+  "suggestFactStates",
   "checkFactConsistency"
 ]);
 
@@ -727,7 +733,7 @@ export type WorkerToMainMessage =
 
 const METHODS: ReadonlySet<string> = new Set<WorkerMethod>([
   "listStories", "listStoriesPage", "searchStories", "createStory", "loadStory",
-  "planFactConsistency", "checkFactConsistency", "getFactConsistencyRun",
+  "planFactConsistency", "checkFactConsistency", "getFactConsistencyRun", "suggestFactStates",
   "getUnknownOutcomeStatus", "previewChapterBreakRemoval",
   "renameStory", "setAuthorsNote", "setAuthorBrief", "setFactsBudget", "setPhraseBias", "setBannedStrings", "autonameStory",
   "acknowledgeUnknownOutcomes", "deleteStory",

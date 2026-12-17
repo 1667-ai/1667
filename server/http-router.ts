@@ -305,6 +305,10 @@ async function handleApi(
   })) {
     return;
   }
+  if (head === "stories" && id !== undefined && protectedRoute.method === "suggestFactStates") {
+    const { partId, genId } = await jsonBody();
+    return sendJson(response, 200, await service.suggestFactStates({ storyId: id, partId, genId }, operation.signal));
+  }
   if (head === "stories" && id !== undefined
     && await maybeHandleFactConsistencyApi({
       storyId: id,

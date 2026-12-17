@@ -121,6 +121,7 @@ export interface GenerationActionDependencies {
    * version guard, the route gate, and the focus/announcement contract this
    * module relies on. */
   readonly adoptPayload: StoryAdoptPayload;
+  readonly onTakeComplete?: (payload: StoryPayload, genId: string) => void;
   /** Overrides the flush scheduler a run uses — the integration test
    * supplies a manually-driven fake; every real caller (`app/actions.ts`)
    * omits this and gets one real `requestAnimationFrame`-backed scheduler
@@ -502,6 +503,7 @@ export function createGenerationActions(
       });
       endRun(run, "landed");
       if (!applied) pushToast(store, `Part ${n} written in ${run.storyTitle}.`);
+      if (connectionCurrent(run)) deps.onTakeComplete?.(result.payload, run.genId);
       return;
     }
 
