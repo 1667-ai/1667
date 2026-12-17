@@ -11,6 +11,11 @@ export interface ReleaseNote {
  *  a release, and is not included. */
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.11.7-beta.2",
+    date: "2026-12-17",
+    body: "- **A change to a long story is faster.** Before this version, each change to\n  a story read the full story file and the text of each story part on the\n  story line from the disk again. Now 1667 keeps the text that it read and\n  examined for the next change. It also keeps the story file that it wrote\n  last, and it does not examine an unchanged file again. On a test story with\n  16,834 story parts, a change to a Fact took approximately 1.8 seconds. Now\n  it takes approximately 0.6 seconds."
+  },
+  {
     version: "0.11.7-beta.1",
     date: "2026-12-17",
     body: "- **1667 accepts text that has decomposed accents.** Text that you paste from\n  some sources can keep a letter and its accent as two characters, for example\n  \"e\" and a combining diaeresis in place of \"ë\". Before this change, 1667 did\n  not accept such text in a story title, a chapter title, a tag name, an\n  instruction, the Author's Note, the Author Brief, or a Fact. 1667 showed an\n  internal error and did not save the change. Now 1667 changes the text to the\n  composed form and saves it. A Fact key in each form finds the same names."
