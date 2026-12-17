@@ -24,6 +24,8 @@ order matters less than the trail existing.
 ## Supported environments
 
 1667 supports macOS arm64, macOS x64, Linux arm64, Linux x64, and Windows x64.
+The release does not publish a macOS x64 package. On an Intel Mac, build 1667
+from source.
 
 ## Requirements
 
@@ -43,7 +45,7 @@ cd tui && bun install
 ## Run the gates before you push
 
 Pull request CI runs the full Linux gate and packaged gates on macOS arm64,
-macOS x64, Linux arm64, Linux x64, and Windows x64. The repository permits a
+Linux arm64, Linux x64, and Windows x64. The repository permits a
 merge only after those gates pass.
 
 Running the same gates locally first is faster than waiting on a round trip, and
@@ -55,7 +57,8 @@ scripts/ci-local.sh
 
 On macOS arm64, this script runs `darwin-arm64` natively. It runs `linux-x64`
 and `linux-arm64` in Docker. It does not run `darwin-x64` or `windows-x64`.
-GitHub CI runs `darwin-x64` and `windows-x64` on every pull request.
+GitHub CI runs `windows-x64` on every pull request. No CI runs `darwin-x64`,
+because the release does not publish that target.
 
 On Windows x64, run the root gates, the TUI gates, and the CLI gates directly.
 Run `bun run build:standalone` from `cli/` to test the Windows package
