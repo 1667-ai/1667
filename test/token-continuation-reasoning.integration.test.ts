@@ -22,6 +22,7 @@ providerTest("KoboldCpp keeps prose choices when the thought or a removed stop q
     prose?: string; samples?: string[]; append?: boolean;
   }[] = [
     { name: "plain" },
+    { name: "trailing", prose: "Moon rose." },
     { name: "repeated", samples: ["Moon", "\n", "Moon"] },
     { name: "partial", prose: "Moon.", samples: ["Moon", ".\n", "Chapter"] },
     { name: "split", thought: "Try 灯Moon" },
@@ -39,7 +40,14 @@ providerTest("KoboldCpp keeps prose choices when the thought or a removed stop q
     const {
       opening = "<think>", closing = ["</think>"], before, thought = "Try Moon", prose = "Moon", samples = ["Moon"]
     } = scenario;
-    const choices = [
+    const choices = scenario.name === "trailing" ? [
+      { delta: { content: prose } },
+      { delta: { reasoning_content: "\n" } },
+      { delta: { content: "" }, logprobs: { content: [
+        step("Moon", "Sun"), step(" rose.", " set."), step("<|channel>", ""), step("thought", ""),
+        step("\n", " "), step("<channel|>", "")
+      ] } }
+    ] : [
       ...(before ? [{ delta: { content: before } }] : []),
       { delta: { reasoning_content: thought } },
       { delta: { content: prose.slice(0, -1) } },
@@ -80,6 +88,7 @@ providerTest("KoboldCpp keeps prose choices when the thought or a removed stop q
     const prefix = steps.slice(0, steps.indexOf(moon)).map((entry) => entry.token).join("");
     assert.equal(textOffset + prefix.length, take.text.indexOf("Moon"));
     if (scenario.name === "partial") assert.equal(steps.at(-1)!.token, ".");
+    if (scenario.name === "trailing") assert.deepEqual(steps.map((entry) => entry.token), ["Moon", " rose."]);
   }
 });
 

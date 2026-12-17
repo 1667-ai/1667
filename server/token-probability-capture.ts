@@ -193,12 +193,18 @@ function carriesProviderSecret(
 // KoboldCpp removes the thought delimiter and, for Inkling and Muse, the message
 // header (koboldcpp.py, thinkformats and strip_address_headers). The
 // probability batch retains the original tokens.
-const THOUGHT_ENDS = [
-  "</think>", "</seed:think>", "<|END_THINKING|>", "<channel|>", "[/THINK]", "<|end_message|>",
-  "<|end_message|><|message_model|><|content_text|>",
-  "<|start|>assistant<|channel|>final<|message|>", "<|eom|><|start|>assistant",
-  "<|eom|><|start|>assistant to=user<|message|>"
-];
+const THOUGHT_DELIMITERS = [
+  ["<think>", "</think>"],
+  ["<seed:think>", "</seed:think>"],
+  ["<|START_THINKING|>", "<|END_THINKING|>"],
+  ["<|channel>thought", "<channel|>"],
+  ["[THINK]", "[/THINK]"],
+  ["<|content_thinking|>", "<|end_message|>"],
+  ["<|content_thinking|>", "<|end_message|><|message_model|><|content_text|>"],
+  ["<|channel|>analysis<|message|>", "<|start|>assistant<|channel|>final<|message|>"],
+  [" to=self<|message|>", "<|eom|><|start|>assistant"],
+  [" to=self<|message|>", "<|eom|><|start|>assistant to=user<|message|>"]
+] as const;
 
 /** Both the thought and a removed stop can quote the prose. The thought
  * itself can lose split UTF-8 bytes in the batch, so match the delimiter
@@ -208,9 +214,12 @@ function batchedProseSteps(steps: TokenProbabilityStep[], prose: string): readon
   if (!text) return [];
   const recorded = steps.map((step) => step.token).join("");
   if (recorded === prose) return steps;
-  let start = -1;
-  let textStart = -1;
-  for (const delimiter of THOUGHT_ENDS) {
+  // Gemma can emit a thought after the final sentence.
+  const proseFirst = recorded.startsWith(prose)
+    && THOUGHT_DELIMITERS.some(([opening]) => recorded.startsWith(opening, prose.length));
+  let start = proseFirst ? 0 : -1;
+  let textStart = proseFirst ? prose.length - text.length : -1;
+  for (const [, delimiter] of THOUGHT_DELIMITERS) {
     for (let i = recorded.indexOf(delimiter); i >= 0; i = recorded.indexOf(delimiter, i + delimiter.length)) {
       // The stream joins whitespace from both sides of the thought.
       // Keep only the whitespace actually sampled after the delimiter.
