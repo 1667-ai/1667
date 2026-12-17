@@ -266,6 +266,10 @@ export function createTokenProbabilityCapture(
   return {
     observe(choice: unknown): void {
       if (!active || truncated) return;
+      // A thought can quote the eventual prose. Its probabilities would
+      // then match that prose before the actual output does.
+      const delta = isObject(choice) && isObject(choice.delta) ? choice.delta : undefined;
+      if (typeof delta?.reasoning_content === "string" && delta.reasoning_content && !delta.content) return;
       // OpenAI streams `logprobs.content` incrementally, one entry per
       // event; KoboldCpp sends the whole array in a final chunk — never
       // assume one element per event, and never assume every event carries

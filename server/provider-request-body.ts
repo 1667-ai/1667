@@ -83,6 +83,13 @@ export async function buildOpenAiChatRequestBody(
     stream: true,
     ...cacheFields
   };
+  // Keep the final assistant turn open even when llama.cpp was started
+  // with --no-prefill-assistant. Ordinary child takes end with a user turn.
+  if (prompt.operation === "continue" && loweredPrompt.turns.at(-1)?.role === "assistant"
+    && providerRuntimeFor(settings).preset === "llama-cpp") {
+    body.continue_final_message = true;
+    body.add_generation_prompt = false;
+  }
   if (sendsTemperature(settings, reasoningPolicy)) body.temperature = settings.temperature;
   await applySamplingFields(body, settings, "openai-chat-completions", {
     ...request,

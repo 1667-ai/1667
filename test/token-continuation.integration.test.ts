@@ -77,6 +77,8 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   assert.ok(second);
   assert.equal(model.requests.length, 2);
   const messages = model.requests[1]!.messages as { role: string; content: string }[];
+  assert.equal(model.requests[1]!.continue_final_message, true);
+  assert.equal(model.requests[1]!.add_generation_prompt, false);
   assert.deepEqual(messages.at(-1), { role: "assistant", content: "Café😀灯\n灯\n glow" });
   assert.ok(!JSON.stringify(messages).includes("lights."));
   const sibling = second.payload.path[0]!;
@@ -94,6 +96,45 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   }, "newline");
   assert.deepEqual((model.requests.at(-1)!.messages as unknown[]).at(-1), { role: "assistant", content: "\n" });
   assert.equal(newline!.payload.path[0]!.text, "\ned. Café😀 glowed.");
+});
+
+providerTest("only the prose supplies choices and an edit after the selected token stays on the original", async (t) => {
+  const model = await fakeModel(t, (_body, response) => {
+    if (model.requests.length === 1) {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      for (const [field, alternative] of [["reasoning_content", " luck"], ["content", " sun"]] as const) {
+        const choice = {
+          delta: { [field]: "The moon" },
+          logprobs: { content: [step("The", "A"), step(" moon", alternative)] }
+        };
+        response.write(`data: ${JSON.stringify({ choices: [choice] })}\n\n`);
+      }
+      response.end("data: [DONE]\n\n");
+    } else if (model.requests.length === 2) {
+      sendSteps(response, " rose.", []);
+    } else sendSteps(response, " set.", [step(" set.", " rose.")]);
+  });
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-prose-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  await setTokenRoute(api, model.baseUrl);
+  const { id } = await api.createStory("Moon");
+  const write = (target: Parameters<typeof api.continueStory>[3], genId: string) =>
+    api.continueStory(id, "", genId, target, () => {}, new AbortController().signal);
+  const first = (await write({ parentId: null }, "original"))!.payload.path[0]!;
+  const record = await api.getTokenProbabilities(id, first.id);
+  assert.equal(record.steps[1]!.alternatives[2]!.token, " sun");
+  const appended = (await write({ appendTo: first.id, expectedTextHash: await textHash(first.text) }, "append"))!;
+  const edited = (await api.editNode(id, appended.payload.path[0]!, { text: "The moon vanished." })).path[0]!;
+  assert.ok(edited.attribution?.ranges.length);
+  const sibling = await write({
+    parentId: null, expectedTextHash: await textHash(edited.text),
+    alternative: { sourceId: edited.id, tokenIndex: 1, alternativeIndex: 2, token: " sun" }
+  }, "sibling");
+  assert.equal(sibling!.payload.path[0]!.text, "The sun set.");
+  assert.equal(sibling!.payload.path[0]!.attribution?.source, undefined);
+  assert.deepEqual((await api.switchLine(id, edited.id)).path[0]!.attribution, edited.attribution);
 });
 
 providerTest("invalid bytes and partial sampled tokens do not hide later complete choices", async (t) => {

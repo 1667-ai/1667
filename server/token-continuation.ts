@@ -1,11 +1,12 @@
 import type { ContinuationPromptEntry } from "../shared/continuation-plan.js";
+import { attributionAfterReplacement } from "../shared/human-edit.js";
 import { activePath } from "../shared/story-tree.js";
 import { alternativePrefix } from "../shared/token-continuation.js";
 import type { Story, StoryNode } from "../shared/types.js";
 import { ServiceError } from "./errors.js";
 import type { StoryStore } from "./stories.js";
 import { sha256 } from "./story-format.js";
-import { clipAttribution, clipRanges } from "./story-nodes.js";
+import { clipRanges } from "./story-nodes.js";
 import { parseTokenAlternative } from "./worker-continue-target.js";
 
 export type TokenRecordReader = Pick<StoryStore, "loadTokenProbabilities">;
@@ -30,7 +31,9 @@ export async function prepareTokenContinuation(
     throw new ServiceError(409, "Select a complete alternative from the current take.");
   }
   const retainedLength = prefix.length - choice.token.length;
-  const attribution = retainedLength > 0 ? clipAttribution(source.attribution, retainedLength) : undefined;
+  const attribution = attributionAfterReplacement(
+    source.attribution ?? null, retainedLength, source.text.length, choice.token.length, source.text.length
+  );
   const rewrittenSpans = clipRanges(source.rewrittenSpans ?? [], retainedLength);
   const edits = {
     ...(attribution ? { attribution } : {}),

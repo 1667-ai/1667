@@ -42,6 +42,10 @@ A string gives the reason that the command is unavailable.
 the assistant prefill. The request uses the source direction and the story
 line up to the parent. It excludes the rest of the original take. The
 llama.cpp model continues from the last character of the assistant prefill.
+For a Continue request that ends with an assistant message, 1667 sends
+`continue_final_message: true` and `add_generation_prompt: false` to the
+llama.cpp chat endpoint. This keeps the message open even if the server
+uses `--no-prefill-assistant`.
 
 1667 saves the assistant prefill and the new prose together as a sibling
 take. New token probabilities start after the assistant prefill. If the
@@ -49,9 +53,9 @@ model returns no prose, 1667 does not make a take. Stop keeps the spaces
 at the start of the selected token.
 
 A stopped token continuation uses `createNode` with `prefilled: true`.
-The server checks the prefix before it saves the take. If the server
-restarts before the save, it cannot verify the prefix. The web UI keeps
-the unsaved text available for you to copy.
+The server checks the parent and the prefix before it saves the take.
+If the server restarts before the save, it cannot verify the prefix.
+The web UI keeps the unsaved text available for you to copy.
 
 ## HTTP stream liveness
 

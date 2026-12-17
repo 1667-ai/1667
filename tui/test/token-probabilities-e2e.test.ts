@@ -165,6 +165,36 @@ test("Enter continues from the selected alternative and leaves the original take
   }
 }, 30_000);
 
+test("the viewer marks a selected line break and blocks a fragment in an older record", async () => {
+  const { api } = await embeddedBackend();
+  await setTokenRoute(api, "http://127.0.0.1:8080/v1");
+  const { id } = await api.createStory("Stored probabilities");
+  const prefix = "A distant light.\n".repeat(12) + "Beacon";
+  const payload = await api.createNode(id, { parentId: null, text: prefix + "\n#x" });
+  const source = appSource({
+    ...api, getTokenProbabilities: async () => ({
+      format: "1667-token-probabilities", schemaVersion: 1, requested: 2, textOffset: prefix.length,
+      steps: [
+        { token: "\n", logprob: -0.5, alternatives: [{ token: " ", logprob: -1 }] },
+        { token: "#x", logprob: -0.5, alternatives: [{ token: "x", logprob: -0.5 }, { token: "y", logprob: -1 }] }
+      ]
+    })
+  }, await api.getSettings());
+  source.payload = { ...payload, nodes: payload.nodes.map((node) => ({ ...node, tokenProbabilities: true })) };
+  const state = initialState(source, false);
+  state.focusIndex = rowIndexForNode(createStoryViewModel(source.payload), payload.path[0]!.id);
+  const cache = createWrapCache<ProseStyle>();
+  const press = (name: string) => handleKey(key(name), state, source, cache, () => {}, async () => {}, () => {});
+  const frame = () => frameText(renderStoryScreen(state, { width: 80, height: 24, wrapCache: cache }).lines);
+  await press("l");
+  expect(frame()).toContain("Beacon↵");
+  await press("right");
+  await press("down");
+  expect(frame()).toContain("Cannot verify a complete sampled token");
+  await press("return");
+  expect(state.mode).toBe("PROBS");
+});
+
 describe("token probability viewer: end-to-end dry-run generation", () => {
   test("opening the viewer on a fresh dry-run take shows the real captured table", async () => {
     const backend = await embeddedBackend();
