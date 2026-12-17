@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { symlink } from "node:fs/promises";
 import type { Browser, Page } from "playwright-core";
 import { DRY_RUN_WORD_DELAY_VARIABLE } from "../../server/providers.js";
 import { cleanupWebProcesses, scratchProject, spawnWeb, STANDALONE_ENTRY } from "../test/web-e2e-fixture.js";
@@ -184,10 +185,17 @@ test("the terminal reads the web switch when the same local project reopens", as
   web.child.kill("SIGINT");
   expect((await web.exit).code).toBe(0);
 
-  const terminal = spawnSync(process.execPath, [
-    STANDALONE_ENTRY, "--data", project.dataDir, "--story", storyId,
-    "--render-once", "--size=96x24", "--keys", ":fact state suggestions\r"
-  ], { env: project.env, encoding: "utf8", timeout: 30_000 });
-  expect(terminal.status).toBe(0);
-  expect(terminal.stdout).toContain("Fact State suggestions on");
+  const terminal = (directory: string, keys = "") => {
+    const result = spawnSync(process.execPath, [
+      STANDALONE_ENTRY, "--data", directory, "--story", storyId,
+      "--render-once", "--size=96x24", "--keys", ":fact state suggestions\r" + keys
+    ], { env: project.env, encoding: "utf8", timeout: 30_000 });
+    expect(result.status).toBe(0);
+    return result.stdout;
+  };
+  const alias = project.dataDir + "-alias";
+  await symlink(project.dataDir, alias, "junction");
+  expect(terminal(alias)).toContain("Fact State suggestions on");
+  expect(terminal(alias, "s")).toContain("Fact State suggestions off");
+  expect(terminal(project.dataDir)).toContain("Fact State suggestions off");
 }, 60_000);

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import {
   open,
   readFile,
@@ -42,6 +42,7 @@ export interface HttpDataDirectoryClaimInput {
 
 export interface HttpDataDirectoryClaimAuthority {
   readonly authorityPath: string;
+  readonly dataDirectoryPreferenceId: string;
   readonly machineKey: string;
   readonly ownershipNamespace: string;
   release(): Promise<void>;
@@ -66,6 +67,7 @@ export async function readMachineLocalHttpDataDirectoryIdentity(
 ): Promise<{
   readonly dataDirectoryId: string;
   readonly dataDirectoryClaimId: string;
+  readonly dataDirectoryPreferenceId: string;
 }> {
   const authority = await acquireHttpDataDirectoryClaimAuthority(input);
   try {
@@ -78,6 +80,7 @@ export async function readMachineLocalHttpDataDirectoryIdentity(
       .digest("hex");
     return {
       dataDirectoryId,
+      dataDirectoryPreferenceId: authority.dataDirectoryPreferenceId,
       dataDirectoryClaimId: claimIdForAuthority(
         authority,
         dataDirectoryId
@@ -129,6 +132,11 @@ export async function acquireHttpDataDirectoryClaimAuthority(input: {
     let released = false;
     return {
       authorityPath,
+      // Preferences survive a restart or remount. A copy at the same path
+      // has a different inode. Only the live claim can authorize a retry.
+      dataDirectoryPreferenceId: createHmac("sha256", Buffer.from(machineKey, "hex"))
+        .update("1667-directory-preferences-v1\0").update(canonicalFile)
+        .update("\0").update(String(info.ino)).digest("hex"),
       machineKey,
       ownershipNamespace,
       release: async () => {

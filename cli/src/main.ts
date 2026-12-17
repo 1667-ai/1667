@@ -1,5 +1,6 @@
 import { startTui, RecoveryWarningFeed, type TuiBackend } from "../../tui/src/index.js";
 import { createApi } from "../../client/http-api.js";
+import { localFactProposalProject } from "../../host/fact-proposal-preference.js";
 import { HELP, commandHelp, wantsHelp } from "./cli-help.js";
 
 export { HELP } from "./cli-help.js";
@@ -456,6 +457,7 @@ async function createTuiBackend(
   }
 ): Promise<TuiBackend> {
   const { dataDir, exportDirectory, storyFolder, vaultOptions, backendRecovery } = options;
+  const localProject = dataDir === null ? null : await localFactProposalProject(dataDir);
   const worker = dataDir === null ? null : await createWorkerStoryApi({
     dataDir,
     printLogs: args.printLogs,
@@ -486,7 +488,7 @@ async function createTuiBackend(
   return {
     api,
     failure: worker === null ? null : worker.failure,
-    factProposalProject: httpAttach === null ? exportDirectory : "http:" + httpAttach.dataDirectoryClaimId,
+    factProposalProject: localProject ?? "http:" + httpAttach!.dataDirectoryPreferenceId,
     readingPositionScope: worker === null
       ? { dataDir: null, origin: httpAttach!.origin }
       : { dataDir, origin: null },

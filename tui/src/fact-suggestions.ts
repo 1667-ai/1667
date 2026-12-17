@@ -7,6 +7,7 @@ import type { ActionRunner } from "./action-runtime.js";
 import { textHash } from "./api.js";
 import type { AppSource } from "./app.js";
 import type { ResolvedKey } from "./keys.js";
+import { recordNotice } from "./notice-log.js";
 import { factSuggestionPages } from "./screens/fact-suggestions-panel.js";
 import type { RuntimeState } from "./state.js";
 import { adoptSameStoryPayload } from "./story-adoption.js";
@@ -71,9 +72,10 @@ export function requestFactSuggestions(
         state.factSuggestionRequestsInFlight--;
       }
     } catch (error) {
-      if (isCurrent() && state.payload.id === storyId) {
-        state.toast = "Fact State suggestions failed · " + (error instanceof Error ? error.message : String(error));
-      }
+      if (!isCurrent()) return;
+      const notice = "Fact State suggestions failed · " + (error instanceof Error ? error.message : String(error));
+      if (state.payload.id === storyId) state.toast = notice;
+      else recordNotice(state.notices, "toast", payload.title + " · " + notice);
     } finally {
       if (isCurrent()) repaint();
     }
@@ -126,16 +128,18 @@ export async function factSuggestionAction(
     }
     return;
   }
+  if (action === "scroll-up" || action === "scroll-down") {
+    const { width, height } = context.renderer ?? { width: 80, height: 24 };
+    const { page, count } = factSuggestionPages(review, state.payload, width, height);
+    review.page = Math.max(0, Math.min(count - 1, page + (action === "scroll-up" ? -1 : 1)));
+    return;
+  }
   const change = review.changes[review.cursor];
   if (!change) return;
   if (action === "focus-next" || action === "focus-previous") {
     review.cursor = Math.max(0, Math.min(review.changes.length - 1, review.cursor + (action === "focus-next" ? 1 : -1)));
     review.page = 0;
-  }
-  if (action === "scroll-up" || action === "scroll-down") {
-    const { width, height } = context.renderer ?? { width: 80, height: 24 };
-    const { page, count } = factSuggestionPages(review, state.payload, width, height);
-    review.page = Math.max(0, Math.min(count - 1, page + (action === "scroll-up" ? -1 : 1)));
+    return;
   }
   const dismiss = () => {
     review.changes.splice(review.cursor, 1);

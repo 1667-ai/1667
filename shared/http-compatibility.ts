@@ -79,6 +79,7 @@ function isHttpApiMetadata(value: unknown): value is HttpApiMetadata {
   const metadata = value as Partial<HttpApiMetadata>;
   if (!isBuildIdentity(metadata.buildIdentity)) return false;
   return isHttpDataDirectoryId(metadata.dataDirectoryClaimId)
+    && isHttpDataDirectoryId(metadata.dataDirectoryPreferenceId)
     && isHttpDataDirectoryId(metadata.dataDirectoryId)
     && typeof metadata.serverInstanceId === "string"
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(metadata.serverInstanceId)

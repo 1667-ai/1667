@@ -20,7 +20,7 @@ export function factSuggestionPages(
   };
   const change = review.changes[review.cursor];
   const target = change ? proposalTarget(payload, change) : null;
-  add("This story · one utility request per model take.", "chrome");
+  add("This story · up to one utility request per model take.", "chrome");
   if (review.checking) add("Reading the new take…", "chrome");
   if (change) {
     content.push([]);

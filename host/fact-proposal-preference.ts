@@ -1,12 +1,18 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, realpath } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import type { FactProposalPreference } from "../client/fact-proposal-preference.js";
 import { resolveMachineTierRoot, resolveMachineTierRootPath } from "../server/machine-tier.js";
+import { PROJECT_DIRECTORY_NAME } from "../server/project-layout.js";
 import { writeDurableAtomic } from "../server/story-lifecycle.js";
 
-/** Web sessions use temporary ports. Both local clients use the project
- * root as their identity, independent of the web server's address. */
+/** Keep the existing root key for ordinary projects. Resolve links once
+ * when opening the project, before either client reads the switch. */
+export async function localFactProposalProject(directory: string): Promise<string> {
+  const resolved = await realpath(directory);
+  return basename(resolved) === PROJECT_DIRECTORY_NAME ? dirname(resolved) : "directory:" + resolved;
+}
+
 export function factProposalPreference(project: string, override?: string): FactProposalPreference {
   return async (storyId, enabled) => {
     const key = createHash("sha256").update(project).update("\0").update(storyId).digest("hex");

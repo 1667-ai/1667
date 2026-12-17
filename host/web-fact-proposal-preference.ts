@@ -18,7 +18,7 @@ export const factProposalPreferenceRoute: Route = {
   handle: async (context, request, params) => {
     const storyId = params.storyId!;
     if (!isStoryId(storyId)) return json(400, { error: "Invalid story id." });
-    const preference = factProposalPreference(context.projectLabel);
+    const preference = factProposalPreference(context.factProposalProject);
     if (request.method === "GET") return json(200, { enabled: await preference(storyId) });
     let body;
     try {

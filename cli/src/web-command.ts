@@ -1,4 +1,5 @@
 import { createWorkerHost, type WorkerHost, type WorkerRecoveryWarning } from "../../host/worker-host.js";
+import { localFactProposalProject } from "../../host/fact-proposal-preference.js";
 import {
   configureReadingPositionStore,
   flushReadingPositionPersist,
@@ -129,6 +130,7 @@ export async function runWebCommand(argv: readonly string[]): Promise<void> {
         port: command.port,
         assets,
         projectLabel: opened.project.root,
+        factProposalProject: await localFactProposalProject(opened.project.directory),
         version: formatBuildVersion(),
         readingPositions,
         updateNotice

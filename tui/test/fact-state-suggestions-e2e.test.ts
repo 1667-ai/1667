@@ -3,7 +3,7 @@ import { rejects } from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { KeyEvent } from "@opentui/core";
+import type { CliRenderer, KeyEvent } from "@opentui/core";
 import { storyApiFromWorkerTransport } from "../../client/worker-story-api.js";
 import { factProposalPreference } from "../../host/fact-proposal-preference.js";
 import { createWorkerHost } from "../../host/worker-host.js";
@@ -51,13 +51,13 @@ async function terminalSession(api: Awaited<ReturnType<typeof createWorkerStoryA
   const state = initialState(source, false);
   const cache = createWrapCache<ProseStyle>();
   const backend = new ActionRuntime(state, () => undefined);
-  const press = async (name: string, ctrl = false, shift = false) => {
+  const press = async (name: string, ctrl = false, shift = false, size?: { width: number; height: number }) => {
     const key = { name, sequence: ctrl ? String.fromCharCode(name.charCodeAt(0) - 96) : name, ctrl, shift, meta: false } as KeyEvent;
     await handleKey(key, state, source, cache, () => undefined, async () => undefined,
-      () => undefined, null, undefined, undefined, backend);
+      () => undefined, size ? size as CliRenderer : null, undefined, undefined, backend);
     await backend.settle();
   };
-  const panel = (width = 96) => frameText(renderStoryScreen(state, { width, height: 24, wrapCache: cache }).lines);
+  const panel = (width = 96, height = 24) => frameText(renderStoryScreen(state, { width, height, wrapCache: cache }).lines);
   const rewrite = async (sibling: boolean) => {
     const take = state.payload.path.at(-1)!;
     openActions(state, state.focusIndex, take.text.slice(0, 8), [
@@ -183,6 +183,54 @@ test("review generated Fact State suggestions through the terminal, then reload 
     await press("r");
     expect(state.payload.path.at(-1)!.id).not.toBe(rewritten.id);
     expect(requests).toBe(4);
+  }), 30_000);
+
+test("the empty review can be paged on a small terminal", () =>
+  withTerminal(async ({ press, panel }) => {
+    const size = { width: 20, height: 10 };
+    await press("s", false, true);
+    const first = panel(size.width, size.height);
+    expect(first).toContain("s off 1/");
+    await press("pagedown", false, false, size);
+    expect(panel(size.width, size.height)).toContain("s off 2/");
+    await press("pageup", false, false, size);
+    expect(panel(size.width, size.height)).toBe(first);
+  }), 30_000);
+
+test("the log keeps a suggestion failure when the writer changes stories", () =>
+  withTerminal(async ({ api, state, id, preference, press, panel }) => {
+    const other = await api.createStory("Road");
+    await preference(id, true);
+    api.suggestFactStates = async () => {
+      state.payload = await api.loadStory(other.id);
+      throw new Error("Utility model offline");
+    };
+    await press("space");
+    expect(state.payload.id).toBe(other.id);
+    expect(panel()).not.toContain("Utility model offline");
+    await press("!");
+    expect(panel()).toContain("Bridge");
+    expect(panel()).toContain("Utility model offline");
+  }), 30_000);
+
+test("a later append to a new Rewrite take does not start a review for the append", () =>
+  withTerminal(async ({ api, state, id, preference, press, rewrite }) => {
+    await press("space");
+    await preference(id, true);
+    let requests = 0;
+    api.suggestFactStates = async () => { requests++; return []; };
+    const replace = api.rewriteNode;
+    api.rewriteNode = async (...args) => {
+      const result = await replace(...args);
+      const sibling = (await api.loadStory(id)).path.at(-1)!;
+      await api.continueStory(id, "", "later-append", {
+        appendTo: sibling.id, expectedTextHash: await textHash(sibling.text)
+      }, () => {}, new AbortController().signal);
+      return result;
+    };
+    await rewrite(true);
+    expect(state.payload.path.at(-1)?.genId).toBe("later-append");
+    expect(requests).toBe(0);
   }), 30_000);
 
 test("a click captured before a selection change cannot save or discard the next suggestion", () =>

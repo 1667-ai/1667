@@ -88,7 +88,8 @@ export const AI_1667_PRODUCT = "1667" as const;
  * the Fact State proposals route. A v29 server cannot run this request
  * after the client has already paid for the take. v31 requires the saved
  * text hash on proposal requests. A v30 server ignores this field and
- * can send a later edit to the utility model. */
+ * can send a later edit to the utility model. v31 also gives the client
+ * a persistent directory ID for machine-local preferences. */
 export const HTTP_API_PROTOCOL_VERSION = 31;
 export const HTTP_MIN_CLIENT_PROTOCOL_VERSION = 31;
 export const HTTP_MAX_CLIENT_PROTOCOL_VERSION = 31;
