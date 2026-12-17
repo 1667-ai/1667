@@ -1,10 +1,11 @@
 ---
-summary: Diagnostics, development gates, repository layout, and stable names
+summary: Diagnostics, development gates, the synthetic vault, repository layout, and stable names
 read_when:
   - troubleshooting an internal error
   - running development or CI gates
   - changing repository structure or a stable name
   - changing the Continue or Retake prompt plan
+  - building test data or a benchmark project
 ---
 
 # Development reference
@@ -111,6 +112,87 @@ Before you change the Continue or Retake prompt plan, read the [Gemma prompt
 quality gate](prompt-quality-gate.md). The gate defines the frozen fixture, the
 paired v0.8.0 replay, the blind scoring record, and the committed evidence
 contract.
+
+## Build the synthetic vault
+
+The synthetic vault is a test project. Use it for tests, benchmarks, and bug
+reproduction. Do not use the stories of a real writer as test data.
+
+The repository does not contain the built vault. It contains the synthetic
+corpus and the builder in `test/fixtures/synthetic-vault/`. The builder writes
+the current story format, so a new build always agrees with the product.
+
+| Path | Contents |
+| --- | --- |
+| `corpus/` | The synthetic corpus: one gzipped JSON tree for each generated story |
+| `build-synthetic-vault.ts` | The builder |
+| `build-edge-stories.ts` | The edge-case stories |
+| `verify-synthetic-vault.ts` | A script that loads each story and prints the load time |
+| `generator/` | The manual tool that makes the synthetic corpus |
+
+To build the full vault, give a directory that does not exist or that is
+empty:
+
+```sh
+npm run fixture:synthetic-vault -- --data <directory> --report <file>
+```
+
+The full build takes approximately 17 minutes. It makes 10 generated stories,
+approximately 320 edge-case stories, and the starter stories. The largest
+generated story has 16,834 story parts.
+
+| Option | Effect |
+| --- | --- |
+| `--small` | Make only the edge-case stories, at the small scale |
+| `--seal --passphrase-file <file>` | Seal the vault after the build. The file contains the Vault Password |
+| `--report <file>` | Write a JSON report of each edge case and its result |
+| `--corpus <directory>` | Use a different synthetic corpus |
+
+Each edge case goes through the StoryService command that a writer action
+uses. The report shows which edge cases 1667 accepts and which edge cases 1667
+rejects. A rejected edge case is not a build failure. The builder stops with a
+nonzero exit code only when a generated story fails.
+
+The small scale keeps each edge-case story and each limit case. It makes the
+repeated steps in one change, and it makes the largest stories smaller. A small
+build takes less than one minute.
+
+`test/synthetic-vault.integration.test.ts` makes a small vault and seals it.
+Then the test opens the vault, loads each story, and adds a story part to each
+story. `npm test` runs this test.
+
+To print the load time of each story in a built vault:
+
+```sh
+node --import tsx test/fixtures/synthetic-vault/verify-synthetic-vault.ts --data <directory> --passphrase-file <file>
+```
+
+### Make a new synthetic corpus
+
+The generator sends requests to Claude Haiku 5.5. It is a manual tool, and CI
+does not run it. Make a new synthetic corpus only when you change a story
+shape in `generator/story-specs.mjs`.
+
+1. Set `ANTHROPIC_API_KEY`, or sign in with `ant auth login`.
+2. Go to `test/fixtures/synthetic-vault/generator/`.
+3. Install the generator dependencies:
+
+   ```sh
+   npm ci
+   ```
+
+4. Make the synthetic corpus:
+
+   ```sh
+   node generate-corpus.mjs --concurrency 32
+   ```
+
+5. Commit the changed files in `corpus/`.
+
+The last full run cost USD 2.89. The generator keeps each answer in
+`generator/cache/`, so a second run sends only the requests that did not
+complete. Git ignores that directory. `--offline` writes placeholder text in
+the same story shapes, and it sends no requests.
 
 ## Repository layout
 

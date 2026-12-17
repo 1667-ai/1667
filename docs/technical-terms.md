@@ -23,6 +23,9 @@ read_when:
 | character card | A V1 or V2 character card file that another tool wrote |
 | project | A project root and its `.1667/` directory |
 | vault | One project whose project files can be sealed |
+| synthetic vault | A test project that the fixture builder makes from the synthetic corpus |
+| synthetic corpus | The generated story text from which the builder makes the synthetic vault |
+| edge-case story | A story in the synthetic vault that tests one product limit or one unusual input |
 | sealed file | A project file that contains ciphertext on disk |
 | seal | To encrypt the bytes of one project file with the Vault Key |
 | unseal | To decrypt the bytes of one sealed file with the Vault Key |

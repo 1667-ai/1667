@@ -1,0 +1,12 @@
+{
+  "name": "1667-synthetic-corpus-generator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Manual generator for the synthetic vault corpus; needs an Anthropic API key",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "zod": "^4.6.7"
+  }
+}
