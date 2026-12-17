@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { GenerationAdmissionRegistry } from "../server/generation-admission.js";
+import { continueStory } from "../server/generation-http.js";
+import { commitNode } from "../server/node-commit.js";
+import { PromptCacheRuntime } from "../server/provider-cache-policy.js";
+import type { SettingsStore } from "../server/settings.js";
+import { effectiveStandardGenerationRuntime } from "../server/settings-runtime-resolver.js";
+import { StoryStore } from "../server/stories.js";
+import { sha256 } from "../server/story-format.js";
+import { EMPTY_SAMPLING_V2 } from "../shared/settings-v2-types.js";
+import { documentFor } from "./sampling-e2e-fixtures.js";
+import { initializedFormat2Directory } from "./settings-store-fixtures.js";
+import { renderTemplate } from "./token-continuation-fixture.js";
+
+for (const stop of [false, true]) {
+  test("a token prefill preserves the thought and prose credential check on " + (stop ? "Stop" : "completion"), async (t) => {
+    const env = "AI_1667_TOKEN_REASONING_FIXTURE";
+    process.env[env] = "fixture-moonlight";
+    t.after(() => { delete process.env[env]; });
+    const base = documentFor("https://models.example", "llama-cpp", "test-model", EMPTY_SAMPLING_V2);
+    const connection = base.models[base.profiles.default!.modelId]!.connectionId;
+    const runtime = effectiveStandardGenerationRuntime({
+      ...base, connections: {
+        ...base.connections, [connection]: { ...base.connections[connection]!, auth: { type: "bearer-env", env } }
+      }
+    });
+    const settings = { loadGeneration: async () => runtime } as unknown as SettingsStore;
+    const stories = new StoryStore(await initializedFormat2Directory(t, "1667-token-reasoning-"));
+    await stories.init();
+    const admission = new GenerationAdmissionRegistry();
+    let thought = "Follow the light.";
+    t.mock.method(globalThis, "fetch", async (request: Request) => {
+      if (request.url.endsWith("/apply-template")) return Response.json({ prompt: renderTemplate(await request.json()) });
+      const chunks = [{ reasoning_content: thought }, { content: "moonlight filled the clearing beyond the pines." }];
+      const stream = chunks.map((delta) => "data: " + JSON.stringify({ choices: [{ delta }] }) + "\n\n").join("");
+      const body = stop ? new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(stream));
+          request.signal.addEventListener("abort", () => controller.error(request.signal.reason), { once: true });
+        }
+      }) : stream + "data: [DONE]\n\n";
+      return new Response(body, { headers: { "content-type": "text/event-stream" } });
+    });
+    for (const genId of ["ordinary", "split"]) {
+      const { id } = await stories.create("Moonlight");
+      const source = (await stories.createNode(id, null, "Day", "Write.")).nodes[0]!;
+      const cancel = new AbortController();
+      let text = "";
+      const result = await continueStory(id, {
+        parentId: null, genId, expectedTextHash: sha256(source.text),
+        alternative: { sourceId: source.id, tokenIndex: 0, alternativeIndex: 0, token: "The " }
+      }, stories, settings, new PromptCacheRuntime(), admission, (delta) => {
+        text += delta;
+        if (stop) cancel.abort();
+      }, cancel.signal, {
+        tokenReader: { loadTokenProbabilities: async () => ({
+          format: "1667-token-probabilities", schemaVersion: 1, textOffset: 0, requested: 1,
+          steps: [{ token: "Day", logprob: -1, alternatives: [{ token: "The ", logprob: -0.5 }] }]
+        }) }
+      });
+      assert.equal(result === null, stop);
+      const saved = result ?? await commitNode(stories, settings, admission, id, {
+        parentId: null, instruction: "Write.", genId, text, prefilled: true
+      });
+      const take = saved.nodes.find((node) => node.genId === genId)!;
+      assert.ok(take.text.startsWith("The moonlight"));
+      if (genId === "ordinary") assert.equal((await stories.loadReasoning(id, take.id)).text, thought);
+      else assert.equal(take.reasoning, undefined);
+      thought = "Follow the fixture-";
+    }
+    await stories.waitForMaintenance();
+  });
+}
