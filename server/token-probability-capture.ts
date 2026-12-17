@@ -190,6 +190,33 @@ function carriesProviderSecret(
   return redactProviderSecrets(captured, secrets) !== captured;
 }
 
+// KoboldCpp strips these delimiters from the stream (koboldcpp.py,
+// thinkformats). The final probability batch can still contain them.
+const THOUGHT_ENDS = [
+  "</think>", "</seed:think>", "<|END_THINKING|>", "<channel|>", "[/THINK]", "<|end_message|>",
+  "<|start|>assistant<|channel|>final<|message|>", "<|eom|><|start|>assistant"
+];
+
+/** Match forward from the thought. Both the thought and a suppressed
+ * stop sequence at the end of the batch can quote the entire prose. */
+function batchedProseSteps(steps: TokenProbabilityStep[], reasoning: string, prose: string): TokenProbabilityStep[] {
+  const recorded = steps.map((step) => step.token).join("");
+  const thoughtStart = recorded.indexOf(reasoning);
+  if (thoughtStart < 0 || !prose) return [];
+  const thoughtEnd = thoughtStart + reasoning.length;
+  const delimiter = THOUGHT_ENDS.find((end) => recorded.startsWith(end, thoughtEnd));
+  const start = thoughtEnd + (delimiter?.length ?? 0);
+  if (!recorded.startsWith(prose, start)) return [];
+  // Neither boundary may cut through a sampled token.
+  let cursor = 0;
+  let first = 0;
+  while (cursor < start) cursor += steps[first++]!.token.length;
+  if (cursor !== start) return [];
+  let last = first;
+  while (cursor < start + prose.length) cursor += steps[last++]!.token.length;
+  return cursor === start + prose.length ? steps.slice(first, last) : [];
+}
+
 /** Owns one attempt's capture state end to end, so neither the state nor its
  *  interpretation has to live in server/providers.ts (issue #291 structural
  *  review, finding F2): `observe` is the OpenAI-compatible per-event parser,
@@ -212,7 +239,7 @@ export function createTokenProbabilityCapture(
   const steps: TokenProbabilityStep[] = [];
   const unlisted: { index: number; id: number }[] = [];
   let truncated = false;
-  let sawReasoning = false;
+  let reasoning = "";
   let batched = false;
   let prose = "";
   let pending: { bytes: Buffer; token: string; logprob: number } | null = null;
@@ -288,7 +315,7 @@ export function createTokenProbabilityCapture(
       // then match that prose before the actual output does.
       const delta = isObject(choice) && isObject(choice.delta) ? choice.delta : undefined;
       if (typeof delta?.reasoning_content === "string" && delta.reasoning_content) {
-        sawReasoning = true;
+        reasoning += delta.reasoning_content;
         if (!delta.content) return;
       }
       if (typeof delta?.content === "string") prose += delta.content;
@@ -337,25 +364,11 @@ export function createTokenProbabilityCapture(
           }
         });
       }
-      // KoboldCpp can send the combined batch before the last prose delta.
-      // Only a complete suffix on token boundaries identifies the prose.
-      if (sawReasoning && batched) {
-        let start = steps.length;
-        let end = prose.length;
-        while (start > 0 && end > 0) {
-          const token = steps[--start]!.token;
-          if (!prose.endsWith(token, end)) break;
-          end -= token.length;
-        }
-        if (truncated || !prose || end !== 0) {
-          collector.record = null;
-          return;
-        }
-        steps.splice(0, start);
-      }
-      collector.record = steps.length === 0 || carriesProviderSecret(steps, secrets)
+      // The combined batch can arrive before the last prose delta.
+      const visible = reasoning && batched ? batchedProseSteps(steps, reasoning, prose) : steps;
+      collector.record = visible.length === 0 || carriesProviderSecret(steps, secrets)
         ? null
-        : { requested: requestedAlternatives, steps, truncated };
+        : { requested: requestedAlternatives, steps: visible, truncated };
     }
   };
 }
