@@ -181,7 +181,7 @@ test("the viewer marks a selected line break and blocks a fragment in an older r
   await setTokenRoute(api, "http://127.0.0.1:8080/v1");
   const { id } = await api.createStory("Stored probabilities");
   const prefix = "A distant light.\n".repeat(12) + "Beacon";
-  const payload = await api.createNode(id, { parentId: null, text: prefix + '\n#x café灯".' });
+  const payload = await api.createNode(id, { parentId: null, text: prefix + '\n#x café灯"".' });
   const source = appSource({
     ...api, getTokenProbabilities: async () => ({
       format: "1667-token-probabilities", schemaVersion: 1, requested: 2, textOffset: prefix.length,
@@ -192,6 +192,8 @@ test("the viewer marks a selected line break and blocks a fragment in an older r
         { token: "灯", logprob: -0.5, alternatives: [{ token: "<0xAF>", logprob: -0.5 }, { token: "Z", logprob: -1 }] },
         { token: "", logprob: -0.5, alternatives: [{ token: '"\n', logprob: -0.5 }] },
         { token: '"', logprob: -0.5, alternatives: [{ token: '"', logprob: -0.5 }, { token: "She", logprob: -1 }] },
+        { token: "", logprob: -3, alternatives: [{ token: " end", logprob: -0.5 }] },
+        { token: '"', logprob: -0.5, alternatives: [{ token: '"', logprob: -0.5 }, { token: "He", logprob: -1 }] },
         { token: ".", logprob: -0.5, alternatives: [{ token: "Chapter", logprob: -0.5 }, { token: "Part", logprob: -1 }] }
       ]
     })
@@ -216,10 +218,14 @@ test("the viewer marks a selected line break and blocks a fragment in an older r
   await press("right");
   await press("down");
   expect(frame()).toContain("Cannot verify a complete sampled token");
-  await press("right");
-  await press("right");
-  await press("down");
-  expect(frame()).toContain("Cannot verify a complete sampled token");
+  // Both listed and unlisted samples can be held back by an empty step.
+  for (const word of ["She", "He"]) {
+    await press("right");
+    await press("right");
+    await press("down");
+    expect(frame()).toContain(word);
+    expect(frame()).toContain("Cannot verify a complete sampled token");
+  }
   await press("right");
   await press("down");
   expect(frame()).toContain("Cannot verify a complete sampled token");
