@@ -1,4 +1,5 @@
 import type { CreateNodeRequest, StoryNode, StoryPayload } from "../../shared/types.js";
+import type { TokenRetakeTarget } from "../../client/api.js";
 import { continuationIntent } from "../../shared/continuation-intent.js";
 import {
   stoppedGenerationSaveBody,
@@ -144,7 +145,8 @@ export async function generate(
   instruction: string,
   regenerateNode: StoryNode | null,
   pendingDraft: PendingGenerationDraft | null,
-  task: ActionTask
+  task: ActionTask,
+  tokenTarget?: TokenRetakeTarget
 ): Promise<void> {
   if (regenerateNode === null && blockUncertainRootCreation(state)) {
     restorePendingGenerationDraft(state, pendingDraft);
@@ -265,7 +267,7 @@ export async function generate(
   try {
     const apiTarget = append
       ? { appendTo: leaf!.id, expectedTextHash: appendBaseHash! }
-      : { parentId };
+      : { parentId, ...tokenTarget };
     // The ordered Draft Images this submission captured. They come from the
     // pending draft rather than from the live composer, because the composer
     // is cleared the moment the request goes out and a retry after a failure

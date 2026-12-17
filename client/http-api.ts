@@ -1152,7 +1152,9 @@ export function createApi(
     continueStory: async (storyId, instruction, genId, target, onDelta, signal, callbacks, images) => {
       const done = await stream(
         storyId,
-        `/api/stories/${storyId}/continue`,
+        // An older HTTP server ignores unknown fields on /continue. Use a
+        // distinct path so it cannot silently charge for an ordinary Retake.
+        `/api/stories/${storyId}/${target.alternative ? "continue-from-token" : "continue"}`,
         {
           instruction,
           genId,

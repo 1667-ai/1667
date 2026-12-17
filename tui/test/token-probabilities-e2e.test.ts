@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { KeyEvent } from "@opentui/core";
 import { createDurableMutationId } from "../../shared/durable-mutation-id.js";
+import { ownedLoopbackHttpSupported } from "../../server/provider-fetch.js";
+import { setTokenRoute, tokenProvider } from "../../test/token-continuation-fixture.js";
 import { handleKey, initialState } from "../src/app.js";
 import type { AppSource } from "../src/app.js";
 import { normalizeUserConfig } from "../src/config.js";
@@ -90,6 +92,41 @@ function appSource(api: WorkerStoryApi["api"], settingsView: Awaited<ReturnType<
     readingPositions: {}
   };
 }
+
+test("Enter continues from the selected alternative and leaves the original take available", async () => {
+  if (!ownedLoopbackHttpSupported()) return;
+  const provider = await tokenProvider();
+  try {
+    const { api } = await embeddedBackend();
+    await setTokenRoute(api, provider.baseUrl);
+    const { id } = await api.createStory("Two skies");
+    const first = await api.continueStory(id, "Show the sky.", "sky", { parentId: null }, () => {}, new AbortController().signal);
+    const source = appSource(api, await api.getSettings());
+    source.payload = first!.payload;
+    const original = source.payload.path[0]!;
+    const state = initialState(source, false);
+    state.focusIndex = rowIndexForNode(createStoryViewModel(source.payload), original.id);
+    const cache = createWrapCache<ProseStyle>();
+    const press = (name: string) => handleKey(key(name), state, source, cache, () => {}, async () => {}, () => {});
+    await press("l");
+    await press("right");
+    await press("return");
+    expect(state.mode).toBe("PROBS");
+    await press("down");
+    expect(frameText(renderStoryScreen(state, { width: 80, height: 24, wrapCache: cache }).lines)).toContain("new take");
+    await press("return");
+    expect(state.mode).toBe("NAV");
+    expect(provider.prompts).toHaveLength(2);
+    expect(provider.prompts[1]!.at(-1)).toEqual({ role: "assistant", content: "The sun" });
+    const sibling = (await api.loadStory(id)).path[0]!;
+    expect(sibling.id).not.toBe(original.id);
+    expect(sibling.parentId).toBeNull();
+    expect(sibling.text).toBe("The sun set.");
+    expect((await api.switchLine(id, original.id)).path[0]!.text).toBe("The moon rose.");
+  } finally {
+    provider.close();
+  }
+}, 30_000);
 
 describe("token probability viewer: end-to-end dry-run generation", () => {
   test("opening the viewer on a fresh dry-run take shows the real captured table", async () => {

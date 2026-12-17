@@ -1,4 +1,7 @@
 import type { KeyEvent } from "@opentui/core";
+import { tokenRetakeTarget } from "../../client/api.js";
+import { tokenRouteRefusal, tokenSelectionRefusal, visibleTokenRecord } from "../../shared/token-continuation.js";
+import { generate } from "./generation-action.js";
 import type { TokenProbabilityRecord } from "../../shared/token-probabilities.js";
 import type { ActionContext } from "./action-context.js";
 import type { AppSource } from "./app.js";
@@ -10,7 +13,7 @@ import {
   tokenProbabilityAlternativeRows
 } from "./token-probabilities-model.js";
 
-/** Open the read-only token probability viewer on the focused story part
+/** Open the token probability viewer on the focused story part
  *  (issue #291 phase 4). `l` for "logprobs" — the word the header shows. */
 export async function openTokenProbabilities(
   state: RuntimeState,
@@ -36,6 +39,7 @@ export function closeTokenProbabilities(state: RuntimeState): void {
 }
 
 export function resolveTokenProbabilitiesKey(key: KeyEvent): ResolvedKey {
+  if (key.name === "return" && !key.ctrl && !key.meta && !key.shift) return { action: "apply" };
   if (key.name === "left") return { action: "take-previous" };
   if (key.name === "right") return { action: "take-next" };
   if (key.name === "up") return { action: "focus-previous" };
@@ -57,6 +61,22 @@ export async function tokenProbabilitiesAction(
   if (resolved.action === "take-next") { moveToken(probs, 1); return; }
   if (resolved.action === "focus-previous") { moveAlternative(probs, -1); return; }
   if (resolved.action === "focus-next") { moveAlternative(probs, 1); return; }
+  if (resolved.action === "apply" && probs.record !== null) {
+    const part = state.payload.path.find((node) => node.id === probs.nodeId);
+    const step = probs.record.steps[probs.tokenIndex];
+    if (!part || !step || part.role === "summary") return;
+    const row = tokenProbabilityAlternativeRows(step, probs.expanded)[probs.altIndex];
+    if (row?.kind === "collapsed") { probs.expanded = true; return; }
+    const refusal = probs.prefillRefusal ?? tokenSelectionRefusal(probs.record, probs.tokenIndex, row);
+    if (refusal || !row) { state.toast = refusal; return; }
+    await context.backend.run("continuing from a token", async (task) => {
+      const target = await tokenRetakeTarget(part, probs.tokenIndex, row);
+      if (state.probs !== probs || !task.storyCurrent()) return;
+      closeTokenProbabilities(state);
+      await generate(state, source, context.cache, context.repaint, part.instruction, part, null, task, target);
+    });
+    return;
+  }
   if (resolved.action === "next-part") await moveToNextPart(state, source, context);
 }
 
@@ -127,6 +147,7 @@ function initialProbsState(
 ): TokenProbabilitiesViewerState {
   return {
     nodeId,
+    prefillRefusal: tokenRouteRefusal(source.settingsView),
     tokenIndex: 0,
     altIndex: 0,
     expanded: false,
@@ -145,7 +166,7 @@ async function loadTokenProbabilities(
   const ran = await context.backend.run("loading token probabilities", async (task) => {
     let record: TokenProbabilityRecord | null = null;
     try {
-      record = await source.api.getTokenProbabilities(task.storyId, nodeId);
+      record = visibleTokenRecord(await source.api.getTokenProbabilities(task.storyId, nodeId));
     } catch {
       // The stub said the take had one; a 404 here is a race (pruned, or the
       // object failed to write) rather than a capability question. Either

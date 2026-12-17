@@ -76,7 +76,7 @@ import {
   MAX_SOURCE_IMAGE_BYTES,
   type SourceImageMediaType
 } from "../shared/image-attachment.js";
-import { parseWorkerContinueImages } from "./worker-continue-target.js";
+import { parseTokenAlternative, parseWorkerContinueImages } from "./worker-continue-target.js";
 import {
   maybeHandleAsideApi
 } from "./aside-http-route.js";
@@ -541,15 +541,17 @@ async function handleApi(
       await mutate("switchLine", { storyId: id, nodeId, options })
     );
   }
-  if (head === "stories" && id !== undefined && sub === "continue" && method === "POST") {
+  if (head === "stories" && id !== undefined && (sub === "continue" || sub === "continue-from-token") && method === "POST") {
     const body = await jsonBody();
     const images = parseWorkerContinueImages(body.images);
+    const alternative = sub === "continue-from-token" ? parseTokenAlternative(body.alternative) : undefined;
     return await streamResponse(request, response,
       (onDelta, signal, onReasoning) => mutate("continueStory", {
         storyId: id,
         instruction: requireStringValue(body.instruction, "instruction"),
         genId: requireString(body.genId, "genId"),
         target: {
+          ...(alternative === undefined ? {} : { alternative }),
           ...(body.parentId === undefined ? {} : {
             parentId: body.parentId as string | null
           }),

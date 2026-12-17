@@ -724,6 +724,25 @@ position, with their probabilities and log probabilities. Use `←` and `→`
 to move between tokens. Use `↑` and `↓` to move between alternatives. Use
 `Tab` to move to the next story part.
 
+### Continue from an alternative token
+
+Use the llama.cpp preset for the prose model. Select a take that has token
+probabilities.
+
+1. Press `l` to open the token probability viewer.
+2. Use `←` or `→` to select the token to replace.
+3. Use `↑` or `↓` to select an alternative token.
+4. Press Enter to start a new take.
+
+1667 keeps the text before the selected token. It adds the alternative
+token to this text. The model continues from the last character. The new
+take has the same parent as the original take. The original take and its
+story line stay available.
+
+This operation requires assistant prefill. The viewer shows why the
+command is unavailable for other presets. A token that contains only part
+of a character cannot replace a complete character.
+
 ## Thoughts
 
 Some models write reasoning text before they write prose. 1667 calls this

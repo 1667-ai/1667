@@ -37,7 +37,9 @@ that resets the raw context.
 
 Press `l` on a story part to open the token probability viewer. It shows the
 take's prose with the alternative tokens the model weighed at the selected
-token, if the story stored them.
+token, if the story stored them. With llama.cpp, use `←` or `→` to select
+a token. Use `↑` or `↓` to select an alternative token. Press Enter to
+continue from that token in a new take. The original take stays available.
 
 Select a take. Press `h` to open the Generation Record Viewer. You can also
 select **generation records** in the command palette. The viewer shows each

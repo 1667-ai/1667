@@ -470,6 +470,8 @@ export interface RequestViewerState {
  * the record does not change while the surface is open, so there is no
  * second, render-time source of truth to keep it honest against. */
 export interface TokenProbabilitiesViewerState {
+  /** The current prose route determines whether the next request can prefill. */
+  prefillRefusal: string | null;
   /** The take being inspected. Re-resolved against the live payload on
    *  every render, so a rare concurrent edit degrades to the empty state
    *  instead of describing a part that moved out from under it. */
@@ -757,7 +759,7 @@ export interface StoryScreenState extends OverlayState {
   retakePrompt: RetakePromptSession | null;
   /** Read-only projection of the next provider request. */
   request: RequestViewerState | null;
-  /** The read-only token probability viewer, or null when it is closed. */
+  /** The token probability viewer, or null when it is closed. */
   probs: TokenProbabilitiesViewerState | null;
   /** The read-only Generation Record Viewer, or null when it is closed. */
   record: GenerationRecordViewerState | null;

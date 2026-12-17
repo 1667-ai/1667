@@ -1,5 +1,5 @@
 import { apiErrorCode } from "../../../client/api-error.js";
-import type { ContinueTarget, StoryApi } from "../../../client/api.js";
+import type { ContinueTarget, StoryApi, TokenRetakeTarget } from "../../../client/api.js";
 import type { StoryNode, StoryPayload } from "../../../shared/types.js";
 import { resolveRewriteRange } from "../../../shared/rewrite-target.js";
 import { stoppedTextDisposition, type GenerationTarget } from "../../../shared/stopped-generation.js";
@@ -55,6 +55,7 @@ export interface DraftHandle {
 export interface GenerationContinueRequest {
   readonly instruction?: string;
   readonly retakeOf?: string;
+  readonly tokenTarget?: TokenRetakeTarget;
   readonly draft?: DraftHandle;
   /** Images staged for this take, in order. */
   readonly images?: readonly DraftImage[];
@@ -697,7 +698,7 @@ export function createGenerationActions(
           storyId,
           requestedInstruction,
           genId,
-          continueTargetOf(plan.target),
+          { ...continueTargetOf(plan.target), ...request.tokenTarget },
           (delta) => {
             if (!isCurrentRun(run) || !connectionCurrent(run)) return;
             appendBufferText(run.buffer, delta);

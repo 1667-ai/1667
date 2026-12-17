@@ -26,6 +26,22 @@ a short exact right anchor followed by a request-specific terminator. Streaming
 withholds that suffix. A missing required anchor rejects the generation and keeps
 the original passage unchanged.
 
+## Continue from an alternative token
+
+The HTTP route is `POST /api/stories/:id/continue-from-token`. The worker
+uses `continueStory` with an `alternative` in the target. The server checks
+the source take, its text hash, and the alternative in the stored token
+probabilities before it sends a model request.
+
+1667 uses the text before the selected token and the alternative token as
+the assistant prefill. The request uses the source direction and the story
+line up to the parent. It excludes the rest of the original take. The
+llama.cpp model continues from the last character of the assistant prefill.
+
+1667 saves the assistant prefill and the new prose together as a sibling
+take. New token probabilities start after the assistant prefill. If the
+model returns no prose, 1667 does not make a take.
+
 ## HTTP stream liveness
 
 An HTTP generation sends one heartbeat comment each second while its SSE stream

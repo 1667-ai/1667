@@ -283,6 +283,8 @@ export interface TakeCommit {
    *  rather than merging into it: the viewer shows the most recent
    *  generation, never a combination of several. */
   tokenProbabilities?: CapturedTokenProbabilities | null;
+  /** The prefilled part of a sibling has no newly sampled tokens. */
+  tokenProbabilityOffset?: number;
   /** The Generation Record this commit's model request produced, when the
    *  caller captured one (server/generation-record-finalize.ts). Absent or
    *  null for a human take or a commit source unconcerned with this feature
@@ -366,7 +368,8 @@ export function commitTake(story: Story, commit: TakeCommit): { duplicate: boole
   if (commit.committedAt !== undefined) node.createdAt = commit.committedAt;
   createTake(story, node);
   if (commit.tokenProbabilities !== undefined && commit.tokenProbabilities !== null) {
-    attachTakeTokenProbabilities(node, commit.tokenProbabilities, commit.text, 0);
+    const offset = commit.tokenProbabilityOffset ?? 0;
+    attachTakeTokenProbabilities(node, commit.tokenProbabilities, commit.text.slice(offset), offset);
   }
   if (commit.generationRecord !== undefined && commit.generationRecord !== null) {
     appendPendingGenerationRecord(node, commit.generationRecord);

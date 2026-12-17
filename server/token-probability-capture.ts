@@ -93,6 +93,16 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** Some tokenizers emit a separate token for each byte of a UTF-8 scalar.
+ * The display string of a single byte is not necessarily valid prose. */
+function fallbackByte(entry: unknown, token: string): number | null {
+  const bytes = isObject(entry) ? entry.bytes : null;
+  if (Array.isArray(bytes) && bytes.length === 1 && Number.isInteger(bytes[0])
+    && bytes[0] >= 128 && bytes[0] <= 255) return bytes[0];
+  const hex = /^<0x([89a-f][0-9a-f])>$/iu.exec(token);
+  return hex ? Number.parseInt(hex[1]!, 16) : null;
+}
+
 /** Every string a provider put in this record, in the order it sent them.
  *  Both the generated tokens and the alternatives, one after another, so a
  *  secret split across two of them is as visible here as a whole one. */
@@ -145,6 +155,28 @@ export function createTokenProbabilityCapture(
   const active = collector !== undefined && requestedAlternatives !== null;
   const steps: TokenProbabilityStep[] = [];
   let truncated = false;
+  const bytes: number[] = [];
+  let byteLogprob = 0;
+
+  function observeStep(entry: unknown, step: TokenProbabilityStep): void {
+    const byte = fallbackByte(entry, step.token);
+    if (byte === null) {
+      if (bytes.length > 0) truncated = true;
+      else push(step);
+      return;
+    }
+    bytes.push(byte);
+    byteLogprob += step.logprob;
+    const lead = bytes[0]!;
+    const size = lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
+    if (bytes.length < size) return;
+    const token = Buffer.from(bytes).toString("utf8");
+    // An alternative to one byte cannot replace the complete character.
+    if (token.includes("�") || [...token].length !== 1) truncated = true;
+    else push({ token, logprob: byteLogprob, alternatives: [] });
+    bytes.length = 0;
+    byteLogprob = 0;
+  }
 
   function push(step: TokenProbabilityStep): void {
     if (!active || truncated) return;
@@ -166,14 +198,14 @@ export function createTokenProbabilityCapture(
       const content = isObject(logprobs) ? logprobs.content : undefined;
       if (!Array.isArray(content)) return;
       for (const entry of content) {
-        if (steps.length >= MAX_TOKEN_PROBABILITY_STEPS) {
+        if (truncated || steps.length >= MAX_TOKEN_PROBABILITY_STEPS) {
           truncated = true;
           break;
         }
         const step = parseOpenAiLogprobsEntry(entry);
         // A malformed entry is skipped, not thrown: a broken diagnostic must
         // never cost the writer their prose (issue #291 phase 2, point 3).
-        if (step !== null) steps.push(step);
+        if (step !== null) observeStep(entry, step);
       }
     },
     push,
@@ -184,7 +216,7 @@ export function createTokenProbabilityCapture(
       if (collector === undefined || requestedAlternatives === null) return;
       collector.record = steps.length === 0 || carriesProviderSecret(steps, secrets)
         ? null
-        : { requested: requestedAlternatives, steps, truncated };
+        : { requested: requestedAlternatives, steps, truncated: truncated || bytes.length > 0 };
     }
   };
 }

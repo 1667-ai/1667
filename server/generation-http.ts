@@ -60,6 +60,8 @@ import {
   type ImageAttachmentStore
 } from "./generation-image-attachments.js";
 import { parseWorkerContinueImages } from "./worker-continue-target.js";
+import { inlinePrefill, prepareTokenContinuation, type TokenRecordReader } from "./token-continuation.js";
+import { tokenPrefillRefusal } from "../shared/token-continuation.js";
 import { providerRuntimeFor } from "./provider-runtime.js";
 import { imageInputEntryPointsOpen } from "../shared/image-input-release.js";
 import { activeBudgetedFacts, activeBudgetedFactsForRewrite } from "../shared/fact-selection.js";
@@ -103,6 +105,7 @@ export interface GenerationStreamHooks {
 /** `continueStory`'s own hooks bag: everything `GenerationStreamHooks` has,
  *  plus the one callback that is specific to a continuation. */
 export interface ContinueStoryHooks extends GenerationStreamHooks {
+  tokenReader?: TokenRecordReader;
   /** Fired once, synchronously, with whatever admission actually shed to fit
    *  the fixed prompt — the only place this real, post-shedding drop set
    *  exists. A caller that wants to tell the writer what happened (rather
@@ -260,6 +263,9 @@ export async function continueStory(
   const genId = requireString(body.genId, "genId");
   const hasParentId = hasDefinedProperty(body, "parentId");
   const requestedAppendTo = optionalString(body.appendTo);
+  if (body.alternative !== undefined && (!hasParentId || requestedAppendTo !== null || draftImageReferences.length > 0)) {
+    throw new HttpError(400, "A token alternative requires a sibling take without new images.");
+  }
   if (hasParentId && requestedAppendTo !== null) throw new HttpError(400, "Choose parentId or appendTo, not both");
   if (requestedAppendTo !== null && requestedInstruction.length > 0) {
     throw new HttpError(400, "Appending to a node requires an empty instruction");
@@ -275,7 +281,11 @@ export async function continueStory(
   // affected range a Generation Record needs is the tail this request adds,
   // which only the pre-append length can place.
   let appendSegmentStart: number | null = null;
-  if (appendTo !== null) {
+  const prefill = body.alternative === undefined ? null : await prepareTokenContinuation(story, body, hooks.tokenReader);
+  if (prefill !== null) {
+    parentId = prefill.part.parentId;
+    contextParts = prefill.contextParts;
+  } else if (appendTo !== null) {
     const target = requireNode(story, appendTo);
     if (activeLeaf(story)?.id !== target.id) throw new HttpError(409, "The node being continued is no longer the active leaf.");
     if (target.role === "summary") throw new HttpError(400, "Cannot write inside a summary — continue with a new node.");
@@ -319,14 +329,9 @@ export async function continueStory(
   // with newly drafted images, and an append never carries either (settled
   // decisions). Refuses image_attachment_duplicate/image_attachment_expired
   // before any Image Object byte is read.
-  const resolvedImages = await resolveContinueStoryImages(
-    imageStore ?? null,
-    id,
-    story,
-    parentId,
-    appendTo,
-    draftImageReferences
-  );
+  const resolvedImages = prefill !== null
+    ? { attachments: prefill.part.imageAttachments ?? [], leaseIds: [] }
+    : await resolveContinueStoryImages(imageStore ?? null, id, story, parentId, appendTo, draftImageReferences);
   // One read, not two: `settings` and `imageInputCapability` both come out of
   // `settingsStore.loadGeneration`'s single snapshot
   // (`SettingsV2Store.loadRuntime`, server/settings-v2-store.ts). Reading
@@ -344,7 +349,11 @@ export async function continueStory(
   const { settings, promptCache, imageInputCapability, writing } = await settingsStore.loadGeneration("prose");
   if (signal.aborted) return null;
   const genuineAppend = appendTo !== null;
-  const instruction = resolveContinueRequestDirection(
+  if (prefill !== null) {
+    const refusal = tokenPrefillRefusal(providerRuntimeFor(settings).preset, supportsAssistantPrefill(settings));
+    if (refusal !== null) throw new HttpError(400, refusal);
+  }
+  const instruction = prefill?.part.instruction ?? resolveContinueRequestDirection(
     requestedInstruction,
     writing ?? DEFAULT_WRITING_PROMPT_SETTINGS,
     genuineAppend
@@ -367,9 +376,11 @@ export async function continueStory(
   // The stored override rides in ahead of built-in model knowledge, exactly
   // the explicit-override-first order `resolveImageInputCapability`
   // (shared/image-input-capabilities.ts) already documents.
+  // The virtual part already carries its inherited images in context.
+  const newImages = prefill === null ? resolvedImages.attachments : [];
   const { activeImages, capability: imageCapability, fixedImageTokens } = activeImageContext(
     contextParts,
-    resolvedImages.attachments,
+    newImages,
     {
       protocol: providerRuntimeFor(settings).protocol ?? "dry-run",
       remoteModelId: model,
@@ -384,8 +395,8 @@ export async function continueStory(
     settings,
     contextParts,
     instruction,
-    appendLast: appendTo !== null,
-    images: resolvedImages.attachments
+    appendLast: genuineAppend || prefill !== null,
+    images: newImages
   });
   const { plan: continuation, admission } = admitFactsIntoPrompt(
     settings,
@@ -406,6 +417,7 @@ export async function continueStory(
     kind: "continue",
     story: { title: story.title, nodes: story.nodes, chapterBreaks: story.chapterBreaks },
     contextPartIds: contextParts.map((part) => part.id),
+    ...(prefill === null ? {} : { prefill: prefill.part.text }),
     facts: admission.factsMessage,
     authorsNote: continuationAssembly.authorsNote,
     authorsNoteDepth: story.authorsNoteDepth ?? null,
@@ -418,9 +430,11 @@ export async function continueStory(
   // (`providerFoldsAuthorsNote`), and reused for whichever Generation Record
   // path this attempt ends up taking below — a stop-save handoff or a direct
   // commit — so both always cite the exact pipeline the provider received.
-  const continuationRecordSourceEntries = providerFoldsAuthorsNote(settings)
+  const recordEntries = providerFoldsAuthorsNote(settings)
     ? foldContinuationAuthorsNote(continuation.entries)
     : continuation.entries;
+  const continuationRecordSourceEntries = prefill === null ? recordEntries : inlinePrefill(recordEntries, prefill.part.id);
+  const prefix = prefill?.part.text ?? "";
   const continuationOutput = continuation.requiresEcho
     ? new AnchoredOutputFilter(continuation.leftAnchor, "", "", true)
     : undefined;
@@ -443,9 +457,10 @@ export async function continueStory(
   const providerSecrets: ProviderSecretsCollector = { secrets: [] };
   const rememberStoppedGenerationHandoff = () => {
     if (partialOutput.text.trim().length === 0) return;
+    const emittedText = prefix + partialOutput.text;
     const reasoningSafeWithRawProse = reasoningSafeToStore(
       reasoning.collector.record,
-      partialOutput.text,
+      emittedText,
       providerSecrets.secrets
     );
     const handoff = captureGenerationRecordHandoff({
@@ -456,13 +471,13 @@ export async function continueStory(
       collector: generationRecordCollector,
       story,
       entries: continuationRecordSourceEntries,
-      emittedText: partialOutput.text,
+      emittedText,
       // A chapter break can change an append into a trimmed new take before
       // the client saves it. Check both possible saved forms now, while the
       // provider credentials are still available.
       reasoning: reasoningSafeToStore(
         reasoningSafeWithRawProse,
-        partialOutput.text.trim(),
+        emittedText.trim(),
         providerSecrets.secrets
       )
     });
@@ -490,7 +505,18 @@ export async function continueStory(
   );
   let raw: string | null;
   try {
-    raw = await streamModel(settings, continuation.prompt, signal, onDelta, {
+    // A Stop during leading whitespace must not save a prefix-only take.
+    let pendingPrefix = prefix;
+    const emit: DeltaConsumer = prefill === null ? onDelta : (delta) => {
+      if (pendingPrefix && !delta.trim()) {
+        pendingPrefix += delta;
+        return;
+      }
+      const text = pendingPrefix + delta;
+      pendingPrefix = "";
+      return onDelta(text);
+    };
+    raw = await streamModel(settings, continuation.prompt, signal, emit, {
       output: continuationOutput,
       providerStarted,
       promptCache: createPromptCacheRequest(
@@ -545,7 +571,7 @@ export async function continueStory(
   // Stop by generation ID.
   try {
     const parent = parentId === null ? null : nodeById(story, parentId);
-    const committedText = appendTo === null ? raw.trim() : raw;
+    const committedText = prefill !== null ? prefix + raw.trimEnd() : appendTo === null ? raw.trim() : raw;
     const generationRecord = finalizeRequiredGenerationRecord({
       kind: appendTo === null ? "continue" : "append",
       createdAt: new Date().toISOString(),
@@ -574,6 +600,7 @@ export async function continueStory(
       expectedActiveRootId: story.activeRootId,
       expectedActiveLeafId: activePath(story).at(-1)?.id ?? null,
       tokenProbabilities: tokenProbabilities.record,
+      ...(prefill === null ? {} : { tokenProbabilityOffset: prefix.length }),
       generationRecord,
       reasoning: reasoningSafeToStore(reasoning.collector.record, committedText, providerSecrets.secrets),
       imageAttachments: resolvedImages.attachments.length === 0 ? undefined : resolvedImages.attachments,

@@ -77,7 +77,8 @@ read_when:
 | request viewer | The read-only view of the next provider request plan |
 | token probability | The probability that the model gave one generated token |
 | alternative token | One token that the model weighed at one position |
-| token probability viewer | The read-only view of the alternative tokens of one take |
+| token probability viewer | The view where you inspect alternative tokens and select one for a new take |
+| assistant prefill | Text at the start of the model response that the model must continue |
 | Generation Record | The durable record of one model request that created or changed a take |
 | Generation Record Viewer | The read-only view of the Generation Record history of one take |
 | thought | The reasoning text that a model writes before it writes the prose of one take |
