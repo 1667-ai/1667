@@ -123,6 +123,13 @@ test("Enter continues from the selected alternative and leaves the original take
     expect(sibling.parentId).toBeNull();
     expect(sibling.text).toBe("The sun set.");
     expect((await api.switchLine(id, original.id)).path[0]!.text).toBe("The moon rose.");
+    state.payload = await api.editNode(id, original, { text: "The sky changed." });
+    state.focusIndex = rowIndexForNode(createStoryViewModel(state.payload), original.id);
+    await press("l");
+    expect(frameText(renderStoryScreen(state, { width: 80, height: 24, wrapCache: cache }).lines)).toContain("no longer match");
+    await press("down");
+    await press("return");
+    expect(provider.prompts).toHaveLength(2);
   } finally {
     provider.close();
   }

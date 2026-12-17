@@ -1123,7 +1123,9 @@ export function createApi(
       "/api/settings",
       (value) => decodeSettingsViewResponse(value, {
         environmentCaseInsensitive: process.platform === "win32"
-      })
+      }),
+      undefined, HTTP_REQUEST_TIMEOUT_MS, undefined, undefined, undefined, undefined,
+      "/api/settings?tokenContinuation=1"
     ),
     saveSettings: (command) => request(
       "PUT",

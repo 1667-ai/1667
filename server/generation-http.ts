@@ -62,6 +62,7 @@ import {
 import { parseWorkerContinueImages } from "./worker-continue-target.js";
 import { inlinePrefill, prepareTokenContinuation, type TokenRecordReader } from "./token-continuation.js";
 import { tokenPrefillRefusal } from "../shared/token-continuation.js";
+import { newTakeText } from "../shared/stopped-generation.js";
 import { providerRuntimeFor } from "./provider-runtime.js";
 import { imageInputEntryPointsOpen } from "../shared/image-input-release.js";
 import { activeBudgetedFacts, activeBudgetedFactsForRewrite } from "../shared/fact-selection.js";
@@ -472,12 +473,13 @@ export async function continueStory(
       story,
       entries: continuationRecordSourceEntries,
       emittedText,
+      prefilled: prefill !== null,
       // A chapter break can change an append into a trimmed new take before
       // the client saves it. Check both possible saved forms now, while the
       // provider credentials are still available.
       reasoning: reasoningSafeToStore(
         reasoningSafeWithRawProse,
-        emittedText.trim(),
+        newTakeText(emittedText, prefill !== null),
         providerSecrets.secrets
       )
     });
@@ -571,7 +573,7 @@ export async function continueStory(
   // Stop by generation ID.
   try {
     const parent = parentId === null ? null : nodeById(story, parentId);
-    const committedText = prefill !== null ? prefix + raw.trimEnd() : appendTo === null ? raw.trim() : raw;
+    const committedText = appendTo === null ? newTakeText(prefix + raw, prefill !== null) : raw;
     const generationRecord = finalizeRequiredGenerationRecord({
       kind: appendTo === null ? "continue" : "append",
       createdAt: new Date().toISOString(),

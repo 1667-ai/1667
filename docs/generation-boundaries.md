@@ -33,6 +33,11 @@ uses `continueStory` with an `alternative` in the target. The server checks
 the source take, its text hash, and the alternative in the stored token
 probabilities before it sends a model request.
 
+The viewer uses the active prose model. A pending settings revision does
+not change the command. For format 2, `GET /api/settings?tokenContinuation=1`
+includes `effectiveProseTokenRefusal`. A null value permits the operation.
+A string gives the reason that the command is unavailable.
+
 1667 uses the text before the selected token and the alternative token as
 the assistant prefill. The request uses the source direction and the story
 line up to the parent. It excludes the rest of the original take. The
@@ -40,7 +45,8 @@ llama.cpp model continues from the last character of the assistant prefill.
 
 1667 saves the assistant prefill and the new prose together as a sibling
 take. New token probabilities start after the assistant prefill. If the
-model returns no prose, 1667 does not make a take.
+model returns no prose, 1667 does not make a take. Stop keeps the spaces
+at the start of the selected token.
 
 ## HTTP stream liveness
 

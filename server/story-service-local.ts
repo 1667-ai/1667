@@ -1,5 +1,6 @@
 import { activePath, descendantLine, unusedTakePruneSelection } from "../shared/story-tree.js";
 import { activeLineFingerprintSource } from "../shared/story-text.js";
+import { newTakeText } from "../shared/stopped-generation.js";
 import type { Story, StoryPayload } from "../shared/types.js";
 import { ServiceError } from "./errors.js";
 import { currentModel } from "./generation-http.js";
@@ -352,7 +353,7 @@ export class StoryServiceLocal {
               );
             const appendTo = appendCrossesBreak ? null : requestedAppendTo;
             if (appendTo !== null) await session.hydratePath(story, appendTo);
-            const text = appendTo === null ? rawText.trim() : rawText;
+            const text = appendTo === null ? newTakeText(rawText, handoff?.prefilled) : rawText;
             // A stop-and-save commit for a generated take: see the identical
             // handoff read in server/node-commit.ts. `appendTo` is resolved
             // above from the current story, not the one the original streaming

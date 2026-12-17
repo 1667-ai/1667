@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import type { GenerationSettings } from "../shared/types.js";
 import {
   MAX_ALTERNATIVE_TOKENS,
@@ -74,6 +75,9 @@ function parseOpenAiLogprobsEntry(value: unknown): TokenProbabilityStep | null {
   const alternatives: AlternativeToken[] = [];
   for (const raw of rawAlternatives) {
     if (!isObject(raw) || !isValidTokenProbabilityText(raw.token) || !isValidLogprob(raw.logprob)) return null;
+    // llama.cpp can omit an incomplete UTF-8 suffix from the display text.
+    // Only offer the token when its text represents every recorded byte.
+    if (raw.bytes != null && !tokenBytes(raw, raw.token)?.equals(Buffer.from(raw.token))) continue;
     alternatives.push({ token: raw.token, logprob: raw.logprob });
   }
   return { token: value.token, logprob: value.logprob, alternatives };
@@ -93,14 +97,12 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-/** Some tokenizers emit a separate token for each byte of a UTF-8 scalar.
- * The display string of a single byte is not necessarily valid prose. */
-function fallbackByte(entry: unknown, token: string): number | null {
+function tokenBytes(entry: unknown, token: string): Buffer | null {
   const bytes = isObject(entry) ? entry.bytes : null;
-  if (Array.isArray(bytes) && bytes.length === 1 && Number.isInteger(bytes[0])
-    && bytes[0] >= 128 && bytes[0] <= 255) return bytes[0];
+  if (Array.isArray(bytes) && bytes.length <= MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4
+    && bytes.every((byte) => Number.isInteger(byte) && byte >= 0 && byte <= 255)) return Buffer.from(bytes);
   const hex = /^<0x([89a-f][0-9a-f])>$/iu.exec(token);
-  return hex ? Number.parseInt(hex[1]!, 16) : null;
+  return hex ? Buffer.from([Number.parseInt(hex[1]!, 16)]) : null;
 }
 
 /** Every string a provider put in this record, in the order it sent them.
@@ -155,26 +157,27 @@ export function createTokenProbabilityCapture(
   const active = collector !== undefined && requestedAlternatives !== null;
   const steps: TokenProbabilityStep[] = [];
   let truncated = false;
-  const bytes: number[] = [];
+  let pending: Buffer | null = null;
   let byteLogprob = 0;
 
   function observeStep(entry: unknown, step: TokenProbabilityStep): void {
-    const byte = fallbackByte(entry, step.token);
-    if (byte === null) {
-      if (bytes.length > 0) truncated = true;
-      else push(step);
+    const bytes = tokenBytes(entry, step.token);
+    if (pending === null && (bytes === null || isUtf8(bytes))) {
+      push(step);
       return;
     }
-    bytes.push(byte);
+    if (!bytes?.length || (pending?.length ?? 0) + bytes.length > MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4) {
+      truncated = true;
+      return;
+    }
+    pending = pending === null ? bytes : Buffer.concat([pending, bytes]);
     byteLogprob += step.logprob;
-    const lead = bytes[0]!;
-    const size = lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
-    if (bytes.length < size) return;
-    const token = Buffer.from(bytes).toString("utf8");
-    // An alternative to one byte cannot replace the complete character.
-    if (token.includes("�") || [...token].length !== 1) truncated = true;
+    if (!isUtf8(pending)) return;
+    const token = pending.toString("utf8");
+    // Alternatives to individual fragments cannot replace the merged text.
+    if (!isValidTokenProbabilityText(token) || !isValidLogprob(byteLogprob)) truncated = true;
     else push({ token, logprob: byteLogprob, alternatives: [] });
-    bytes.length = 0;
+    pending = null;
     byteLogprob = 0;
   }
 
@@ -216,7 +219,7 @@ export function createTokenProbabilityCapture(
       if (collector === undefined || requestedAlternatives === null) return;
       collector.record = steps.length === 0 || carriesProviderSecret(steps, secrets)
         ? null
-        : { requested: requestedAlternatives, steps, truncated: truncated || bytes.length > 0 };
+        : { requested: requestedAlternatives, steps, truncated: truncated || pending !== null };
     }
   };
 }

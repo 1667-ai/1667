@@ -1,5 +1,5 @@
 import type { FrameDeadlineCollector } from "../animation-deadline.js";
-import { tokenSelectionRefusal } from "../../../shared/token-continuation.js";
+import { tokenRows, tokenSelectionRefusal } from "../../../shared/token-continuation.js";
 import type { HitRows } from "../hit.js";
 import { gaugeFill } from "../rail.js";
 import type { NextRequestEstimate } from "../../../shared/request-projection.js";
@@ -7,7 +7,6 @@ import { createStoryViewModel, type StoryPart, type StoryViewModel } from "../mo
 import type { StoryScreenState, TokenProbabilitiesViewerState } from "../state.js";
 import {
   tokenDisplayGlyph,
-  tokenProbabilityAlternativeRows,
   tokenProbabilityExcerpt,
   tokenProbabilitySpan,
   type TokenProbabilityAlternativeRow,
@@ -90,8 +89,7 @@ export function renderTokenProbabilitiesScreen(
 
 function continuationLine(probs: TokenProbabilitiesViewerState, width: number): FrameLine {
   if (probs.loading) return [];
-  const step = probs.record?.steps[probs.tokenIndex];
-  const row = step && tokenProbabilityAlternativeRows(step, probs.expanded)[probs.altIndex];
+  const row = probs.record ? tokenRows(probs.record, probs.tokenIndex, probs.expanded)[probs.altIndex] : undefined;
   const reason = probs.prefillRefusal ?? (probs.record && tokenSelectionRefusal(probs.record, probs.tokenIndex, row));
   if (reason) return fitLine([segment("New take unavailable · " + reason, "chrome")], width);
   if (row?.kind !== "alternative") return [];
@@ -158,7 +156,7 @@ function populatedBody(
     width
   ));
   lines.push(fitLine(columnHeader(barCells), width));
-  const rows = tokenProbabilityAlternativeRows(step, probs.expanded);
+  const rows = tokenRows(record, probs.tokenIndex, probs.expanded);
   const altIndex = probs.altIndex;
   const available = Math.max(1, height - lines.length - 7);
   const start = Math.max(0, altIndex - available + 1);

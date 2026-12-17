@@ -21,6 +21,19 @@ export function visibleTokenRecord(record: TokenProbabilityRecord): TokenProbabi
   return end === record.steps.length ? record : { ...record, steps: record.steps.slice(0, end) };
 }
 
+export const STALE_TOKEN_RECORD = "The token probabilities no longer match this take.";
+
+export function tokenRecordMatches(record: TokenProbabilityRecord, text: string): boolean {
+  return text.startsWith(record.steps.map((entry) => entry.token).join(""), record.textOffset);
+}
+
+export function tokenRows(record: TokenProbabilityRecord, index: number, expanded: boolean) {
+  const step = record.steps[index];
+  if (!step) return [];
+  // Only an edge of the recorded segment can have lost whitespace on save.
+  return tokenProbabilityAlternativeRows(step, expanded, index === 0 || index === record.steps.length - 1);
+}
+
 export function tokenPrefillRefusal(preset: SettingsPresetV2, supported: boolean): string | null {
   switch (preset) {
     case "llama-cpp": return supported ? null : "Assistant prefill is unavailable for this model.";
@@ -37,8 +50,11 @@ export function tokenPrefillRefusal(preset: SettingsPresetV2, supported: boolean
 
 export function tokenRouteRefusal(view: SettingsView): string | null {
   if (view.dataFormat !== 2) return "This settings format does not support token continuation.";
+  if (view.effectiveProseTokenRefusal !== undefined) return view.effectiveProseTokenRefusal;
+  if (view.pendingRevision !== null) return "Cannot check the active prose model during activation.";
   const { connection, model } = selectSettingsRoute(view.document, "prose");
-  return tokenPrefillRefusal(connection.preset, model.capabilities.assistantPrefill !== "unsupported");
+  return tokenPrefillRefusal(connection.preset, model.capabilities.assistantPrefill !== "unsupported")
+    ?? "Update the server to continue from a token.";
 }
 
 export function tokenSelectionRefusal(
@@ -56,9 +72,10 @@ export function tokenSelectionRefusal(
 
 /** Rebuild the prefix from the stored record. Never use client text as prose. */
 export function alternativePrefix(text: string, record: TokenProbabilityRecord, choice: TokenAlternative): string | null {
-  const step = record.steps[choice.tokenIndex];
-  if (!step || !text.startsWith(record.steps.map((entry) => entry.token).join(""), record.textOffset)) return null;
-  const selected = tokenProbabilityAlternativeRows(step, true)
+  if (!tokenRecordMatches(record, text)) return null;
+  const visible = visibleTokenRecord(record);
+  if (!visible) return null;
+  const selected = tokenRows(visible, choice.tokenIndex, true)
     .find((row) => row.kind === "alternative" && row.index === choice.alternativeIndex);
   if (selected?.kind !== "alternative" || selected.token !== choice.token
     || tokenSelectionRefusal(record, choice.tokenIndex, selected) !== null) return null;

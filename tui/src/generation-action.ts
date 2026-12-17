@@ -236,6 +236,7 @@ export async function generate(
     targetId,
     parentId,
     append,
+    ...(tokenTarget ? { prefilled: true } : {}),
     startedAt: new Date().toISOString(),
     composerClaimEpoch,
     instruction: append ? instruction : intent.instruction,
@@ -582,7 +583,7 @@ async function settleStoppedGeneration(
   readonly committed: boolean;
 }> {
   const substantive = streamHasSubstantiveText(stream);
-  const text = stream.append ? stream.text : streamTrimmedText(stream);
+  const text = stream.append || stream.prefilled ? stream.text : streamTrimmedText(stream);
   // A story-mutation gate rejects every other mutating call while a
   // recovery warning is outstanding (tui/src/worker-transport.ts's
   // `beginCall`) — including this one, if a deadline (or any other stopped
@@ -634,7 +635,7 @@ async function settleStoppedGeneration(
         if (expectedTextHash === undefined) throw new Error("Stopped append lost its source hash");
         target = { mode: "append", appendTo: stream.targetId, expectedTextHash };
       } else {
-        target = { mode: "take", parentId: stream.parentId };
+        target = { mode: "take", parentId: stream.parentId, prefilled: stream.prefilled };
       }
       // Shared with the web's own `settle.ts` (#409 step 5 review item 7) —
       // both surfaces build the exact same `createNode` body from a stopped

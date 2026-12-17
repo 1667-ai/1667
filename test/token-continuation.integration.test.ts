@@ -2,18 +2,23 @@ import assert from "node:assert/strict";
 import { textHash } from "../client/api.js";
 import { createApi } from "../client/http-api.js";
 import { attachHttpServer } from "../client/http-attach.js";
+import { stoppedGenerationSaveBody } from "../shared/stopped-generation.js";
 import { currentDataFormatTestApp, fakeModel, modelSettings, providerTest } from "./provider-http-fixture.js";
 import { sendSteps, setTokenRoute, step } from "./token-continuation-fixture.js";
 
 providerTest("a token alternative prefills a sibling and places the new probabilities after the prefix", async (t) => {
   const model = await fakeModel(t, (_body, response) => {
     if (model.requests.length === 1) {
-      sendSteps(response, "Café lights.", [
+      const lights = step(" light", " glow");
+      sendSteps(response, "Café😀 lights.", [
         step("Caf", "Tea"), step("�", "a", [195]), step("�", "b", [169]),
-        step(" light", " glow"), step("s.", "ed."), step("", "extra")
+        step("", "c", [240, 159]), step("�", "d", [152, 128]),
+        { ...lights, top_logprobs: lights.top_logprobs.map((item, i) =>
+          i === 1 ? { ...item, token: " ", bytes: [32, 195] } : item) },
+        step("s.", "ed."), step("", "extra")
       ]);
     } else {
-      sendSteps(response, "ed. Café glowed.", [step("ed.", "s."), step(" Café glowed.", " Again.")]);
+      sendSteps(response, "ed. Café😀 glowed.", [step("ed.", "s."), step(" Café😀 glowed.", " Again.")]);
     }
   });
   const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-choice-");
@@ -30,7 +35,8 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   const record = await api.getTokenProbabilities(id, original.id);
   assert.equal(record.steps.map((item) => item.token).join(""), original.text);
   const index = record.steps.findIndex((item) => item.token === " light");
-  const alternative = { sourceId: original.id, tokenIndex: index, alternativeIndex: 2, token: " glow" };
+  assert.deepEqual(record.steps[index]!.alternatives.map((item) => item.token), [" light", " glow"]);
+  const alternative = { sourceId: original.id, tokenIndex: index, alternativeIndex: 1, token: " glow" };
   const target = { parentId: null, expectedTextHash: await textHash(original.text), alternative };
   await assert.rejects(write({ ...target, expectedTextHash: "0".repeat(64) }, "stale"));
   await assert.rejects(write({ ...target, alternative: { ...alternative, token: "other" } }, "wrong"));
@@ -46,18 +52,60 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   assert.ok(second);
   assert.equal(model.requests.length, 2);
   const messages = model.requests[1]!.messages as { role: string; content: string }[];
-  assert.deepEqual(messages.at(-1), { role: "assistant", content: "Café glow" });
+  assert.deepEqual(messages.at(-1), { role: "assistant", content: "Café😀 glow" });
   assert.ok(!JSON.stringify(messages).includes("lights."));
   const sibling = second.payload.path[0]!;
   assert.notEqual(sibling.id, original.id);
   assert.equal(sibling.parentId, null);
-  assert.equal(sibling.text, "Café glowed. Café glowed.");
+  assert.equal(sibling.text, "Café😀 glowed. Café😀 glowed.");
   assert.equal(streamed, sibling.text);
-  assert.equal((await api.getTokenProbabilities(id, sibling.id)).textOffset, "Café glow".length);
+  assert.equal((await api.getTokenProbabilities(id, sibling.id)).textOffset, "Café😀 glow".length);
   const [event] = await api.getGenerationRecords(id, sibling.id);
-  assert.match(JSON.stringify(await api.getGenerationRecord(id, sibling.id, event!.id)), /Café glow/u);
+  assert.match(JSON.stringify(await api.getGenerationRecord(id, sibling.id, event!.id)), /Café😀 glow/u);
   assert.equal((await api.switchLine(id, original.id)).path[0]!.text, original.text);
   assert.deepEqual(await api.getTokenProbabilities(id, original.id), record);
+});
+
+providerTest("stopping preserves an alternative's leading space and keeps interior spacing choices distinct", async (t) => {
+  const model = await fakeModel(t, (_body, response) => {
+    if (model.requests.length === 1) {
+      const moon = step(" moon", "moon");
+      sendSteps(response, "The moon rose.", [
+        step("The", " A"), { ...moon, top_logprobs: moon.top_logprobs.slice(1) }, step(" rose.", " set.")
+      ]);
+    } else if (model.requests.length === 2) {
+      sendSteps(response, "beam.", [step("beam.", "light.")]);
+    } else {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.write('data: {"choices":[{"delta":{"content":" star rose. "},"finish_reason":null}]}\n\n');
+    }
+  });
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-stop-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  await setTokenRoute(api, model.baseUrl);
+  const { id } = await api.createStory("Stars");
+  const first = await api.continueStory(id, "Begin.", "original", { parentId: null }, () => {}, new AbortController().signal);
+  const original = first!.payload.path[0]!;
+  const target = { parentId: null, expectedTextHash: await textHash(original.text) };
+  const fused = await api.continueStory(id, "Begin.", "fused", {
+    ...target, alternative: { sourceId: original.id, tokenIndex: 1, alternativeIndex: 1, token: "moon" }
+  }, () => {}, new AbortController().signal);
+  assert.equal(fused!.payload.path[0]!.text, "Themoonbeam.");
+  await api.switchLine(id, original.id);
+  const cancel = new AbortController();
+  let arrived = "";
+  const stopped = await api.continueStory(id, "Begin.", "partial", {
+    ...target, alternative: { sourceId: original.id, tokenIndex: 0, alternativeIndex: 2, token: " A" }
+  }, (text) => { arrived += text; cancel.abort(); }, cancel.signal);
+  assert.equal(stopped, null);
+  assert.equal(arrived, " A star rose. ");
+  const body = stoppedGenerationSaveBody({ mode: "take", parentId: null, prefilled: true }, "partial", "Begin.", arrived);
+  assert.ok(body);
+  const saved = (await api.createNode(id, body)).path[0]!;
+  assert.equal(saved.text, " A star rose.");
+  assert.equal((await api.getGenerationRecords(id, saved.id)).length, 1);
 });
 
 providerTest("a failed alternative leaves the line intact, and a retry keeps the writer's prefix", async (t) => {

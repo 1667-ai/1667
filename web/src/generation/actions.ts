@@ -669,7 +669,7 @@ export function createGenerationActions(
         genId,
         storyId,
         storyTitle,
-        target: plan.target,
+        target: request.tokenTarget && plan.target.mode === "take" ? { ...plan.target, prefilled: true } : plan.target,
         seamPathIndex: plan.seamPathIndex,
         instruction: plan.instruction,
         focusAtStart: focusedPartId,

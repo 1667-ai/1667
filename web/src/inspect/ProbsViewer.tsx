@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { tokenRetakeTarget } from "../../../client/api.js";
-import { tokenRouteRefusal, tokenSelectionRefusal, visibleTokenRecord } from "../../../shared/token-continuation.js";
+import {
+  STALE_TOKEN_RECORD, tokenRecordMatches, tokenRouteRefusal, tokenRows, tokenSelectionRefusal, visibleTokenRecord
+} from "../../../shared/token-continuation.js";
 import type { TokenProbabilityRecord } from "../../../shared/token-probabilities.js";
 import {
   resolveTokenProbabilityEmptyReason,
   tokenDisplayGlyph,
-  tokenProbabilityAlternativeRows,
   tokenProbabilitySpan,
   type TokenProbabilityEmptyReason
 } from "../../../shared/token-probabilities-model.js";
@@ -80,7 +81,9 @@ export function ProbsViewer(
       const view = await settings;
       if (!current) return;
       setRouteRefusal(view ? tokenRouteRefusal(view) : "Cannot check the prose model.");
-      if (record) setState({ status: "ready", record });
+      if (record && !tokenRecordMatches(record, part.text)) {
+        setState({ status: "empty", reason: { text: STALE_TOKEN_RECORD } });
+      } else if (record) setState({ status: "ready", record });
       else setState({
         status: "empty",
         reason: view ? resolveTokenProbabilityEmptyReason(view) : { text: "This take has no token probabilities." }
@@ -92,7 +95,7 @@ export function ProbsViewer(
   const record = state.status === "ready" ? state.record : null;
   const total = record?.steps.length ?? 0;
   const step = record?.steps[tokenIndex];
-  const rows = step === undefined ? [] : tokenProbabilityAlternativeRows(step, expanded);
+  const rows = record ? tokenRows(record, tokenIndex, expanded) : [];
   const selected = rows[altIndex];
   const refusal = busy ?? routeRefusal ?? (record && tokenSelectionRefusal(record, tokenIndex, selected));
 

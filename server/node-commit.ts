@@ -1,4 +1,5 @@
 import type { CreateNodeRequest, Story } from "../shared/types.js";
+import { newTakeText } from "../shared/stopped-generation.js";
 import { ServiceError } from "./errors.js";
 import { currentModel } from "./generation-http.js";
 import {
@@ -70,7 +71,7 @@ export async function commitNode(
         ? body.expectedTextHash
         : null;
       const parentId = body.parentId ?? null;
-      const text = appendTo === null ? rawText.trim() : rawText;
+      const text = appendTo === null ? newTakeText(rawText, handoff?.prefilled) : rawText;
       // A stop-and-save commit for a generated take: whatever the streaming
       // request that produced this text captured before it stopped, keyed by
       // the same genId. Absent for a human take, a duplicate settle (dedup

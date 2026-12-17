@@ -1,4 +1,5 @@
 import type { ContinuationPromptEntry } from "../shared/continuation-plan.js";
+import { newTakeText } from "../shared/stopped-generation.js";
 import {
   promptEntriesSourceRevisionIds,
   type GenerationRecord,
@@ -34,6 +35,7 @@ import { sha256 } from "./story-format.js";
  * from.
  */
 export interface GenerationRecordHandoff {
+  readonly prefilled?: boolean;
   readonly provider: Provider;
   readonly model: string;
   readonly operation: PromptOperation;
@@ -54,9 +56,8 @@ export interface GenerationRecordHandoff {
    *  between — see `finalizeHandoffGenerationRecord`) decides whether the
    *  client's text should match this raw emission or its trimmed form:
    *  `emittedRawDigest` for an append (the client resends the exact streamed
-   *  delta), `emittedTrimmedDigest` for a new take (every client trims
-   *  trailing/leading whitespace before saving, same as a normal completion
-   *  does in `generation-http.ts`). */
+   *  delta), `emittedTrimmedDigest` for a new take (which keeps any
+   *  leading whitespace in a selected alternative token). */
   readonly emittedRawDigest: string;
   readonly emittedTrimmedDigest: string;
   /** The credential-safe thought captured before the stream stopped. The
@@ -100,6 +101,7 @@ export function captureGenerationRecordHandoff(input: {
    *  text the client's stream actually received. Hashed below, never
    *  retained. */
   readonly emittedText: string;
+  readonly prefilled?: boolean;
   /** Already checked against the raw and trimmed emitted prose for provider
    *  credentials. */
   readonly reasoning: CapturedReasoning | null;
@@ -126,7 +128,8 @@ export function captureGenerationRecordHandoff(input: {
     effective,
     entries,
     emittedRawDigest: sha256(input.emittedText),
-    emittedTrimmedDigest: sha256(input.emittedText.trim()),
+    prefilled: input.prefilled,
+    emittedTrimmedDigest: sha256(newTakeText(input.emittedText, input.prefilled)),
     reasoning: input.reasoning
   };
 }

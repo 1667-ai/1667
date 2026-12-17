@@ -37,9 +37,10 @@ export type TokenProbabilityAlternativeRow =
  *  this must not silently reorder one that isn't. */
 export function tokenProbabilityAlternativeRows(
   step: TokenProbabilityStep,
-  expanded: boolean
+  expanded: boolean,
+  boundary = true
 ): readonly TokenProbabilityAlternativeRow[] {
-  const sampledAt = sampledAlternativeIndex(step);
+  const sampledAt = sampledAlternativeIndex(step, boundary);
   const shown: TokenProbabilityAlternativeRow[] = [];
   const hidden: TokenProbabilityAlternativeRow[] = [];
   step.alternatives.forEach((alternative, index) => {
@@ -66,12 +67,12 @@ export function tokenProbabilityAlternativeRows(
  *  the whole list only once no exact match exists anywhere, so a provider
  *  that genuinely lists both `"the"` and `" the"` as distinct candidates
  *  keeps them distinct whenever an exact match is possible at all. */
-function sampledAlternativeIndex(step: TokenProbabilityStep): number {
+function sampledAlternativeIndex(step: TokenProbabilityStep, boundary: boolean): number {
   const exact = step.alternatives.findIndex((alternative) => alternative.token === step.token);
-  if (exact !== -1) return exact;
-  const trimmedToken = step.token.trim();
-  if (trimmedToken.length === 0) return -1;
-  return step.alternatives.findIndex((alternative) => alternative.token.trim() === trimmedToken);
+  if (exact !== -1 || !boundary || !step.token.trim()) return exact;
+  return step.alternatives.findIndex((alternative) => alternative.logprob === step.logprob
+    && (alternative.token.trimStart() === step.token || alternative.token.trimEnd() === step.token
+      || alternative.token.trim() === step.token));
 }
 
 /** Whitespace-only content renders as nothing in a plain text cell — this

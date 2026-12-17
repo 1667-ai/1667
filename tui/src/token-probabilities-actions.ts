@@ -1,6 +1,8 @@
 import type { KeyEvent } from "@opentui/core";
 import { tokenRetakeTarget } from "../../client/api.js";
-import { tokenRouteRefusal, tokenSelectionRefusal, visibleTokenRecord } from "../../shared/token-continuation.js";
+import {
+  STALE_TOKEN_RECORD, tokenRecordMatches, tokenRouteRefusal, tokenRows, tokenSelectionRefusal, visibleTokenRecord
+} from "../../shared/token-continuation.js";
 import { generate } from "./generation-action.js";
 import type { TokenProbabilityRecord } from "../../shared/token-probabilities.js";
 import type { ActionContext } from "./action-context.js";
@@ -8,10 +10,7 @@ import type { AppSource } from "./app.js";
 import type { ResolvedKey } from "./keys.js";
 import { createStoryViewModel, rowPart, type StoryPart } from "./model.js";
 import type { RuntimeState, TokenProbabilitiesViewerState } from "./state.js";
-import {
-  resolveTokenProbabilityEmptyReason,
-  tokenProbabilityAlternativeRows
-} from "./token-probabilities-model.js";
+import { resolveTokenProbabilityEmptyReason } from "./token-probabilities-model.js";
 
 /** Open the token probability viewer on the focused story part
  *  (issue #291 phase 4). `l` for "logprobs" — the word the header shows. */
@@ -65,7 +64,7 @@ export async function tokenProbabilitiesAction(
     const part = state.payload.path.find((node) => node.id === probs.nodeId);
     const step = probs.record.steps[probs.tokenIndex];
     if (!part || !step || part.role === "summary") return;
-    const row = tokenProbabilityAlternativeRows(step, probs.expanded)[probs.altIndex];
+    const row = tokenRows(probs.record, probs.tokenIndex, probs.expanded)[probs.altIndex];
     if (row?.kind === "collapsed") { probs.expanded = true; return; }
     const refusal = probs.prefillRefusal ?? tokenSelectionRefusal(probs.record, probs.tokenIndex, row);
     if (refusal || !row) { state.toast = refusal; return; }
@@ -92,9 +91,8 @@ function moveToken(probs: TokenProbabilitiesViewerState, delta: -1 | 1): void {
 }
 
 function moveAlternative(probs: TokenProbabilitiesViewerState, delta: -1 | 1): void {
-  const step = probs.record?.steps[probs.tokenIndex];
-  if (step === undefined) return;
-  const rows = tokenProbabilityAlternativeRows(step, probs.expanded);
+  if (!probs.record) return;
+  const rows = tokenRows(probs.record, probs.tokenIndex, probs.expanded);
   if (rows.length === 0) return;
   const current = rows[probs.altIndex];
   if (delta > 0 && !probs.expanded && current?.kind === "collapsed") {
@@ -176,6 +174,12 @@ async function loadTokenProbabilities(
       record = null;
     }
     if (state.probs === null || state.probs.nodeId !== nodeId) return;
+    const part = state.payload.path.find((node) => node.id === nodeId);
+    if (record && (!part || !tokenRecordMatches(record, part.text))) {
+      state.probs.empty = { text: STALE_TOKEN_RECORD };
+      state.probs.loading = false;
+      return;
+    }
     state.probs.record = record;
     state.probs.empty = record === null ? resolveTokenProbabilityEmptyReason(source.settingsView) : null;
     state.probs.loading = false;

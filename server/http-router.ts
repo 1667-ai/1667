@@ -319,7 +319,15 @@ async function handleApi(
     return;
   }
   if (head === "settings" && id === undefined) {
-    if (method === "GET") return sendJson(response, 200, await service.getSettings());
+    if (method === "GET") {
+      const view = await service.getSettings();
+      // Older clients reject unknown settings fields.
+      if (view.dataFormat === 2 && searchParams.get("tokenContinuation") !== "1") {
+        const { effectiveProseTokenRefusal: _, ...legacy } = view;
+        return sendJson(response, 200, legacy);
+      }
+      return sendJson(response, 200, view);
+    }
     if (method === "PUT") {
       const command = await readJsonBody(request, operation.signal, MAX_SETTINGS_SAVE_REQUEST_BYTES);
       requireCommandMutationId(command, operation.mutationId);
