@@ -572,6 +572,24 @@ describe("inline editor", () => {
     expect(state.toast).toBe("note endpoint unavailable");
   });
 
+  test("an Author's Note with decomposed accents saves in composed form and closes", async () => {
+    const { source, state, press } = editorHarness();
+    let sent: string | undefined;
+    const forward = source.api.setAuthorsNote.bind(source.api);
+    source.api.setAuthorsNote = async (storyId, note, depth) => {
+      sent = note;
+      return await forward(storyId, note, depth);
+    };
+
+    await press(key("n"));
+    setComposerText(state.editor!.composer, "Keep Zoe\u0308 quiet.");
+    await press(key("s", { sequence: "\u0013", ctrl: true }));
+
+    expect(sent).toBe("Keep Zo\u00eb quiet.");
+    expect(state.mode).toBe("NAV");
+    expect(state.toast).toBe("Author's Note saved");
+  });
+
   test("Author's Note depth steps with the alt-minus/equals chord, is bounded, and saves with the note", async () => {
     const { source, state, press } = editorHarness();
 

@@ -230,7 +230,7 @@ export class StoryService extends StoryServiceRuntime {
           const now = new Date().toISOString();
           return {
             id: deterministicId,
-            title: title?.trim() || "Untitled",
+            title: title?.trim().normalize("NFC") || "Untitled",
             createdAt: now,
             updatedAt: now,
             nodes: [],
@@ -248,7 +248,7 @@ export class StoryService extends StoryServiceRuntime {
       });
     }
     return buildStoryPayload(await this.stories.create(
-      title?.trim() || "Untitled",
+      title?.trim().normalize("NFC") || "Untitled",
       storyId
     ));
   }

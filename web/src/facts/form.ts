@@ -71,7 +71,8 @@ export function parseForm(form: FactForm, needsText = true): ParsedForm {
       toast: `The fact text is over the ${MAX_FACT_TEXT_CHARS.toLocaleString()}-character limit. Shorten it. Draft kept.`
     };
   }
-  const tag = form.tag.trim();
+  // The story stores NFC text, so a draft that a reload must recognise is NFC too.
+  const tag = form.tag.trim().normalize("NFC");
   if (tag.length > 0 && !factTagWithinLimit(tag)) return { ok: false, toast: "That tag is too long. Draft kept." };
   const keys = parseFactKeysText(form.keys);
   if (!keys.ok) return { ok: false, toast: `${capitalize(keys.toast)}. Draft kept.` };
@@ -81,7 +82,7 @@ export function parseForm(form: FactForm, needsText = true): ParsedForm {
   if (!scan.ok) return { ok: false, toast: `${capitalize(scan.toast)}. Draft kept.` };
   const budget = parseBudgetText(form.budget, MAX_FACT_BUDGET_TOKENS, "fact budget");
   if (!budget.ok) return { ok: false, toast: `${capitalize(budget.toast)}. Draft kept.` };
-  const name = form.name.trim();
+  const name = form.name.trim().normalize("NFC");
   return {
     ok: true,
     draft: {
@@ -95,7 +96,7 @@ export function parseForm(form: FactForm, needsText = true): ParsedForm {
       recursion: form.recursion,
       priority: form.priority,
       budgetTokens: budget.budgetTokens,
-      text: form.text
+      text: form.text.normalize("NFC")
     }
   };
 }

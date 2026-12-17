@@ -174,7 +174,7 @@ async function resolveEarlierCall(
     if (node === undefined) return { kind: "absent" };
     const text = request.patch.text ?? request.base.text;
     const instruction = request.patch.instruction ?? request.base.instruction;
-    return node.text === text && node.instruction === instruction
+    return node.text === text && node.instruction === instruction.normalize("NFC")
       ? { kind: "found", id: node.id }
       : { kind: "absent" };
   }
@@ -190,7 +190,7 @@ async function findExactNewTake(
 ): Promise<Resolution> {
   const parentId = parentOf(request);
   const exact = (node: { readonly text: string; readonly instruction: string }): boolean =>
-    node.text === request.text && node.instruction === request.instruction;
+    node.text === request.text && node.instruction === request.instruction.normalize("NFC");
   const onPath = payload.path.find((node) =>
     !request.knownNodeIds.has(node.id) && node.parentId === parentId && exact(node));
   if (onPath !== undefined) return { kind: "found", id: onPath.id };

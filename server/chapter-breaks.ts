@@ -34,14 +34,14 @@ export function createChapterBreak(
   if (story.chapterBreaks.some((chapterBreak) => chapterBreak.parentPartId === parentPartId)) {
     throw new HttpError(409, "This seam already has a chapter break");
   }
-  const chapterBreak = { id, parentPartId, title, createdAt: new Date().toISOString() };
+  const chapterBreak = { id, parentPartId, title: title.normalize("NFC"), createdAt: new Date().toISOString() };
   story.chapterBreaks.push(chapterBreak);
   return chapterBreak;
 }
 
 export function renameChapterBreak(story: Story, breakId: string, title: string): ChapterBreak {
   const chapterBreak = requireChapterBreak(story, breakId);
-  chapterBreak.title = title;
+  chapterBreak.title = title.normalize("NFC");
   return chapterBreak;
 }
 
@@ -75,7 +75,7 @@ export function moveChapterBreak(story: Story, breakId: string, parentPartId: st
  * which is what it did before it could be named at all. */
 export function renameFirstChapter(story: Story, title: string): void {
   if (title === "") delete story.firstChapterTitle;
-  else story.firstChapterTitle = title;
+  else story.firstChapterTitle = title.normalize("NFC");
 }
 
 export function removeChapterBreak(story: Story, breakId: string): RemovedChapterBreak {

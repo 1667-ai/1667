@@ -420,7 +420,7 @@ function findFact(story: Story, factId: string): StoryFact {
 function parseTag(value: unknown): string | null {
   if (value === undefined || value === null) return null;
   if (typeof value !== "string") throw new HttpError(400, "Invalid tag");
-  const tag = value.trim();
+  const tag = value.trim().normalize("NFC");
   assertWellFormed(tag, "Fact tag");
   if (!factTagWithinLimit(tag)) {
     throw new HttpError(400, `Fact tag exceeds the ${MAX_FACT_TAG_CHARS}-character limit.`);
@@ -440,10 +440,11 @@ function parseText(value: unknown): string {
   if (typeof value !== "string") throw new HttpError(400, "Missing fact text");
   if (value.trim().length === 0) throw new HttpError(400, "Fact text cannot be empty.");
   assertWellFormed(value, "Fact text");
-  if (!factTextWithinLimit(value)) {
+  const text = value.normalize("NFC");
+  if (!factTextWithinLimit(text)) {
     throw new HttpError(400, `Fact text exceeds the ${MAX_FACT_TEXT_CHARS}-character limit.`);
   }
-  return value;
+  return text;
 }
 
 function parseSourcePartId(story: Story, value: unknown): string | undefined {

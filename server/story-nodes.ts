@@ -55,7 +55,7 @@ export function newNode(
   return {
     id,
     parentId,
-    instruction,
+    instruction: instruction.normalize("NFC"),
     text,
     model,
     createdAt: new Date().toISOString(),
@@ -400,7 +400,7 @@ export function attachTakeImageAttachments(
 }
 
 export function titleFrom(instruction: string): string {
-  const words = instruction.split(/\s+/).filter((w) => w.length > 0).slice(0, 7).join(" ");
+  const words = instruction.normalize("NFC").split(/\s+/).filter((w) => w.length > 0).slice(0, 7).join(" ");
   const clipped = sliceWellFormedUtf16Prefix(words, 48);
   return clipped === words ? words : `${clipped}…`;
 }
@@ -505,8 +505,9 @@ export function applyHumanEdit(story: Story, nodeId: string, request: EditNodeRe
     }
     changed = true;
   }
-  if (request.instruction !== undefined && request.instruction !== node.instruction) {
-    node.instruction = request.instruction;
+  const instruction = request.instruction?.normalize("NFC");
+  if (instruction !== undefined && instruction !== node.instruction) {
+    node.instruction = instruction;
     changed = true;
   }
   if (changed) {
