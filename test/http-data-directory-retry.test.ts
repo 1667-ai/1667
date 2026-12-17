@@ -310,7 +310,7 @@ linuxTest("TUI refuses to attach or reconnect to a server that ignores the propo
   const oldInstanceId = initial.authRecord.instanceId;
   const port = Number(new URL(initial.origin).port);
   await initial.close();
-  const identity = await readHttpDataDirectoryIdentity(dataDir, stateRoot);
+  const { dataDirectoryId, dataDirectoryClaimId } = await readHttpDataDirectoryIdentity(dataDir, stateRoot);
 
   await startProvenReplacementServer(
     t,
@@ -325,7 +325,8 @@ linuxTest("TUI refuses to attach or reconnect to a server that ignores the propo
         minClientProtocolVersion: 30,
         maxClientProtocolVersion: 30
       },
-      ...identity,
+      dataDirectoryId,
+      dataDirectoryClaimId,
       serverInstanceId: candidate.instanceId,
       recoveryWarnings: []
     })
