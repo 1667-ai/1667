@@ -7,7 +7,7 @@ import { currentModel } from "./generation-http.js";
 import { generatedTakeInstruction } from "./generation-admission.js";
 import type { GenerationAdmissionRegistry } from "./generation-admission.js";
 import {
-  attributionForHandoff,
+  prefillForHandoff,
   generationRecordForHandoff,
   reasoningForHandoff,
   type GenerationRecordHandoff
@@ -354,7 +354,7 @@ export class StoryServiceLocal {
               );
             const appendTo = appendCrossesBreak ? null : requestedAppendTo;
             if (appendTo !== null) await session.hydratePath(story, appendTo);
-            const text = appendTo === null ? newTakeText(rawText, handoff?.prefilled) : rawText;
+            const text = appendTo === null ? newTakeText(rawText, handoff?.prefill !== undefined) : rawText;
             // A stop-and-save commit for a generated take: see the identical
             // handoff read in server/node-commit.ts. `appendTo` is resolved
             // above from the current story, not the one the original streaming
@@ -375,7 +375,7 @@ export class StoryServiceLocal {
               model,
               genId,
               generationRecord,
-              prefillAttribution: attributionForHandoff(handoff, appendTo, text),
+              ...prefillForHandoff(handoff, appendTo, text),
               reasoning,
               ...(nodeId === undefined ? {} : { nodeId })
             });

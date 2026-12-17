@@ -8,6 +8,7 @@ import { ownedLoopbackHttpSupported } from "../../server/provider-fetch.js";
 import { setTokenRoute, tokenProvider } from "../../test/token-continuation-fixture.js";
 import { handleKey, initialState } from "../src/app.js";
 import { requestGenerationStop } from "../src/generation-action.js";
+import { runningFactConsistency } from "../src/fact-consistency-actions.js";
 import type { AppSource } from "../src/app.js";
 import { normalizeUserConfig } from "../src/config.js";
 import { createStoryViewModel, rowIndexForNode } from "../src/model.js";
@@ -123,6 +124,17 @@ test("Enter continues from the selected alternative and leaves the original take
     expect(state.mode).toBe("PROBS");
     await press("down");
     expect(frameText(renderStoryScreen(state, { width: 80, height: 24, wrapCache: cache }).lines)).toContain("new take");
+    state.factConsistency = {
+      input: { storyId: id, focusedPartId: original.id, scope: "chapter" },
+      surface: runningFactConsistency({
+        scope: "chapter", totalPartCount: 1, eligiblePartCount: 1, skippedPartCount: 0, checkedParts: []
+      }),
+      returnMode: "NAV"
+    };
+    await press("return");
+    expect(frameText(renderStoryScreen(state, { width: 80, height: 24, wrapCache: cache }).lines)).toContain("Fact consistency check running");
+    expect(provider.prompts).toHaveLength(1);
+    state.factConsistency = null;
     const writing = press("return");
     await pending;
     await press("escape");

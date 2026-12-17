@@ -90,7 +90,10 @@ export function requestGenerationStop(state: RuntimeState, repaint: () => void):
   if (active === null && state.stream === null) return;
   const stream = state.stream;
   const focus = captureStoryFocus(state);
+  // The transport can deliver buffered prose during cancellation. Restore
+  // a token selection only after settlement confirms that nothing landed.
   const restoredDraft = stream !== null
+    && stream.tokenViewer === undefined
     && !streamHasSubstantiveText(stream)
     && restoreStoppedGenerationDraft(state, stream, true);
   if (active !== null) {

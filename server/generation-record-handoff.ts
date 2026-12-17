@@ -8,7 +8,8 @@ import {
 } from "../shared/generation-record.js";
 import type { PromptOperation } from "../shared/prompt-plan.js";
 import type { CapturedReasoning } from "../shared/reasoning.js";
-import type { HumanEditAttribution, Provider, Story } from "../shared/types.js";
+import type { Provider, Story } from "../shared/types.js";
+import type { TakeCommit } from "./story-nodes.js";
 import type { GenerationRecordCollector } from "./generation-record-capture.js";
 import { finalizeGenerationRecord, unsupportedGenerationRecord } from "./generation-record-finalize.js";
 import { continuationRecordEntries } from "./generation-record-prompt.js";
@@ -35,8 +36,7 @@ import { sha256 } from "./story-format.js";
  * from.
  */
 export interface GenerationRecordHandoff {
-  readonly prefilled?: boolean;
-  readonly prefillAttribution?: HumanEditAttribution | null;
+  readonly prefill?: Pick<TakeCommit, "prefillAttribution" | "imageAttachments">;
   readonly provider: Provider;
   readonly model: string;
   readonly operation: PromptOperation;
@@ -102,8 +102,7 @@ export function captureGenerationRecordHandoff(input: {
    *  text the client's stream actually received. Hashed below, never
    *  retained. */
   readonly emittedText: string;
-  readonly prefilled?: boolean;
-  readonly prefillAttribution?: HumanEditAttribution | null;
+  readonly prefill?: GenerationRecordHandoff["prefill"];
   /** Already checked against the raw and trimmed emitted prose for provider
    *  credentials. */
   readonly reasoning: CapturedReasoning | null;
@@ -130,9 +129,8 @@ export function captureGenerationRecordHandoff(input: {
     effective,
     entries,
     emittedRawDigest: sha256(input.emittedText),
-    prefilled: input.prefilled,
-    prefillAttribution: input.prefillAttribution,
-    emittedTrimmedDigest: sha256(newTakeText(input.emittedText, input.prefilled)),
+    prefill: input.prefill,
+    emittedTrimmedDigest: sha256(newTakeText(input.emittedText, input.prefill !== undefined)),
     reasoning: input.reasoning
   };
 }
@@ -213,11 +211,11 @@ export function finalizeHandoffGenerationRecord(
   return record;
 }
 
-export function attributionForHandoff(
+export function prefillForHandoff(
   handoff: GenerationRecordHandoff | undefined, appendTo: string | null, text: string
-): HumanEditAttribution | undefined {
-  if (!handoff?.prefillAttribution || appendTo !== null) return undefined;
-  return handoffMatchesCommittedText(handoff, appendTo, text) ? handoff.prefillAttribution : undefined;
+): GenerationRecordHandoff["prefill"] {
+  if (!handoff?.prefill || appendTo !== null) return undefined;
+  return handoffMatchesCommittedText(handoff, appendTo, text) ? handoff.prefill : undefined;
 }
 
 /** Returns a stopped generation's thought only for the prose that the same

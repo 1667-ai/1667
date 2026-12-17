@@ -7,7 +7,7 @@ import {
   type GenerationAdmissionRegistry
 } from "./generation-admission.js";
 import {
-  attributionForHandoff,
+  prefillForHandoff,
   generationRecordForHandoff,
   reasoningForHandoff,
   type GenerationRecordHandoff
@@ -72,7 +72,7 @@ export async function commitNode(
         ? body.expectedTextHash
         : null;
       const parentId = body.parentId ?? null;
-      const text = appendTo === null ? newTakeText(rawText, handoff?.prefilled) : rawText;
+      const text = appendTo === null ? newTakeText(rawText, handoff?.prefill !== undefined) : rawText;
       // A stop-and-save commit for a generated take: whatever the streaming
       // request that produced this text captured before it stopped, keyed by
       // the same genId. Absent for a human take, a duplicate settle (dedup
@@ -89,7 +89,7 @@ export async function commitNode(
         model,
         genId,
         generationRecord,
-        prefillAttribution: attributionForHandoff(handoff, appendTo, text),
+        ...prefillForHandoff(handoff, appendTo, text),
         reasoning,
         ...(mutationNodeId === undefined ? {} : { nodeId: mutationNodeId })
       });

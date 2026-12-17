@@ -63,7 +63,7 @@ import { parseWorkerContinueImages } from "./worker-continue-target.js";
 import { inlinePrefill, prepareTokenContinuation, type TokenRecordReader } from "./token-continuation.js";
 import { tokenPrefillRefusal } from "../shared/token-continuation.js";
 import { newTakeText } from "../shared/stopped-generation.js";
-import { providerRuntimeFor } from "./provider-runtime.js";
+import { hasProviderRuntime, providerRuntimeFor } from "./provider-runtime.js";
 import { imageInputEntryPointsOpen } from "../shared/image-input-release.js";
 import { activeBudgetedFacts, activeBudgetedFactsForRewrite } from "../shared/fact-selection.js";
 import { formatFactsMessage } from "../shared/story-facts.js";
@@ -351,6 +351,7 @@ export async function continueStory(
   if (signal.aborted) return null;
   const genuineAppend = appendTo !== null;
   if (prefill !== null) {
+    if (!hasProviderRuntime(settings)) throw new HttpError(400, "Select a llama.cpp preset to continue from a token.");
     const refusal = tokenPrefillRefusal(providerRuntimeFor(settings).preset, supportsAssistantPrefill(settings));
     if (refusal !== null) throw new HttpError(400, refusal);
   }
@@ -473,8 +474,10 @@ export async function continueStory(
       story,
       entries: continuationRecordSourceEntries,
       emittedText,
-      prefilled: prefill !== null,
-      prefillAttribution: prefill?.part.attribution,
+      prefill: prefill === null ? undefined : {
+        prefillAttribution: prefill.part.attribution,
+        imageAttachments: prefill.part.imageAttachments
+      },
       // A chapter break can change an append into a trimmed new take before
       // the client saves it. Check both possible saved forms now, while the
       // provider credentials are still available.

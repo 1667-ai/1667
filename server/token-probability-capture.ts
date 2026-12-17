@@ -72,28 +72,34 @@ function parseOpenAiLogprobsEntry(value: unknown): TokenProbabilityStep | null {
   if (!isValidTokenProbabilityText(value.token) || !isValidLogprob(value.logprob)) return null;
   const rawAlternatives = value.top_logprobs;
   if (!Array.isArray(rawAlternatives) || rawAlternatives.length > MAX_ALTERNATIVE_TOKENS) return null;
+  const sampledBytes = tokenBytes(value, value.token);
+  const token = sampledBytes && isUtf8(sampledBytes) ? sampledBytes.toString("utf8") : value.token;
+  if (!isValidTokenProbabilityText(token)) return null;
+  const displayed = Buffer.from(token);
   const alternatives: AlternativeToken[] = [];
   let merged = false;
   for (const raw of rawAlternatives) {
     if (!isObject(raw) || !isValidTokenProbabilityText(raw.token) || !isValidLogprob(raw.logprob)) return null;
     // llama.cpp can omit an incomplete UTF-8 suffix from the display text.
     // Only offer the token when its text represents every recorded byte.
-    if (raw.bytes != null) {
-      const bytes = tokenBytes(raw, raw.token);
-      if (!bytes) continue;
+    const bytes = tokenBytes(raw, raw.token);
+    if (bytes) {
       // llama.cpp can buffer a split character and report the entire text
       // with only the final fragment's probabilities. No candidate from
       // that distribution is an alternative to the whole displayed token.
-      if (raw.id != null && raw.id === value.id && !bytes.equals(Buffer.from(value.token))) merged = true;
-      if (!isUtf8(bytes) && raw.logprob === value.logprob) {
-        const displayed = Buffer.from(value.token);
-        if (displayed.length > bytes.length && displayed.subarray(-bytes.length).equals(bytes)) merged = true;
+      if (raw.id != null && raw.id === value.id && !bytes.equals(displayed)) merged = true;
+      if (!isUtf8(bytes)) {
+        if (raw.logprob === value.logprob && displayed.length > bytes.length
+          && displayed.subarray(-bytes.length).equals(bytes)) merged = true;
+        continue;
       }
-      if (!bytes.equals(Buffer.from(raw.token))) continue;
+      const alternative = bytes.toString("utf8");
+      if (isValidTokenProbabilityText(alternative)) alternatives.push({ token: alternative, logprob: raw.logprob });
+    } else if (raw.bytes == null) {
+      alternatives.push({ token: raw.token, logprob: raw.logprob });
     }
-    alternatives.push({ token: raw.token, logprob: raw.logprob });
   }
-  return { token: value.token, logprob: value.logprob, alternatives: merged ? [] : alternatives };
+  return { token, logprob: value.logprob, alternatives: merged ? [] : alternatives };
 }
 
 function isValidTokenProbabilityText(value: unknown): value is string {
@@ -114,7 +120,7 @@ function tokenBytes(entry: unknown, token: string): Buffer | null {
   const bytes = isObject(entry) ? entry.bytes : null;
   if (Array.isArray(bytes) && bytes.length <= MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4
     && bytes.every((byte) => Number.isInteger(byte) && byte >= 0 && byte <= 255)) return Buffer.from(bytes);
-  const hex = /^<0x([89a-f][0-9a-f])>$/iu.exec(token);
+  const hex = /^<0x([0-9a-f]{2})>$/iu.exec(token);
   return hex ? Buffer.from([Number.parseInt(hex[1]!, 16)]) : null;
 }
 

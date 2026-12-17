@@ -1,5 +1,6 @@
 import type { FrameDeadlineCollector } from "../animation-deadline.js";
 import { tokenRows, tokenSelectionRefusal } from "../../../shared/token-continuation.js";
+import { FACT_CONSISTENCY_RUNNING_TOAST, factConsistencyCheckRunning } from "../fact-consistency-guard.js";
 import type { HitRows } from "../hit.js";
 import { gaugeFill } from "../rail.js";
 import type { NextRequestEstimate } from "../../../shared/request-projection.js";
@@ -61,7 +62,7 @@ export function renderTokenProbabilitiesScreen(
   const header = headerLine(state, view, part, probs, width);
   const keys = keylineRow(width);
   const status = fitLine(renderStatus(state, view, width, narrow, estimate, deadlines), width);
-  const rows: FrameLine[] = [header, [], ...body, [], continuationLine(probs, width), keys, status];
+  const rows: FrameLine[] = [header, [], ...body, [], continuationLine(state, probs, width), keys, status];
   const padded = rows.slice(0, height);
   while (padded.length < height) padded.push([]);
   const lines = padded.map((line) => fitLine(line, width));
@@ -87,8 +88,10 @@ export function renderTokenProbabilitiesScreen(
   };
 }
 
-function continuationLine(probs: TokenProbabilitiesViewerState, width: number): FrameLine {
+function continuationLine(state: StoryScreenState, probs: TokenProbabilitiesViewerState, width: number): FrameLine {
   if (probs.loading) return [];
+  if (factConsistencyCheckRunning(state)) return fitLine([segment(FACT_CONSISTENCY_RUNNING_TOAST, "chrome")], width);
+  if (state.abort || state.stream) return fitLine([segment("Wait for generation to finish.", "chrome")], width);
   const row = probs.record ? tokenRows(probs.record, probs.tokenIndex, probs.expanded)[probs.altIndex] : undefined;
   const reason = probs.prefillRefusal ?? (probs.record && tokenSelectionRefusal(probs.record, probs.tokenIndex, row));
   if (reason) return fitLine([segment("New take unavailable · " + reason, "chrome")], width);

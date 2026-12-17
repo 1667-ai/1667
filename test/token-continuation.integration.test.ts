@@ -3,6 +3,7 @@ import { textHash } from "../client/api.js";
 import { createApi } from "../client/http-api.js";
 import { attachHttpServer } from "../client/http-attach.js";
 import { stoppedGenerationSaveBody } from "../shared/stopped-generation.js";
+import { opaquePng } from "./image-fixtures.js";
 import { currentDataFormatTestApp, fakeModel, modelSettings, providerTest } from "./provider-http-fixture.js";
 import { sendSteps, setTokenRoute, step } from "./token-continuation-fixture.js";
 
@@ -14,10 +15,14 @@ providerTest("a token alternative prefills a sibling and places the new probabil
         ...step("灯", "Z", [231, 129, 175]), id: 47,
         top_logprobs: [{ id: 47, token: "", bytes: [175], logprob: -0.5 }, { token: "Z", logprob: -1 }]
       };
-      sendSteps(response, "Café😀灯 lights.", [
+      const marker = {
+        ...step("灯", "Z"), id: 47,
+        top_logprobs: [{ id: 47, token: "<0xAF>", logprob: -0.5 }, { token: "Z", logprob: -1 }]
+      };
+      sendSteps(response, "Café😀灯\n灯\n lights.", [
         step("Caf", "Tea"), step("�", "a", [195]), step("�", "b", [169]),
         step("", "c", [240, 159]), step("�", "d", [152, 128]),
-        merged,
+        merged, step("<0x0A>", " ", [10]), marker, step("<0x0A>", "<0x09>"),
         { ...lights, top_logprobs: lights.top_logprobs.map((item, i) =>
           i === 1 ? { ...item, token: " ", bytes: [32, 195] } : item) },
         step("s.", "ed."), step("", "extra")
@@ -40,7 +45,8 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   const record = await api.getTokenProbabilities(id, original.id);
   assert.equal(record.steps.map((item) => item.token).join(""), original.text);
   const index = record.steps.findIndex((item) => item.token === " light");
-  assert.deepEqual(record.steps.find((item) => item.token === "灯")!.alternatives, []);
+  assert.deepEqual(record.steps.filter((item) => item.token === "灯").map((item) => item.alternatives), [[], []]);
+  assert.equal(record.steps[index - 1]!.alternatives[2]!.token, "\t");
   assert.deepEqual(record.steps[index]!.alternatives.map((item) => item.token), [" light", " glow"]);
   const alternative = { sourceId: original.id, tokenIndex: index, alternativeIndex: 1, token: " glow" };
   const target = { parentId: null, expectedTextHash: await textHash(original.text), alternative };
@@ -58,16 +64,16 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   assert.ok(second);
   assert.equal(model.requests.length, 2);
   const messages = model.requests[1]!.messages as { role: string; content: string }[];
-  assert.deepEqual(messages.at(-1), { role: "assistant", content: "Café😀灯 glow" });
+  assert.deepEqual(messages.at(-1), { role: "assistant", content: "Café😀灯\n灯\n glow" });
   assert.ok(!JSON.stringify(messages).includes("lights."));
   const sibling = second.payload.path[0]!;
   assert.notEqual(sibling.id, original.id);
   assert.equal(sibling.parentId, null);
-  assert.equal(sibling.text, "Café😀灯 glowed. Café😀 glowed.");
+  assert.equal(sibling.text, "Café😀灯\n灯\n glowed. Café😀 glowed.");
   assert.equal(streamed, sibling.text);
-  assert.equal((await api.getTokenProbabilities(id, sibling.id)).textOffset, "Café😀灯 glow".length);
+  assert.equal((await api.getTokenProbabilities(id, sibling.id)).textOffset, "Café😀灯\n灯\n glow".length);
   const [event] = await api.getGenerationRecords(id, sibling.id);
-  assert.match(JSON.stringify(await api.getGenerationRecord(id, sibling.id, event!.id)), /Café😀灯 glow/u);
+  assert.match(JSON.stringify(await api.getGenerationRecord(id, sibling.id, event!.id)), /Café😀灯\\n灯\\n glow/u);
   assert.equal((await api.switchLine(id, original.id)).path[0]!.text, original.text);
   assert.deepEqual(await api.getTokenProbabilities(id, original.id), record);
 });
@@ -94,7 +100,9 @@ providerTest("stopping preserves an alternative's leading space and keeps interi
   const api = createApi(base, undefined, attach);
   await setTokenRoute(api, model.baseUrl);
   const { id } = await api.createStory("Stars");
-  const first = await api.continueStory(id, "Begin.", "original", { parentId: null }, () => {}, new AbortController().signal);
+  const image = await api.stageStoryImage(id, "image/png", await opaquePng(4, 4));
+  const first = await api.continueStory(id, "Begin.", "original", { parentId: null }, () => {},
+    new AbortController().signal, undefined, [{ leaseId: image.leaseId, objectId: image.attachment.objectId }]);
   const original = first!.payload.path[0]!;
   const target = { parentId: null, expectedTextHash: await textHash(original.text) };
   await assert.rejects(api.continueStory(id, "Begin.", "sampled", {
@@ -105,6 +113,7 @@ providerTest("stopping preserves an alternative's leading space and keeps interi
     ...target, alternative: { sourceId: original.id, tokenIndex: 1, alternativeIndex: 1, token: "moon" }
   }, () => {}, new AbortController().signal);
   assert.equal(fused!.payload.path[0]!.text, "Themoonbeam.");
+  assert.deepEqual(fused!.payload.path[0]!.imageAttachments, [image.attachment]);
   await api.switchLine(id, original.id);
   const cancel = new AbortController();
   let arrived = "";
@@ -117,6 +126,7 @@ providerTest("stopping preserves an alternative's leading space and keeps interi
   assert.ok(body);
   const saved = (await api.createNode(id, body)).path[0]!;
   assert.equal(saved.text, " A star rose.");
+  assert.deepEqual(saved.imageAttachments, [image.attachment]);
   assert.equal((await api.getGenerationRecords(id, saved.id)).length, 1);
 });
 

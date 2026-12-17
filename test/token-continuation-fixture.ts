@@ -13,12 +13,16 @@ export async function setTokenRoute(api: StoryApi, baseUrl: string, preset: "lla
   });
   const profileId = document.routing.default;
   const profile = document.profiles[profileId]!;
-  const connectionId = document.models[profile.modelId]!.connectionId;
+  const model = document.models[profile.modelId]!;
+  const connectionId = model.connectionId;
   const mutationId = createDurableMutationId();
   await api.saveSettings({
     transportOperationId: `fixture:${mutationId}`, mutationId, expectedStateGeneration: view.stateGeneration,
     document: {
       ...document,
+      models: { ...document.models, [profile.modelId]: {
+        ...model, capabilities: { ...model.capabilities, imageInput: "supported", imageTokenCeiling: 128 }
+      } },
       profiles: { ...document.profiles, [profileId]: { ...profile, tokenProbabilities: 3 } },
       connections: { ...document.connections, [connectionId]: { ...document.connections[connectionId]!, preset } }
     }

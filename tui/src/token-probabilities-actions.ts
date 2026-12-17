@@ -3,7 +3,8 @@ import { tokenRetakeTarget } from "../../client/api.js";
 import {
   STALE_TOKEN_RECORD, tokenRecordMatches, tokenRouteRefusal, tokenRows, tokenSelectionRefusal, visibleTokenRecord
 } from "../../shared/token-continuation.js";
-import { generate } from "./generation-action.js";
+import { generate, generationBusy } from "./generation-action.js";
+import { blockFactConsistencyCheck } from "./fact-consistency-guard.js";
 import type { TokenProbabilityRecord } from "../../shared/token-probabilities.js";
 import type { ActionContext } from "./action-context.js";
 import type { AppSource } from "./app.js";
@@ -68,6 +69,7 @@ export async function tokenProbabilitiesAction(
     if (row?.kind === "collapsed") { probs.expanded = true; return; }
     const refusal = probs.prefillRefusal ?? tokenSelectionRefusal(probs.record, probs.tokenIndex, row);
     if (refusal || !row) { state.toast = refusal; return; }
+    if (blockFactConsistencyCheck(state) || generationBusy(state) || state.connection.down) return;
     await context.backend.run("continuing from a token", async (task) => {
       const target = await tokenRetakeTarget(part, probs.tokenIndex, row);
       if (state.probs !== probs || !task.storyCurrent()) return;
