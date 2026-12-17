@@ -734,46 +734,17 @@ test("case 17: a \"Not saved\" card still warns before an unload "
   expect(sawBeforeUnload).toBeTrue();
 }, 30_000);
 
-// Case 8/18 (a second window's Space while the first writes) — corrected
-// after this pass's own investigation of the fixes doc's premise. The doc's
-// hypothesis was that the busy-retry window's optimistic "Writing…" made an
-// expected `resource_busy` toast unreliable to catch; review fix #12
-// (above) fixes that optimistic-status gap regardless.
-//
-// But the toast itself never arrives, for either tab, and this pass found
-// why: `server/generation-admission.ts`'s `GenerationAdmissionRegistry.run`
-// keys its `resource_busy` refusal on `(storyId, genId)` together, not
-// `storyId` alone —
-//   if (storyGenerations?.has(genId) === true) throw ...resource_busy...
-// Two different tabs each mint their own random `genId`
-// (`crypto.randomUUID()`), so they never collide there; a live two-tab
-// reproduction below confirms the server admits and streams both
-// concurrently. "One web generation at a time" (owner decision 2) is a
-// single tab's own UI policy (`activeRun`, `GenerationActions.continue`'s
-// own admission guard) — it was never a cross-connection server lock, and
-// the fixes doc's "gets the busy toast" premise for two independent tabs is
-// incorrect. The originally-dropped case 8, read literally, describes
-// behavior this product does not have.
-//
-// This case instead verifies the behavior that is actually true: a second
-// tab's Continue is admitted and streams normally, review fix #12's
-// "Waiting…" still correctly covers its own brief pre-admission gap, and
-// the two tabs' generations do not interfere with each other while running
-// or when either one is stopped. What happens if both tabs' generations
-// try to *land* at nearly the same moment (one succeeds, does the other's
-// commit cleanly hit revision_conflict and retry, per review fix #2, or
-// something worse) is a separate question this pass did not verify and is
-// called out as an open risk in the final report rather than asserted here.
-test("case 18: two tabs can write into the same story concurrently — neither "
-  + "ever claims \"Writing…\" before real content exists, and stopping one "
-  + "does not disturb the other", async () => {
+test("case 18: two tabs stream together and a conflicting append keeps the unsaved text", async () => {
   const project = await scratchProject();
-  const web = await spawnGenWeb(project, WORD_DELAY_MS);
+  const web = await spawnGenWeb(project, 65);
   const api = await openInspectionApi(web);
   const created = await api.createStory("Two Tabs Story");
-  await api.createNode(created.id, { text: "Shared text.", parentId: null });
+  const original = "Shared text.";
+  await api.createNode(created.id, { text: original, parentId: null });
 
-  const pageA = await openTestPage(await sharedBrowser());
+  const pageA = await openTestPage(await sharedBrowser(), {
+    permissions: ["clipboard-read", "clipboard-write"]
+  });
   const pageB = await openTestPage(await sharedBrowser());
   await openStoryPage(pageA, web, created.id);
   await openStoryPage(pageB, web, created.id);
@@ -783,20 +754,36 @@ test("case 18: two tabs can write into the same story concurrently — neither "
   await continueButton(pageA).click();
   await continueButton(pageB).click();
 
-  // Both tabs must reach genuine content, never resolving the race by one
-  // of them getting stuck claiming "Writing…" with nothing behind it.
-  await waitForTextMatching(generationStatus(pageA), /Writing…|Thinking…/);
-  await waitForTextMatching(generationStatus(pageB), /Writing…|Thinking…/);
-  await waitForCount(stopButton(pageA), 1);
-  await waitForCount(stopButton(pageB), 1);
-
-  // Stopping the second tab must not affect the first, which keeps writing.
+  // Stopping during Thinking saves nothing. Both tabs must have prose to
+  // append to the same original text before the first save.
+  await Promise.all([pageA, pageB].map(async (page) => {
+    await waitForTextMatching(generationStatus(page), /Writing…/);
+    const text = await waitForGrowth(part(page, original), original);
+    expect(text.length).toBeGreaterThan(original.length);
+  }));
   await pageB.keyboard.press("Escape");
   await waitForCount(continueButton(pageB), 1, 6_000);
-  await waitForCount(stopButton(pageA), 1);
+  const saved = (await api.loadStory(created.id)).path.at(-1)!.text;
+  expect(saved.length).toBeGreaterThan(original.length);
+  expect(await proseText(part(pageB, original))).toBe(saved);
 
+  // The first tab keeps streaming, but it can no longer append to the old text.
+  await waitForCount(stopButton(pageA), 1);
+  await pageA.bringToFront();
+  const continuation = (await proseText(part(pageA, original))).slice(original.length);
+  expect(continuation.length).toBeGreaterThan(0);
   await pageA.keyboard.press("Escape");
-  await waitForCount(continueButton(pageA), 1, 6_000);
+  await waitForTextMatching(generationStatus(pageA), /Not saved/);
+  await pageA.evaluate(() => navigator.clipboard.writeText(""));
+  await pageA.getByRole("button", { name: "Copy", exact: true }).click();
+  // More text can arrive between reading the page and stopping the stream.
+  expect(await poll(async () => {
+    const copied = await pageA.evaluate(() => navigator.clipboard.readText());
+    return copied.startsWith(continuation);
+  })).toBeTrue();
+  await pageA.getByRole("button", { name: "Discard" }).click();
+  await waitForCount(continueButton(pageA), 1);
+  expect((await api.loadStory(created.id)).path.at(-1)!.text).toBe(saved);
 }, 30_000);
 
 test("case 19: a slow browser never stops a generation — the main thread is "
