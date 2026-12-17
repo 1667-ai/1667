@@ -43,13 +43,9 @@ import {
 } from "./story-aggregate-state.js";
 import type { StoredStorySlot } from "./story-storage-reader.js";
 import {
-  formatV6,
-  formatV8,
-  formatV10,
-  formatV12,
-  formatV14,
-  formatV16,
+  formatStoryEnvelope,
   MAX_DELETED_STORY_MANIFEST_BYTES,
+  type FormattedStoryEnvelope,
   parseStoryManifestBytes,
   STORY_SCHEMA_VERSION_V8,
   STORY_SCHEMA_VERSION_V10,
@@ -69,6 +65,7 @@ import {
   StoryObjectStore,
   type LeafObjectKind
 } from "./story-objects.js";
+import type { StoryReadCache } from "./story-objects.js";
 import type { AsideDocument, AsideSessionDocument } from "../shared/aside.js";
 import {
   hashFactConsistencyRun,
@@ -176,8 +173,14 @@ export class StoryAggregateSession {
    * recovered from disk can never retire a marker another transaction owes. */
   private staged: {
     readonly manifest: StoryEnvelopeManifest;
+    /** The bytes `stageManifest` wrote, with their verifying parse. Null for
+     * a replacement recovered from disk. */
+    readonly formatted: FormattedStoryEnvelope | null;
     readonly clearCleanupOnPublish: boolean;
   } | null = null;
+  /** The envelope this session published last, if `stageManifest` formatted
+   * it in this session. */
+  private publishedEnvelope: FormattedStoryEnvelope | null = null;
   /** Handed from prepareContent to the stageManifest call that stages its
    * replacement; consumed there. */
   private preparedCleanupRetirement = false;
@@ -196,6 +199,8 @@ export class StoryAggregateSession {
    * staged, held here until publishStagedManifest learns that manifest's
    * durable hash and can pair the two into `generationRecordGraph`. */
   private preparedGenerationRecordGraph: ReadonlyMap<ObjectHash, readonly ObjectHash[]> | null = null;
+  /** The read cache of this session's `loadLive`, null until it runs. */
+  private liveReadCache: StoryReadCache | null = null;
 
   get snapshot(): StoryAggregateSnapshot {
     return this.currentSnapshot;
@@ -207,11 +212,34 @@ export class StoryAggregateSession {
     return this.generationRecordGraph;
   }
 
+  /** The bodies this session's `loadLive` and later hydrations read, for a
+   * caller to pass into the next session for this story id as `warmReads`.
+   * Null when the session never decoded the story. */
+  get capturedReadCache(): StoryReadCache | null {
+    return this.liveReadCache;
+  }
+
+  /** The bytes and verifying parse of the manifest this session published,
+   * for a caller to pass to the next `readStoredStorySlot` of this story id.
+   * That read uses the parse only if the file still holds the same bytes.
+   * Null when this session published nothing it formatted itself. */
+  get capturedPublishedEnvelope(): FormattedStoryEnvelope | null {
+    return this.publishedEnvelope;
+  }
+
+  /**
+   * `warmReads` is the read cache of an earlier session for this story id.
+   * Its bodies are hash-verified and content-addressed, so `loadLive` can
+   * use one without the manifest hash guard that `priorGenerationRecordGraph`
+   * needs: a body is valid for its hash in every manifest. Only reads take
+   * it; a body never proves that its object is in this bundle.
+   */
   constructor(
     storyRoot: string,
     readonly storyId: string,
     slot: PresentStorySlot,
-    priorGenerationRecordGraph: GenerationRecordSourceRevisionSnapshot | null = null
+    priorGenerationRecordGraph: GenerationRecordSourceRevisionSnapshot | null = null,
+    private readonly warmReads: StoryReadCache | null = null
   ) {
     this.bundleDir = path.join(storyRoot, storyId);
     this.currentSnapshot = storyAggregateSnapshot(slot);
@@ -245,15 +273,18 @@ export class StoryAggregateSession {
     const decoded = await decodeStoryBundle(
       this.snapshot.manifest.content,
       this.bundleDir,
-      { activeOnly: true }
+      { activeOnly: true, warm: this.liveReadCache ?? this.warmReads }
     );
     // liveRevisions is a live view: it keeps growing through later
-    // hydrations, and every entry was read back and hash-verified against
-    // the committed manifest this snapshot names.
+    // hydrations. Every entry is a hash-verified body of a revision that the
+    // committed manifest this snapshot names refers to. A warm entry was
+    // verified when an earlier read took it from disk; its object stays in
+    // the bundle by the same induction that `prepareContent` relies on.
     this.liveGraph = {
       manifestHash: this.snapshot.manifestHash,
       revisions: decoded.liveRevisions
     };
+    this.liveReadCache = decoded.readCache;
     return decoded.story;
   }
 
@@ -322,11 +353,14 @@ export class StoryAggregateSession {
     if (this.liveGraph !== null && this.liveGraph.manifestHash === this.snapshot.manifestHash) {
       // Trust by induction: every committed manifest passed verifyGraph
       // before it could publish, so the ids it references are durable
-      // without re-reading them, and this session's loadLive additionally
-      // read and hash-verified the graph it decoded. Objects written by
-      // THIS mutation are still read back and hash-verified; pre-existing
-      // corruption on inactive branches surfaces at read time instead of
-      // blocking unrelated saves.
+      // without re-reading them. The bodies of the graph that loadLive
+      // decoded were read and hash-verified, but only on their first read
+      // in this process: a later session takes them from the store's warm
+      // read cache without disk access. Damage to such an object after that
+      // first read is therefore found on the next fresh load, not here.
+      // Objects written by THIS mutation are still read back and
+      // hash-verified; pre-existing corruption on inactive branches surfaces
+      // at read time instead of blocking unrelated saves.
       objects.adoptKnownGraph(this.liveGraph.revisions, { committed: true });
       objects.adoptCommittedIds("revisions", previousLive.revisions);
       for (const kind of LEAF_OBJECT_KINDS) objects.adoptCommittedIds(kind, previousLive.leaves[kind]);
@@ -401,7 +435,12 @@ export class StoryAggregateSession {
     return await readStagedStoryManifest(this.bundleDir, this.storyId);
   }
 
-  async stageManifest(manifest: StoryEnvelopeManifest): Promise<void> {
+  /** `preformatted` is `formatStoryEnvelope(manifest)` when the caller
+   * already has it; the session formats the manifest itself otherwise. */
+  async stageManifest(
+    manifest: StoryEnvelopeManifest,
+    preformatted?: FormattedStoryEnvelope
+  ): Promise<void> {
     if (manifest.id !== this.storyId) throw new Error("Story replacement changed aggregate identity");
     // Publishing any manifest from a legacy-schema V5 snapshot wraps the
     // already-normalized content into V6 and erases sourceSchemaVersion, so
@@ -409,7 +448,8 @@ export class StoryAggregateSession {
     // stage — whichever path stages it. A provider start reaches here
     // without prepareContent.
     if (this.legacySchemaSource) await this.ensureCleanupPending();
-    const bytes = Buffer.from(formatManifestEnvelope(manifest), "utf8");
+    const formatted = preformatted ?? formatStoryEnvelope(manifest);
+    const bytes = formatted.bytes;
     const maxBytes = manifest.kind === "deleted"
       ? MAX_DELETED_STORY_MANIFEST_BYTES
       : MAX_STORY_MANIFEST_BYTES;
@@ -420,6 +460,7 @@ export class StoryAggregateSession {
     });
     this.staged = {
       manifest,
+      formatted,
       clearCleanupOnPublish: this.preparedCleanupRetirement
     };
     this.preparedCleanupRetirement = false;
@@ -432,7 +473,7 @@ export class StoryAggregateSession {
       if (recovered === null) throw new Error("Story manifest replacement is absent");
       // A replacement recovered from disk may belong to a transaction that
       // dropped references, so it never retires the cleanup marker.
-      staged = { manifest: recovered, clearCleanupOnPublish: false };
+      staged = { manifest: recovered, formatted: null, clearCleanupOnPublish: false };
     }
     const manifest = staged.manifest;
     await rename(this.nextManifestPath(), this.manifestPath());
@@ -444,7 +485,11 @@ export class StoryAggregateSession {
         { cause: error }
       );
     }
-    const manifestBytes = Buffer.from(formatManifestEnvelope(manifest), "utf8");
+    // The staged file holds exactly `staged.formatted.bytes`, because the
+    // canonical form of one manifest is deterministic. Only a replacement
+    // recovered from disk is formatted again.
+    const manifestBytes = staged.formatted?.bytes ?? formatStoryEnvelope(manifest).bytes;
+    this.publishedEnvelope = staged.formatted;
     // Reuse the exact hashing and projection a fresh reload would apply
     // (`storyAggregateSnapshot`), so a just-published V8 upgrade is snapshotted
     // in memory precisely as the next `withAggregateSession` call would read
@@ -547,16 +592,6 @@ export function requirePresentStorySlot(
       "story_manifest_requires_successor"
     );
   }
-}
-
-/** Pick the envelope serializer by the schema version the content already
- *  carries (`server/story-v6-reducer.ts` decides that version). */
-function formatManifestEnvelope(manifest: StoryEnvelopeManifest): string {
-  if (manifest.schemaVersion === STORY_SCHEMA_VERSION_V16) return formatV16(manifest);
-  if (manifest.schemaVersion === STORY_SCHEMA_VERSION_V14) return formatV14(manifest);
-  if (manifest.schemaVersion === STORY_SCHEMA_VERSION_V12) return formatV12(manifest);
-  if (manifest.schemaVersion === STORY_SCHEMA_VERSION_V10) return formatV10(manifest);
-  return manifest.schemaVersion === STORY_SCHEMA_VERSION_V8 ? formatV8(manifest) : formatV6(manifest);
 }
 
 /** The persisted-slot shape a freshly published envelope becomes, matched to

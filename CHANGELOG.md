@@ -5,6 +5,16 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+- **A change to a long story is faster.** Before this version, each change to
+  a story read the full story file and the text of each story part on the
+  story line from the disk again. Now 1667 keeps the text that it read and
+  examined for the next change. It also keeps the story file that it wrote
+  last, and it does not examine an unchanged file again. On a test story with
+  16,834 story parts, a change to a Fact took approximately 1.8 seconds. Now
+  it takes approximately 0.6 seconds.
+
+## 0.11.7-beta.1 - 2026-12-17
+
 - **1667 accepts text that has decomposed accents.** Text that you paste from
   some sources can keep a letter and its accent as two characters, for example
   "e" and a combining diaeresis in place of "ë". Before this change, 1667 did

@@ -44,6 +44,7 @@ import {
   commitPreparedStoryTransaction,
   commitReceiptOnlyStoryTransaction,
   corruptStoryReceipt,
+  hashFormattedStoryEnvelope,
   hashStoryManifest,
   InjectedStoryMutationCrash,
   requireFreshStoryMutation,
@@ -61,6 +62,7 @@ import {
   type StoryAcknowledgementCommit
 } from "./story-unknown-outcome.js";
 import { reduceStoryV6 } from "./story-v6-reducer.js";
+import { formatStoryEnvelope, type FormattedStoryEnvelope } from "./story-v6-codec.js";
 import type { StoryEnvelopeManifest } from "./story-v6-types.js";
 import {
   STORY_UNCHANGED,
@@ -357,15 +359,18 @@ export class StoryMutationStore {
               this.hooks
             );
           } else {
+            const formatted = formatStoryEnvelope(manifest);
             await commitPreparedStoryTransaction({
               session,
               ledger: this.ledger,
               manifest,
+              formatted,
               prepared: prepareLocalRecord(
                 method,
                 request,
                 session,
                 manifest,
+                formatted,
                 factStatesRemoved,
                 timestamp(this.now)
               ),
@@ -636,6 +641,7 @@ function prepareLocalRecord(
   request: MutationCoordinatorRequest<StoryMutationTarget>,
   session: StoryAggregateSession,
   manifest: StoryEnvelopeManifest,
+  formatted: FormattedStoryEnvelope,
   factStatesRemoved: number | undefined,
   preparedAt: string
 ): PreparedUserMutationRecord {
@@ -648,7 +654,7 @@ function prepareLocalRecord(
     fingerprintHash: request.fingerprint,
     method,
     oldStateHash: session.snapshot.manifestHash,
-    newStateHash: hashStoryManifest(manifest),
+    newStateHash: hashFormattedStoryEnvelope(formatted),
     startedRecordHash: null,
     result: storyResult(manifest, factStatesRemoved),
     preparedAt

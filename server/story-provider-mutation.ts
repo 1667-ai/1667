@@ -54,7 +54,7 @@ import {
 import {
   commitPreparedStoryTransaction,
   corruptStoryReceipt,
-  hashStoryManifest,
+  hashFormattedStoryEnvelope,
   requireFreshStoryMutation,
   storyIdFromScope,
   StoryMutationRecovery,
@@ -64,6 +64,7 @@ import {
   type StoryMutationHooks
 } from "./story-mutation-transaction.js";
 import { reduceStoryV6 } from "./story-v6-reducer.js";
+import { formatStoryEnvelope } from "./story-v6-codec.js";
 import type { StoryStore } from "./stories.js";
 import type { ProviderPointer } from "./story-v6-types.js";
 import { storyRecoveryAdmission } from "./story-aside-recovery.js";
@@ -725,6 +726,7 @@ export class StoryProviderMutationStore {
     if (manifest === null) {
       throw new Error("Provider terminal transition removed its story aggregate");
     }
+    const formatted = formatStoryEnvelope(manifest);
     const prepared: PreparedUserMutationRecord = {
       schema: 1,
       kind: "prepared",
@@ -734,7 +736,7 @@ export class StoryProviderMutationStore {
       fingerprintHash: request.fingerprint,
       method,
       oldStateHash,
-      newStateHash: hashStoryManifest(manifest),
+      newStateHash: hashFormattedStoryEnvelope(formatted),
       startedRecordHash: hashStartedMutationRecord(started),
       result: outcome.kind === "success"
         ? storyResult(manifest)
@@ -752,6 +754,7 @@ export class StoryProviderMutationStore {
       session,
       ledger: this.ledger,
       manifest,
+      formatted,
       prepared,
       now: this.now,
       hooks: this.hooks

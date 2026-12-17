@@ -11,6 +11,11 @@ export interface ReleaseNote {
  *  a release, and is not included. */
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.11.7-beta.1",
+    date: "2026-12-17",
+    body: "- **1667 accepts text that has decomposed accents.** Text that you paste from\n  some sources can keep a letter and its accent as two characters, for example\n  \"e\" and a combining diaeresis in place of \"ë\". Before this change, 1667 did\n  not accept such text in a story title, a chapter title, a tag name, an\n  instruction, the Author's Note, the Author Brief, or a Fact. 1667 showed an\n  internal error and did not save the change. Now 1667 changes the text to the\n  composed form and saves it. A Fact key in each form finds the same names."
+  },
+  {
     version: "0.11.6",
     date: "2026-12-11",
     body: "- **1667 gives each new sealed story object a Seal Binding.** The Seal Binding\n  ties the file to its object kind and its content hash. An attacker who copies\n  such a file to another place in the vault then cannot make 1667 read it. This\n  version reads Seal Version 1 and Seal Version 2, so an update directly from\n  any earlier version to this version is safe. A build before version 0.11.5\n  cannot read a story object that this version writes. Therefore use version\n  0.11.5 or a later version on each machine that opens the vault. This version\n  makes no change to a story object that an earlier version wrote.\n\n- **The new `1667 reseal` command protects the story objects of an older\n  vault.** 1667 keeps Seal Version 1 on each object that an earlier version\n  sealed. Therefore a vault from an earlier version keeps the weaker protection\n  on its existing objects. The `1667 reseal` command gives Seal Version 2 to\n  these objects. The project stays sealed, and the command writes no plaintext\n  to the disk. A stopped run leaves a vault that 1667 reads, and a second run\n  completes the remaining objects."

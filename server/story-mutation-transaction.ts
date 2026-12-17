@@ -41,17 +41,8 @@ import {
 } from "./story-manifest-hash.js";
 import { canonicalJson } from "./canonical-json.js";
 import {
-  formatV6,
-  formatV8,
-  formatV10,
-  formatV12,
-  formatV14,
-  formatV16,
-  STORY_SCHEMA_VERSION_V8,
-  STORY_SCHEMA_VERSION_V10,
-  STORY_SCHEMA_VERSION_V12,
-  STORY_SCHEMA_VERSION_V14,
-  STORY_SCHEMA_VERSION_V16
+  formatStoryEnvelope,
+  type FormattedStoryEnvelope
 } from "./story-v6-codec.js";
 import type { StoryEnvelopeManifest } from "./story-v6-types.js";
 import { StoryDurabilityError } from "./story-lifecycle.js";
@@ -84,6 +75,10 @@ export interface PreparedStoryTransaction {
   readonly session: StoryAggregateSession;
   readonly ledger: MutationLedgerStore;
   readonly manifest: StoryEnvelopeManifest;
+  /** `formatStoryEnvelope(manifest)`, when the caller formatted the manifest
+   * to hash it for `prepared`. Staging then writes these bytes and does not
+   * format the manifest again. */
+  readonly formatted?: FormattedStoryEnvelope;
   readonly prepared: PreparedRecord;
   /** Persist identity before staging when recovery must distinguish an
    * unowned replacement from this mutation's replacement. */
@@ -111,9 +106,10 @@ interface DiscardedClearReceiptEvidence {
 async function stageManifestForCommit(
   session: StoryAggregateSession,
   manifest: StoryEnvelopeManifest,
-  hooks: StoryMutationHooks
+  hooks: StoryMutationHooks,
+  formatted?: FormattedStoryEnvelope
 ): Promise<void> {
-  await session.stageManifest(manifest);
+  await session.stageManifest(manifest, formatted);
   await hooks.afterStage?.();
 }
 
@@ -152,7 +148,7 @@ export async function commitPreparedStoryTransaction(
     await transaction.ledger.writeStoryRecord(transaction.prepared);
     try {
       await hooks.afterPreparedBeforeStage?.();
-      await stageManifestForCommit(transaction.session, transaction.manifest, hooks);
+      await stageManifestForCommit(transaction.session, transaction.manifest, hooks, transaction.formatted);
       await hooks.afterPrepared?.();
     } catch (error) {
       if (!(error instanceof InjectedStoryMutationCrash)) {
@@ -161,7 +157,7 @@ export async function commitPreparedStoryTransaction(
       throw error;
     }
   } else {
-    await stageManifestForCommit(transaction.session, transaction.manifest, hooks);
+    await stageManifestForCommit(transaction.session, transaction.manifest, hooks, transaction.formatted);
     try {
       await transaction.ledger.writeStoryRecord(transaction.prepared);
       await hooks.afterPrepared?.();
@@ -715,21 +711,32 @@ export function storyResult(
 }
 
 export function hashStoryManifest(manifest: StoryEnvelopeManifest): string {
-  if (manifest.schemaVersion === STORY_SCHEMA_VERSION_V16) {
-    return hashStoryV16ManifestBytes(Buffer.from(formatV16(manifest), "utf8"));
+  return hashFormattedStoryEnvelope(formatStoryEnvelope(manifest));
+}
+
+/** The manifest hash of formatted envelope bytes, by the hash domain of
+ *  their schema version. */
+export function hashFormattedStoryEnvelope(formatted: FormattedStoryEnvelope): string {
+  switch (formatted.parsed.kind) {
+    case "v16-live":
+    case "v16-deleted":
+      return hashStoryV16ManifestBytes(formatted.bytes);
+    case "v14-live":
+    case "v14-deleted":
+      return hashStoryV14ManifestBytes(formatted.bytes);
+    case "v12-live":
+    case "v12-deleted":
+      return hashStoryV12ManifestBytes(formatted.bytes);
+    case "v10-live":
+    case "v10-deleted":
+      return hashStoryV10ManifestBytes(formatted.bytes);
+    case "v8-live":
+    case "v8-deleted":
+      return hashStoryV8ManifestBytes(formatted.bytes);
+    case "v6-live":
+    case "v6-deleted":
+      return hashStoryV6ManifestBytes(formatted.bytes);
   }
-  if (manifest.schemaVersion === STORY_SCHEMA_VERSION_V14) {
-    return hashStoryV14ManifestBytes(Buffer.from(formatV14(manifest), "utf8"));
-  }
-  if (manifest.schemaVersion === STORY_SCHEMA_VERSION_V12) {
-    return hashStoryV12ManifestBytes(Buffer.from(formatV12(manifest), "utf8"));
-  }
-  if (manifest.schemaVersion === STORY_SCHEMA_VERSION_V10) {
-    return hashStoryV10ManifestBytes(Buffer.from(formatV10(manifest), "utf8"));
-  }
-  return manifest.schemaVersion === STORY_SCHEMA_VERSION_V8
-    ? hashStoryV8ManifestBytes(Buffer.from(formatV8(manifest), "utf8"))
-    : hashStoryV6ManifestBytes(Buffer.from(formatV6(manifest), "utf8"));
 }
 
 export function storyIdFromScope(scope: `story:${string}`): string {
