@@ -5,9 +5,14 @@ import { attachHttpServer } from "../client/http-attach.js";
 import { stoppedGenerationSaveBody } from "../shared/stopped-generation.js";
 import { opaquePng } from "./image-fixtures.js";
 import { currentDataFormatTestApp, fakeModel, modelSettings, providerTest } from "./provider-http-fixture.js";
-import { sendSteps, setTokenRoute, step } from "./token-continuation-fixture.js";
+import { renderTemplate, sendSteps, setTokenRoute, step } from "./token-continuation-fixture.js";
+
+function llamaModel(t: Parameters<typeof fakeModel>[0], reply: Parameters<typeof fakeModel>[1]) {
+  return fakeModel(t, reply, renderTemplate);
+}
 
 providerTest("a token alternative prefills a sibling and places the new probabilities after the prefix", async (t) => {
+  let closed = false;
   const model = await fakeModel(t, (_body, response) => {
     if (model.requests.length === 1) {
       const lights = step(" light", " glow");
@@ -35,7 +40,7 @@ providerTest("a token alternative prefills a sibling and places the new probabil
     } else {
       sendSteps(response, "ed. Café😀 glowed.", [step("ed.", "s."), step(" Café😀 glowed.", " Again.")]);
     }
-  });
+  }, (body) => renderTemplate(body) + (closed ? "<|im_end|>" : ""));
   const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-choice-");
   const attach = await attachHttpServer(base);
   t.after(() => attach.dispose());
@@ -72,6 +77,11 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   await assert.rejects(write(target, "disabled"), /OpenAI/u);
   assert.equal(model.requests.length, 1);
   await setTokenRoute(api, model.baseUrl);
+  closed = true;
+  await assert.rejects(write(target, "closed-template"), /assistant prefill/u);
+  assert.equal(model.requests.length, 1);
+  assert.equal((await api.loadStory(id)).path[0]!.id, original.id);
+  closed = false;
   let streamed = "";
   const second = await write(target, "sibling", (delta) => { streamed += delta; });
   assert.ok(second);
@@ -99,7 +109,7 @@ providerTest("a token alternative prefills a sibling and places the new probabil
 });
 
 providerTest("only the prose supplies choices and an edit after the selected token stays on the original", async (t) => {
-  const model = await fakeModel(t, (_body, response) => {
+  const model = await llamaModel(t, (_body, response) => {
     if (model.requests.length === 1) {
       response.writeHead(200, { "content-type": "text/event-stream" });
       for (const [field, alternative] of [["reasoning_content", " luck"], ["content", " sun"]] as const) {
@@ -172,7 +182,7 @@ providerTest("invalid bytes and partial sampled tokens do not hide later complet
 });
 
 providerTest("a trimmed token outside the top choices keeps its distinct boundary alternatives", async (t) => {
-  const model = await fakeModel(t, (_body, response) => {
+  const model = await llamaModel(t, (_body, response) => {
     if (model.requests.length === 1) {
       sendSteps(response, " The moon ", [
         { ...step(" The", "The"), logprob: -3, top_logprobs: [{ token: "The", logprob: -0.5 }] },
@@ -202,7 +212,7 @@ providerTest("a trimmed token outside the top choices keeps its distinct boundar
 });
 
 providerTest("stopping preserves an alternative's leading space and keeps interior spacing choices distinct", async (t) => {
-  const model = await fakeModel(t, (_body, response) => {
+  const model = await llamaModel(t, (_body, response) => {
     if (model.requests.length === 1) {
       const moon = step(" moon", "moon");
       const first = step(" The", " A");
@@ -269,7 +279,7 @@ providerTest("stopping preserves an alternative's leading space and keeps interi
 });
 
 providerTest("a failed alternative leaves the line intact, and a retry keeps the writer's prefix", async (t) => {
-  const model = await fakeModel(t, (_body, response) => {
+  const model = await llamaModel(t, (_body, response) => {
     if (model.requests.length === 1) {
       sendSteps(response, "bright", [step("bright", "dim")]);
     } else if (model.requests.length === 2) {

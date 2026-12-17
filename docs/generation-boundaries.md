@@ -42,9 +42,11 @@ A string gives the reason that the command is unavailable.
 the assistant prefill. The request uses the source direction and the story
 line up to the parent. It excludes the rest of the original take. The
 llama.cpp model continues from the last character of the assistant prefill.
-For a Continue request that ends with an assistant message, 1667 sends
+Before a token continuation on the llama.cpp chat endpoint, 1667 sends
+a short sample to `POST /apply-template`. The template must keep the last
+assistant message open. For this check and the chat request, 1667 sends
 `continue_final_message: true` and `add_generation_prompt: false` to the
-llama.cpp chat endpoint. This keeps the message open even if the server
+llama.cpp server. These parameters permit a continuation when the server
 uses `--no-prefill-assistant`.
 
 1667 saves the assistant prefill and the new prose together as a sibling

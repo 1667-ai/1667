@@ -21,6 +21,7 @@ import {
   requireProviderOutputWithinLimit as requireOutputWithinLimit
 } from "./provider-stream-output.js";
 import { streamTextCompletion } from "./text-completion-provider.js";
+import { checkLlamaCppChatPrefill } from "./llama-cpp-template.js";
 import { providerUrl } from "./provider-url.js";
 import {
   PROMPT_CACHE_POLICY_OFF,
@@ -89,6 +90,7 @@ export interface StreamOutcome {
  * generator destructures only the fields its own body reads, so no layer in
  * between can grow one field of it without the others. */
 export interface StreamCompletionOptions {
+  readonly tokenPrefill?: string;
   readonly outcome?: StreamOutcome;
   readonly providerStarted?: () => void | Promise<void>;
   readonly promptCache?: PromptCacheRequest;
@@ -180,8 +182,15 @@ async function* streamOpenAiCompatible(
   const body = await buildOpenAiChatRequestBody(
     settings, prompt, prepared.wire, { signal, storySampling }, imageBytes
   );
-  assertImageBearingBodyFits(body, activeImageAttachments(prompt).length > 0);
   const runtime = providerRuntimeFor(settings);
+  // Token replacement needs the exact prefix even on a server with
+  // --no-prefill-assistant. Preserve the ordinary Continue wire format.
+  if (options.tokenPrefill && runtime.preset === "llama-cpp") {
+    await checkLlamaCppChatPrefill(settings, options.tokenPrefill, signal);
+    body.continue_final_message = true;
+    body.add_generation_prompt = false;
+  }
+  assertImageBearingBodyFits(body, activeImageAttachments(prompt).length > 0);
   const generationRecord = createGenerationRecordCapture(
     options.generationRecord,
     "openai-chat-completions",

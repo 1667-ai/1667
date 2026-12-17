@@ -528,6 +528,7 @@ export async function continueStory(
       return onDelta(text);
     };
     raw = await streamModel(settings, continuation.prompt, signal, emit, {
+      tokenPrefill: prefill?.part.text,
       output: continuationOutput,
       providerStarted,
       promptCache: createPromptCacheRequest(
@@ -629,6 +630,9 @@ export async function continueStory(
     generationAdmission.discardSupersededGenerationRecordHandoff(id, genId);
     return committed;
   } catch (error) {
+    // Stop can arrive after the provider terminal but before the story
+    // accepts the result. The stopped save still needs the original prefix.
+    if (prefill && error instanceof GenerationStoppedError) rememberStoppedGenerationHandoff();
     if (error instanceof HttpError
       && error.code === "story_manifest_requires_successor") {
       throw error;

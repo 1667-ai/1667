@@ -43,14 +43,25 @@ export function sendSteps(response: ServerResponse, text: string, steps: ReturnT
   response.end("data: [DONE]\n\n");
 }
 
+export function renderTemplate(body: Record<string, unknown>): string {
+  const last = (body.messages as { role: string; content: string }[]).at(-1);
+  return last?.role === "assistant" && body.continue_final_message === true && body.add_generation_prompt === false
+    ? "Assistant: " + last.content : "Assistant: ";
+}
+
 export async function tokenProvider(holdSecondRequest?: () => void) {
   const prompts: { role: string; content: string }[][] = [];
   const server = createServer(async (request, response) => {
-    if (request.method !== "POST" || !request.url?.endsWith("/chat/completions")) {
+    if (request.method !== "POST" || !(request.url?.endsWith("/chat/completions") || request.url === "/apply-template")) {
       return response.writeHead(404).end();
     }
     let body = "";
     for await (const chunk of request) body += chunk;
+    if (request.url === "/apply-template") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ prompt: renderTemplate(JSON.parse(body)) }));
+      return;
+    }
     prompts.push(JSON.parse(body).messages);
     if (prompts.length === 1) {
       sendSteps(response, "The moon rose.", [step("The", "A"), step(" moon", " sun"), step(" rose.", " fell."), step("", "")]);

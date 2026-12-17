@@ -4,7 +4,7 @@ import type { GenerationSettings } from "../shared/types.js";
 import { ProviderError } from "./errors.js";
 import { assertImageContextAdmitted } from "./generation-admission.js";
 import type { PromptCacheRequest } from "./provider-cache-policy.js";
-import { llamaCppTemplateRequest } from "./llama-cpp-template.js";
+import { llamaCppTemplateRequest, requireOpenPrefill } from "./llama-cpp-template.js";
 import { postProviderJson } from "./provider-json.js";
 import { applySamplingFields } from "./provider-sampling.js";
 import {
@@ -46,6 +46,7 @@ interface TextCompletionOutcome {
 }
 
 interface TextCompletionOptions {
+  readonly tokenPrefill?: string;
   readonly outcome?: TextCompletionOutcome;
   readonly providerStarted?: () => void | Promise<void>;
   readonly promptCache?: PromptCacheRequest;
@@ -89,6 +90,7 @@ export async function* streamTextCompletion(
     prompt
   );
   const promptText = await lowerTextPrompt(settings, prompt, signal);
+  if (options.tokenPrefill) requireOpenPrefill(promptText, options.tokenPrefill);
   const request = await buildTextRequest(settings, promptText, options.storySampling);
   const { headers, secrets } = resolveProviderHeaders(settings, {
     "content-type": "application/json"
