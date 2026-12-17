@@ -5,7 +5,7 @@ import type { Story, StoryNode } from "../shared/types.js";
 import { ServiceError } from "./errors.js";
 import type { StoryStore } from "./stories.js";
 import { sha256 } from "./story-format.js";
-import { clipAttribution } from "./story-nodes.js";
+import { clipAttribution, clipRanges } from "./story-nodes.js";
 import { parseTokenAlternative } from "./worker-continue-target.js";
 
 export type TokenRecordReader = Pick<StoryStore, "loadTokenProbabilities">;
@@ -26,17 +26,22 @@ export async function prepareTokenContinuation(
   if (!reader) throw new ServiceError(400, "Token probabilities are unavailable.");
   const record = await reader.loadTokenProbabilities(story.id, source.id);
   const prefix = alternativePrefix(source.text, record, choice);
-  if (prefix === null || !prefix.trim()) {
+  if (!prefix) {
     throw new ServiceError(409, "Select a complete alternative from the current take.");
   }
   const retainedLength = prefix.length - choice.token.length;
+  const attribution = retainedLength > 0 ? clipAttribution(source.attribution, retainedLength) : undefined;
+  const rewrittenSpans = clipRanges(source.rewrittenSpans ?? [], retainedLength);
+  const edits = {
+    ...(attribution ? { attribution } : {}),
+    ...(rewrittenSpans.length ? { rewrittenSpans } : {})
+  };
   const part: StoryNode = {
     id: `prefill:${source.id}`, parentId: source.parentId, activeChildId: null,
     text: prefix, instruction: source.instruction, createdAt: source.createdAt, model: source.model,
-    imageAttachments: source.imageAttachments,
-    attribution: retainedLength > 0 ? clipAttribution(source.attribution, retainedLength) : undefined
+    imageAttachments: source.imageAttachments
   };
-  return { part, contextParts: [...path.slice(0, position), part] };
+  return { part, edits, contextParts: [...path.slice(0, position), part] };
 }
 
 /** The prefix has no stored revision. Cite its exact prompt text in the

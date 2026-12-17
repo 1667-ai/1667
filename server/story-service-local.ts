@@ -377,7 +377,7 @@ export class StoryServiceLocal {
               model,
               genId,
               generationRecord,
-              ...prefillForHandoff(handoff, appendTo, text, body),
+              ...prefillForHandoff(handoff, text, body),
               reasoning,
               ...(nodeId === undefined ? {} : { nodeId })
             });

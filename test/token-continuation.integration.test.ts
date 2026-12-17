@@ -25,7 +25,7 @@ providerTest("a token alternative prefills a sibling and places the new probabil
       };
       const buffered = { ...step("#x", "y"), top_logprobs: [{ token: "y", logprob: -0.1 }] };
       sendSteps(response, "Café😀灯\n灯\n lights.家#x", [
-        step("Caf", "Tea"), step("�", "a", [195]), step("�", "b", [169]),
+        step("Caf", "\n"), step("�", "a", [195]), step("", "", []), step("�", "b", [169]),
         step("", "c", [240, 159]), step("�", "d", [152, 128]),
         merged, step("<0x0A>", " ", [10]), marker, step("<0x0A>", "<0x09>"),
         { ...lights, top_logprobs: lights.top_logprobs.map((item, i) =>
@@ -89,6 +89,11 @@ providerTest("a token alternative prefills a sibling and places the new probabil
   assert.match(JSON.stringify(await api.getGenerationRecord(id, sibling.id, event!.id)), /Café😀灯\\n灯\\n glow/u);
   assert.equal((await api.switchLine(id, original.id)).path[0]!.text, original.text);
   assert.deepEqual(await api.getTokenProbabilities(id, original.id), record);
+  const newline = await write({
+    ...target, alternative: { ...alternative, tokenIndex: 0, alternativeIndex: 2, token: "\n" }
+  }, "newline");
+  assert.deepEqual((model.requests.at(-1)!.messages as unknown[]).at(-1), { role: "assistant", content: "\n" });
+  assert.equal(newline!.payload.path[0]!.text, "\ned. Café😀 glowed.");
 });
 
 providerTest("stopping preserves an alternative's leading space and keeps interior spacing choices distinct", async (t) => {
@@ -145,7 +150,8 @@ providerTest("stopping preserves an alternative's leading space and keeps interi
   // Stop can reach the server after another delta has already been sent.
   const body = stoppedGenerationSaveBody({ mode: "take", parentId: null, prefilled: true }, "partial", "Begin.",
     arrived.slice(0, " A star".length));
-  assert.ok(body);
+  assert.ok(body && body.parentId === null);
+  await assert.rejects(api.createNode(id, { ...body, parentId: original.id }), /parent/u);
   const saved = (await api.createNode(id, body)).path[0]!;
   assert.equal(saved.text, " A star");
   assert.deepEqual(saved.imageAttachments, [image.attachment]);
@@ -160,13 +166,15 @@ providerTest("stopping preserves an alternative's leading space and keeps interi
 providerTest("a failed alternative leaves the line intact, and a retry keeps the writer's prefix", async (t) => {
   const model = await fakeModel(t, (_body, response) => {
     if (model.requests.length === 1) {
-      sendSteps(response, " moon rose.", [step(" moon", " sun"), step(" rose.", " set.")]);
+      sendSteps(response, "bright", [step("bright", "dim")]);
     } else if (model.requests.length === 2) {
+      sendSteps(response, " moon rose.", [step(" moon", " sun"), step(" rose.", " set.")]);
+    } else if (model.requests.length === 3) {
       response.writeHead(400, { "content-type": "application/json" });
       response.end(JSON.stringify({ error: { message: "Invalid request." } }));
-    } else if (model.requests.length === 3) {
+    } else if (model.requests.length === 4) {
       sendSteps(response, " ", [step(" ", " a")]);
-    } else if (model.requests.length === 5) {
+    } else if (model.requests.length === 6) {
       response.writeHead(200, { "content-type": "text/event-stream" });
       response.write('data: {"choices":[{"delta":{"content":" sank"},"finish_reason":null}]}\n\n');
     } else {
@@ -180,14 +188,19 @@ providerTest("a failed alternative leaves the line intact, and a retry keeps the
   await setTokenRoute(api, model.baseUrl);
   const { id } = await api.createStory("Stars");
   const parent = (await api.createNode(id, { parentId: null, text: "Stars faded." })).path[0]!;
-  const initial = (await api.createNode(id, { parentId: parent.id, text: "A" })).path[1]!;
-  const draft = (await api.editNode(id, initial, { text: "The" })).path[1]!;
+  const initial = (await api.createNode(id, { parentId: parent.id, text: "A full" })).path[1]!;
+  const edited = (await api.editNode(id, initial, { text: "The full" })).path[1]!;
+  await api.rewriteNode(id, edited.id, {
+    start: 4, end: 8, expected: "full", instruction: "Describe the light.", attemptId: crypto.randomUUID()
+  }, () => {}, new AbortController().signal);
+  const draft = (await api.loadStory(id)).path[1]!;
+  assert.deepEqual(draft.rewrittenSpans, [{ start: 4, end: 10 }]);
   assert.deepEqual(draft.attribution?.ranges, [{ start: 0, end: 3 }]);
   const first = await api.continueStory(id, "", "append", {
     appendTo: draft.id, expectedTextHash: await textHash(draft.text)
   }, () => {}, new AbortController().signal);
   const original = first!.payload.path[1]!;
-  assert.equal(original.text, "The moon rose.");
+  assert.equal(original.text, "The bright moon rose.");
   const oldLine = await api.createNode(id, { parentId: original.id, text: "Wolves howled." });
   const target = {
     parentId: parent.id, expectedTextHash: await textHash(original.text),
@@ -204,14 +217,15 @@ providerTest("a failed alternative leaves the line intact, and a retry keeps the
   const second = await write("retry");
   assert.ok(second);
   const messages = model.requests.at(-1)!.messages as { role: string; content: string }[];
-  assert.deepEqual(messages.at(-1), { role: "assistant", content: "The sun" });
+  assert.deepEqual(messages.at(-1), { role: "assistant", content: "The bright sun" });
   assert.doesNotMatch(JSON.stringify(messages), /Wolves howled|moon rose/u);
-  assert.equal(streamed, "The sun set.");
+  assert.equal(streamed, "The bright sun set.");
   assert.deepEqual(second.payload.path.map((part) => part.text), ["Stars faded.", streamed]);
   assert.equal(second.payload.path[1]!.parentId, parent.id);
   assert.deepEqual(second.payload.path[1]!.attribution, draft.attribution);
+  assert.deepEqual(second.payload.path[1]!.rewrittenSpans, draft.rewrittenSpans);
   const previous = await api.switchLine(id, original.id);
-  assert.deepEqual(previous.path.map((part) => part.text), ["Stars faded.", "The moon rose.", "Wolves howled."]);
+  assert.deepEqual(previous.path.map((part) => part.text), ["Stars faded.", "The bright moon rose.", "Wolves howled."]);
   const stop = new AbortController();
   let partial = "";
   const stopped = await api.continueStory(id, "", "stopped", target, (delta) => {
@@ -220,8 +234,10 @@ providerTest("a failed alternative leaves the line intact, and a retry keeps the
   }, stop.signal);
   assert.equal(stopped, null);
   const body = stoppedGenerationSaveBody({ mode: "take", parentId: parent.id, prefilled: true }, "stopped", "", partial);
-  assert.ok(body);
+  assert.ok(body && body.parentId === parent.id);
+  await assert.rejects(api.createNode(id, { ...body, parentId: null }), /parent/u);
   const saved = (await api.createNode(id, body)).path[1]!;
-  assert.equal(saved.text, "The sun sank");
+  assert.equal(saved.text, "The bright sun sank");
   assert.deepEqual(saved.attribution, draft.attribution);
+  assert.deepEqual(saved.rewrittenSpans, draft.rewrittenSpans);
 });

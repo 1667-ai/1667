@@ -397,7 +397,7 @@ export async function continueStory(
     settings,
     contextParts,
     instruction,
-    appendLast: genuineAppend || prefill !== null,
+    appendLast: prefill === null ? genuineAppend : "token",
     images: newImages
   });
   const { plan: continuation, admission } = admitFactsIntoPrompt(
@@ -475,10 +475,11 @@ export async function continueStory(
       entries: continuationRecordSourceEntries,
       emittedText,
       prefill: prefill === null ? undefined : {
+        parentId: prefill.part.parentId,
         length: prefix.length,
         digest: sha256(prefix),
         metadata: {
-          prefillAttribution: prefill.part.attribution,
+          prefillEdits: prefill.edits,
           imageAttachments: prefill.part.imageAttachments
         }
       },
@@ -610,7 +611,7 @@ export async function continueStory(
       expectedActiveRootId: story.activeRootId,
       expectedActiveLeafId: activePath(story).at(-1)?.id ?? null,
       tokenProbabilities: tokenProbabilities.record,
-      ...(prefill === null ? {} : { tokenProbabilityOffset: prefix.length, prefillAttribution: prefill.part.attribution }),
+      ...(prefill === null ? {} : { tokenProbabilityOffset: prefix.length, prefillEdits: prefill.edits }),
       generationRecord,
       reasoning: reasoningSafeToStore(reasoning.collector.record, committedText, providerSecrets.secrets),
       imageAttachments: resolvedImages.attachments.length === 0 ? undefined : resolvedImages.attachments,

@@ -90,7 +90,7 @@ export async function commitNode(
         model,
         genId,
         generationRecord,
-        ...prefillForHandoff(handoff, appendTo, text, body),
+        ...prefillForHandoff(handoff, text, body),
         reasoning,
         ...(mutationNodeId === undefined ? {} : { nodeId: mutationNodeId })
       });

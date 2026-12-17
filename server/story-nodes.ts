@@ -19,7 +19,8 @@ import {
   type EditNodeRequest,
   type HumanEditAttribution,
   type Story,
-  type StoryNode
+  type StoryNode,
+  type TextRange
 } from "../shared/types.js";
 import type { CapturedTokenProbabilities } from "../shared/token-probabilities.js";
 import type { GenerationRecord } from "../shared/generation-record.js";
@@ -286,7 +287,7 @@ export interface TakeCommit {
   /** The prefilled part of a sibling has no newly sampled tokens. */
   tokenProbabilityOffset?: number;
   /** Only the unchanged portion before the chosen token can retain edits. */
-  prefillAttribution?: HumanEditAttribution | null;
+  prefillEdits?: Pick<StoryNode, "attribution" | "rewrittenSpans">;
   /** The Generation Record this commit's model request produced, when the
    *  caller captured one (server/generation-record-finalize.ts). Absent or
    *  null for a human take or a commit source unconcerned with this feature
@@ -368,7 +369,7 @@ export function commitTake(story: Story, commit: TakeCommit): { duplicate: boole
     }
   );
   if (commit.committedAt !== undefined) node.createdAt = commit.committedAt;
-  if (commit.prefillAttribution) node.attribution = commit.prefillAttribution;
+  if (commit.prefillEdits) Object.assign(node, commit.prefillEdits);
   createTake(story, node);
   if (commit.tokenProbabilities !== undefined && commit.tokenProbabilities !== null) {
     const offset = commit.tokenProbabilityOffset ?? 0;
@@ -411,6 +412,11 @@ export function titleFrom(instruction: string): string {
   return clipped === words ? words : `${clipped}…`;
 }
 
+export function clipRanges(ranges: readonly TextRange[], textLength: number): TextRange[] {
+  return ranges.filter((range) => range.start < textLength)
+    .map((range) => ({ start: range.start, end: Math.min(range.end, textLength) }));
+}
+
 export function clipAttribution(
   attribution: HumanEditAttribution | null | undefined,
   textLength: number
@@ -418,9 +424,7 @@ export function clipAttribution(
   if (attribution === undefined || attribution === null) return attribution;
   return {
     source: "human",
-    ranges: attribution.ranges
-      .filter((range) => range.start < textLength)
-      .map((range) => ({ start: range.start, end: Math.min(range.end, textLength) })),
+    ranges: clipRanges(attribution.ranges, textLength),
     ...(attribution.deletedCharacters === undefined
       ? {}
       : { deletedCharacters: attribution.deletedCharacters })

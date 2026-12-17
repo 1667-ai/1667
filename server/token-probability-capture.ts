@@ -185,7 +185,9 @@ export function createTokenProbabilityCapture(
       push(step);
       return;
     }
-    if (!bytes?.length || (pending?.length ?? 0) + bytes.length > MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4) {
+    // A verified empty step contributes no bytes to the pending character.
+    if (bytes?.length === 0) return;
+    if (bytes === null || (pending?.length ?? 0) + bytes.length > MAX_TOKEN_PROBABILITY_TEXT_CHARS * 4) {
       truncated = true;
       return;
     }

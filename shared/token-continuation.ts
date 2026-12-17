@@ -80,7 +80,6 @@ export function tokenSelectionRefusal(
   // A stored record contains strings only. Keep literal spaces selectable.
   // Only capture has the raw bytes to distinguish a truncated UTF-8 suffix.
   if (!row.token || /�|<0x[0-9a-f]{2}>/iu.test(row.token)) return "Select a complete token.";
-  if (tokenProbabilitySpan(record, index).start === 0 && !row.token.trim()) return "Select a token with text.";
   return null;
 }
 

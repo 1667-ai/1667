@@ -38,9 +38,10 @@ import { ServiceError } from "./errors.js";
  */
 export interface GenerationRecordHandoff {
   readonly prefill?: {
+    readonly parentId: string | null;
     readonly length: number;
     readonly digest: string;
-    readonly metadata: Pick<TakeCommit, "prefillAttribution" | "imageAttachments">;
+    readonly metadata: Pick<TakeCommit, "prefillEdits" | "imageAttachments">;
   };
   readonly provider: Provider;
   readonly model: string;
@@ -220,14 +221,17 @@ export function finalizeHandoffGenerationRecord(
  * images belong to the unchanged prefix. Reasoning and the Generation
  * Record still require the digest of the entire output. */
 export function prefillForHandoff(
-  handoff: GenerationRecordHandoff | undefined, appendTo: string | null, text: string, body: CreateNodeRequest
+  handoff: GenerationRecordHandoff | undefined, text: string, body: CreateNodeRequest
 ) {
   const prefix = handoff?.prefill;
   if (!prefix && "prefilled" in body && body.prefilled) {
     throw new ServiceError(409, "The server no longer has the stopped prefill. Copy the text before you discard it.");
   }
   if (!prefix) return undefined;
-  if (appendTo !== null || !text.slice(prefix.length).trim() || sha256(text.slice(0, prefix.length)) !== prefix.digest) {
+  if (body.parentId !== prefix.parentId) {
+    throw new ServiceError(409, "The stopped take must have the same parent as the original take.");
+  }
+  if (!text.slice(prefix.length).trim() || sha256(text.slice(0, prefix.length)) !== prefix.digest) {
     throw new ServiceError(409, "The stopped take must include the complete prefill and new prose.");
   }
   return prefix.metadata;
