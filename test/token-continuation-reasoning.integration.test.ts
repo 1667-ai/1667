@@ -30,7 +30,8 @@ providerTest("KoboldCpp keeps prose choices when the thought or a removed stop q
     { name: "line-break", before: "\n", closing: ["</think>\n"], prose: "\nMoon" },
     { name: "muse", opening: " to=self<|message|>", closing: ["<|eom|>", "<|start|>", "assistant", " to=user", "<|message|>"] },
     { name: "trim", prose: "\n\nMoon.", samples: ["\n\n", "Moon", '."'] },
-    { name: "append", prose: "\n\nMoon.", samples: ["\n\n", "Moon", '."'], append: true }
+    { name: "append", prose: "\n\nMoon.", samples: ["\n\n", "Moon", '."'], append: true },
+    { name: "ambiguous", before: "\n", prose: "\n.", samples: ["\n", '."'], append: true }
   ];
   let scenario = cases[0]!;
   const model = await fakeModel(t, (_body, response) => {
@@ -66,9 +67,13 @@ providerTest("KoboldCpp keeps prose choices when the thought or a removed stop q
     const target = draft ? { appendTo: draft.id, expectedTextHash: sha256(draft.text) } : { parentId: null };
     const result = await api.continueStory(id, "", "batch-" + scenario.name, target, () => {}, new AbortController().signal);
     const take = result!.payload.path[0]!;
-    const { steps, textOffset } = await api.getTokenProbabilities(id, take.id);
-    const prose = scenario.prose ?? "Moon";
+    const prose = (scenario.before ?? "") + (scenario.prose ?? "Moon");
     assert.equal(take.text, draft ? draft.text + prose : prose.trim(), scenario.name);
+    if (scenario.name === "ambiguous") {
+      assert.equal(take.tokenProbabilities, undefined);
+      continue;
+    }
+    const { steps, textOffset } = await api.getTokenProbabilities(id, take.id);
     const moon = steps.find((entry) => entry.token === "Moon")!;
     assert.equal(moon.alternatives[2]!.token, "Sun", scenario.name);
     assert.equal(steps.filter((entry) => entry.token === "Moon").length, 1);

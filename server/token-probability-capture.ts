@@ -234,7 +234,11 @@ function batchedProseSteps(steps: TokenProbabilityStep[], prose: string): readon
   while (cursor < end) cursor += steps[last++]!.token.length;
   // Only commit-time alignment knows which whitespace the take kept.
   // Omit a token cut through non-whitespace by a stop.
-  if (recorded.slice(end, cursor).trim()) last--;
+  if (recorded.slice(end, cursor).trim()) {
+    last--;
+    // Whitespace alone can match either side of the thought.
+    if (cursor - steps[last]!.token.length <= textStart) return [];
+  }
   return steps.slice(first, last);
 }
 
