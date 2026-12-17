@@ -207,9 +207,14 @@ export function createDirectionActions(
             pendingIndex: retry.pendingIndex }) };
       }
       const current = store.get();
-      const selectedStory = current.story.kind === "loaded" && current.story.payload.id === route.id
-        ? current.story.payload : completed;
-      if (current.connection === connection && selectedStory) {
+      // The generation's recovery reload only updates the visible story.
+      // A refused sibling can also advance the revision in the background.
+      const selectedStory = onStory(route.id) && current.story.kind === "loaded" && current.story.payload.id === route.id
+        ? current.story.payload
+        : completed && retry && current.connection === connection
+          ? await connection.api.loadStory(route.id).catch(() => undefined)
+          : completed;
+      if (store.get().connection === connection && selectedStory) {
         const take = selectedAdvisorTake(completed, selectedStory);
         if (take?.genId) void suggestFacts(selectedStory, take.genId);
       }

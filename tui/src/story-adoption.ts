@@ -512,9 +512,10 @@ function reconcileStoryBoundIntent(
       || target.kind === "story-scalar";
     if (!targetExists) {
       if (editor.kind === "document" && editor.composer.text !== editor.initial
-        && (target.kind === "part" || target.kind === "human-take" || target.kind === "new-part")) {
+        && (target.kind === "part" || target.kind === "human-take" || target.kind === "new-part"
+          || target.kind === "chapter-summary")) {
         editor.conflict = {
-          message: "Part deleted · copy your draft before closing the editor",
+          message: (target.kind === "chapter-summary" ? "Summary" : "Part") + " deleted · copy your draft before closing the editor",
           resolution: "copy", armed: false
         };
         state.toast = editor.conflict.message;

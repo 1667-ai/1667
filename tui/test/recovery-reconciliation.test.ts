@@ -108,6 +108,23 @@ describe("backend recovery orchestration", () => {
     stop();
   });
 
+  test("a chapter summary draft stays available to copy after another writer removes the break", async () => {
+    const source = demoAppSource();
+    const state = initialState(source, false);
+    const cache = createWrapCache<ProseStyle>();
+    const press = (event: KeyEvent) => handleKey(event, state, source, cache, () => undefined,
+      async () => undefined, () => undefined);
+    state.focusIndex = createStoryViewModel(state.payload).rows.findIndex((row) => row.kind === "chapter-summary");
+    await press(key("e"));
+    await typeQuery(press, "orchard");
+    expect(state.editor?.composer.text).toContain("orchard");
+    const { payload } = await source.api.removeChapterBreak(state.payload.id, "chapter-break-1");
+    adoptReconciliationSnapshot(state, payload, cache);
+    await press({ ...key("s", "\u0013"), ctrl: true } as KeyEvent);
+    expect(state.editor?.composer.text).toContain("orchard");
+    expect(state.toast).toContain("copy your draft");
+  });
+
   test("same-story recovery closes invalid newer targets but preserves a draft and focus", async () => {
     const source = demoAppSource();
     const feed = new RecoveryWarningFeed();

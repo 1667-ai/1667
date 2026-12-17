@@ -125,10 +125,48 @@ test("a conflict during the proposal request refreshes Facts without another uti
   expect(requests).toBe(2);
 }, 60_000);
 
-test("the web advisor batch requests suggestions only for the final selected take", async () => {
-  const { page, storyId, api, requests } = await openFixture();
-  const before = await api.loadStory(storyId);
+test("a proposal conflict does not let a pending Anchor move overwrite another writer's move", async () => {
+  const { page, storyId, api } = await openFixture();
   await enable(page);
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.routeWebSocket(/\/bridge/, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage(async (message) => {
+      if (typeof message === "string" && message.includes('"suggestFactStates"')) await held;
+      server.send(message);
+    });
+    server.onMessage((message) => socket.send(message));
+  });
+  await page.reload();
+  await page.getByText("B1: the first take", { exact: false }).first().click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByText("No model is connected", { exact: false }).first().waitFor();
+  await page.getByRole("button", { name: "Facts (f)" }).click();
+  await page.getByText("Reading the new take…").first().waitFor();
+  const story = await api.loadStory(storyId);
+  const fact = story.facts[0]!;
+  const state = fact.states.find((item) => item.anchorPartId === story.path[1]!.id)!;
+  const facts = page.getByRole("complementary", { name: "Facts" });
+  await facts.getByRole("list", { name: "Facts" }).getByRole("listitem").first().click();
+  await page.getByText("No model is connected", { exact: false }).first().click();
+  const editor = facts.getByRole("form");
+  await editor.getByRole("button", { name: "Re-anchor here" }).click();
+  await editor.getByText("Moves to part 3. Save to keep it.").waitFor();
+  await api.patchFactState!(storyId, fact.id, state.id, { anchorPartId: story.path[0]!.id });
+  release();
+  await page.getByText(/Could not suggest Fact State changes/).first().waitFor();
+  const save = editor.getByRole("button", { name: "Save" });
+  await save.click();
+  const anchor = async () => (await api.loadStory(storyId)).facts[0]!.states.find((item) => item.id === state.id)?.anchorPartId;
+  await page.getByText(/Save again to overwrite/).first().waitFor();
+  expect(await anchor()).toBe(story.path[0]!.id);
+  await save.click();
+  await editor.waitFor({ state: "detached" });
+  expect(await anchor()).toBe(story.path.at(-1)!.id);
+}, 60_000);
+
+async function submitTwoDirections(page: Page) {
   await page.getByText("B1: the first take", { exact: false }).first().click();
   await page.keyboard.press("Shift+A");
   const dialog = page.getByRole("dialog", { name: "Suggested directions" });
@@ -136,6 +174,13 @@ test("the web advisor batch requests suggestions only for the final selected tak
   await choices.first().check();
   await choices.last().check();
   await dialog.getByRole("button", { name: "Continue · 2 takes" }).click();
+}
+
+test("the web advisor batch requests suggestions only for the final selected take", async () => {
+  const { page, storyId, api, requests } = await openFixture();
+  const before = await api.loadStory(storyId);
+  await enable(page);
+  await submitTwoDirections(page);
   await changes(page).waitFor();
   await page.getByRole("button", { name: "Continue", exact: true }).waitFor();
   const saved = await api.loadStory(storyId);
@@ -143,6 +188,39 @@ test("the web advisor batch requests suggestions only for the final selected tak
   expect(requests).toHaveLength(1);
   expect(requests[0]).toContain(saved.path.at(-1)!.id);
   expect(await changes(page).getByRole("button", { name: "Accept" }).isEnabled()).toBeTrue();
+}, 60_000);
+
+test("a background advisor conflict reviews the completed sibling at the refreshed revision", async () => {
+  const { page, storyId, api } = await openFixture();
+  const other = await api.createStory("Road");
+  await enable(page);
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let attempts = 0;
+  const requests: string[] = [];
+  await page.routeWebSocket(/\/bridge/, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage(async (message) => {
+      if (typeof message === "string" && message.includes('"continueStory"') && ++attempts === 2) await held;
+      if (typeof message === "string" && message.includes('"suggestFactStates"')) requests.push(message);
+      server.send(message);
+    });
+    server.onMessage((message) => socket.send(message));
+  });
+  await page.reload();
+  await submitTwoDirections(page);
+  const deadline = Date.now() + 8_000;
+  while (attempts < 2 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(attempts).toBe(2);
+  await goToStory(page, other.id, "Road");
+  const first = (await api.loadStory(storyId)).path.at(-1)!;
+  await api.renameStory(storyId, "Temporary");
+  await api.renameStory(storyId, "Forked Story");
+  release();
+  await page.getByText(/Review 1 Fact State change in Facts for Forked Story/).first().waitFor();
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toContain(first.id);
+  expect(await page.getByRole("heading", { name: "Road" }).isVisible()).toBeTrue();
 }, 60_000);
 
 test("switching takes disables Accept and Reject never writes a state", async () => {
