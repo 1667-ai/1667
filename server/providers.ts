@@ -231,7 +231,10 @@ async function* streamOpenAiCompatible(
       // Fresh per attempt: only the attempt that actually finishes ever
       // calls capture.finish() below, so a retried attempt's partial capture
       // (if any) is never mixed with the one that succeeds.
-      const capture = createTokenProbabilityCapture(tokenProbabilities, requestedAlternatives, secrets);
+      const capture = createTokenProbabilityCapture(
+        tokenProbabilities, requestedAlternatives, secrets,
+        runtime.preset === "llama-cpp" ? (Array.isArray(body.stop) ? body.stop : []) : undefined
+      );
       try {
         let decodedBytes = 0;
         for await (const data of providerSseEvents(

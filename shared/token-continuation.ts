@@ -59,6 +59,10 @@ export function tokenRouteRefusal(view: SettingsView): string | null {
     ?? "Update the server to continue from a token.";
 }
 
+function incompleteToken(token: string): boolean {
+  return !token || /�|<0x[0-9a-f]{2}>/iu.test(token);
+}
+
 export function tokenSelectionRefusal(
   record: TokenProbabilityRecord, index: number, row: TokenProbabilityAlternativeRow | undefined
 ): string | null {
@@ -66,12 +70,12 @@ export function tokenSelectionRefusal(
   if (!step?.token) return "This step has no text to replace.";
   if (!row) return "This step has no complete alternatives.";
   if (row.kind === "collapsed") return "Expand the list to select a token.";
-  // Older records have no bytes. Look for an empty step or a matching
-  // suffix before treating a recorded string as buffered output.
+  // Older records have no bytes. The sampled candidate can still identify
+  // the last fragment of a buffered step by its probability.
   const possiblyMerged = record.steps[index - 1]?.token === ""
-    || step.alternatives.some(({ token, logprob }) => logprob === step.logprob && token.length > 0
-      && token.length < step.token.length && step.token.endsWith(token));
-  if (/�|<0x[0-9a-f]{2}>/iu.test(step.token)
+    || step.alternatives.some(({ token, logprob }) => logprob === step.logprob
+      && (incompleteToken(token) || (token.length < step.token.length && step.token.endsWith(token))));
+  if (incompleteToken(step.token)
     || (possiblyMerged && !tokenRows(record, index, true).some((candidate) =>
       candidate.kind === "alternative" && candidate.sampled && candidate.logprob === step.logprob))) {
     return "Cannot verify a complete sampled token at this position.";
@@ -81,7 +85,7 @@ export function tokenSelectionRefusal(
   }
   // A stored record contains strings only. Keep literal spaces selectable.
   // Only capture has the raw bytes to distinguish a truncated UTF-8 suffix.
-  if (!row.token || /�|<0x[0-9a-f]{2}>/iu.test(row.token)) return "Select a complete token.";
+  if (incompleteToken(row.token)) return "Select a complete token.";
   return null;
 }
 

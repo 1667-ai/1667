@@ -67,7 +67,7 @@ export function forgetRefusedTokenProbabilities(): void {
  *  phase 2, point 3): a broken diagnostic must never cost the writer their
  *  prose, and one bad entry among thousands must not discard the rest.
  *  Private: only `createTokenProbabilityCapture`'s `observe` calls this. */
-function parseOpenAiLogprobsEntry(value: unknown): TokenProbabilityStep | null {
+function parseOpenAiLogprobsEntry(value: unknown, stopStarts?: readonly string[]): TokenProbabilityStep | null {
   if (!isObject(value)) return null;
   if (!isValidTokenProbabilityText(value.token) || !isValidLogprob(value.logprob)) return null;
   const rawAlternatives = value.top_logprobs;
@@ -109,11 +109,12 @@ function parseOpenAiLogprobsEntry(value: unknown): TokenProbabilityStep | null {
       alternatives.push({ token: raw.token, logprob: raw.logprob });
     }
   }
-  // llama.cpp can send the merged UTF-8 bytes with only the final
-  // fragment's distribution. Verify the whole sample before discarding
-  // byte information. An exact match also resolves a tied suffix.
-  const multibyte = sampledBytes != null && displayed.length > token.length;
-  if ((sampledSuffix || multibyte)
+  // llama.cpp reports the bytes it released, which can include buffered
+  // UTF-8 or a partial stop before the sampled piece. Other providers can
+  // report a single complete token outside the requested top choices.
+  const possiblyBuffered = stopStarts !== undefined && sampledBytes != null
+    && (displayed.length > token.length || stopStarts.some((start) => token.slice(0, -1).includes(start)));
+  if ((sampledSuffix || possiblyBuffered)
     && !alternatives.some((item) => item.token === token && item.logprob === value.logprob)) {
     incomplete = true;
   }
@@ -203,9 +204,13 @@ function carriesProviderSecret(
 export function createTokenProbabilityCapture(
   collector: TokenProbabilityCollector | undefined,
   requestedAlternatives: number | null,
-  secrets: readonly string[]
+  secrets: readonly string[],
+  llamaCppStops?: readonly string[]
 ): { observe(choice: unknown): void; push(step: TokenProbabilityStep): void; finish(): void } {
   const active = collector !== undefined && requestedAlternatives !== null;
+  // Even a single character can cause a partial stop. llama.cpp can also
+  // add </assistant> for the Laguna template without a user stop.
+  const stopStarts = llamaCppStops && ["<", ...llamaCppStops.filter((stop) => stop.length > 1).map((stop) => stop[0]!)];
   const steps: TokenProbabilityStep[] = [];
   let truncated = false;
   let pending: { bytes: Buffer; token: string; logprob: number } | null = null;
@@ -285,7 +290,7 @@ export function createTokenProbabilityCapture(
           truncated = true;
           break;
         }
-        const step = parseOpenAiLogprobsEntry(entry);
+        const step = parseOpenAiLogprobsEntry(entry, stopStarts);
         // A malformed entry is skipped, not thrown: a broken diagnostic must
         // never cost the writer their prose (issue #291 phase 2, point 3).
         if (step !== null) observeStep(entry, step);

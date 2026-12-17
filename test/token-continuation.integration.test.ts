@@ -147,6 +147,34 @@ providerTest("only the prose supplies choices and an edit after the selected tok
   assert.deepEqual((await api.switchLine(id, edited.id)).path[0]!.attribution, edited.attribution);
 });
 
+providerTest("a complete token outside the OpenAI top choices can be replaced after switching to llama.cpp", async (t) => {
+  const model = await llamaModel(t, (_body, response) => {
+    if (model.requests.length === 1) {
+      sendSteps(response, "Café", [
+        step("Caf", "caf"),
+        { ...step("é", "e", [195, 169]), top_logprobs: [{ token: "e", logprob: -0.1 }] }
+      ]);
+    } else sendSteps(response, " lights.", [step(" lights.", " doors.")]);
+  });
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-openai-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  await setTokenRoute(api, model.baseUrl, "openai");
+  const { id } = await api.createStory("Café");
+  const write = (target: Parameters<typeof api.continueStory>[3], genId: string) =>
+    api.continueStory(id, "", genId, target, () => {}, new AbortController().signal);
+  const original = (await write({ parentId: null }, "original"))!.payload.path[0]!;
+  const record = await api.getTokenProbabilities(id, original.id);
+  assert.deepEqual(record.steps[1]!.alternatives, [{ token: "e", logprob: -0.1 }]);
+  await setTokenRoute(api, model.baseUrl);
+  const sibling = await write({
+    parentId: null, expectedTextHash: await textHash(original.text),
+    alternative: { sourceId: original.id, tokenIndex: 1, alternativeIndex: 0, token: "e" }
+  }, "sibling");
+  assert.equal(sibling!.payload.path[0]!.text, "Cafe lights.");
+});
+
 providerTest("invalid bytes and partial sampled tokens do not hide later complete choices", async (t) => {
   const model = await fakeModel(t, (_body, response) => {
     const tail = step(" safe", " sound");
@@ -158,10 +186,14 @@ providerTest("invalid bytes and partial sampled tokens do not hide later complet
       ...step("!x", "y", [33, 120]),
       top_logprobs: [{ token: "x", bytes: [120], logprob: -0.5 }, { token: "y", logprob: -1 }]
     };
-    sendSteps(response, "灯é#x!x é stays safe", [
+    const partialStop = {
+      ...step("</p", "i", [60, 47, 112]), id: 47,
+      top_logprobs: [{ id: 48, token: "i", bytes: [105], logprob: -0.1 }]
+    };
+    sendSteps(response, "灯é#x!x é stays</p safe", [
       step("灯", "Z", [175]), step("<0xC3>", "a"), step("", ""), step("<0xA9>", "b"),
       buffered, suffix, step(" ", "z", [32, 195]), step("é", "e"), step(" stays", " was", [256]),
-      { ...tail, top_logprobs: tail.top_logprobs.map((item, index) =>
+      partialStop, { ...tail, top_logprobs: tail.top_logprobs.map((item, index) =>
         index === 1 ? { ...item, token: "<0x41>", bytes: [-1] } : item) }
     ]);
   });
@@ -173,11 +205,11 @@ providerTest("invalid bytes and partial sampled tokens do not hide later complet
   const { id } = await api.createStory("Bytes");
   const result = await api.continueStory(id, "", "original", { parentId: null }, () => {}, new AbortController().signal);
   const take = result!.payload.path[0]!;
-  assert.equal(take.text, "灯é#x!x é stays safe");
+  assert.equal(take.text, "灯é#x!x é stays</p safe");
   const { steps } = await api.getTokenProbabilities(id, take.id);
-  assert.deepEqual(steps.map((entry) => entry.token), ["灯", "é", "#x", "!x", " ", "é", " stays", " safe"]);
+  assert.deepEqual(steps.map((entry) => entry.token), ["灯", "é", "#x", "!x", " ", "é", " stays", "</p", " safe"]);
   assert.deepEqual(steps.map((entry) => entry.alternatives.map((item) => item.token)), [
-    [], [], [], [], [], [], [], [" safe", " sound"]
+    [], [], [], [], [], [], [], [], [" safe", " sound"]
   ]);
 });
 
