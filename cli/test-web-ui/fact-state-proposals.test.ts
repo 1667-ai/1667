@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { symlink } from "node:fs/promises";
+import { cp, rename, symlink } from "node:fs/promises";
 import type { Browser, Page } from "playwright-core";
 import { DRY_RUN_WORD_DELAY_VARIABLE } from "../../server/providers.js";
 import { cleanupWebProcesses, scratchProject, spawnWeb, STANDALONE_ENTRY } from "../test/web-e2e-fixture.js";
@@ -197,5 +197,10 @@ test("the terminal reads the web switch when the same local project reopens", as
   await symlink(project.dataDir, alias, "junction");
   expect(terminal(alias)).toContain("Fact State suggestions on");
   expect(terminal(alias, "s")).toContain("Fact State suggestions off");
+  expect(terminal(project.dataDir)).toContain("Fact State suggestions off");
+  expect(terminal(project.dataDir, "s")).toContain("Fact State suggestions on");
+  const original = project.dataDir + "-original";
+  await rename(project.dataDir, original);
+  await cp(original, project.dataDir, { recursive: true });
   expect(terminal(project.dataDir)).toContain("Fact State suggestions off");
 }, 60_000);

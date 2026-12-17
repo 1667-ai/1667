@@ -1,16 +1,28 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, realpath } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { mkdir, open, readFile, realpath, stat, statfs } from "node:fs/promises";
+import { join } from "node:path";
 import type { FactProposalPreference } from "../client/fact-proposal-preference.js";
+import { BTRFS_SUPER_MAGIC, readBtrfsIdentity } from "../server/http-btrfs-identity.js";
 import { resolveMachineTierRoot, resolveMachineTierRootPath } from "../server/machine-tier.js";
-import { PROJECT_DIRECTORY_NAME } from "../server/project-layout.js";
+import { retainedDirectoryOpenFlags } from "../server/retained-directory-authority.js";
 import { writeDurableAtomic } from "../server/story-lifecycle.js";
 
-/** Keep the existing root key for ordinary projects. Resolve links once
- * when opening the project, before either client reads the switch. */
+/** Resolve links once at open. A replacement at the same path must not
+ * inherit a paid opt-in, even when it contains the same story IDs. */
 export async function localFactProposalProject(directory: string): Promise<string> {
   const resolved = await realpath(directory);
-  return basename(resolved) === PROJECT_DIRECTORY_NAME ? dirname(resolved) : "directory:" + resolved;
+  const info = await stat(resolved, { bigint: true });
+  const identity = ["local", resolved, String(info.ino), String(info.birthtimeNs)];
+  if (process.platform === "linux" && (await statfs(resolved, { bigint: true })).type === BTRFS_SUPER_MAGIC) {
+    const handle = await open(resolved, retainedDirectoryOpenFlags());
+    try {
+      const { fileSystemId, rootId } = await readBtrfsIdentity(handle.fd, resolved);
+      identity.push(fileSystemId, rootId);
+    } finally {
+      await handle.close();
+    }
+  }
+  return identity.join("\0");
 }
 
 export function factProposalPreference(project: string, override?: string): FactProposalPreference {

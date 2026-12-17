@@ -4,6 +4,7 @@ import { mkdir, open, rename } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
+import { localFactProposalProject } from "../host/fact-proposal-preference.js";
 import { readHttpDataDirectoryIdentity } from "../server/data-directory-id.js";
 import {
   readBtrfsIdentity
@@ -27,6 +28,7 @@ test("Node Btrfs identity stays on a retained directory after replacement", {
   await mkdir(machine, { mode: 0o700 });
   await createSubvolume(selected);
   const before = await readHttpDataDirectoryIdentity(selected, machine);
+  const localProject = await localFactProposalProject(selected);
   await execFileAsync("btrfs", ["subvolume", "snapshot", selected, replacement]);
   const retained = await open(selected, retainedDirectoryOpenFlags());
   try {
@@ -35,6 +37,7 @@ test("Node Btrfs identity stays on a retained directory after replacement", {
     const after = await readHttpDataDirectoryIdentity(selected, machine);
     assert.equal(after.dataDirectoryId, before.dataDirectoryId);
     assert.notEqual(after.dataDirectoryPreferenceId, before.dataDirectoryPreferenceId);
+    assert.notEqual(await localFactProposalProject(selected), localProject);
     const [observed, detachedIdentity, replacementIdentity] =
       await Promise.all([
         readBtrfsIdentity(retained.fd, selected),

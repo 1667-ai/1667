@@ -181,6 +181,7 @@ the message in the log.
 
 The switch is off by default. Press `s` again to turn it off. On this computer,
 the TUI and the web UI use the same setting for each story in a local project.
+A copy of the project starts with the switch off.
 If you use `--url`, the TUI keeps a separate setting for each story in the
 server data directory. The setting stays the same when you restart the
 computer or change the server port.

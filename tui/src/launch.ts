@@ -30,7 +30,7 @@ export interface StartTuiRenderOnce {
  */
 export interface TuiBackend {
   readonly api: StoryApi;
-  /** The local project root or the attached data directory's stable identity. */
+  /** The machine-local identity of the selected project directory. */
   readonly factProposalProject: string;
   /** Resolves only if the backend dies unexpectedly; null over HTTP, which
    *  has no such failure to await. */
