@@ -52,16 +52,16 @@ async function spawnPaletteWeb(): Promise<ReadyWeb> {
 }
 
 /** A story `A → B` of plain human parts, opened on its page. */
-async function openSeededStory(web: ReadyWeb, title: string): Promise<{ page: Page; storyId: string }> {
+async function openSeededStory(web: ReadyWeb, title: string, page?: Page): Promise<{ page: Page; storyId: string }> {
   const api = await openInspectionApi(web);
   const created = await api.createStory(title);
   const first = await api.createNode(created.id, { text: "A: the opening part.", parentId: null });
   await api.createNode(created.id, { text: "B: the last part.", parentId: first.path.at(-1)!.id });
-  return { page: await openStory(web, created.id, title), storyId: created.id };
+  return { page: await openStory(web, created.id, title, page), storyId: created.id };
 }
 
-async function openStory(web: ReadyWeb, storyId: string, title: string): Promise<Page> {
-  const page = await openTestPage(await sharedBrowser());
+async function openStory(web: ReadyWeb, storyId: string, title: string, target?: Page): Promise<Page> {
+  const page = target ?? await openTestPage(await sharedBrowser());
   await page.goto(web.url);
   await page.getByRole("button", { name: "New story" }).waitFor();
   await page.evaluate((id) => { location.hash = `#/story/${id}`; }, storyId);
@@ -132,7 +132,20 @@ test("Shift+A asks advisors and writes the selected takes as siblings at the foc
 
 test("ask advisors uses the story descriptions and falls back to the saved defaults", async () => {
   const web = await spawnPaletteWeb();
-  const { page } = await openSeededStory(web, "The Crossing");
+  const page = await openTestPage(await sharedBrowser());
+  // Returning from Settings reloads the story. Ask before that reload can
+  // supply the revision that the save already returned.
+  let holdReload = false;
+  const pending: Array<() => void> = [];
+  await page.routeWebSocket(/\/bridge/, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((message) => {
+      if (holdReload && typeof message === "string" && message.includes('"loadStory"')) {
+        pending.push(() => server.send(message));
+      } else server.send(message);
+    });
+  });
+  await openSeededStory(web, "The Crossing", page);
   const defaults = "Pilot\nEngineer\nNavigator";
   const custom = "Diplomat\nDetective\nPoet";
   const view = page.getByRole("group", { name: "Settings view" });
@@ -148,7 +161,8 @@ test("ask advisors uses the story descriptions and falls back to the saved defau
     expect(await save.isDisabled()).toBeTrue();
     await field.fill(descriptions);
     await save.click();
-    await page.getByText("Story advisors saved for this story").waitFor();
+    await save.waitFor({ state: "detached" });
+    holdReload = true;
     await page.keyboard.press("Escape");
     await page.getByRole("heading", { name: "The Crossing" }).waitFor();
     await page.keyboard.press(":");
@@ -157,6 +171,8 @@ test("ask advisors uses the story descriptions and falls back to the saved defau
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Suggested directions" });
     await dialog.getByRole("checkbox", { name: firstAdvisor }).waitFor();
+    holdReload = false;
+    for (const send of pending.splice(0)) send();
     await dialog.getByRole("button", { name: "Cancel" }).click();
     if (descriptions) await page.keyboard.press(",");
   }
