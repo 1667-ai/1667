@@ -103,20 +103,22 @@ jobs:
 
   # The gate runs the full suites. Each package job builds and runs its
   # executable on the target host. Keep the required packaged-* check names.
+  # darwin-x64 is held from publication (shared/release-targets.ts), so no job
+  # builds it.
   packaged-platform:
     name: packaged-${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
-        target: ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "windows-x64"]
+        target: ["darwin-arm64", "linux-arm64", "linux-x64", "windows-x64"]
         # A pull request must pass the native macOS ARM64 check before merge.
         # Avoid a second request for a scarce runner on the push to main.
         event: ["${{ github.event_name }}"]
         exclude:
           - target: darwin-arm64
             event: push
-    runs-on: ${{ fromJSON('{"darwin-arm64":"macos-15","darwin-x64":"macos-15-intel","linux-arm64":"ubuntu-24.04-arm","linux-x64":"ubuntu-24.04","windows-x64":"windows-2025"}')[matrix.target] }}
-    timeout-minutes: ${{ matrix.target == 'darwin-x64' && 35 || (endsWith(matrix.target, 'arm64') || matrix.target == 'windows-x64') && 20 || 15 }}
+    runs-on: ${{ fromJSON('{"darwin-arm64":"macos-15","linux-arm64":"ubuntu-24.04-arm","linux-x64":"ubuntu-24.04","windows-x64":"windows-2025"}')[matrix.target] }}
+    timeout-minutes: ${{ (endsWith(matrix.target, 'arm64') || matrix.target == 'windows-x64') && 20 || 15 }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -172,10 +174,6 @@ jobs:
           test/release-install-powershell.test.ts
           test/image-normalize.test.ts
 
-      - name: Run Intel macOS platform tests without benchmark contention
-        if: matrix.target == 'darwin-x64'
-        run: npm test -- --test-concurrency=1
-
       - name: Test macOS clipboard
         if: matrix.target == 'darwin-arm64'
         working-directory: tui
@@ -210,16 +208,6 @@ jobs:
           bun test --timeout 30000
           test/clipboard-command-runner.test.ts
           test/clipboard-windows.test.ts
-
-      - name: Run Intel macOS TUI tests without filesystem contention
-        if: matrix.target == 'darwin-x64'
-        working-directory: tui
-        run: bun run test -- --max-concurrency=1
-
-      - name: Run Intel macOS CLI tests without filesystem contention
-        if: matrix.target == 'darwin-x64'
-        working-directory: cli
-        run: bun run test -- --max-concurrency=1
 
       - name: Build and execute packaged candidate
         working-directory: cli

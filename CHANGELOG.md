@@ -5,6 +5,12 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+- **1667 does not publish a package for Intel Macs.** This version has no
+  `@1667-ai/darwin-x64` package, and CI does not build or test that target. On
+  an Intel Mac, the launcher stops and tells you to install version 0.11.6.
+  Version 0.11.6 is the last stable version that has this package. You can also
+  build 1667 from source on an Intel Mac.
+
 ## 0.11.7-beta.2 - 2026-12-17
 
 - **A change to a long story is faster.** Before this version, each change to

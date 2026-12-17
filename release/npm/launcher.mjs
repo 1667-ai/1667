@@ -36,8 +36,9 @@ export const LAUNCHER_RELEASE_TARGETS = Object.freeze({
     minimumCpuFeature: "sse4.2",
     minimumMacosVersion: "13.0",
     minimumGlibcVersion: null,
-    heldFromPublication: null,
-    heldAlternative: null
+    heldFromPublication: "CI does not build or test the macOS x64 target any more",
+    heldAlternative: "To use 1667 on an Intel Mac, install version 0.11.6: "
+      + "npm install -g @1667-ai/cli@0.11.6"
   }),
   "linux-arm64": Object.freeze({
     packageName: "@1667-ai/linux-arm64",
@@ -229,7 +230,7 @@ export function heldTargetRefusal(target, policy) {
   const alternative = policy.heldAlternative === null
     ? ""
     : `${policy.heldAlternative} `;
-  return `${policy.packageName} is not published yet: ${policy.heldFromPublication}. `
+  return `${policy.packageName} is not published for this version: ${policy.heldFromPublication}. `
     + alternative
     + `The ${target} target is supported and builds from source: ${LAUNCHER_SOURCE_URL}`;
 }

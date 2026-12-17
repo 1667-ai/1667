@@ -6,8 +6,8 @@
 # suites: ownedLoopbackHttpSupportedOn is Linux-only, so roughly thirty tests
 # skip silently on macOS and Windows and are never otherwise executed.
 #
-# This local script does not reach darwin-x64 or windows-x64. Hosted CI tests
-# these targets on their native runners.
+# This local script does not reach windows-x64. Hosted CI tests that target on
+# its native runner. darwin-x64 is held from publication, and no CI builds it.
 set -uo pipefail
 
 readonly REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
