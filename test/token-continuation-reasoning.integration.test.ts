@@ -23,6 +23,7 @@ providerTest("KoboldCpp keeps prose choices when the thought or a removed stop q
   }[] = [
     { name: "plain" },
     { name: "trailing", prose: "Moon rose." },
+    { name: "trailing-break", prose: "Moon rose.\n" },
     { name: "repeated", samples: ["Moon", "\n", "Moon"] },
     { name: "partial", prose: "Moon.", samples: ["Moon", ".\n", "Chapter"] },
     { name: "split", thought: "Try 灯Moon" },
@@ -40,12 +41,13 @@ providerTest("KoboldCpp keeps prose choices when the thought or a removed stop q
     const {
       opening = "<think>", closing = ["</think>"], before, thought = "Try Moon", prose = "Moon", samples = ["Moon"]
     } = scenario;
-    const choices = scenario.name === "trailing" ? [
-      { delta: { content: prose } },
+    const choices = scenario.name.startsWith("trailing") ? [
+      { delta: { content: prose.trimEnd() } },
       { delta: { reasoning_content: "\n" } },
+      ...(prose.endsWith("\n") ? [{ delta: { content: "\n" } }] : []),
       { delta: { content: "" }, logprobs: { content: [
         step("Moon", "Sun"), step(" rose.", " set."), step("<|channel>", ""), step("thought", ""),
-        step("\n", " "), step("<channel|>", "")
+        step("\n", " "), step("<channel|>", ""), ...(prose.endsWith("\n") ? [step("\n", " ")] : [])
       ] } }
     ] : [
       ...(before ? [{ delta: { content: before } }] : []),
@@ -88,7 +90,7 @@ providerTest("KoboldCpp keeps prose choices when the thought or a removed stop q
     const prefix = steps.slice(0, steps.indexOf(moon)).map((entry) => entry.token).join("");
     assert.equal(textOffset + prefix.length, take.text.indexOf("Moon"));
     if (scenario.name === "partial") assert.equal(steps.at(-1)!.token, ".");
-    if (scenario.name === "trailing") assert.deepEqual(steps.map((entry) => entry.token), ["Moon", " rose."]);
+    if (scenario.name.startsWith("trailing")) assert.deepEqual(steps.map((entry) => entry.token), ["Moon", " rose."]);
   }
 });
 
@@ -131,6 +133,37 @@ providerTest("a partial stop preserves the space owned by an appended token afte
     alternative: { sourceId: original.id, tokenIndex: 0, alternativeIndex: 2, token: " sun" }
   }, () => {}, new AbortController().signal);
   assert.equal(next!.payload.path[0]!.text, "A sun rose.");
+});
+
+providerTest("a complete token after split KoboldCpp bytes remains selectable on llama.cpp", async (t) => {
+  const model = await fakeModel(t, (body, response) => {
+    if (body.continue_final_message) return sendSteps(response, " set.", [step(" set.", " rose.")]);
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    const steps = [step("", "", []), step("", "", []), step(" Moon", " Sun"), step(" rose.", " set.")];
+    const choices = [
+      { delta: { content: "😀 Moon rose." } },
+      { delta: { content: "" }, logprobs: { content: steps } },
+      { delta: {}, finish_reason: "length" }
+    ];
+    for (const choice of choices) response.write("data: " + JSON.stringify({ choices: [choice] }) + "\n\n");
+    response.end("data: [DONE]\n\n");
+  }, renderTemplate);
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-bytes-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  await setTokenRoute(api, model.baseUrl, "koboldcpp");
+  const { id } = await api.createStory("Moonlight");
+  const first = await api.continueStory(id, "", "bytes", { parentId: null }, () => {}, new AbortController().signal);
+  const take = first!.payload.path[0]!;
+  const record = await api.getTokenProbabilities(id, take.id);
+  const tokenIndex = record.steps.findIndex((entry) => entry.token === " Moon");
+  await setTokenRoute(api, model.baseUrl);
+  const next = await api.continueStory(id, "", "sibling", {
+    parentId: null, expectedTextHash: sha256(take.text),
+    alternative: { sourceId: take.id, tokenIndex, alternativeIndex: 2, token: " Sun" }
+  }, () => {}, new AbortController().signal);
+  assert.equal(next!.payload.path[0]!.text, "😀 Sun set.");
 });
 
 providerTest("Stop during llama.cpp token lookup preserves the generation record and thought", async (t) => {

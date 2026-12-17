@@ -237,7 +237,8 @@ async function* streamOpenAiCompatible(
         tokenProbabilities, requestedAlternatives, secrets,
         runtime.preset === "llama-cpp" ? (ids) => postLlamaCppTokenize(
           settings, ids, { with_pieces: true }, AbortSignal.any([requestSignal, AbortSignal.timeout(1500)])
-        ) : undefined
+        ) : undefined,
+        runtime.preset === "koboldcpp"
       );
       try {
         let decodedBytes = 0;

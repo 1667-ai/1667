@@ -210,15 +210,23 @@ const THOUGHT_DELIMITERS = [
  * itself can lose split UTF-8 bytes in the batch, so match the delimiter
  * and prose together. Refuse an ambiguous boundary. */
 function batchedProseSteps(steps: TokenProbabilityStep[], prose: string): readonly TokenProbabilityStep[] {
-  const text = prose.trimStart();
+  const content = prose.trimStart();
+  const text = content.trimEnd();
   if (!text) return [];
   const recorded = steps.map((step) => step.token).join("");
   if (recorded === prose) return steps;
-  // Gemma can emit a thought after the final sentence.
-  const proseFirst = recorded.startsWith(prose)
-    && THOUGHT_DELIMITERS.some(([opening]) => recorded.startsWith(opening, prose.length));
+  // Gemma can emit a thought between the final sentence and its line
+  // break. Keep only the whitespace contiguous with the sentence.
+  function proseEnd(firstText: number): number {
+    let length = text.length;
+    while (length < content.length && recorded[firstText + length] === content[length]) length++;
+    return firstText + length;
+  }
+  const leading = prose.length - content.length;
+  const proseFirst = recorded.startsWith(prose.trimEnd())
+    && THOUGHT_DELIMITERS.some(([opening]) => recorded.startsWith(opening, proseEnd(leading)));
   let start = proseFirst ? 0 : -1;
-  let textStart = proseFirst ? prose.length - text.length : -1;
+  let textStart = proseFirst ? leading : -1;
   for (const [, delimiter] of THOUGHT_DELIMITERS) {
     for (let i = recorded.indexOf(delimiter); i >= 0; i = recorded.indexOf(delimiter, i + delimiter.length)) {
       // The stream joins whitespace from both sides of the thought.
@@ -238,7 +246,7 @@ function batchedProseSteps(steps: TokenProbabilityStep[], prose: string): readon
   while (cursor < start) cursor += steps[first++]!.token.length;
   // A delimiter can share its last token with a line break.
   if (cursor > textStart) return [];
-  const end = textStart + text.length;
+  const end = proseEnd(textStart);
   let last = first;
   while (cursor < end) cursor += steps[last++]!.token.length;
   // Only commit-time alignment knows which whitespace the take kept.
@@ -267,7 +275,8 @@ export function createTokenProbabilityCapture(
   collector: TokenProbabilityCollector | undefined,
   requestedAlternatives: number | null,
   secrets: readonly string[],
-  lookupPieces?: (ids: readonly number[]) => Promise<unknown>
+  lookupPieces?: (ids: readonly number[]) => Promise<unknown>,
+  koboldCpp = false
 ): { observe(choice: unknown, stopRelease: boolean): void; push(step: TokenProbabilityStep): void; finish(): Promise<void> } {
   const active = collector !== undefined && requestedAlternatives !== null;
   const steps: TokenProbabilityStep[] = [];
@@ -399,7 +408,11 @@ export function createTokenProbabilityCapture(
         });
       }
       // The combined batch can arrive before the last prose delta.
-      const visible = sawReasoning && batched ? batchedProseSteps(steps, prose) : steps;
+      let visible = sawReasoning && batched ? batchedProseSteps(steps, prose) : steps;
+      // KoboldCpp decodes each probability entry independently. An empty
+      // fragment cannot be part of the next sample. push already removed
+      // the next sample's alternatives unless the whole token matched.
+      if (koboldCpp && batched) visible = visible.filter((step) => step.token !== "");
       collector.record = visible.length === 0 || carriesProviderSecret(steps, secrets)
         ? null
         : { requested: requestedAlternatives, steps: visible, truncated };
