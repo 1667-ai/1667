@@ -2,9 +2,12 @@ import { createServer, type ServerResponse } from "node:http";
 import type { StoryApi } from "../client/api.js";
 import { createDurableMutationId } from "../shared/durable-mutation-id.js";
 import { applyBasicSettingsDraft } from "../shared/settings-basic-draft.js";
+import { EMPTY_SAMPLING_V2 } from "../shared/settings-v2-types.js";
 
 /** Use the real llama.cpp chat route with a loopback SSE provider. */
-export async function setTokenRoute(api: StoryApi, baseUrl: string, preset: "llama-cpp" | "openai" = "llama-cpp") {
+export async function setTokenRoute(
+  api: StoryApi, baseUrl: string, preset: "llama-cpp" | "openai" = "llama-cpp", stop?: string[]
+) {
   const view = await api.getSettings();
   if (view.dataFormat !== 2 || !view.editable) throw new Error("Expected editable settings");
   const document = applyBasicSettingsDraft(view.document, {
@@ -23,7 +26,9 @@ export async function setTokenRoute(api: StoryApi, baseUrl: string, preset: "lla
       models: { ...document.models, [profile.modelId]: {
         ...model, capabilities: { ...model.capabilities, imageInput: "supported", imageTokenCeiling: 128 }
       } },
-      profiles: { ...document.profiles, [profileId]: { ...profile, tokenProbabilities: 3 } },
+      profiles: { ...document.profiles, [profileId]: {
+        ...profile, tokenProbabilities: 3, ...(stop && { sampling: { ...EMPTY_SAMPLING_V2, stop } })
+      } },
       connections: { ...document.connections, [connectionId]: { ...document.connections[connectionId]!, preset } }
     }
   });

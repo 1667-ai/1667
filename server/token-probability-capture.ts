@@ -114,11 +114,13 @@ function parseOpenAiLogprobsEntry(value: unknown, stopStarts?: readonly string[]
   // report a single complete token outside the requested top choices.
   const possiblyBuffered = stopStarts !== undefined && sampledBytes != null
     && (displayed.length > token.length || stopStarts.some((start) => token.slice(0, -1).includes(start)));
-  if ((sampledSuffix || possiblyBuffered)
-    && !alternatives.some((item) => item.token === token && item.logprob === value.logprob)) {
-    incomplete = true;
-  }
-  return { token, logprob: value.logprob, alternatives: incomplete ? [] : alternatives };
+  const step = { token, logprob: value.logprob, alternatives };
+  return incomplete || ((sampledSuffix || possiblyBuffered) && !hasWholeSample(step))
+    ? { ...step, alternatives: [] } : step;
+}
+
+function hasWholeSample(step: TokenProbabilityStep): boolean {
+  return step.alternatives.some((item) => item.token === step.token && item.logprob === step.logprob);
 }
 
 function isValidTokenProbabilityText(value: unknown): value is string {
@@ -213,6 +215,7 @@ export function createTokenProbabilityCapture(
   const stopStarts = llamaCppStops && ["<", ...llamaCppStops.filter((stop) => stop.length > 1).map((stop) => stop[0]!)];
   const steps: TokenProbabilityStep[] = [];
   let truncated = false;
+  let stopped = false;
   let pending: { bytes: Buffer; token: string; logprob: number } | null = null;
 
   function flushIncomplete(): void {
@@ -265,15 +268,14 @@ export function createTokenProbabilityCapture(
     }
     // Alignment can drop an empty step while trimming a take. Check for
     // buffered output here, while the preceding empty step is still known.
-    const buffered = steps.at(-1)?.token === "" && !step.alternatives.some(
-      (candidate) => candidate.token === step.token && candidate.logprob === step.logprob
-    );
+    const buffered = steps.at(-1)?.token === "" && !hasWholeSample(step);
     steps.push(buffered ? { ...step, alternatives: [] } : step);
   }
 
   return {
     observe(choice: unknown): void {
       if (!active || truncated) return;
+      if (isObject(choice) && choice.finish_reason === "stop") stopped = true;
       // A thought can quote the eventual prose. Its probabilities would
       // then match that prose before the actual output does.
       const delta = isObject(choice) && isObject(choice.delta) ? choice.delta : undefined;
@@ -305,6 +307,13 @@ export function createTokenProbabilityCapture(
       if (pending) {
         flushIncomplete();
         truncated = true;
+      }
+      // llama.cpp strips a completed stop from the released text, but
+      // the last probabilities can still belong to the removed token.
+      if (stopped && llamaCppStops?.length) {
+        const index = steps.findLastIndex((step) => step.token.length > 0);
+        const last = steps[index];
+        if (last && !hasWholeSample(last)) steps[index] = { ...last, alternatives: [] };
       }
       collector.record = steps.length === 0 || carriesProviderSecret(steps, secrets)
         ? null

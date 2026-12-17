@@ -213,6 +213,36 @@ providerTest("invalid bytes and partial sampled tokens do not hide later complet
   ]);
 });
 
+providerTest("a configured stop can leave the last visible text with the stop token's probabilities", async (t) => {
+  const model = await fakeModel(t, (body, response) => {
+    assert.deepEqual(body.stop, ["\nChapter"]);
+    const period = {
+      ...step(".", "Part", [46]), id: 47,
+      top_logprobs: [{ id: 99, token: "Part", logprob: -0.1 }]
+    };
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    const choice = { delta: { content: "End." }, logprobs: { content: [step("End", "Start"), period] } };
+    response.write("data: " + JSON.stringify({ choices: [choice] }) + "\n\n");
+    const reason = model.requests.length === 1 ? "stop" : "length";
+    response.write("data: " + JSON.stringify({ choices: [{ delta: {}, finish_reason: reason }] }) + "\n\n");
+    response.end("data: [DONE]\n\n");
+  });
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-token-stop-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  await setTokenRoute(api, model.baseUrl, "llama-cpp", ["\nChapter"]);
+  const { id } = await api.createStory("Last sentence");
+  for (const reason of ["stop", "length"]) {
+    const result = await api.continueStory(id, "", reason, { parentId: null }, () => {}, new AbortController().signal);
+    const take = result!.payload.path[0]!;
+    const { steps } = await api.getTokenProbabilities(id, take.id);
+    assert.equal(take.text, "End.");
+    assert.equal(steps[0]!.alternatives[2]!.token, "Start");
+    assert.deepEqual(steps[1]!.alternatives.map((item) => item.token), reason === "stop" ? [] : ["Part"]);
+  }
+});
+
 providerTest("a trimmed token outside the top choices keeps its distinct boundary alternatives", async (t) => {
   const model = await llamaModel(t, (_body, response) => {
     if (model.requests.length === 1) {

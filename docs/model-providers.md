@@ -748,8 +748,8 @@ Keep chat parsing on. The viewer shows why the command is unavailable for
 other presets.
 
 A token that contains only part of a character cannot replace a complete
-character. If 1667 cannot verify a complete token for a multi-byte
-character, select a different position.
+character. A stop sequence can also remove part of a token. If 1667
+cannot verify the complete token, select a different position.
 
 ## Thoughts
 

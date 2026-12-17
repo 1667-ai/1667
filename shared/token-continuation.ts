@@ -60,7 +60,18 @@ export function tokenRouteRefusal(view: SettingsView): string | null {
 }
 
 function incompleteToken(token: string): boolean {
-  return !token || /�|<0x[0-9a-f]{2}>/iu.test(token);
+  if (!token || /�|<0x[0-9a-f]{2}>/iu.test(token)) return true;
+  // Older OpenAI captures can spell a byte fragment as \xe7\xab.
+  // Keep literal escape sequences that encode complete text.
+  for (const [sequence] of token.matchAll(/(?:\\x[0-9a-f]{2})+/giu)) {
+    const bytes = sequence.split(/\\x/iu).slice(1).map((hex) => Number.parseInt(hex, 16));
+    try {
+      new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bytes));
+    } catch {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function tokenSelectionRefusal(

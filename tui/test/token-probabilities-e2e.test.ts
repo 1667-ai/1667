@@ -188,7 +188,7 @@ test("the viewer marks a selected line break and blocks a fragment in an older r
       steps: [
         { token: "\n", logprob: -0.5, alternatives: [{ token: " ", logprob: -1 }] },
         { token: "#x", logprob: -0.5, alternatives: [{ token: "x", logprob: -0.5 }, { token: "y", logprob: -1 }] },
-        { token: " café", logprob: -3, alternatives: [{ token: " coffee", logprob: -0.5 }] },
+        { token: " café", logprob: -3, alternatives: [{ token: " coffee", logprob: -0.5 }, { token: "\\xe7\\xab", logprob: -1 }] },
         { token: "灯", logprob: -0.5, alternatives: [{ token: "<0xAF>", logprob: -0.5 }, { token: "Z", logprob: -1 }] }
       ]
     })
@@ -208,6 +208,8 @@ test("the viewer marks a selected line break and blocks a fragment in an older r
   expect(state.mode).toBe("PROBS");
   await press("right");
   expect(frame()).toContain("continue as new take");
+  await press("down");
+  expect(frame()).toContain("Select a complete token.");
   await press("right");
   await press("down");
   expect(frame()).toContain("Cannot verify a complete sampled token");
