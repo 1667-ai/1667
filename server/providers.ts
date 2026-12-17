@@ -21,7 +21,7 @@ import {
   requireProviderOutputWithinLimit as requireOutputWithinLimit
 } from "./provider-stream-output.js";
 import { streamTextCompletion } from "./text-completion-provider.js";
-import { checkLlamaCppChatPrefill } from "./llama-cpp-template.js";
+import { checkLlamaCppTemplatePrefill } from "./llama-cpp-template.js";
 import { postLlamaCppTokenize } from "./context-probe.js";
 import { providerUrl } from "./provider-url.js";
 import {
@@ -187,7 +187,7 @@ async function* streamOpenAiCompatible(
   // Token replacement needs the exact prefix even on a server with
   // --no-prefill-assistant. Preserve the ordinary Continue wire format.
   if (options.tokenPrefill && runtime.preset === "llama-cpp") {
-    await checkLlamaCppChatPrefill(settings, options.tokenPrefill, signal);
+    await checkLlamaCppTemplatePrefill(settings, options.tokenPrefill, signal);
     body.continue_final_message = true;
     body.add_generation_prompt = false;
   }

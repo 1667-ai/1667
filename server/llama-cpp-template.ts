@@ -28,7 +28,7 @@ export function requireOpenPrefill(prompt: unknown, prefix: string): void {
 /** Some llama.cpp templates close or remove the last message even with
  * explicit continuation flags. Check a short sample without sending the
  * story or its images a second time. Preserve any trailing whitespace. */
-export async function checkLlamaCppChatPrefill(
+export async function checkLlamaCppTemplatePrefill(
   settings: GenerationSettings, prefix: string, signal: AbortSignal
 ): Promise<void> {
   const sample = "The lamp flick" + prefix.slice(prefix.trimEnd().length);

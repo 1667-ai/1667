@@ -742,8 +742,8 @@ story line stay available.
 The new take keeps the human edit marks before the selected token. In
 the TUI, press Esc before the first new text to return to your selection.
 
-This operation requires assistant prefill. For chat, the llama.cpp server
-must accept `POST /apply-template`. Use the default Jinja template engine.
+This operation requires assistant prefill. For chat and the server
+template, llama.cpp must accept `POST /apply-template`. Use the default Jinja template engine.
 Keep chat parsing on. The viewer shows why the command is unavailable for
 other presets.
 

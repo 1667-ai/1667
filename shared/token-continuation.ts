@@ -84,10 +84,16 @@ export function tokenSelectionRefusal(
   // An old record can identify a fragment or a removed stop by its
   // probability. Allow legitimate whitespace trimming at either boundary.
   const matches = step.alternatives.filter((item) => item.logprob === step.logprob);
-  const possiblyMerged = record.steps[index - 1]?.token === ""
+  const previous = record.steps[index - 1];
+  // An empty step can hold back text that a later stop releases. The
+  // released piece and the stop can even have the same spelling.
+  const withheld = previous?.token === "" && previous.alternatives.some(
+    (item) => item.logprob === previous.logprob && item.token.length > 0
+  );
+  const possiblyMerged = previous?.token === ""
     || (index === record.steps.length - 1 && matches.length === 1)
     || matches.some(({ token }) => incompleteToken(token) || (token.length < step.token.length && step.token.endsWith(token)));
-  if (incompleteToken(step.token)
+  if (withheld || incompleteToken(step.token)
     || (possiblyMerged && !tokenRows(record, index, true).some((candidate) =>
       candidate.kind === "alternative" && candidate.sampled && candidate.logprob === step.logprob))) {
     return "Cannot verify a complete sampled token at this position.";
