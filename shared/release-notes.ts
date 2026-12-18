@@ -11,7 +11,7 @@ export interface ReleaseNote {
  *  a release, and is not included. */
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
-    version: "0.11.7-beta.3",
+    version: "0.11.7-beta.4",
     date: "2026-12-18",
     body: "- **You can compare and merge two sibling takes.** Select **merge takes** in\n  the command palette. Compare events, tone, and Facts. Tell the model what\n  to keep from each take. You can also let the model write a new passage\n  from both takes. 1667 keeps the two source takes and saves a new sibling\n  take. Its Generation Record identifies both sources.\n\n- **1667 does not publish a package for Intel Macs.** This version has no\n  `@1667-ai/darwin-x64` package, and CI does not build or test that target. On\n  an Intel Mac, the launcher stops and tells you to install version 0.11.6.\n  Version 0.11.6 is the last stable version that has this package. You can also\n  build 1667 from source on an Intel Mac."
   },
