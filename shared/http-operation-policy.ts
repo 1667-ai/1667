@@ -252,7 +252,7 @@ function httpWorkerMethod(httpMethod: string, path: string): WorkerMethod {
     && httpMethod === "PUT") return "setBannedStrings";
   if (sub === "switch" && parts.length === 5
     && httpMethod === "POST") return "switchLine";
-  if (sub === "continue" && parts.length === 5
+  if ((sub === "continue" || sub === "continue-from-token") && parts.length === 5
     && httpMethod === "POST") return "continueStory";
   if (sub === "summary-take" && parts.length === 5
     && httpMethod === "POST") return "createSummaryTake";

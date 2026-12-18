@@ -148,6 +148,36 @@ test("llama.cpp text completions derive the prompt from the server template", as
   assert.equal(outcome.providerTerminal, true);
 });
 
+test("a closing template newline cannot stand in for a selected newline", async (t) => {
+  const prompts: unknown[] = [];
+  let closed = true;
+  const server = createServer(async (request, response) => {
+    const captured = await providerRequest(request);
+    if (captured.path === "/apply-template") {
+      const last = (captured.body.messages as { content: string }[]).at(-1)!;
+      const prompt = "Assistant: " + last.content + (closed ? "<|im_end|>\n" : "");
+      response.setHeader("content-type", "application/json");
+      response.end(JSON.stringify({ prompt }));
+      return;
+    }
+    prompts.push(captured.body.prompt);
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.end('data: {"content":"Next line.","stop":true,"stop_type":"eos"}\n\n');
+  });
+  const origin = await listen(t, server);
+  const settings = runtimeSettings(textDocument(origin, "llama-cpp", "server-template"));
+  const prompt: PromptPlan = {
+    ...PROMPT, turns: PROMPT.turns.map((turn) => turn.role !== "assistant" ? turn : {
+      ...turn, blocks: turn.blocks.map((block) => ({ ...block, text: "\n" }))
+    })
+  };
+  const write = () => collect(streamCompletion(settings, prompt, new AbortController().signal, { tokenPrefill: "\n" }));
+  await assert.rejects(write(), /assistant prefill/u);
+  closed = false;
+  assert.equal(await write(), "Next line.");
+  assert.deepEqual(prompts, ["Assistant: \n"]);
+});
+
 test("KoboldCpp text completions use its native stream and sampler names", async (t) => {
   const requests: ProviderRequest[] = [];
   const server = createServer(async (request, response) => {

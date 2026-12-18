@@ -80,6 +80,18 @@ export interface ContinueTarget {
   parentId?: string | null;
   appendTo?: string;
   expectedTextHash?: string;
+  alternative?: import("../shared/token-continuation.js").TokenAlternative;
+}
+
+export type TokenRetakeTarget = Required<Pick<ContinueTarget, "alternative" | "expectedTextHash">>;
+
+export async function tokenRetakeTarget(
+  part: { id: string; text: string }, tokenIndex: number, row: { index: number; token: string }
+): Promise<TokenRetakeTarget> {
+  return {
+    alternative: { sourceId: part.id, tokenIndex, alternativeIndex: row.index, token: row.token },
+    expectedTextHash: await textHash(part.text)
+  };
 }
 
 /** The shape every import that carries a Fidelity Report returns: NovelAI,

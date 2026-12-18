@@ -1,5 +1,5 @@
 import { apiErrorCode, generationOutcomeUncertain } from "../../../client/api-error.js";
-import type { ContinueTarget, StoryApi } from "../../../client/api.js";
+import type { ContinueTarget, StoryApi, TokenRetakeTarget } from "../../../client/api.js";
 import { INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../../shared/continuation-intent.js";
 import type { StoryNode, StoryPayload } from "../../../shared/types.js";
 import { resolveRewriteRange } from "../../../shared/rewrite-target.js";
@@ -59,6 +59,7 @@ export interface GenerationContinueRequest {
   /** A reviewed direction keeps its parent even if the reader moves focus. */
   readonly parentId?: string | null;
   readonly retakeOf?: string;
+  readonly tokenTarget?: TokenRetakeTarget;
   readonly draft?: DraftHandle;
   /** Images staged for this take, in order. */
   readonly images?: readonly DraftImage[];
@@ -678,7 +679,7 @@ export function createGenerationActions(
         genId,
         storyId,
         storyTitle,
-        target: plan.target,
+        target: request.tokenTarget && plan.target.mode === "take" ? { ...plan.target, prefilled: true } : plan.target,
         seamPathIndex: plan.seamPathIndex,
         instruction: plan.instruction,
         focusAtStart: focusedPartId,
@@ -707,7 +708,7 @@ export function createGenerationActions(
           storyId,
           requestedInstruction,
           genId,
-          continueTargetOf(plan.target),
+          { ...continueTargetOf(plan.target), ...request.tokenTarget },
           (delta) => {
             if (!isCurrentRun(run) || !connectionCurrent(run)) return;
             appendBufferText(run.buffer, delta);

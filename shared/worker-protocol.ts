@@ -354,7 +354,12 @@ export interface WorkerMethodContract {
       storyId: string;
       instruction: string;
       genId: string;
-      target: { parentId?: string | null; appendTo?: string; expectedTextHash?: string };
+      target: {
+        parentId?: string | null;
+        appendTo?: string;
+        expectedTextHash?: string;
+        alternative?: import("./token-continuation.js").TokenAlternative;
+      };
       /** Ordered Draft Image references for the take being generated, beside
        *  `instruction` and `genId` rather than inside `target`: `target` is
        *  a closed union about append versus parent, and images are neither.

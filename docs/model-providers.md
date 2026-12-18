@@ -802,6 +802,38 @@ position, with their probabilities and log probabilities. Use `←` and `→`
 to move between tokens. Use `↑` and `↓` to move between alternatives. Use
 `Tab` to move to the next story part.
 
+### Continue from an alternative token
+
+Use the llama.cpp preset for the prose model. Select a take that has token
+probabilities.
+
+1. Press `l` to open the token probability viewer.
+2. Use `←` or `→` to select the token to replace.
+3. Use `↑` or `↓` to select an alternative token.
+4. Press Enter to start a new take.
+
+1667 keeps the text before the selected token. It adds the alternative
+token to this text. The model continues from the last character. The new
+take has the same parent as the original take. The original take and its
+story line stay available.
+
+The new take keeps the human edit marks before the selected token. In
+the TUI, press Esc before the first new text to return to your selection.
+
+This operation requires assistant prefill. For chat and the server
+template, llama.cpp must accept `POST /apply-template`. Use the default Jinja template engine.
+Keep chat parsing on. The viewer shows why the command is unavailable for
+other presets.
+
+A token that contains only part of a character cannot replace a complete
+character. A stop sequence can also remove part of a token. If 1667
+cannot verify the complete token, select a different position.
+
+The llama.cpp server can select a token outside the list of alternatives.
+After generation, 1667 sends these token IDs in one request to
+`POST /tokenize`. If this check fails, 1667 keeps the prose. The viewer
+omits the alternatives at the positions that 1667 could not verify.
+
 ## Thoughts
 
 Some models write reasoning text before they write prose. 1667 calls this

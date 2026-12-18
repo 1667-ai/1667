@@ -96,6 +96,7 @@ describe("global command palette", () => {
         if (mode === "PROBS") {
           state.probs = {
             nodeId: displayed.id,
+            prefillRefusal: null,
             tokenIndex: 0,
             altIndex: 0,
             expanded: false,

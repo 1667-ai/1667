@@ -551,9 +551,11 @@ async function applyContinuation(
       if (commit.committedAt !== undefined) {
         added.createdAt = commit.committedAt;
       }
+      if (commit.prefillEdits) Object.assign(added, commit.prefillEdits);
       createTake(story, added, { activate: false });
       if (commit.tokenProbabilities !== undefined && commit.tokenProbabilities !== null) {
-        attachTakeTokenProbabilities(added, commit.tokenProbabilities, commit.text, 0);
+        const offset = commit.tokenProbabilityOffset ?? 0;
+        attachTakeTokenProbabilities(added, commit.tokenProbabilities, commit.text.slice(offset), offset);
       }
       appendPendingGenerationRecord(added, commit.generationRecord);
       attachTakeReasoning(added, commit.reasoning);

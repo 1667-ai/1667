@@ -26,6 +26,39 @@ a short exact right anchor followed by a request-specific terminator. Streaming
 withholds that suffix. A missing required anchor rejects the generation and keeps
 the original passage unchanged.
 
+## Continue from an alternative token
+
+The HTTP route is `POST /api/stories/:id/continue-from-token`. The worker
+uses `continueStory` with an `alternative` in the target. The server checks
+the source take, its text hash, and the alternative in the stored token
+probabilities before it sends a model request.
+
+The viewer uses the active prose model. A pending settings revision does
+not change the command. For format 2, `GET /api/settings?tokenContinuation=1`
+includes `effectiveProseTokenRefusal`. A null value permits the operation.
+A string gives the reason that the command is unavailable.
+
+1667 uses the text before the selected token and the alternative token as
+the assistant prefill. The request uses the source direction and the story
+line up to the parent. It excludes the rest of the original take. The
+llama.cpp model continues from the last character of the assistant prefill.
+Before a token continuation on the llama.cpp chat endpoint, 1667 sends
+a short sample to `POST /apply-template`. The template must keep the last
+assistant message open. For this check and the chat request, 1667 sends
+`continue_final_message: true` and `add_generation_prompt: false` to the
+llama.cpp server. These parameters permit a continuation when the server
+uses `--no-prefill-assistant`.
+
+1667 saves the assistant prefill and the new prose together as a sibling
+take. New token probabilities start after the assistant prefill. If the
+model returns no prose, 1667 does not make a take. Stop keeps the spaces
+at the start of the selected token.
+
+A stopped token continuation uses `createNode` with `prefilled: true`.
+The server checks the parent and the prefix before it saves the take.
+If the server restarts before the save, it cannot verify the prefix.
+The web UI keeps the unsaved text available for you to copy.
+
 ## HTTP stream liveness
 
 An HTTP generation sends one heartbeat comment each second while its SSE stream

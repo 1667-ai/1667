@@ -1,12 +1,14 @@
 import { advisorDescriptionError } from "../shared/story-advisors.js";
 import { activePath, descendantLine, unusedTakePruneSelection } from "../shared/story-tree.js";
 import { activeLineFingerprintSource } from "../shared/story-text.js";
+import { newTakeText } from "../shared/stopped-generation.js";
 import type { Story, StoryPayload } from "../shared/types.js";
 import { ServiceError } from "./errors.js";
 import { currentModel } from "./generation-http.js";
 import { generatedTakeInstruction } from "./generation-admission.js";
 import type { GenerationAdmissionRegistry } from "./generation-admission.js";
 import {
+  prefillForHandoff,
   generationRecordForHandoff,
   reasoningForHandoff,
   type GenerationRecordHandoff
@@ -51,6 +53,7 @@ import {
   applyHumanEdit,
   assertStoryLineCopySize,
   commitTake,
+  hasCommittedGeneration,
   createEditedTake,
   createTakeFromCut,
   countFactStatesAnchoredTo,
@@ -362,6 +365,7 @@ export class StoryServiceLocal {
               );
               return;
             }
+            if (genId !== null && hasCommittedGeneration(story, genId)) return STORY_UNCHANGED;
             const requestedAppendTo = body.appendTo ?? null;
             const appendCrossesBreak = requestedAppendTo !== null
               && story.chapterBreaks.some(
@@ -369,7 +373,7 @@ export class StoryServiceLocal {
               );
             const appendTo = appendCrossesBreak ? null : requestedAppendTo;
             if (appendTo !== null) await session.hydratePath(story, appendTo);
-            const text = appendTo === null ? rawText.trim() : rawText;
+            const text = appendTo === null ? newTakeText(rawText, handoff?.prefill !== undefined) : rawText;
             // A stop-and-save commit for a generated take: see the identical
             // handoff read in server/node-commit.ts. `appendTo` is resolved
             // above from the current story, not the one the original streaming
@@ -391,6 +395,7 @@ export class StoryServiceLocal {
               model,
               genId,
               generationRecord,
+              ...prefillForHandoff(handoff, text, body),
               reasoning,
               ...(nodeId === undefined ? {} : { nodeId })
             });

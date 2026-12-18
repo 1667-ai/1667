@@ -76,7 +76,7 @@ import {
   MAX_SOURCE_IMAGE_BYTES,
   type SourceImageMediaType
 } from "../shared/image-attachment.js";
-import { parseWorkerContinueImages } from "./worker-continue-target.js";
+import { parseTokenAlternative, parseWorkerContinueImages } from "./worker-continue-target.js";
 import {
   maybeHandleAsideApi
 } from "./aside-http-route.js";
@@ -325,7 +325,15 @@ async function handleApi(
     return;
   }
   if (head === "settings" && id === undefined) {
-    if (method === "GET") return sendJson(response, 200, await service.getSettings());
+    if (method === "GET") {
+      const view = await service.getSettings();
+      // Older clients reject unknown settings fields.
+      if (view.dataFormat === 2 && searchParams.get("tokenContinuation") !== "1") {
+        const { effectiveProseTokenRefusal: _, ...legacy } = view;
+        return sendJson(response, 200, legacy);
+      }
+      return sendJson(response, 200, view);
+    }
     if (method === "PUT") {
       const command = await readJsonBody(request, operation.signal, MAX_SETTINGS_SAVE_REQUEST_BYTES);
       requireCommandMutationId(command, operation.mutationId);
@@ -559,15 +567,17 @@ async function handleApi(
       await mutate("switchLine", { storyId: id, nodeId, options })
     );
   }
-  if (head === "stories" && id !== undefined && sub === "continue" && method === "POST") {
+  if (head === "stories" && id !== undefined && (sub === "continue" || sub === "continue-from-token") && method === "POST") {
     const body = await jsonBody();
     const images = parseWorkerContinueImages(body.images);
+    const alternative = sub === "continue-from-token" ? parseTokenAlternative(body.alternative) : undefined;
     return await streamResponse(request, response,
       (onDelta, signal, onReasoning) => mutate("continueStory", {
         storyId: id,
         instruction: requireStringValue(body.instruction, "instruction"),
         genId: requireString(body.genId, "genId"),
         target: {
+          ...(alternative === undefined ? {} : { alternative }),
           ...(body.parentId === undefined ? {} : {
             parentId: body.parentId as string | null
           }),

@@ -14,6 +14,8 @@ import {
 } from "./settings-state-validation.js";
 import { invalidSettingsMutation } from "./settings-v2-mutation.js";
 import type { SettingsStateSlot } from "./settings-state-slot.js";
+import { supportsAssistantPrefill } from "../shared/continuation-plan.js";
+import { tokenPrefillRefusal } from "../shared/token-continuation.js";
 
 export function settingsViewFromStateV5(
   state: SettingsStateV5,
@@ -36,6 +38,9 @@ export function settingsViewFromStateV5(
     document: shown,
     effective: effective.settings,
     effectiveProse: effectiveProse.settings,
+    effectiveProseTokenRefusal: tokenPrefillRefusal(
+      effectiveProse.providerRuntime.preset, supportsAssistantPrefill(effectiveProse.settings)
+    ),
     effectiveProseReasoning: effectiveProse.route.reasoning,
     effectiveProseContinuationPromptLayout: continuationPromptLayoutForOptimization(
       effectiveProse.route.continuationPromptOptimization

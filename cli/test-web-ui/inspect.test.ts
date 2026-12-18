@@ -3,6 +3,8 @@ import type { Browser, Locator, Page } from "playwright-core";
 import { createDurableMutationId } from "../../shared/durable-mutation-id.js";
 import type { StoryApi } from "../../client/api.js";
 import { DRY_RUN_WORD_DELAY_VARIABLE } from "../../server/providers.js";
+import { ownedLoopbackHttpSupported } from "../../server/provider-fetch.js";
+import { setTokenRoute, tokenProvider } from "../../test/token-continuation-fixture.js";
 import { cleanupWebProcesses, scratchProject, spawnWeb, type ReadyWeb } from "../test/web-e2e-fixture.js";
 import {
   afterAllHook,
@@ -204,6 +206,49 @@ test("case 3: with 5 alternatives, l shows the token; the arrows move tokens and
   await page.keyboard.press("Escape");
   await page.getByRole("heading", { name: "Probability Story", level: 1 }).waitFor();
 }, 120_000);
+
+test("choosing an alternative opens a sibling and keeps the original line available", async () => {
+  if (!ownedLoopbackHttpSupported()) return;
+  const provider = await tokenProvider();
+  try {
+    const web = await spawnInspectWeb();
+    const api = await openInspectionApi(web);
+    await setTokenRoute(api, provider.baseUrl);
+    const storyId = await seedStory(api, "Two skies");
+    const page = await openStory(web, storyId, "Two skies");
+    await continueOnce(page, 3);
+    const original = (await api.loadStory(storyId)).path.at(-1)!;
+    expect(original.text).toBe("The moon rose.");
+    await part(page, "The moon rose.").click();
+    await page.keyboard.press("l");
+    const create = page.getByRole("button", { name: "Continue as new take" });
+    await create.waitFor();
+    expect(await create.isDisabled()).toBeTrue();
+    await page.keyboard.press("ArrowRight");
+    await page.getByRole("region", { name: "Alternatives for token 2 of 3" }).waitFor();
+    await page.getByText("sun", { exact: true }).click();
+    if (process.env.AI_1667_WEB_UI_SCREENSHOTS) await screenshot(page, "alternative-token");
+    await create.click();
+    await part(page, "The sun set.").waitFor();
+    await page.getByRole("button", { name: "Continue", exact: true }).waitFor();
+    const sibling = (await api.loadStory(storyId)).path.at(-1)!;
+    expect(sibling.id).not.toBe(original.id);
+    expect(sibling.parentId).toBe(original.parentId);
+    expect(sibling.text).toBe("The sun set.");
+    expect(provider.prompts[1]!.at(-1)).toEqual({ role: "assistant", content: "The sun" });
+    await part(page, "The sun set.").click();
+    await page.keyboard.press("ArrowLeft");
+    await part(page, "The moon rose.").waitFor();
+    expect((await api.loadStory(storyId)).path.at(-1)!.id).toBe(original.id);
+    await setTokenRoute(api, provider.baseUrl, "openai");
+    await part(page, "The moon rose.").click();
+    await page.keyboard.press("l");
+    await page.getByText(/OpenAI does not support assistant prefill/).waitFor();
+    expect(await create.isDisabled()).toBeTrue();
+  } finally {
+    provider.close();
+  }
+}, 60_000);
 
 test("case 4: l and h on a part you wrote say there is nothing to show", async () => {
   const web = await spawnInspectWeb();

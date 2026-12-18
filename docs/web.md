@@ -272,7 +272,9 @@ Esc or choose Back to close it.
 - The generation records page shows the records of a take. Press `h`. It also
   works in the map.
 - The token probabilities page shows the probabilities of the tokens of a
-  take. Press `l`.
+  take. Press `l` to open the page. With llama.cpp, use `←` or `→` to
+  select a token. Click an alternative token. Choose "Continue as new take".
+  The model continues from that token. The original take stays available.
 - Press Shift+T to show or hide the thought of a take. You can also click
   Thought under the part header. While the model thinks, the thought shows
   the new text as it arrives. The open thought moves to the newest text. If

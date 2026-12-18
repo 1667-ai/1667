@@ -1,4 +1,6 @@
 import type { CreateNodeRequest, StoryNode, StoryPayload } from "../../shared/types.js";
+import type { TokenRetakeTarget } from "../../client/api.js";
+import { tokenRecordMatches } from "../../shared/token-continuation.js";
 import { generationOutcomeUncertain } from "../../client/api-error.js";
 import { continuationIntent, INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../shared/continuation-intent.js";
 import {
@@ -91,7 +93,10 @@ export function requestGenerationStop(state: RuntimeState, repaint: () => void):
   if (active === null && state.stream === null) return;
   const stream = state.stream;
   const focus = captureStoryFocus(state);
+  // The transport can deliver buffered prose during cancellation. Restore
+  // a token selection only after settlement confirms that nothing landed.
   const restoredDraft = stream !== null
+    && stream.tokenViewer === undefined
     && !streamHasSubstantiveText(stream)
     && restoreStoppedGenerationDraft(state, stream, true);
   if (active !== null) {
@@ -151,7 +156,8 @@ export async function generateTake(
   regenerateNode: StoryNode | null,
   pendingDraft: PendingGenerationDraft | null,
   task: ActionTask,
-  backend?: ActionRunner
+  backend?: ActionRunner,
+  tokenChoice?: { target: TokenRetakeTarget; viewer: NonNullable<RuntimeState["probs"]> }
 ): Promise<ContinueResult> {
   if (regenerateNode === null && blockUncertainRootCreation(state)) {
     restorePendingGenerationDraft(state, pendingDraft);
@@ -243,6 +249,7 @@ export async function generateTake(
     targetId,
     parentId,
     append,
+    ...(tokenChoice ? { tokenViewer: tokenChoice.viewer } : {}),
     startedAt: new Date().toISOString(),
     composerClaimEpoch,
     instruction: append ? instruction : intent.instruction,
@@ -275,7 +282,7 @@ export async function generateTake(
   try {
     const apiTarget = append
       ? { appendTo: leaf!.id, expectedTextHash: appendBaseHash! }
-      : { parentId };
+      : { parentId, ...tokenChoice?.target };
     // The ordered Draft Images this submission captured. They come from the
     // pending draft rather than from the live composer, because the composer
     // is cleared the moment the request goes out and a retry after a failure
@@ -554,6 +561,17 @@ export function restoreStoppedGenerationDraft(
   // An abort in generate's pre-stream await has no StreamView yet; generate's
   // finally block still holds and restores that request's exact draft object.
   if (stream === null) return false;
+  if (stream.tokenViewer) {
+    if (!revealIfUnclaimed || !isPlainNavigation(state) || stream.composerClaimEpoch !== state.composerClaimEpoch) {
+      return false;
+    }
+    const { nodeId, record } = stream.tokenViewer;
+    const part = state.payload.path.find((node) => node.id === nodeId);
+    if (!part || !record || !tokenRecordMatches(record, part.text)) return false;
+    state.probs = stream.tokenViewer;
+    state.mode = "PROBS";
+    return true;
+  }
   if (stream.pendingDraft !== undefined) {
     return restorePendingGenerationDraft(state, stream.pendingDraft, revealIfUnclaimed);
   }
@@ -604,7 +622,7 @@ async function settleStoppedGeneration(
   readonly committed: boolean;
 }> {
   const substantive = streamHasSubstantiveText(stream);
-  const text = stream.append ? stream.text : streamTrimmedText(stream);
+  const text = stream.append || stream.tokenViewer ? stream.text : streamTrimmedText(stream);
   // A story-mutation gate rejects every other mutating call while a
   // recovery warning is outstanding (tui/src/worker-transport.ts's
   // `beginCall`) — including this one, if a deadline (or any other stopped
@@ -656,7 +674,7 @@ async function settleStoppedGeneration(
         if (expectedTextHash === undefined) throw new Error("Stopped append lost its source hash");
         target = { mode: "append", appendTo: stream.targetId, expectedTextHash };
       } else {
-        target = { mode: "take", parentId: stream.parentId };
+        target = { mode: "take", parentId: stream.parentId, prefilled: stream.tokenViewer !== undefined };
       }
       // Shared with the web's own `settle.ts` (#409 step 5 review item 7) —
       // both surfaces build the exact same `createNode` body from a stopped

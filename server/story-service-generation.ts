@@ -198,6 +198,7 @@ export class StoryServiceGeneration {
                     // has no filesystem access of its own, so image
                     // resolution goes through the full `StoryStore` instead.
                     imageStore: this.dependencies.stories,
+                    tokenReader: this.dependencies.stories,
                     providerStarted: async () => {
                       await providerStarted();
                       await hooks.providerStarted?.();
@@ -222,7 +223,7 @@ export class StoryServiceGeneration {
           this.dependencies.generationAdmission,
           onDelta,
           active,
-          { ...hooks, onFactsDropped, imageStore: this.dependencies.stories }
+          { ...hooks, onFactsDropped, imageStore: this.dependencies.stories, tokenReader: this.dependencies.stories }
         );
         return story === null ? null : { payload: buildStoryPayload(story), droppedFacts };
       })

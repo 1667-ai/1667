@@ -6,7 +6,7 @@ import {
   hasProviderRuntime,
   providerRuntimeFor
 } from "./provider-runtime.js";
-import { providerRoot, providerUrl } from "./providers.js";
+import { providerRoot, providerUrl } from "./provider-url.js";
 import {
   MAX_SETTINGS_TOKEN_COUNT
 } from "./settings-v2-scalars.js";
@@ -190,13 +190,10 @@ export async function probeLlamaCppTokenize(
 }
 
 /**
- * The one call site for llama.cpp's `POST /tokenize`, shared by the two
- * probes that need it — `probeLlamaCppTokenize` above (phrase-bias and
- * banned-strings resolution) and `countLlamaCpp` (server/tokenize-probe.ts,
- * prompt token counting) — so the `model` decision is made once instead of
- * risking the two probes disagreeing about it. `extras` carries whatever
- * else the caller's own endpoint semantics need: `parse_special: false` for
- * the bias path, `add_special: true` for the count path.
+ * The probes for phrase bias, prompt size, and token probabilities use
+ * the same model for llama.cpp's `POST /tokenize`. The first two send
+ * text. The last sends token IDs with `with_pieces: true` to get the
+ * original pieces without a second tokenization of the generated text.
  *
  * `model` rides the body, not a query parameter (issue #282 review round 2,
  * finding 3), because `/tokenize` is a POST and the GET `/props` probe
@@ -223,7 +220,7 @@ export async function probeLlamaCppTokenize(
  */
 export async function postLlamaCppTokenize(
   settings: GenerationSettings,
-  content: string,
+  content: string | readonly number[],
   extras: Readonly<Record<string, unknown>>,
   signal?: AbortSignal
 ): Promise<unknown> {

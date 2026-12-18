@@ -71,6 +71,8 @@ export type SettingsView =
       readonly subscriptionAutoSelectEligible?: boolean;
       /** The active continuation route, never a pending document projection. */
       readonly effectiveProse: GenerationSettings;
+      /** Null permits token continuation. Older servers omit this field. */
+      readonly effectiveProseTokenRefusal?: string | null;
       /** See the format-1 variant's own doc — same field, same resolution. */
       readonly effectiveProseReasoning?: ReasoningDisplayV2;
       /** The active prose route's resolved continuation layout. */

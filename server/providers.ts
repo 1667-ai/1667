@@ -22,6 +22,8 @@ import {
   requireProviderOutputWithinLimit as requireOutputWithinLimit
 } from "./provider-stream-output.js";
 import { streamTextCompletion } from "./text-completion-provider.js";
+import { checkLlamaCppTemplatePrefill } from "./llama-cpp-template.js";
+import { postLlamaCppTokenize } from "./context-probe.js";
 import { providerUrl } from "./provider-url.js";
 import {
   PROMPT_CACHE_POLICY_OFF,
@@ -90,6 +92,7 @@ export interface StreamOutcome {
  * generator destructures only the fields its own body reads, so no layer in
  * between can grow one field of it without the others. */
 export interface StreamCompletionOptions {
+  readonly tokenPrefill?: string;
   readonly outcome?: StreamOutcome;
   readonly providerStarted?: () => void | Promise<void>;
   readonly promptCache?: PromptCacheRequest;
@@ -181,8 +184,15 @@ async function* streamOpenAiCompatible(
   const body = await buildOpenAiChatRequestBody(
     settings, prompt, prepared.wire, { signal, storySampling }, imageBytes
   );
-  assertImageBearingBodyFits(body, activeImageAttachments(prompt).length > 0);
   const runtime = providerRuntimeFor(settings);
+  // Token replacement needs the exact prefix even on a server with
+  // --no-prefill-assistant. Preserve the ordinary Continue wire format.
+  if (options.tokenPrefill && runtime.preset === "llama-cpp") {
+    await checkLlamaCppTemplatePrefill(settings, options.tokenPrefill, signal);
+    body.continue_final_message = true;
+    body.add_generation_prompt = false;
+  }
+  assertImageBearingBodyFits(body, activeImageAttachments(prompt).length > 0);
   const generationRecord = createGenerationRecordCapture(
     options.generationRecord,
     "openai-chat-completions",
@@ -223,7 +233,13 @@ async function* streamOpenAiCompatible(
       // Fresh per attempt: only the attempt that actually finishes ever
       // calls capture.finish() below, so a retried attempt's partial capture
       // (if any) is never mixed with the one that succeeds.
-      const capture = createTokenProbabilityCapture(tokenProbabilities, requestedAlternatives, secrets);
+      const capture = createTokenProbabilityCapture(
+        tokenProbabilities, requestedAlternatives, secrets,
+        runtime.preset === "llama-cpp" ? (ids) => postLlamaCppTokenize(
+          settings, ids, { with_pieces: true }, AbortSignal.any([requestSignal, AbortSignal.timeout(1500)])
+        ) : undefined,
+        runtime.preset === "koboldcpp"
+      );
       try {
         let decodedBytes = 0;
         for await (const data of providerSseEvents(
@@ -247,7 +263,7 @@ async function* streamOpenAiCompatible(
             const tail = outputRedactor.finish();
             if (tail.length > 0) yield tail;
             await reasoning.finish();
-            capture.finish();
+            await capture.finish();
             generationRecord.finish(body);
             return;
           }
@@ -256,7 +272,11 @@ async function* streamOpenAiCompatible(
           if (isObject(choice) && typeof choice.finish_reason === "string" && outcome !== undefined) {
             outcome.finishReason = choice.finish_reason === "length" ? "length" : "stop";
           }
-          capture.observe(choice);
+          // With per-token timings off, llama.cpp includes timings on a
+          // content chunk when a stop releases previously buffered text.
+          const stopRelease = runtime.preset === "llama-cpp" && body.timings_per_token !== true
+            && isObject(parsed.timings) && isObject(choice) && choice.finish_reason == null;
+          capture.observe(choice, stopRelease);
           const delta = isObject(choice) && isObject(choice.delta) ? choice.delta.content : undefined;
           if (typeof delta === "string" && delta.length > 0) {
             decodedBytes = requireOutputWithinLimit(settings, decodedBytes, delta);
@@ -273,7 +293,7 @@ async function* streamOpenAiCompatible(
         const tail = outputRedactor.finish();
         if (tail.length > 0) yield tail;
         await reasoning.finish();
-        capture.finish();
+        await capture.finish();
         generationRecord.finish(body);
         return;
       } catch (error) {
@@ -686,7 +706,7 @@ async function* streamDryRun(
     outcome.finishReason = "stop";
     outcome.providerTerminal = true;
   }
-  capture.finish();
+  await capture.finish();
 }
 
 /** Short and obviously fabricated: dry-run reasoning exists to exercise the
