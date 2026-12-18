@@ -16,12 +16,14 @@ import { usePopover } from "../ui/usePopover.js";
 import { currentCount, type ProjectionSnapshot } from "./state.js";
 import type { PromptTokenCount } from "../../../shared/tokenize-source.js";
 import { IS_MAC } from "../app/platform.js";
+import { MemorySources } from "./MemorySources.js";
 
 const CATEGORIES = [
   ["voice", "Voice"],
   ["facts", "Facts"],
   ["recent", "Recent"],
   ["summary", "Summary"],
+  ["memory", "Memory"],
   ["note", "Note"],
   ["visual", "Images"]
 ] as const;
@@ -105,13 +107,16 @@ export function ContextMeter({ storyId }: { readonly storyId: string }) {
           </div>
           <ul className="context-legend" aria-label="Context breakdown">
             {CATEGORIES.map(([key, label]) => (
-              (key === "note" || key === "visual") && model.breakdown[key] === 0
+              (key === "note" || key === "visual" || key === "memory") && model.breakdown[key] === 0
                 ? null
                 : (
                   <li key={key} className="context-legend-row">
                     <span className={`context-swatch cat-${key}`} aria-hidden="true" />
                     <span className="context-legend-label">{label}</span>
                     <span className="context-legend-count">{figure(model.breakdown[key], model)}</span>
+                    {key === "memory" && (
+                      <MemorySources sources={model.memorySources} onClose={() => actions.context.setExpanded(false)} />
+                    )}
                   </li>
                 )
             ))}

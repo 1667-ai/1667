@@ -334,9 +334,13 @@ parameters and the Generation Profiles. Choose Save to keep your changes.
 ### Context meter
 
 The composer shows the context meter. It shows the size of the next request and
-the context window. Click it to see the parts of the request: voice, Facts,
-recent text, summary, and note. It also shows which Facts the request sends and
-which chapters it holds.
+the context window. Click the meter to see the token count for each part
+of the request. The meter also shows which Facts and chapters the request
+includes.
+
+For long story lines, the [Memory section](model-providers.md#recall-earlier-text)
+can contain passages from earlier story parts. Click a part number in the
+meter or the request viewer to go to that part in the story.
 
 ### Import and export
 

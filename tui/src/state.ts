@@ -459,6 +459,8 @@ export interface FactConsistencyOverlayState {
 }
 
 export interface RequestViewerState {
+  /** Read the original part without moving the writer's continuation target. */
+  source?: { partId: string; scrollTop: number };
   cursor: number;
   /** Negative means reveal the focused message on the next render. */
   scrollTop: number;
@@ -839,6 +841,7 @@ export interface StoryScreenState extends OverlayState {
   assistantPrefill: boolean;
   /** Active prose route's continuation prompt layout. */
   continuationPromptLayout: import("../../shared/continuation-prompt-optimization.js").ContinuationPromptLayout;
+  imageTokenStrategy?: import("../../shared/image-input-capabilities.js").ImageTokenStrategy | null;
   map: MapState | null;
   /** The full-bleed search navigator, or null when it is closed. */
   search: SearchState | null;

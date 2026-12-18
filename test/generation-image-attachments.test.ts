@@ -240,6 +240,74 @@ function withFetch<T>(handler: typeof fetch, run: () => Promise<T>): Promise<T> 
   });
 }
 
+test("admission sheds a low-priority Fact for the last passage and pins the fitted request for recovery", async () => {
+  const root = part("root", null, {
+    activeChildId: "last", imageAttachments: [attachment(OBJECT_A)], text: "A letter from the captain."
+  });
+  const story = storyOf([root, part("last", root.id, { text: "night ".repeat(400) })], root.id);
+  const settings = { ...anthropicSettings(), contextWindow: 1_024 };
+  let ceiling = 128;
+  const settingsStore = {
+    loadGeneration: async () => ({
+      settings, promptCache: LEGACY_PROMPT_CACHE_CONTEXT,
+      imageInputCapability: { imageInput: "supported", imageTokenCeiling: ceiling }
+    })
+  } as unknown as SettingsStore;
+  const stop = new Error("stop at recovery binding");
+  async function prepare() {
+    let intent = "";
+    const dropped: string[] = [];
+    await assert.rejects(continueStory(
+      story.id, { parentId: "last", instruction: "Open the letter.", genId: "gen-fit" },
+      {
+        loadForMutation: async () => story,
+        hydratePath: async () => {},
+        commitProviderEffect: async () => { throw new Error("unexpected commit"); }
+      },
+      settingsStore, new PromptCacheRuntime(), new GenerationAdmissionRegistry(), () => {}, new AbortController().signal,
+      {
+        onFactsDropped: (items) => dropped.push(...items.map((item) => item.factId)),
+        bindIntent: async (_settings, context) => { intent = JSON.stringify(context); throw stop; }
+      }
+    ), (error) => error === stop);
+    return { intent, dropped };
+  }
+  const original = await prepare();
+  ceiling = 768;
+  const shortened = await prepare();
+  assert.notEqual(shortened.intent, original.intent);
+  story.facts = [{
+    id: "extra", tag: null, keys: [], activation: "always", priority: "low", createdAt: NOW, updatedAt: NOW,
+    states: [{ id: "state", text: "water ".repeat(300), createdAt: NOW, updatedAt: NOW }]
+  }];
+  assert.deepEqual((await prepare()).dropped, ["extra"]);
+});
+
+test("an oversized final part cannot bring an unaffordable old image back into generation", async () => {
+  const root = part("root", null, {
+    activeChildId: "last",
+    imageAttachments: [attachment(OBJECT_A, { width: 1_024, height: 1_024 })]
+  });
+  const story = storyOf([root, part("last", root.id, { text: "night ".repeat(1_000) })], root.id);
+  const settings = { ...anthropicSettings(), contextWindow: 1_024 };
+  const settingsStore = {
+    loadGeneration: async () => ({ settings, promptCache: LEGACY_PROMPT_CACHE_CONTEXT, imageInputCapability: null })
+  } as unknown as SettingsStore;
+  await assert.rejects(continueStory(
+    story.id, { parentId: "last", instruction: "Tell me more.", genId: "gen-no-room" },
+    {
+      loadForMutation: async () => story,
+      hydratePath: async () => {},
+      commitProviderEffect: async () => { throw new Error("unexpected commit"); }
+    },
+    settingsStore, new PromptCacheRuntime(), new GenerationAdmissionRegistry(), () => {}, new AbortController().signal,
+    { imageStore: {
+      resolveDraftImage: async () => { throw new Error("unexpected draft"); },
+      loadImage: async () => { throw new Error("unexpected image read"); }
+    } }
+  ), /context window/);
+});
+
 test("an append that carries a new image creates a child and leaves its parent unchanged", async () => {
   const root = part("root", null, { text: "The door creaked open." });
   const story = storyOf([root], root.id);

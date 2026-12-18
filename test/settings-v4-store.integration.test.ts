@@ -22,6 +22,9 @@ import { SettingsV2Store } from "../server/settings-v2-store.js";
 import { INITIAL_SETTINGS_DOCUMENT_V2 } from "../server/settings-v2-default.js";
 import { parseSettingsDocumentV5 } from "../server/settings-v5-codec.js";
 import { decodeSettingsViewResponse } from "../shared/settings-response-decoder.js";
+import { deriveContinuationRuntime } from "../shared/runtime-settings.js";
+import { nextRequestEstimate } from "../shared/request-projection.js";
+import { linearPayload } from "./web-story-fixtures.js";
 import { tokenRouteRefusal } from "../shared/token-continuation.js";
 import { EMPTY_SAMPLING_V2 } from "../shared/settings-v2-types.js";
 import type { PromptPlan } from "../shared/prompt-plan.js";
@@ -416,6 +419,24 @@ test("schema 4 route fallback and explicit purpose keep runtime, cache, image, a
   assert.equal(view.effectiveProse.model, "prose-model");
   assert.equal(view.effectiveProseReasoning, "open");
   assert.equal(view.effectiveProseContinuationPromptLayout, "late-cache-stable");
+  await writeFile(statePath(dataDir), formatSettingsStateV4(promotedState(document, base)), { mode: 0o600 });
+  const pending = await store.loadView();
+  assert.equal(pending.pendingRevision, 2);
+  const runtime = deriveContinuationRuntime(decodeSettingsViewResponse(pending, parseSettingsDocumentV5), false);
+  const story = linearPayload(["chart", "port"], { nodeOverrides: {
+    chart: {
+      text: "The chart showed a reef.",
+      imageAttachments: [{ objectId: "a".repeat(64), width: 512, height: 512, byteLength: 900, mediaType: "image/png" }]
+    }
+  } });
+  const estimate = (contextWindow: number) => nextRequestEstimate(story, {
+    ...runtime, remoteModelId: runtime.model, operation: "continue", targetId: "port",
+    instruction: "Describe the reef.", contextWindow, maxTokens: 512
+  });
+  assert.equal(estimate(8_192).breakdown.visual, 4_096);
+  const small = estimate(4_096);
+  assert.equal(small.breakdown.visual, 0);
+  assert.ok(small.messages.some(({ content }) => content.startsWith("Memory") && content.includes("reef")));
 });
 
 test("the viewer uses the active provider while a new prose route is pending", async (t) => {
@@ -444,7 +465,7 @@ test("a promoted schema 4 state uses one effective revision for runtime and imag
       ...reasoningDocument().models,
       fixture: {
         ...reasoningDocument().models.fixture!,
-        remoteId: "old-model"
+        remoteId: "gpt-4o"
       }
     }
   });
@@ -468,7 +489,7 @@ test("a promoted schema 4 state uses one effective revision for runtime and imag
   const store = new SettingsV2Store(dataDir, { now: () => FIXED_TIME });
   await store.init();
   const runtime = await store.loadRuntime();
-  assert.equal(runtime.settings.model, "old-model");
+  assert.equal(runtime.settings.model, "gpt-4o");
   assert.deepEqual(runtime.imageInputCapability, {
     imageInput: "unsupported",
     imageTokenCeiling: undefined
@@ -482,4 +503,15 @@ test("a promoted schema 4 state uses one effective revision for runtime and imag
     overrideTokenCeiling: runtime.imageInputCapability?.imageTokenCeiling
   });
   assert.equal(imageInputAuthorized(resolution), false);
+  const view = decodeSettingsViewResponse(await store.loadView(), parseSettingsDocumentV5);
+  const preview = deriveContinuationRuntime(view, false);
+  const story = linearPayload(["opening", "port"], { nodeOverrides: {
+    opening: { imageAttachments: [{ objectId: "a".repeat(64), width: 1024, height: 1024, byteLength: 900, mediaType: "image/png" }] }
+  } });
+  const request = nextRequestEstimate(story, {
+    ...preview, remoteModelId: preview.model, operation: "continue", targetId: "port",
+    instruction: "Describe the port.", contextWindow: 1_024, maxTokens: 512
+  });
+  assert.ok(request.messages.some(({ content }) => content === story.path[0]!.text));
+  assert.equal(request.breakdown.visual, 0);
 });

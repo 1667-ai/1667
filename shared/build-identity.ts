@@ -92,10 +92,12 @@ export const AI_1667_PRODUCT = "1667" as const;
  * A v31 server ignores both and can send a later edit to the utility model.
  * v32 also gives the client a persistent directory ID for preferences.
  * v33 adds take comparison and merge sources. A v32 server would silently
- * discard both sources and charge for an ordinary continuation. */
-export const HTTP_API_PROTOCOL_VERSION = 33;
-export const HTTP_MIN_CLIENT_PROTOCOL_VERSION = 33;
-export const HTTP_MAX_CLIENT_PROTOCOL_VERSION = 33;
+ * discard both sources and charge for an ordinary continuation.
+ * v34 adds the active image token ceiling to the closed Settings response
+ * so a pending revision cannot change which story parts fit the preview. */
+export const HTTP_API_PROTOCOL_VERSION = 34;
+export const HTTP_MIN_CLIENT_PROTOCOL_VERSION = 34;
+export const HTTP_MAX_CLIENT_PROTOCOL_VERSION = 34;
 
 export type ArtifactTarget = "source" | BuiltArtifactTarget;
 

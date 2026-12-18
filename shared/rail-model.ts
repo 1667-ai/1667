@@ -1,6 +1,7 @@
 import type { FactBudgetDrop } from "./fact-budget.js";
 import type { PromptTokenCount, TokenCountGrade } from "./tokenize-source.js";
 import type { ContextBreakdown, NextRequestEstimate, RequestChapterProjection } from "./request-projection.js";
+import type { MemorySource } from "./story-memory.js";
 
 // The pure model of the next-request meter: what a request weighs, against what
 // window, and how a count reads. The TUI rail and the web composer both read it.
@@ -82,7 +83,7 @@ export function breakdownFromPerMessage(
   entries: readonly { category: keyof ContextBreakdown }[],
   perMessage: readonly number[]
 ): ContextBreakdown {
-  const breakdown: ContextBreakdown = { voice: 0, facts: 0, recent: 0, summary: 0, note: 0, visual: 0 };
+  const breakdown: ContextBreakdown = { voice: 0, facts: 0, recent: 0, summary: 0, memory: 0, note: 0, visual: 0 };
   entries.forEach((entry, index) => {
     breakdown[entry.category] += perMessage[index] ?? 0;
   });
@@ -127,6 +128,7 @@ export interface ContextMeterModel {
    *  provider reports no window — the three are never known separately. */
   window: RequestWindow | null;
   breakdown: ContextBreakdown;
+  memorySources: readonly MemorySource[];
   chapterNotice: string | null;
   /** Facts the story's own Facts budget shed out of this request; empty when
    *  nothing had to give. See RequestTokenEstimate.droppedFacts. */
@@ -161,6 +163,7 @@ export function buildContextMeterModel(
     maxOutputTokens: Math.max(0, maxOutputTokens),
     window: requestWindow(contextTokens, contextWindow),
     breakdown,
+    memorySources: estimate.plan.entries.find((entry) => entry.category === "memory")?.sources ?? [],
     droppedFacts: estimate.droppedFacts,
     chapterNotice: biggest !== null
       ? `ch ${biggest.number} · summarize frees ${formatTokensEstimate(biggest.savings)}`
@@ -171,7 +174,9 @@ export function buildContextMeterModel(
 /** What a chapter's row says about its place in the next request. */
 export function chapterStatus(projection: RequestChapterProjection | undefined): string {
   if (projection?.included !== true) return "not sent";
+  if (projection.memoryOnly) return "Memory only";
   const tokens = formatTokensScaled(projection.tokens);
+  if (projection.partial) return `${tokens} · partial`;
   if (projection.summarized) {
     return projection.stale ? `${tokens} stale ↻` : `${tokens} ✓ summary`;
   }

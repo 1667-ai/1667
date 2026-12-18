@@ -1,6 +1,8 @@
 import type { KeyEvent } from "@opentui/core";
 import type { ResolvedKey } from "./keys.js";
 import type { RequestViewerState, RuntimeState } from "./state.js";
+import { projectNextRequest } from "./request-context.js";
+import { nextRequestEstimate } from "../../shared/request-projection.js";
 
 type RequestViewerReturnMode = RequestViewerState["returnMode"];
 
@@ -21,6 +23,9 @@ export function closeRequestViewer(state: RuntimeState): void {
 }
 
 export function resolveRequestViewerKey(key: KeyEvent): ResolvedKey {
+  if (!key.ctrl && !key.meta && !key.super && !key.shift && /^[1-6]$/.test(key.name)) {
+    return { action: "open-memory-source", index: Number(key.name) - 1 };
+  }
   if (key.ctrl && !key.meta && !key.super && key.name.toLowerCase() === "r") {
     return { action: "open-request" };
   }
@@ -37,6 +42,16 @@ export function resolveRequestViewerKey(key: KeyEvent): ResolvedKey {
     : { action: "none" };
 }
 
+export function openMemorySource(state: RuntimeState, resolved: ResolvedKey): void {
+  if (state.mode !== "REQUEST" && state.mode !== "COMPOSE" && state.mode !== "NAV") return;
+  const { payload, context } = projectNextRequest(state);
+  const memory = nextRequestEstimate(payload, context).plan.entries.find((entry) => entry.category === "memory");
+  const source = memory?.sources[resolved.index ?? -1];
+  if (source === undefined || (resolved.rowId !== undefined && resolved.rowId !== source.partId)) return;
+  if (state.mode !== "REQUEST") openRequestViewer(state);
+  if (state.request !== null) state.request.source = { partId: source.partId, scrollTop: 0 };
+}
+
 export function requestViewerAction(
   resolved: ResolvedKey,
   state: RuntimeState,
@@ -44,6 +59,19 @@ export function requestViewerAction(
 ): void {
   const request = state.request;
   if (request === null) return;
+  if (request.source !== undefined && resolved.action !== "open-request") {
+    const source = request.source;
+    const page = Math.max(1, (height ?? 7) - 4);
+    if (resolved.action === "cancel") delete request.source;
+    else if (resolved.action === "top") source.scrollTop = 0;
+    else if (resolved.action === "leaf") source.scrollTop = Number.MAX_SAFE_INTEGER;
+    else if (resolved.action === "scroll-up") source.scrollTop = Math.max(0, source.scrollTop - page);
+    else if (resolved.action === "scroll-down") source.scrollTop += page;
+    else if (resolved.action === "scroll-line-up" || resolved.action === "focus-previous") {
+      source.scrollTop = Math.max(0, source.scrollTop - 1);
+    } else if (resolved.action === "scroll-line-down" || resolved.action === "focus-next") source.scrollTop++;
+    return;
+  }
   if (resolved.action === "cancel" || resolved.action === "open-request") {
     closeRequestViewer(state);
     return;
