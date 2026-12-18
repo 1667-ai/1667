@@ -7,6 +7,18 @@ import type { TakeMergeSession } from "./take-merge.js";
 
 export function TakeMergeDialog({ session }: { readonly session: TakeMergeSession }) {
   const { actions: { takeMerge } } = useAppContext();
+  if (session.stale) {
+    return (
+      <Modal onCancel={takeMerge.close} ariaLabel="Merge takes" className="take-merge">
+        <h2>Merge takes</h2>
+        <p role="alert">{session.instruction ? session.error : "Story changed. Select the takes again."}</p>
+        {session.instruction && <label className="field">Merge instruction
+          <textarea rows={3} readOnly value={session.instruction} />
+        </label>}
+        <div className="modal-actions"><button type="button" className="btn" onClick={takeMerge.close}>Close</button></div>
+      </Modal>
+    );
+  }
   const takes = siblingTakes(session.payload, session.focusedId);
   const { mode, comparison, pending, instruction } = session;
   const locked = !!pending || !!session.pendingGenId;

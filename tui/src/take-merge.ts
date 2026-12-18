@@ -50,6 +50,13 @@ function display(state: RuntimeState, target: TakeMergeTarget) {
   const composer = createComposer(editing ? target.draft : initial);
   if (!editing) moveComposerTo(composer, 0);
   const title = step === "select" ? "merge takes" : step === "merge" ? "merge instruction" : "synthesize";
+  // A palette can suspend this editor while the comparison is running.
+  // Refresh its document in place without taking focus from the palette.
+  if (state.editor?.kind === "document" && state.editor.target === target && state.mode !== "EDITOR") {
+    state.editor.composer = composer;
+    state.editor.initial = initial;
+    return;
+  }
   openInlineEditor(state, {
     target, composer, initial, title: title + " · A " + (a + 1) + " · B " + (b + 1),
     placeholder: "Keep the dialogue from A and the ending from B.", returnMode: "NAV", conflict: null
@@ -189,12 +196,15 @@ export async function takeMergeAction(
         if (!task.storyCurrent()) return;
         state.toast = error instanceof Error ? error.message : String(error);
       }
-    } else if (result.kind !== "stopped" || !sameTakeReview(target.payload, state.payload)) return;
+    } else if (result.kind !== "stopped") return;
     if (result.kind === "uncertain") {
       target.pendingGenId = result.genId;
       state.toast = MERGE_UNCONFIRMED;
     } else if (sameTakeReview(target.payload, state.payload)) target.payload = state.payload;
-    else target.comparison = undefined;
+    else {
+      target.comparison = undefined;
+      state.toast = "Story changed. Copy your instruction and select the takes again.";
+    }
     state.pendingDirections = editor;
     resumeDirections(state);
   });

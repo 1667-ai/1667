@@ -483,6 +483,7 @@ function parseStoredNode(value: unknown, index: number): StoredNodeV1 {
   const attribution = parseSingleAttribution(node.attribution, `${label}.attribution`);
   const rewrittenSpans = parseRewrittenSpans(node.rewrittenSpans, `${label}.rewrittenSpans`);
   const human = optionalTrue(node.human, `${label}.human`);
+  const mergeInstruction = optionalTrue(node.mergeInstruction, `${label}.mergeInstruction`);
   const syntheticEmpty = optionalTrue(node.syntheticEmpty, `${label}.syntheticEmpty`);
   const role = optionalRole(node.role, `${label}.role`);
   const updatedAt = optionalString(node.updatedAt, `${label}.updatedAt`);
@@ -522,6 +523,7 @@ function parseStoredNode(value: unknown, index: number): StoredNodeV1 {
     ...(role === undefined ? {} : { role }),
     ...chapter,
     ...(human === undefined ? {} : { human }),
+    ...(mergeInstruction === undefined ? {} : { mergeInstruction }),
     ...(syntheticEmpty === undefined ? {} : { syntheticEmpty }),
     revisionId: requireHash(node.revisionId, `${label}.revisionId`),
     ...(tokenProbabilityId === undefined ? {} : { tokenProbabilityId }),

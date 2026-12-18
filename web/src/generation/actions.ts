@@ -1,7 +1,6 @@
 import { apiErrorCode, generationOutcomeUncertain } from "../../../client/api-error.js";
 import type { ContinueTarget, StoryApi, TokenRetakeTarget } from "../../../client/api.js";
 import { INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../../shared/continuation-intent.js";
-import { takeGenerationId } from "../../../shared/take-merge.js";
 import type { StoryNode, StoryPayload } from "../../../shared/types.js";
 import { resolveRewriteRange } from "../../../shared/rewrite-target.js";
 import { stoppedTextDisposition, type GenerationTarget } from "../../../shared/stopped-generation.js";
@@ -184,7 +183,6 @@ interface ActiveRun {
 
 /** What a started run needs, once every check has passed. */
 interface Admission {
-  readonly genId: string;
   readonly connection: Connected;
   readonly storyId: string;
   readonly storyTitle: string;
@@ -666,18 +664,17 @@ export function createGenerationActions(
     const now = store.get().story;
     const sameStory = now.kind === "loaded" && now.payload.id === story.payload.id;
     if (second.silent || !sameStory || store.get().connection !== connection) return refuse();
-    const inherited = plan.target.mode === "append" ? story.payload.path.at(-1) : request.tokenTarget ? retakeNode : null;
-    const genId = takeGenerationId(!!request.merge, inherited);
-    return { connection, storyId: story.payload.id, storyTitle: story.payload.title, focusedPartId, plan, genId };
+    return { connection, storyId: story.payload.id, storyTitle: story.payload.title, focusedPartId, plan };
   }
   return {
     continue: async (request = {}) => {
       const draft: DraftSlot = { handle: request.draft ?? null, restored: false, applied: false, cleared: false };
       const admission = await admit(request, draft);
       if (admission === null) return { kind: "failed" };
-      const { connection, storyId, storyTitle, focusedPartId, plan, genId } = admission;
+      const { connection, storyId, storyTitle, focusedPartId, plan } = admission;
       const requestedInstruction = request.instruction ?? "";
 
+      const genId = crypto.randomUUID();
       const controller = new AbortController();
       const run: ActiveRun = {
         genId,

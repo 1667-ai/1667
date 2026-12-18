@@ -97,7 +97,8 @@ export interface DemoController {
     instruction: string,
     text: string,
     human?: boolean,
-    genId?: string
+    genId?: string,
+    mergeInstruction?: true
   ): StoryPayload;
   createEditedTake(sourceNodeId: string, instruction: string, text: string): StoryPayload;
   addSummaryTake(text: string): StoryPayload;
@@ -211,8 +212,8 @@ export function createDemoController(dense = false): DemoController {
       }
       return payloadFrom(story);
     },
-    createChild(parentId, instruction, text, human = false, genId) {
-      createDemoTake(story, parentId, instruction, text, human, { genId });
+    createChild(parentId, instruction, text, human = false, genId, mergeInstruction) {
+      createDemoTake(story, parentId, instruction, text, human, { genId, mergeInstruction });
       return payloadFrom(story);
     },
     createEditedTake(sourceNodeId, instruction, text) {
@@ -233,7 +234,10 @@ export function createDemoController(dense = false): DemoController {
     editNode(nodeId, patch) {
       const node = story.nodes.find((candidate) => candidate.id === nodeId);
       if (node === undefined) throw new Error(`Unknown demo node: ${nodeId}`);
-      if (patch.instruction !== undefined) node.instruction = patch.instruction;
+      if (patch.instruction !== undefined && patch.instruction !== node.instruction) {
+        node.instruction = patch.instruction;
+        delete node.mergeInstruction;
+      }
       if (patch.text !== undefined) {
         node.attribution = attributionAfterHumanEdit(node.attribution, node.text, patch.text);
         node.text = patch.text;
@@ -941,7 +945,7 @@ export function demoStoryApi(demo: DemoController): StoryApi {
       // sheds a Fact — droppedFacts is honestly empty rather than simulated.
       const payload = target.appendTo !== undefined
         ? demo.appendGenerated(instruction, landed, true, genId)
-        : demo.createChild(target.parentId ?? null, instruction, landed, false, genId);
+        : demo.createChild(target.parentId ?? null, instruction, landed, false, genId, target.merge ? true : undefined);
       return { payload, droppedFacts: [] };
     },
     rewriteNode: async (_storyId, nodeId, body, onDelta, signal, onCommitted) => {

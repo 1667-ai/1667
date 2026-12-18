@@ -13,6 +13,11 @@ import { generationEditorRefusal } from "../story/part-policy.js";
 import { effectiveFocusedPartId } from "../story/state.js";
 import type { GenerationActions } from "./actions.js";
 
+const STALE_REVIEW = {
+  stale: true, pending: undefined, comparison: undefined,
+  error: "Story changed. Copy your instruction and select the takes again."
+} as const;
+
 export interface TakeMergeSession extends TakeMerge {
   readonly payload: StoryPayload;
   readonly focusedId: string;
@@ -20,6 +25,7 @@ export interface TakeMergeSession extends TakeMerge {
   readonly comparison?: TakeComparison;
   readonly pending?: "compare" | "write";
   readonly pendingGenId?: string;
+  readonly stale?: true;
   readonly error?: string;
 }
 
@@ -45,6 +51,11 @@ export function createTakeMergeActions(
       store.set((state) => ({ ...state, takeMerge: draft!, mergeDrafts: rest }));
     } else if (takeMerge?.pendingGenId && story.payload.path.some((part) => part.genId === takeMerge.pendingGenId)) {
       close();
+    } else if (takeMerge && !takeMerge.stale && takeMerge.pending !== "write"
+      && !sameTakeReview(takeMerge.payload, story.payload)) {
+      pending?.abort();
+      pending = null;
+      update(STALE_REVIEW);
     }
   });
 
@@ -80,7 +91,7 @@ export function createTakeMergeActions(
 
   function select(side: keyof TakePair, id: string) {
     const session = store.get().takeMerge;
-    if (!session || session.pending || session.pendingGenId) return;
+    if (!session || session.pending || session.pendingGenId || session.stale) return;
     const other = side === "takeA" ? "takeB" : "takeA";
     update({
       [side]: id, [other]: session[other] === id ? session[side] : session[other],
@@ -90,9 +101,9 @@ export function createTakeMergeActions(
 
   async function run(action: "compare" | "write") {
     const { story, connection, takeMerge: session } = store.get();
-    if (!session || session.pending || session.pendingGenId || connection.kind !== "connected") return;
+    if (!session || session.pending || session.pendingGenId || session.stale || connection.kind !== "connected") return;
     if (story.kind !== "loaded" || !sameTakeReview(session.payload, story.payload)) {
-      return update({ error: "Story changed. Copy your instruction and select the takes again." });
+      return update(STALE_REVIEW);
     }
     const { takeA, takeB, mode, payload, focusedId } = session;
     if (action === "compare") {
@@ -133,11 +144,9 @@ export function createTakeMergeActions(
       update({ pending: undefined, pendingGenId: result.genId, error: MERGE_UNCONFIRMED });
     } else if (result.kind === "failed" || result.kind === "stopped") {
       // Stop can settle while a different story is on screen.
-      const latest = current.kind === "loaded" && current.payload.id === payload.id
-        ? current.payload : result.kind === "stopped" && result.payload || payload;
-      update({ pending: undefined, ...(sameTakeReview(payload, latest) ? { payload: latest } : {
-        comparison: undefined, error: "Story changed. Copy your instruction and select the takes again."
-      }) });
+      const stoppedPayload = result.kind === "stopped" ? result.payload : undefined;
+      const latest = current.kind === "loaded" && current.payload.id === payload.id ? current.payload : stoppedPayload ?? payload;
+      update(sameTakeReview(payload, latest) ? { payload: latest, pending: undefined } : STALE_REVIEW);
     } else close();
   }
 

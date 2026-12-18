@@ -116,3 +116,25 @@ test("a manual direction can use the same words as a synthesis request", async (
   await waitFor(() => continueCalls.length === 1);
   assert.equal(continueCalls[0]?.instruction, instruction);
 });
+
+test("returning after a source was deleted keeps the draft and removes obsolete comparison results", async () => {
+  const { api } = fakeApi({ methods: {
+    compareTakes: async () => ({ events: "Old event", tone: "Light", facts: "None" })
+  } });
+  const store = storeOpenOn(siblings("one"), "first");
+  store.set((state) => ({ ...state, connection: connectedState(api) }));
+  const { actions: { takeMerge } } = createActionsForStore(store);
+  takeMerge.open();
+  takeMerge.change({ instruction: "Keep both departures." });
+  await takeMerge.run("compare");
+  assert.equal(store.get().takeMerge?.comparison?.events, "Old event");
+  const visit = (target: ReturnType<typeof linearPayload>) => {
+    const { route, story } = storeOpenOn(target, "first").get();
+    store.set((state) => ({ ...state, route, story }));
+  };
+  visit(siblings("two"));
+  visit(linearPayload(["first"], { storyId: "one" }));
+  assert.equal(store.get().takeMerge?.instruction, "Keep both departures.");
+  assert.equal(store.get().takeMerge?.comparison, undefined);
+  assert.match(store.get().takeMerge?.error ?? "", /changed/i);
+});

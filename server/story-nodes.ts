@@ -37,6 +37,7 @@ import { attachTakeReasoning } from "./story-node-reasoning.js";
 
 export interface NewNodeOptions {
   id?: string;
+  mergeInstruction?: true;
   human?: true;
   role?: "summary";
   genId?: string;
@@ -132,6 +133,7 @@ export function createEditedTake(
     throw new HttpError(400, "Chapter summaries must be edited in place.");
   }
   const node = newNode(source.parentId, instruction, text, source.model, {
+    ...(source.mergeInstruction && instruction.normalize("NFC") === source.instruction && { mergeInstruction: true }),
     ...(newNodeId === undefined ? {} : { id: newNodeId }),
     ...(source.human === true ? { human: true as const } : {}),
     ...(source.role === "summary" ? { role: source.role } : {}),
@@ -221,6 +223,7 @@ export function pasteStoryLine(
   let parentId = target.id;
   chain.forEach((original, index) => {
     const clone = newNode(parentId, original.instruction, original.text, "copied", {
+      ...(original.mergeInstruction && { mergeInstruction: true }),
       ...(ids.nodeId === undefined ? {} : { id: ids.nodeId(index) }),
       ...(original.human === true ? { human: true as const } : {})
     });
@@ -256,6 +259,7 @@ function createCutTake(
   }
   const text = target.text.slice(0, offset).trimEnd();
   const node = newNode(target.parentId, target.instruction, text, target.model, {
+    ...(target.mergeInstruction && { mergeInstruction: true }),
     ...(newNodeId === undefined ? {} : { id: newNodeId }),
     ...(target.role === "summary" ? { role: target.role } : {})
   });
@@ -279,6 +283,7 @@ export interface TakeCommit {
   model: string;
   /** null = human take (no generation). */
   genId: string | null;
+  mergeInstruction?: true;
   nodeId?: string;
   committedAt?: string;
   /** Only ever set by a continuation commit that captured the model's token
@@ -372,6 +377,7 @@ export function commitTake(story: Story, commit: TakeCommit): { duplicate: boole
     commit.model,
     {
       ...(commit.nodeId === undefined ? {} : { id: commit.nodeId }),
+      ...(commit.mergeInstruction && { mergeInstruction: true }),
       ...(commit.genId === null ? { human: true as const } : { genId: commit.genId })
     }
   );
@@ -527,6 +533,7 @@ export function applyHumanEdit(story: Story, nodeId: string, request: EditNodeRe
   const instruction = request.instruction?.normalize("NFC");
   if (instruction !== undefined && instruction !== node.instruction) {
     node.instruction = instruction;
+    delete node.mergeInstruction;
     changed = true;
   }
   if (changed) {

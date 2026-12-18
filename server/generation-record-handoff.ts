@@ -37,6 +37,7 @@ import { ServiceError } from "./errors.js";
  * from.
  */
 export interface GenerationRecordHandoff {
+  readonly mergeInstruction?: true;
   readonly prefill?: {
     readonly parentId: string | null;
     readonly length: number;
@@ -94,6 +95,7 @@ export function generationRecordHandoffRevisionIds(
  *  that gets null must not register anything: there is nothing truthful to
  *  attach to a later stop-save commit. */
 export function captureGenerationRecordHandoff(input: {
+  readonly mergeInstruction?: true;
   readonly provider: Provider;
   readonly model: string;
   readonly operation: PromptOperation;
@@ -131,6 +133,7 @@ export function captureGenerationRecordHandoff(input: {
   }
   return {
     lineFingerprint: activeProseFingerprint(input.story),
+    mergeInstruction: input.mergeInstruction,
     provider: input.provider,
     model: input.model,
     operation: input.operation,

@@ -42,6 +42,7 @@ export async function prepareTokenContinuation(
   const part: StoryNode = {
     id: `prefill:${source.id}`, parentId: source.parentId, activeChildId: null,
     text: prefix, instruction: source.instruction, createdAt: source.createdAt, model: source.model,
+    mergeInstruction: source.mergeInstruction,
     imageAttachments: source.imageAttachments
   };
   return { part, edits, contextParts: [...path.slice(0, position), part] };

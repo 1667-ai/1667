@@ -383,6 +383,7 @@ export class StoryServiceLocal {
             const reasoning = reasoningForHandoff(handoff, appendTo, text);
             const commit = commitTake(story, {
               expectedLineFingerprint: handoff?.lineFingerprint,
+              mergeInstruction: handoff?.mergeInstruction,
               parentId: appendCrossesBreak
                 ? requestedAppendTo
                 : appendTo === null ? body.parentId ?? null : null,

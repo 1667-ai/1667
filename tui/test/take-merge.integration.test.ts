@@ -108,6 +108,44 @@ test("the wheel can reach the last line of a long comparison", async () => {
   expect(screen()).toContain("Only B has a ship.");
 });
 
+test("a completed comparison stays behind the command palette until it closes", async () => {
+  const { state, source, press, screen } = await openMerge();
+  const started = deferred<void>();
+  const pending = deferred<void>();
+  source.api.compareTakes = async () => {
+    started.resolve();
+    await pending.promise;
+    return { events: "B sails away.", tone: "Light", facts: "None" };
+  };
+  const comparing = press(key("c"));
+  await started.promise;
+  await press(key("p", { ctrl: true }));
+  expect(state.mode).toBe("COMMANDS");
+  pending.resolve();
+  await comparing;
+  expect(state.mode).toBe("COMMANDS");
+  await press(key("escape"));
+  expect(screen()).toContain("B sails away.");
+});
+
+test("an empty Stop after a concurrent edit keeps the instruction for copying", async () => {
+  const { state, source, press } = await openMerge();
+  const started = deferred<void>();
+  source.api.continueStory = async (_id, _text, _gen, _target, _delta, signal) => {
+    started.resolve();
+    return new Promise((resolve) => signal.addEventListener("abort", () => resolve(null)));
+  };
+  await press(key("m"));
+  for (const char of "keep both") await press(key(char));
+  const writing = press(key("s", { ctrl: true }));
+  await started.promise;
+  await source.api.editNode(state.payload.id, state.payload.path.at(-1)!, { text: "Another ending." });
+  requestGenerationStop(state, () => {});
+  await writing;
+  expect(state.editor?.composer.text).toBe("keep both");
+  expect(state.toast).toContain("changed");
+});
+
 test("terminal shows the strong model advice before synthesis and permits cancel without writing", async () => {
   const { press, targets, screen } = await openMerge();
   await press(key("s"));

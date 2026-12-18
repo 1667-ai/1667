@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { textHash } from "../client/api.js";
 import { createApi } from "../client/http-api.js";
 import { attachHttpServer } from "../client/http-attach.js";
-import { connectedState, createActionsForStore, storeOpenOn, toasts } from "./web-story-fixtures.js";
+import { connectedState, createActionsForStore, storeOpenOn, toasts, waitFor } from "./web-story-fixtures.js";
 import { currentDataFormatTestApp, fakeModel, modelSettings, providerTest, stream } from "./provider-http-fixture.js";
 
 const comparison = {
@@ -61,6 +62,21 @@ providerTest("compare the complete sibling takes without writing, then merge and
   assert.deepEqual(sources.slice(-2).map((part) => [part.nodeId, part.text]), [[a.id, a.text], [b.id, b.text]]);
   assert.match(sources.at(-2)!.instruction, /Take A/);
   assert.match(sources.at(-1)!.instruction, /Take B/);
+
+  const edited = await api.createNode(id, {
+    sourceNodeId: saved.id, instruction, expectedTextHash: await textHash(saved.text), text: "She chose Tom."
+  });
+  const copy = edited.path.at(-1)!;
+  const store = storeOpenOn(await api.loadStory(id), copy.id);
+  store.set((state) => ({ ...state, connection: connectedState(api) }));
+  const { actions: { part, story } } = createActionsForStore(store);
+  part.run("retake", copy.id);
+  assert.match(toasts(store).join(), /Choose Merge takes/);
+  const revised = await api.editNode(id, copy, { instruction: "Describe the shore." });
+  story.adoptPayload(id, revised);
+  part.run("retake", copy.id);
+  await waitFor(() => model.requests.length === 3 && store.get().generation.kind === "idle");
+  assert.match(JSON.stringify(model.requests[2]!.messages), /Describe the shore/);
 });
 
 providerTest("synthesis accepts roots and refuses stale comparisons, duplicates, unrelated takes and missing directions before billing", async (t) => {

@@ -1,4 +1,4 @@
-import { takeGenerationId, type TakeMerge } from "../../shared/take-merge.js";
+import type { TakeMerge } from "../../shared/take-merge.js";
 import type { CreateNodeRequest, StoryNode, StoryPayload } from "../../shared/types.js";
 import type { TokenRetakeTarget } from "../../client/api.js";
 import { tokenRecordMatches } from "../../shared/token-continuation.js";
@@ -202,7 +202,7 @@ export async function generateTake(
   // divider instead of temporarily extending the closed chapter.
   const append = intent.appendLast;
   const targetId = append ? leaf!.id : `stream-${crypto.randomUUID()}`;
-  const genId = takeGenerationId(!!retake && !retake.viewer, append ? leaf : retake?.viewer ? regenerateNode : null);
+  const genId = crypto.randomUUID();
   let appendBaseHash: string | undefined;
   try {
     appendBaseHash = append ? await textHash(leaf!.text) : undefined;
@@ -270,6 +270,7 @@ export async function generateTake(
   const previousFocus = state.focusIndex;
   let adopted = false;
   let uncertain = false;
+  let committedOnStop = false;
   let preserveStoppedStream = false;
   const streamingView = createStoryViewModel(state.payload, stream);
   const targetRow = rowIndexForNode(streamingView, targetId);
@@ -414,6 +415,7 @@ export async function generateTake(
         cache
       );
       adopted = settlement.adopted;
+      committedOnStop = settlement.committed;
       preserveStoppedStream = settlement.preserveStream;
       // This block must never overwrite settle's own toast — it is the one
       // actionable message the writer needs.
@@ -459,7 +461,14 @@ export async function generateTake(
     }
     repaint();
   }
-  if (!storyCurrent() || signal.aborted) return { kind: "stopped" };
+  if (!storyCurrent()) return { kind: "stopped" };
+  if (signal.aborted && stream.merge) {
+    if (committedOnStop || state.payload.path.some((part) => part.genId === genId)) {
+      return savedContinuation(state.payload, genId, true);
+    }
+    if (preserveStoppedStream) return { kind: "uncertain", genId };
+  }
+  if (signal.aborted) return { kind: "stopped" };
   if (uncertain || preserveStoppedStream) return { kind: "uncertain", genId };
   return adopted ? savedContinuation(state.payload, genId, failedWithText !== null) : { kind: "failed" };
 }

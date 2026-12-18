@@ -60,7 +60,7 @@ import {
   type ImageAttachmentStore
 } from "./generation-image-attachments.js";
 import { SYNTHESIS_DIRECTION } from "../shared/take-merge.js";
-import { addMergeSources, loadTakePair, mergeDirection, parseTakeMerge } from "./take-merge.js";
+import { loadTakePair, mergeDirection, mergeSources, parseTakeMerge } from "./take-merge.js";
 import { parseWorkerContinueImages } from "./worker-continue-target.js";
 import { inlinePrefill, prepareTokenContinuation, type TokenRecordReader } from "./token-continuation.js";
 import { tokenPrefillRefusal } from "../shared/token-continuation.js";
@@ -334,6 +334,7 @@ export async function continueStory(
     contextParts = parentId === null ? [] : pathTo(story, parentId);
   }
   const sources = merge ? await loadTakePair(stories, story, merge) : null;
+  const mergeInstruction = merge ? true : prefill?.part.mergeInstruction;
   if (sources && sources[0].parentId !== parentId) throw new HttpError(400, "The takes have a different parent.");
   // Resolve before admission builds the prompt: a plain Retake reuses all of
   // the target take's own attachments, a Retake with a prompt combines them
@@ -412,13 +413,14 @@ export async function continueStory(
     appendLast: prefill === null ? genuineAppend : "token",
     images: newImages
   });
+  const drafts = sources && mergeSources(sources);
   const { plan: continuation, admission } = admitFactsIntoPrompt(
     settings,
     budgetedFacts.kept,
     continuationAssembly.authorsNote,
-    sources ? (facts) => addMergeSources(continuationAssembly.plan(facts), sources) : continuationAssembly.plan,
+    drafts ? (facts) => drafts.addTo(continuationAssembly.plan(facts)) : continuationAssembly.plan,
     fixedImageTokens,
-    sources?.map((part) => part.text)
+    drafts?.required
   );
   assertImageContextAdmitted(continuation.prompt, imageCapability);
   // `admission.dropped` alone misses whatever the story's own Facts budget or
@@ -482,6 +484,7 @@ export async function continueStory(
     const emittedText = prefix + partialOutput.text;
     const reasoningSafeWithRawProse = reasoningForTake(partialOutput.text, emittedText);
     const handoff = captureGenerationRecordHandoff({
+      mergeInstruction,
       provider: settings.provider,
       model,
       operation: continuation.prompt.operation,
@@ -618,6 +621,7 @@ export async function continueStory(
       appendTo,
       expectedTextHash,
       instruction,
+      mergeInstruction,
       text: committedText,
       model,
       genId,
