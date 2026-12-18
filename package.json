@@ -9,6 +9,7 @@
     "build": "npm run schema:check && npm run notes:check && tsc --noEmit && tsc -p web --noEmit",
     "import": "tsx server/import-cli.ts",
     "migrate-data": "tsx server/migrate-data-cli.ts",
+    "fixture:synthetic-vault": "node --import tsx test/fixtures/synthetic-vault/build-synthetic-vault.ts",
     "release:pack": "node --import tsx scripts/release-pack.ts",
     "release:publish": "node --import tsx scripts/release-npm-publish.ts",
     "release:stage": "node --import tsx scripts/release-stage-packages.ts",
