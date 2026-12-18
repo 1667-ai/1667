@@ -22,6 +22,11 @@ exact spelling.
 Credit a contributor only when the contributor is not `@10fra`.
 Do not credit `@10fra` in `CHANGELOG.md`.
 
+## Releases
+
+To publish a beta release or a stable release, follow
+[the release runbook](docs/release-runbook.md).
+
 ## Issue closure
 
 Do not close an issue until its change is available in a stable release.

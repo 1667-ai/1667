@@ -8,6 +8,9 @@ read_when:
 
 # Release packages for 1667
 
+To publish a release, follow [the release runbook](release-runbook.md). This
+document explains the release packages and the checks that protect them.
+
 This repository contains a hosted npm publication workflow. The
 prepublication registry controls are complete. SBOM generation rejects tag
 authorization fields.
