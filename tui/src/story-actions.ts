@@ -1,4 +1,5 @@
 import { continuationStats, createStoryIndex, rememberedLeafId } from "../../shared/story-model.js";
+import { MERGE_RETAKE_NOTICE, needsMergeSources } from "../../shared/take-merge.js";
 import { TAG_STATUSES, type StoryNode } from "../../shared/types.js";
 import type { AppSource } from "./app.js";
 import { openFactEditor, openFactFromSelection, openPartEditor } from "./editor-action.js";
@@ -45,6 +46,7 @@ import { createBreakAtFocus, jumpAdjacentChapter } from "./chapter-actions.js";
 import { partHasThought } from "./reasoning-model.js";
 import { ensureThoughtLoaded } from "./reasoning-actions.js";
 import { generate, generationBusy } from "./generation-action.js";
+import { openDirections } from "./story-directions.js";
 import { blockUncertainRootCreation } from "./first-take-guard.js";
 import { blockFactConsistencyCheck } from "./fact-consistency-guard.js";
 import {
@@ -181,13 +183,14 @@ export async function navAction(
     if (!openDirectComposer(state)) state.toast = "stream running · esc stops it first";
   }
   else if (resolved.action === "new-item") await createNewStory(state, source, context);
+  else if (resolved.action === "suggest-directions") await openDirections(state, source, context);
   else if (resolved.action === "continue") {
     if (blockFactConsistencyCheck(state)) return;
     if (generationBusy(state)) state.toast = "stream running · esc stops it first";
     else if (state.connection.down) state.toast = "offline · reading still works";
     else if (blockUncertainRootCreation(state)) return;
     else await context.backend.run("generating prose", (task) =>
-      generate(state, source, context.cache, context.repaint, "", null, null, task));
+      generate(state, source, context.cache, context.repaint, "", null, null, task, context.backend));
   }
   else if (resolved.action === "arm-apparatus") {
     const part = rowPart(view, state.focusIndex);
@@ -386,13 +389,18 @@ export async function runPartAction(
     }
   }
   if (id === "continue") await context.backend.run("generating prose", (task) =>
-    generate(state, source, context.cache, context.repaint, "", null, null, task));
+    generate(state, source, context.cache, context.repaint, "", null, null, task, context.backend));
   else if (id === "direct") {
     if (!openDirectComposer(state)) state.toast = "stream running · esc stops it first";
   }
-  else if (id === "retake") await context.backend.run("retaking prose", (task) =>
-    generate(state, source, context.cache, context.repaint, node.instruction, node, null, task));
-  else if (id === "retake-with-prompt") openRetakeComposer(state, node.id, node.instruction, { kind: "retake" });
+  else if (id === "retake") {
+    if (needsMergeSources(node)) state.toast = MERGE_RETAKE_NOTICE;
+    else await context.backend.run("retaking prose", (task) =>
+      generate(state, source, context.cache, context.repaint, node.instruction, node, null, task, context.backend));
+  }
+  else if (id === "retake-with-prompt") {
+    openRetakeComposer(state, node.id, needsMergeSources(node) ? "" : node.instruction, { kind: "retake" });
+  }
   else if (id === "write") openPartEditor(state, true);
   else if (id === "edit") openPartEditor(state, false);
   else if (id === "copy") {
@@ -781,7 +789,7 @@ export async function composeAction(
       state.mode = "NAV";
       await generate(
         state, source, context.cache, context.repaint,
-        instruction, retakeNode, pendingDraft, task
+        instruction, retakeNode, pendingDraft, task, context.backend
       );
     });
     return;

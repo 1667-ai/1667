@@ -84,12 +84,15 @@ export function streamPresentedHasSubstantiveText(stream: StreamView): boolean {
 
 export function streamPresentedTrimBounds(stream: StreamView): StreamTrimBounds {
   const presentation = stream.presentation;
-  return presentation === undefined || presentation.bypassed
+  const bounds = presentation === undefined || presentation.bypassed
     ? streamTrimBounds(stream)
     : {
       start: presentation.presentedTrimStart,
       end: presentation.presentedTrimEnd
     };
+  // The chosen token owns its leading whitespace, including in the
+  // projected take that the writer can copy before the stream settles.
+  return stream.tokenViewer ? { start: 0, end: bounds.end } : bounds;
 }
 
 /** Attach one controller to a prose stream. The callback performs its own

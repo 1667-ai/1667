@@ -15,7 +15,7 @@ export function tokenSourceLabel(grade: TokenCountGrade): string {
 }
 
 export function substitutionNotices(estimate: NextRequestEstimate): string[] {
-  return estimate.substitutions.map((substitution) => {
+  const notices = estimate.substitutions.map((substitution) => {
     if (substitution.kind === "legacy-summary") {
       const count = substitution.omittedPartCount;
       return `Summary take ${substitution.summaryId} starts the raw context. ${count} earlier ${count === 1 ? "part is" : "parts are"} omitted.`;
@@ -24,6 +24,11 @@ export function substitutionNotices(estimate: NextRequestEstimate): string[] {
     const ids = substitution.replacedPartIds.join(", ");
     return `Chapter ${substitution.chapterNumber} uses summary ${substitution.summaryId} (${formatTokensEstimate(substitution.tokens)}) instead of ${count} raw ${count === 1 ? "part" : "parts"}${ids.length === 0 ? "." : `: ${ids}.`}`;
   });
+  const omitted = estimate.plan.omittedParts ?? 0;
+  if (omitted > 0) {
+    notices.push(`The context window excludes ${omitted} earlier ${omitted === 1 ? "part" : "parts"} from the full history.`);
+  }
+  return notices;
 }
 
 export function activationNotices(estimate: NextRequestEstimate): string[] {
@@ -54,6 +59,7 @@ type PlanEntry = NextRequestEstimate["plan"]["entries"][number];
 
 /** What a message is made from: its block kind and part, or its note depth. */
 export function requestEntrySource(entry: PlanEntry): string {
+  if (entry.category === "memory") return entry.sources.length === 1 ? "1 passage" : `${entry.sources.length} passages`;
   const kind = entry.turn.blocks[0]?.kind ?? "source";
   if (entry.partId !== undefined) return `${kind} ${entry.partId}`;
   const label = kind.replaceAll("-", " ");

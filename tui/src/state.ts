@@ -66,6 +66,10 @@ export interface StreamView {
   targetId: string;
   parentId: string | null;
   append: boolean;
+  /** Restore the selected token if Stop precedes the first prose. */
+  tokenViewer?: TokenProbabilitiesViewerState;
+  /** The merge editor owns restoration after the request settles. */
+  merge?: import("../../shared/take-merge.js").TakeMerge;
   /** Set for a highlighted rewrite: the node keeps its id, and the streamed
    *  replacement splices into [start, end) of its settled text in place. */
   rewrite?: Readonly<TextRange>;
@@ -455,6 +459,8 @@ export interface FactConsistencyOverlayState {
 }
 
 export interface RequestViewerState {
+  /** Read the original part without moving the writer's continuation target. */
+  source?: { partId: string; scrollTop: number };
   cursor: number;
   /** Negative means reveal the focused message on the next render. */
   scrollTop: number;
@@ -470,6 +476,8 @@ export interface RequestViewerState {
  * the record does not change while the surface is open, so there is no
  * second, render-time source of truth to keep it honest against. */
 export interface TokenProbabilitiesViewerState {
+  /** The current prose route determines whether the next request can prefill. */
+  prefillRefusal: string | null;
   /** The take being inspected. Re-resolved against the live payload on
    *  every render, so a rare concurrent edit degrades to the empty state
    *  instead of describing a part that moved out from under it. */
@@ -578,6 +586,8 @@ export interface PromptTokenCountRecord {
 }
 
 export type InlineEditorTarget =
+  | import("./take-merge.js").TakeMergeTarget
+  | { kind: "directions"; payload: StoryPayload; parentId: string | null; advisors: readonly string[]; sibling?: StoryNode; inactiveNotice?: string }
   | { kind: "part"; node: StoryNode; pathIndex: number; savedNode: StoryNode | null }
   | {
       kind: "new-part";
@@ -626,7 +636,7 @@ export interface InlineEditorSession extends EditorSessionBase {
   returnMode: "NAV" | "FACTS" | "SETTINGS";
   conflict: {
     message: string;
-    resolution: "overwrite" | "create";
+    resolution: "overwrite" | "create" | "copy";
     armed: boolean;
   } | null;
 }
@@ -732,6 +742,7 @@ export interface OverlayState {
   connection: ConnectionState;
   /** Optional for predecessor embedders that do not expose Fact checks. */
   factConsistency?: FactConsistencyOverlayState | null;
+  factSuggestions?: Map<string, import("./fact-suggestions.js").FactSuggestions>;
 }
 
 /** Everything the story screen renders from. */
@@ -757,7 +768,7 @@ export interface StoryScreenState extends OverlayState {
   retakePrompt: RetakePromptSession | null;
   /** Read-only projection of the next provider request. */
   request: RequestViewerState | null;
-  /** The read-only token probability viewer, or null when it is closed. */
+  /** The token probability viewer, or null when it is closed. */
   probs: TokenProbabilitiesViewerState | null;
   /** The read-only Generation Record Viewer, or null when it is closed. */
   record: GenerationRecordViewerState | null;
@@ -830,6 +841,7 @@ export interface StoryScreenState extends OverlayState {
   assistantPrefill: boolean;
   /** Active prose route's continuation prompt layout. */
   continuationPromptLayout: import("../../shared/continuation-prompt-optimization.js").ContinuationPromptLayout;
+  imageTokenStrategy?: import("../../shared/image-input-capabilities.js").ImageTokenStrategy | null;
   map: MapState | null;
   /** The full-bleed search navigator, or null when it is closed. */
   search: SearchState | null;
@@ -937,12 +949,15 @@ export interface RetakePromptSession {
 
 /** Screen state plus runtime-only bookkeeping the renderer never reads. */
 export interface RuntimeState extends StoryScreenState {
+  /** One-shot frames have no session in which to review a late reply. */
+  readonly renderOnce?: boolean;
   undo: UndoEntry[];
   history: string[];
   historyIndex: number;
   /** Unsent live-slot draft retained while submitted history is visible. */
   historyDraft: string | null;
   pendingGenerationDraft: PendingGenerationDraft | null;
+  pendingDirections?: InlineEditorSession;
   /** A release notice already in the log and waiting for the toast line. */
   pendingUpdateNotice: string | null;
   /** Monotonic fence for explicit Direct/retake editor claims. */
@@ -950,6 +965,8 @@ export interface RuntimeState extends StoryScreenState {
   /** Fact consistency provider checks that have not settled yet. Entries are
    * overlay identities so a hidden run remains tracked across story changes. */
   factConsistencyRunsInFlight?: Set<FactConsistencyOverlayState>;
+  /** Requests can outlive their review panel and even their story. */
+  factSuggestionRequestsInFlight?: number;
   /** Retryable Fact consistency failures retained while another story is open. */
   factConsistencyFailuresByStory?: Map<string, FactConsistencyOverlayState>;
   quitArmed: boolean;

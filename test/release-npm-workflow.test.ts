@@ -112,9 +112,14 @@ test("every retained release input is attested and verified before use", () => {
   assert.match(job("preflight"), /Verify every package attestation before preflight/u);
   assert.match(job("preflight"), /Attest the preflight result/u);
   assert.match(job("publish"), /Verify every retained input before publication/u);
-  // Native matrix results stay a fixed 10-file handoff. Later jobs derive the
-  // exact retained count from the version and canonical release policy.
-  assert.match(job("launcher"), /verify-attestations dist\/native 10/u);
+  // Native matrix results are a fixed handoff of one executable and one
+  // observation per published target. The workflow states the count as a
+  // literal, so a hold that shrinks the matrix has to change it here too. Later
+  // jobs derive the exact retained count from the version and release policy.
+  assert.match(
+    job("launcher"),
+    new RegExp(`verify-attestations dist/native ${PUBLISHED_ARTIFACT_TARGETS.length * 2}$`, "mu")
+  );
   for (const name of ["preflight", "publish"] as const) {
     assert.match(job(name), /expected(?:LauncherPackage|Publication)FileCount/u);
     assert.match(

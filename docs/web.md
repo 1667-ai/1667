@@ -140,6 +140,56 @@ brief" to edit the Author Brief. Choose "autoname story" to ask for a title.
 Press `z` to turn typewriter mode on or off. Typewriter mode keeps the
 selected story part in the middle of the page.
 
+### Compare and merge sibling takes
+
+1. Select a story part with two or more prose takes.
+2. Open the command palette.
+3. Select "merge takes".
+4. Select "Take A" and "Take B".
+5. To see the differences in events, tone, and Facts, select "Compare".
+   You can omit this step. The comparison makes one model request.
+
+To specify what to keep, select "Merge". Type an instruction such as
+"Keep the dialogue from A and the ending from B." Select the "Merge" button.
+
+To let the model write a new passage from both takes, select "Synthesize".
+This option works best with a strong model. Select the "Synthesize" button.
+
+1667 saves a new sibling take. Both source takes stay in the story.
+The Generation Record of the new take identifies both source revisions.
+
+To use both sources again, select "merge takes". Select the two takes again.
+To write a new instruction without the two sources, press `Shift+R`.
+You cannot use a token alternative while the instruction needs both sources.
+
+### Ask advisors for directions
+
+1. Select the story part where you want to continue.
+2. Press `Shift+A` to get three directions in one request. You can also
+   select "ask advisors" in the command palette.
+3. Check the directions against the goals of the characters.
+4. Edit the directions as necessary.
+5. Select the check box for each direction that you want to use.
+6. Select "Continue". Each selected direction gives you one sibling take.
+
+If the provider refuses a request, 1667 shows the directions again.
+Only the directions that still need a take stay selected. If 1667 saves a
+partial take after a timeout, it clears the selection for that direction.
+
+If the connection closes, you can copy your edits from "Unsaved work".
+Select "Reconnect". Check the last take before you start Continue again.
+Only unsent directions stay selected.
+
+To ask a question about the story, press `a` to open Aside.
+
+To change the default descriptions, open Settings. Edit "Default advisors".
+Write one description on each of three lines. Select "Save".
+
+To change the advisors for one story, open Settings from that story.
+Select "Advanced". In "This story", edit "Story advisors". Select
+"Save for this story". To use the default advisors again, clear the field.
+Then select "Save for this story".
+
 ### Part menu and the command palette
 
 Press `x` to open the part menu of a story part. These items change the
@@ -199,6 +249,29 @@ story line. A Fact State shows an Anchor mark at its story part.
 
 Press `F` to show the Facts rail, or to set it to auto or off.
 
+### Fact State proposals
+
+A Fact State proposal gives you a possible new Fact State and a quote from
+the take. If the Fact has a tag, the proposal shows the tag beside the name.
+Only you can accept a proposal.
+
+1. Press `f` to open the Facts panel.
+2. Turn on "Suggest Fact State changes".
+3. Use Continue, Direct, or Retake.
+4. In the Facts panel, compare the quote with the current and proposed Fact
+   States.
+5. Choose Accept or Reject for each proposal.
+
+Accept adds a Fact State with its Anchor at the quoted story part. Reject
+removes the proposal. Neither action changes the prose. If you select a
+different take, you cannot accept a proposal for the previous take.
+
+The switch is off by default. This computer keeps the setting for each story
+in each project. When you turn it on, 1667 can send one extra model request
+after each completed take. This request can increase the cost. If no
+applicable Fact can receive a new Fact State at this part, 1667 skips the
+request. The browser keeps proposals until you reload or close the page.
+
 ### Fact consistency check
 
 A Fact consistency check reads a chapter or a story line. It reports prose that
@@ -221,7 +294,9 @@ Esc or choose Back to close it.
 - The generation records page shows the records of a take. Press `h`. It also
   works in the map.
 - The token probabilities page shows the probabilities of the tokens of a
-  take. Press `l`.
+  take. Press `l` to open the page. With llama.cpp, use `←` or `→` to
+  select a token. Click an alternative token. Choose "Continue as new take".
+  The model continues from that token. The original take stays available.
 - Press Shift+T to show or hide the thought of a take. You can also click
   Thought under the part header. While the model thinks, the thought shows
   the new text as it arrives. The open thought moves to the newest text. If
@@ -259,9 +334,13 @@ parameters and the Generation Profiles. Choose Save to keep your changes.
 ### Context meter
 
 The composer shows the context meter. It shows the size of the next request and
-the context window. Click it to see the parts of the request: voice, Facts,
-recent text, summary, and note. It also shows which Facts the request sends and
-which chapters it holds.
+the context window. Click the meter to see the token count for each part
+of the request. The meter also shows which Facts and chapters the request
+includes.
+
+For long story lines, the [Memory section](model-providers.md#recall-earlier-text)
+can contain passages from earlier story parts. Click a part number in the
+meter or the request viewer to go to that part in the story.
 
 ### Import and export
 

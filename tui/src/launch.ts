@@ -1,6 +1,7 @@
 import type { StoryPayload, StorySummary } from "../../shared/types.js";
 import type { StoryApi } from "./api.js";
 import { renderOnce, runInteractive, type AppSource } from "./app.js";
+import { factProposalPreference } from "../../host/fact-proposal-preference.js";
 import { demoAppSource } from "./demo.js";
 import { createConnectionMonitor } from "./connection.js";
 import { loadConfig } from "./config.js";
@@ -29,6 +30,8 @@ export interface StartTuiRenderOnce {
  */
 export interface TuiBackend {
   readonly api: StoryApi;
+  /** The machine-local identity of the selected project directory. */
+  readonly factProposalProject: string;
   /** Resolves only if the backend dies unexpectedly; null over HTTP, which
    *  has no such failure to await. */
   readonly failure: Promise<Error> | null;
@@ -132,6 +135,7 @@ async function buildLiveSource(
     };
     const source: AppSource = {
       payload, api, demo: false,
+      factProposalPreference: factProposalPreference(backend.factProposalProject),
       stories, settingsView, settings: settingsView.effective,
       storyFolder: backend.storyFolder, exportDirectory: backend.exportDirectory, connection,
       ...(backend.failure === null ? {} : { backendFailure: backend.failure }),

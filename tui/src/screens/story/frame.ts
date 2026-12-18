@@ -10,7 +10,7 @@ export type LogoDisplayRole =
 
 export type DisplayRole = PaletteRole | "brass dim" | "human edit dim" | "rewritten" | "danger text" | "context warning"
   | "context voice" | "context facts" | "context recent" | "context summary" | "context note" | "context visual"
-  | "context growth" | "context growth pulse" | "fresh 1" | "fresh 2"
+  | "context memory" | "context growth" | "context growth pulse" | "fresh 1" | "fresh 2"
   | "match wash" | "match ink"
   | LogoDisplayRole;
 
@@ -384,6 +384,7 @@ const ALIAS_COLOR: Record<DisplayAlias, (palette: Palette) => ColorInput> = {
   "context facts": (palette) => palette.color("tag · alt"),
   "context recent": (palette) => palette.color("focus / accent"),
   "context summary": (palette) => palette.color("summary"),
+  "context memory": (palette) => palette.color("prose"),
   "context note": (palette) => palette.color("tag · canon"),
   // A sixth meter slice, added after the original five (doc 12b's own
   // comment above). "tag · discarded" is a hue none of the other five

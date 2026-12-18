@@ -206,6 +206,7 @@ export interface StoredNodeV1 {
   id: string;
   parentId: string | null;
   instruction: string;
+  mergeInstruction?: true;
   model: string;
   createdAt: string;
   /** Optional on early V4 bundles; populated on their next save. */
@@ -284,6 +285,7 @@ export interface StoryManifestV5 extends Omit<StoryManifestV4, "schemaVersion"> 
   /** Story-scoped override of `writing.defaultAuthorBrief`; absent falls back
    *  to the machine-wide value. See `resolveAuthorBrief`. */
   authorBrief?: string;
+  advisorDescriptions?: string;
   /** See the field comment on `Story.phraseBias` (shared/types.ts). */
   phraseBias?: SamplingPhraseBiasEntryV2[];
   /** See the field comment on `Story.bannedStrings` (shared/types.ts). */
@@ -707,6 +709,9 @@ export function parseManifestValueWithVersion(input: unknown, expectedId: string
   const authorBrief = isCurrentOrSuccessor
     ? optionalString(value.authorBrief, "authorBrief")
     : undefined;
+  const advisorDescriptions = isCurrentOrSuccessor
+    ? optionalString(value.advisorDescriptions, "advisorDescriptions")
+    : undefined;
   const phraseBias = isCurrentOrSuccessor
     ? optionalPhraseBias(value.phraseBias)
     : undefined;
@@ -730,6 +735,7 @@ export function parseManifestValueWithVersion(input: unknown, expectedId: string
     ...(authorBrief === undefined || authorBrief === ""
       ? {}
       : { authorBrief }),
+    ...(advisorDescriptions === undefined ? {} : { advisorDescriptions }),
     ...(phraseBias === undefined || phraseBias.length === 0 ? {} : { phraseBias }),
     ...(bannedStrings === undefined || bannedStrings.length === 0 ? {} : { bannedStrings }),
     ...(factsBudgetTokens === undefined ? {} : { factsBudgetTokens }),

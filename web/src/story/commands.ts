@@ -43,6 +43,23 @@ function partCommand(
 
 registerCommands([
   {
+    id: "merge-takes",
+    title: "merge takes",
+    description: "compare two sibling takes, merge them or synthesize a new take",
+    section: "take",
+    available: (context) => focusedPart(context) !== null,
+    run: ({ actions }) => actions.takeMerge.open()
+  },
+  {
+    id: "suggest-directions",
+    title: "ask advisors",
+    description: "choose and edit a suggested direction for each sibling take",
+    section: "take",
+    shortcut: "A",
+    available: onStoryPage,
+    run: ({ actions }) => void actions.directions.suggest()
+  },
+  {
     id: "direct-take",
     title: "direct take",
     description: "write the next take from an instruction",

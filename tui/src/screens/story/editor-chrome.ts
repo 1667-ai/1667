@@ -23,11 +23,21 @@ import {
 } from "./composer-chrome.js";
 import {
   segment,
+  truncate,
   visibleWidth,
   type FrameLine
 } from "./frame.js";
 
 export function editorFooterHints(editor: DocumentEditorSession): string {
+  if (editor.kind === "document" && editor.target.kind === "take-merge") {
+    if (editor.target.unavailable) return "ctrl+c copy · esc close";
+    if (editor.target.comparing) return "Comparing takes… · esc stop";
+    if (editor.target.step === "select") return "a/b change takes · c compare · m merge · s synthesize · esc close";
+    return editor.target.step === "merge" ? "ctrl+s merge · esc back" : "ctrl+s synthesize · esc back";
+  }
+  if (editor.kind === "document" && editor.target.kind === "directions") {
+    return editor.target.inactiveNotice ?? "ctrl+o select line · type to edit · ctrl+s continue · esc cancel";
+  }
   if (editor.kind === "document"
     && editor.target.kind === "settings-prompt") {
     return "shift+arrows select · ctrl+c/x/v · ctrl+s keep draft · esc cancel";
@@ -115,6 +125,14 @@ export function composerHitTarget(line: FrameLine | undefined): HitTarget {
     composerSourceId: source[0],
     composerEditable: source[1]
   };
+}
+
+export function advisorStatus(host: DocumentEditorSession, width: number): ComposerChromeStatus | undefined {
+  if (host.kind !== "document" || host.target.kind !== "directions") return undefined;
+  const { line } = composerPosition(host.composer);
+  const advisor = host.target.advisors[line] ?? "";
+  const text = truncate(`· ${line + 1}  ${advisor}`, Math.max(1, width - visibleWidth(host.title) - 6));
+  return { text, role: "context note" };
 }
 
 export function authorNoteStatus(

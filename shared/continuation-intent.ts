@@ -2,6 +2,24 @@ import type { StoryNode, StoryPayload } from "./types.js";
 import { DEFAULT_INSTRUCTION } from "./continuation-plan.js";
 import { resolveDefaultContinueDirection } from "./writing-prompt-runtime.js";
 
+export const INACTIVE_TAKE_NOTICE = "Text saved on another line. Open the map to find it.";
+
+export type ContinueResult =
+  | { readonly kind: "written" | "partial"; readonly part: StoryNode; readonly payload: StoryPayload }
+  | { readonly kind: "inactive" }
+  | { readonly kind: "uncertain"; readonly genId: string }
+  | { readonly kind: "stopped"; readonly payload?: StoryPayload }
+  | { readonly kind: "failed"; readonly message?: string };
+
+/** Another window can switch lines while a take is written. Only our own
+ * active take can anchor a follow-up request. */
+export function savedContinuation(payload: StoryPayload, genId: string, partial = false): ContinueResult {
+  const part = payload.path.at(-1);
+  return part?.genId === genId
+    ? { kind: partial ? "partial" : "written", part, payload }
+    : { kind: "inactive" };
+}
+
 /** One canonical description of the continuation a writing surface is about
  * to ask for. Generation owns transport details; the meter consumes the same
  * context shape. Shared between the TUI (`tui/src/generation-action.ts`,
@@ -23,7 +41,7 @@ export function continuationIntent(
   payload: StoryPayload,
   focusedPathId: string | null,
   requestedInstruction: string,
-  regenerateNode: StoryNode | null = null,
+  regenerateNode: Pick<StoryNode, "id" | "parentId"> | null = null,
   defaultContinueDirection: string = DEFAULT_INSTRUCTION
 ): ContinuationIntent {
   const path = payload.path;

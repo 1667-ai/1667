@@ -1,5 +1,7 @@
 import { useAppContext } from "./context.js";
 import { useStore } from "./store.js";
+import { TakeMergeDialog } from "../generation/TakeMergeDialog.js";
+import { DirectionDialog } from "../generation/DirectionDialog.js";
 import { NoteDialog } from "../notes/NoteDialog.js";
 import { lazyView } from "../ui/LazyView.js";
 
@@ -12,11 +14,18 @@ const ImportReportDialog = lazyView(() => import("../imports/ImportReportDialog.
 export function LazyDialogs() {
   const { store, actions } = useAppContext();
   const noteOpen = useStore(store, (state) => state.notes.open !== null);
+  const merge = useStore(store, (state) =>
+    state.connection.kind === "connected" && state.route.kind === "story" && state.takeMerge?.payload.id === state.route.id
+    && state.generation.kind === "idle" && state.takeMerge.pending !== "write" ? state.takeMerge : null);
+  const directions = useStore(store, (state) =>
+    state.connection.kind === "connected" && state.generation.kind === "idle" ? state.directions : null);
   const factCheckOpen = useStore(store, (state) => state.factCheck.confirm !== null);
   const importReport = useStore(store, (state) => state.imports.report !== null);
   return (
     <>
       {noteOpen && <NoteDialog />}
+      {merge && <TakeMergeDialog session={merge} />}
+      {directions && <DirectionDialog session={directions} />}
       {factCheckOpen && <FactCheckDialog onDismiss={actions.factCheck.cancel} />}
       {importReport && <ImportReportDialog onDismiss={actions.imports.closeReport} />}
     </>

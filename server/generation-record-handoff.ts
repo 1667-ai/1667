@@ -1,4 +1,5 @@
 import type { ContinuationPromptEntry } from "../shared/continuation-plan.js";
+import { newTakeText } from "../shared/stopped-generation.js";
 import {
   promptEntriesSourceRevisionIds,
   type GenerationRecord,
@@ -7,11 +8,13 @@ import {
 } from "../shared/generation-record.js";
 import type { PromptOperation } from "../shared/prompt-plan.js";
 import type { CapturedReasoning } from "../shared/reasoning.js";
-import type { Provider, Story } from "../shared/types.js";
+import type { CreateNodeRequest, Provider, Story } from "../shared/types.js";
+import { activeProseFingerprint, type TakeCommit } from "./story-nodes.js";
 import type { GenerationRecordCollector } from "./generation-record-capture.js";
 import { finalizeGenerationRecord, unsupportedGenerationRecord } from "./generation-record-finalize.js";
 import { continuationRecordEntries } from "./generation-record-prompt.js";
 import { sha256 } from "./story-format.js";
+import { ServiceError } from "./errors.js";
 
 /**
  * The stop-and-save handoff (Generation Records project): what a continuation
@@ -34,6 +37,16 @@ import { sha256 } from "./story-format.js";
  * from.
  */
 export interface GenerationRecordHandoff {
+  /** null identifies sibling roots. Only a non-merge omits this field. */
+  readonly mergeParentId?: string | null;
+  readonly prefill?: {
+    readonly parentId: string | null;
+    readonly length: number;
+    readonly digest: string;
+    readonly metadata: Pick<TakeCommit, "prefillEdits" | "imageAttachments">;
+  };
+  /** Preserve a different active line chosen before the partial save. */
+  readonly lineFingerprint?: string;
   readonly provider: Provider;
   readonly model: string;
   readonly operation: PromptOperation;
@@ -54,9 +67,8 @@ export interface GenerationRecordHandoff {
    *  between — see `finalizeHandoffGenerationRecord`) decides whether the
    *  client's text should match this raw emission or its trimmed form:
    *  `emittedRawDigest` for an append (the client resends the exact streamed
-   *  delta), `emittedTrimmedDigest` for a new take (every client trims
-   *  trailing/leading whitespace before saving, same as a normal completion
-   *  does in `generation-http.ts`). */
+   *  delta), `emittedTrimmedDigest` for a new take (which keeps any
+   *  leading whitespace in a selected alternative token). */
   readonly emittedRawDigest: string;
   readonly emittedTrimmedDigest: string;
   /** The credential-safe thought captured before the stream stopped. The
@@ -84,6 +96,7 @@ export function generationRecordHandoffRevisionIds(
  *  that gets null must not register anything: there is nothing truthful to
  *  attach to a later stop-save commit. */
 export function captureGenerationRecordHandoff(input: {
+  readonly mergeParentId?: string | null;
   readonly provider: Provider;
   readonly model: string;
   readonly operation: PromptOperation;
@@ -100,6 +113,7 @@ export function captureGenerationRecordHandoff(input: {
    *  text the client's stream actually received. Hashed below, never
    *  retained. */
   readonly emittedText: string;
+  readonly prefill?: GenerationRecordHandoff["prefill"];
   /** Already checked against the raw and trimmed emitted prose for provider
    *  credentials. */
   readonly reasoning: CapturedReasoning | null;
@@ -119,6 +133,8 @@ export function captureGenerationRecordHandoff(input: {
     };
   }
   return {
+    lineFingerprint: activeProseFingerprint(input.story),
+    mergeParentId: input.mergeParentId,
     provider: input.provider,
     model: input.model,
     operation: input.operation,
@@ -126,7 +142,8 @@ export function captureGenerationRecordHandoff(input: {
     effective,
     entries,
     emittedRawDigest: sha256(input.emittedText),
-    emittedTrimmedDigest: sha256(input.emittedText.trim()),
+    prefill: input.prefill,
+    emittedTrimmedDigest: sha256(newTakeText(input.emittedText, input.prefill !== undefined)),
     reasoning: input.reasoning
   };
 }
@@ -207,6 +224,35 @@ export function finalizeHandoffGenerationRecord(
   return record;
 }
 
+/** Stop can leave the last streamed delta in transit. Inherited edits and
+ * images belong to the unchanged prefix. Reasoning and the Generation
+ * Record still require the digest of the entire output. */
+export function takeMetadataForHandoff(
+  handoff: GenerationRecordHandoff | undefined, text: string, body: CreateNodeRequest
+) {
+  if ("mergeInstruction" in body && body.mergeInstruction && handoff?.mergeParentId === undefined) {
+    throw new ServiceError(409, "The server no longer has the stopped merge. Copy the text before you discard it.");
+  }
+  const prefix = handoff?.prefill;
+  if (!prefix && "prefilled" in body && body.prefilled) {
+    throw new ServiceError(409, "The server no longer has the stopped prefill. Copy the text before you discard it.");
+  }
+  if (handoff?.mergeParentId !== undefined) {
+    if (body.parentId !== handoff.mergeParentId) {
+      throw new ServiceError(409, "The stopped merge must have the same parent as both source takes.");
+    }
+    return { mergeInstruction: true as const };
+  }
+  if (!prefix) return undefined;
+  if (body.parentId !== prefix.parentId) {
+    throw new ServiceError(409, "The stopped take must have the same parent as the original take.");
+  }
+  if (!text.slice(prefix.length).trim() || sha256(text.slice(0, prefix.length)) !== prefix.digest) {
+    throw new ServiceError(409, "The stopped take must include the complete prefill and new prose.");
+  }
+  return prefix.metadata;
+}
+
 /** Returns a stopped generation's thought only for the prose that the same
  *  generation streamed. */
 export function reasoningForHandoff(
@@ -235,5 +281,9 @@ export function generationRecordForHandoff(
   createdAt: string
 ): GenerationRecord | undefined {
   if (handoff === undefined) return undefined;
-  return finalizeHandoffGenerationRecord(handoff, { appendTo, committedText, createdAt });
+  const record = finalizeHandoffGenerationRecord(handoff, { appendTo, committedText, createdAt });
+  if (handoff.mergeParentId !== undefined && record.kind === "unsupported") {
+    throw new ServiceError(409, "Cannot verify the stopped merge and both source revisions. Copy the text before you discard it.");
+  }
+  return record;
 }

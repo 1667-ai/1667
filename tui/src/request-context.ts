@@ -10,7 +10,7 @@ type RequestContextState = Pick<
   "payload" | "stream" | "focusIndex" | "mode" | "composer" | "retakePrompt"
   | "systemPrompt" | "assistantPrefill" | "continuationPromptLayout" | "request"
   | "activeWriting"
-  | "contextWindow" | "maxTokens" | "model"
+  | "contextWindow" | "maxTokens" | "model" | "imageTokenStrategy"
 >;
 
 /** The generation seam and prompt settings used by every next-request meter.
@@ -43,6 +43,7 @@ export function nextRequestContext(
     contextWindow: state.contextWindow,
     maxTokens: state.maxTokens,
     remoteModelId: state.model,
+    imageTokenStrategy: state.imageTokenStrategy,
     // A rewrite composer never carries a Draft Image (attaching one is
     // refused for a rewrite — see image-input-runtime.ts's callers); its
     // composer's own Draft Images stay empty, so this needs no extra branch.
@@ -85,6 +86,10 @@ export interface ProjectedNextRequest {
  */
 export interface PromptProjectionIdentity {
   readonly payload: StoryPayload;
+  readonly contextWindow: number | null;
+  readonly maxTokens: number;
+  readonly draftImageIds: string;
+  readonly imageTokenStrategy: string;
   readonly streamText: string | null;
   readonly streamTargetId: string | null;
   readonly systemPrompt: string;
@@ -102,6 +107,10 @@ export function promptProjectionIdentity(
 ): PromptProjectionIdentity {
   return {
     payload: state.payload,
+    contextWindow: context.contextWindow,
+    maxTokens: context.maxTokens,
+    draftImageIds: context.draftImages?.map((image) => image.objectId).join(",") ?? "",
+    imageTokenStrategy: JSON.stringify(context.imageTokenStrategy) ?? context.remoteModelId ?? "",
     streamText: state.stream?.text ?? null,
     streamTargetId: state.stream?.targetId ?? null,
     systemPrompt: context.systemPrompt,
@@ -119,6 +128,10 @@ export function sameProjectionIdentity(
   right: PromptProjectionIdentity
 ): boolean {
   return left.payload === right.payload
+    && left.contextWindow === right.contextWindow
+    && left.maxTokens === right.maxTokens
+    && left.draftImageIds === right.draftImageIds
+    && left.imageTokenStrategy === right.imageTokenStrategy
     && left.streamText === right.streamText
     && left.streamTargetId === right.streamTargetId
     && left.systemPrompt === right.systemPrompt

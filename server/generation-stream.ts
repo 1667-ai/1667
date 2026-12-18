@@ -37,6 +37,7 @@ export interface PartialOutputCollector {
  * than a new positional parameter, so every existing `streamModel` caller
  * stays valid unchanged. */
 export interface StreamModelOptions {
+  readonly tokenPrefill?: string;
   readonly output?: ModelOutputFilter;
   readonly providerStarted?: () => void | Promise<void>;
   readonly promptCache?: PromptCacheRequest;
@@ -83,6 +84,7 @@ export async function streamModel(
   };
   try {
     for await (const delta of streamCompletion(settings, prompt, signal, {
+      tokenPrefill: options.tokenPrefill,
       providerStarted,
       promptCache,
       storySampling,

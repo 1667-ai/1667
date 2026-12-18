@@ -12,7 +12,18 @@ import type { CreateNodeRequest } from "./types.js";
  */
 export type GenerationTarget =
   | { readonly mode: "append"; readonly appendTo: string; readonly expectedTextHash: string }
-  | { readonly mode: "take"; readonly parentId: string | null };
+  | {
+    readonly mode: "take";
+    readonly parentId: string | null;
+    readonly prefilled?: boolean;
+    readonly mergeInstruction?: boolean;
+  };
+
+/** A selected token can start with a space. Keep that exact first character
+ * on both sides of a stop-save, just as a completed continuation does. */
+export function newTakeText(text: string, prefilled = false): string {
+  return prefilled ? text.trimEnd() : text.trim();
+}
 
 /**
  * Builds the `createNode` body a stopped/timed-out generation's buffered
@@ -37,7 +48,11 @@ export function stoppedGenerationSaveBody(
   if (target.mode === "append") {
     return { appendTo: target.appendTo, expectedTextHash: target.expectedTextHash, instruction: "", text, genId };
   }
-  return { parentId: target.parentId, instruction, text: text.trim(), genId };
+  return {
+    parentId: target.parentId, instruction, text: newTakeText(text, target.prefilled), genId,
+    ...(target.prefilled ? { prefilled: true as const } : {}),
+    ...(target.mergeInstruction ? { mergeInstruction: true as const } : {})
+  };
 }
 
 export type StoppedTextDisposition = "save" | "keep-unsaved" | "discard";

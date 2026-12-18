@@ -119,6 +119,7 @@ export { requestQuitForState };
 export interface AppSource {
   payload: StoryPayload;
   api: StoryApi;
+  factProposalPreference?: import("../../client/fact-proposal-preference.js").FactProposalPreference;
   demo: boolean;
   stories: StorySummary[];
   settingsView: SettingsView;
@@ -755,7 +756,11 @@ export async function dispatch(
     const composer = activeTextComposer(state);
     if (composer !== null) composer.cutConfirmation = null;
   }
-  if (generationBusy(state) && resolved.action === "cancel" && isPlainNavigation(state)) return await cancelStream();
+  if (generationBusy(state) && resolved.action === "cancel" && isPlainNavigation(state)) {
+    await cancelStream();
+    if (state.pendingDirections) finalizeDispatch(previousMode, state, renderer, repaint);
+    return;
+  }
   if (state.toast !== null && resolved.action !== "open-aside-use") state.toast = null;
   state.quitArmed = false;
   // The part menu carries its own per-action guard (Copy stays legal during a
@@ -899,6 +904,7 @@ export function initialState(source: AppSource, renderMode: boolean): RuntimeSta
     uncertainFirstTakeStoryId: null,
     toast: null,
     notices: createNoticeLog(),
+    renderOnce: renderMode,
     stream: renderMode && source.demo ? leafStreamView(source.payload) : null,
     freshLandedAt: new Map(),
     now: 1_667_000_000_000,
@@ -946,6 +952,8 @@ export function initialState(source: AppSource, renderMode: boolean): RuntimeSta
     pendingGenerationDraft: null,
     pendingUpdateNotice: null,
     composerClaimEpoch: 0,
+    factSuggestions: source.factProposalPreference && source.api.suggestFactStates && source.api.createFactState
+      ? new Map() : undefined,
     factConsistencyRunsInFlight: new Set(),
     factConsistencyFailuresByStory: new Map(),
     quitArmed: false,

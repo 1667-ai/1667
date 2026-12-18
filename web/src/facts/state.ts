@@ -1,5 +1,7 @@
 import type { FactScopeFilter } from "../../../shared/fact-view.js";
 import type { FactInput } from "../../../shared/types.js";
+import type { FactStateProposalTarget } from "../../../shared/fact-state-proposals.js";
+import type { ProposedChange } from "../../../client/fact-state-review.js";
 import type { FactForm } from "./form.js";
 
 /**
@@ -80,6 +82,8 @@ export interface FactPick {
 }
 
 export interface FactsState {
+  readonly proposals: readonly ProposedChange[];
+  readonly checking: readonly FactStateProposalTarget[];
   readonly filter: FactsFilter;
   readonly editor: FactEditor | null;
   readonly pick: FactPick | null;
@@ -90,7 +94,10 @@ export interface FactsState {
 export const STATES_UNAVAILABLE_TOAST = "Fact states need a newer backend.";
 
 export function initialFactsState(): FactsState {
-  return { filter: { scope: "everywhere", tag: null, query: "", anchorPartId: null }, editor: null, pick: null, busy: false };
+  return {
+    filter: { scope: "everywhere", tag: null, query: "", anchorPartId: null },
+    editor: null, pick: null, busy: false, proposals: [], checking: []
+  };
 }
 
 /** What the shell asks about the open Fact editor. The answers come from the

@@ -46,7 +46,8 @@ const CATEGORIES: readonly Category[] = [
   ["recent", "context recent"],
   ["summary", "context summary"],
   ["note", "context note"],
-  ["visual", "context visual"]
+  ["visual", "context visual"],
+  ["memory", "context memory"]
 ];
 
 /** The rail footer, doc 12a collapsed and doc 12b expanded. The breakdown
@@ -150,6 +151,9 @@ function expandedMeter(
     ...window === null ? [] : [breakdownBar(model, window, growthRole), []],
     legendRow(CATEGORIES.slice(0, 2), model),
     legendRow(CATEGORIES.slice(2, 4), model),
+    ...model.breakdown.memory > 0
+      ? [legendRow(CATEGORIES.slice(6), model), ...memoryLinks(model)]
+      : [],
     // Author's Note and visual-token rows both stay collapsed until they
     // have something to say — an untouched story shows neither.
     ...model.breakdown.note > 0 || model.breakdown.visual > 0
@@ -161,6 +165,17 @@ function expandedMeter(
       kind: "inline-action", action: "open-request"
     })]
   ];
+}
+
+function memoryLinks(model: RailModel): FrameLine[] {
+  const rows: FrameLine[] = [];
+  model.memorySources.forEach(({ partId, partNumber }, index) => {
+    if (index % 3 === 0) rows.push([]);
+    rows.at(-1)!.push(segment(` ↗ ${partNumber}`.padEnd(11), "focus / accent", {
+      kind: "action", action: "open-memory-source", rowId: partId, index
+    }));
+  });
+  return rows;
 }
 
 /** Doc 12b: the request's own fill is split by category, and whatever the

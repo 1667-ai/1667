@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState } from "react";
+import { tokenRetakeTarget } from "../../../client/api.js";
+import { MERGE_TOKEN_NOTICE } from "../../../shared/take-merge.js";
+import {
+  STALE_TOKEN_RECORD, tokenRecordMatches, tokenRouteRefusal, tokenRows, tokenSelectionRefusal, visibleTokenRecord
+} from "../../../shared/token-continuation.js";
 import type { TokenProbabilityRecord } from "../../../shared/token-probabilities.js";
 import {
   resolveTokenProbabilityEmptyReason,
   tokenDisplayGlyph,
-  tokenProbabilityAlternativeRows,
   tokenProbabilitySpan,
   type TokenProbabilityEmptyReason
 } from "../../../shared/token-probabilities-model.js";
 import type { StoryPayload } from "../../../shared/types.js";
 import { useAppContext } from "../app/context.js";
+import { useStore } from "../app/store.js";
+import { runBusyToast } from "../app/run-lock.js";
+import { errorMessage, pushToast } from "../app/toasts.js";
 import { navigate } from "../app/router.js";
 import { Icon, ICONS } from "../ui/icons.js";
 import { InspectChrome } from "./InspectPage.js";
@@ -38,7 +45,9 @@ export function ProbsViewer(
     readonly onClose: () => void;
   }
 ) {
-  const { store } = useAppContext();
+  const { store, actions } = useAppContext();
+  const busy = useStore(store, (app) => runBusyToast(app, storyId));
+  const [modelRefusal, setModelRefusal] = useState<string | null>("Checking the prose model…");
   const [state, setState] = useState<RecordState>({ status: "loading" });
   const [tokenIndex, setTokenIndex] = useState(0);
   const [altIndex, setAltIndex] = useState(0);
@@ -46,6 +55,7 @@ export function ProbsViewer(
   const markRef = useRef<HTMLElement>(null);
 
   const part = payload.path.find((node) => node.id === nodeId) ?? null;
+  const routeRefusal = part?.mergeInstruction ? MERGE_TOKEN_NOTICE : modelRefusal;
   const partIndex = part === null ? -1 : payload.path.indexOf(part);
   const hasRecord = part !== null && part.tokenProbabilities === true;
 
@@ -54,39 +64,53 @@ export function ProbsViewer(
     setAltIndex(0);
     setExpanded(false);
     setState({ status: "loading" });
+    setModelRefusal("Checking the prose model…");
     const connection = store.get().connection;
     if (part === null || connection.kind !== "connected") return;
     let current = true;
-    const explain = async (): Promise<TokenProbabilityEmptyReason> => {
-      try {
-        return resolveTokenProbabilityEmptyReason(await connection.api.getSettings());
-      } catch {
-        return { text: "This take has no token probabilities." };
-      }
-    };
     void (async () => {
+      const settings = connection.api.getSettings().catch(() => null);
       let record: TokenProbabilityRecord | null = null;
       if (hasRecord) {
         try {
-          record = await connection.api.getTokenProbabilities(storyId, nodeId);
+          record = visibleTokenRecord(await connection.api.getTokenProbabilities(storyId, nodeId));
         } catch {
           // The part said it had one; a failure here is a race (pruned, or
           // not written) and falls back to the same words an absent one gets.
           record = null;
         }
       }
-      const next: RecordState = record !== null && record.steps.length > 0
-        ? { status: "ready", record }
-        : { status: "empty", reason: await explain() };
-      if (current) setState(next);
+      const view = await settings;
+      if (!current) return;
+      setModelRefusal(view ? tokenRouteRefusal(view) : "Cannot check the prose model.");
+      if (record && !tokenRecordMatches(record, part.text)) {
+        setState({ status: "empty", reason: { text: STALE_TOKEN_RECORD } });
+      } else if (record) setState({ status: "ready", record });
+      else setState({
+        status: "empty",
+        reason: view ? resolveTokenProbabilityEmptyReason(view) : { text: "This take has no token probabilities." }
+      });
     })();
     return () => { current = false; };
-  }, [store, storyId, nodeId, hasRecord, part === null]);
+  }, [store, storyId, nodeId, hasRecord, part?.text]);
 
   const record = state.status === "ready" ? state.record : null;
   const total = record?.steps.length ?? 0;
   const step = record?.steps[tokenIndex];
-  const rows = step === undefined ? [] : tokenProbabilityAlternativeRows(step, expanded);
+  const rows = record ? tokenRows(record, tokenIndex, expanded) : [];
+  const selected = rows[altIndex];
+  const refusal = busy ?? routeRefusal ?? (record && tokenSelectionRefusal(record, tokenIndex, selected));
+
+  async function continueFromToken() {
+    if (refusal || !part || selected?.kind !== "alternative") return;
+    try {
+      const tokenTarget = await tokenRetakeTarget(part, tokenIndex, selected);
+      onClose();
+      await actions.generation.continue({ retakeOf: part.id, instruction: part.instruction, tokenTarget });
+    } catch (error) {
+      pushToast(store, errorMessage(error));
+    }
+  }
 
   const moveToken = (delta: -1 | 1): void => {
     if (total === 0) return;
@@ -120,6 +144,10 @@ export function ProbsViewer(
     else if (action === "up") moveAlternative(-1);
     else if (action === "down") moveAlternative(1);
     else if (action === "next") return nextPart();
+    else if (action === "apply") {
+      if (selected?.kind === "collapsed") setExpanded(true);
+      else void continueFromToken();
+    }
     else return false;
     return true;
   });
@@ -133,6 +161,12 @@ export function ProbsViewer(
     body = (
       <div className="probs-empty">
         <p>{state.reason.text}</p>
+        {routeRefusal && (
+          <div className="probs-choice">
+            <span id="token-choice">{routeRefusal}</span>
+            <button type="button" className="btn btn-small" aria-describedby="token-choice" disabled>Continue as new take</button>
+          </div>
+        )}
         {state.reason.supportedPresets !== undefined && state.reason.supportedPresets.length > 0 && (
           <p className="request-route">presets that do support it: {state.reason.supportedPresets.join(", ")}</p>
         )}
@@ -162,6 +196,16 @@ export function ProbsViewer(
               </button>
             </span>
           </header>
+          <div className="probs-choice">
+            <span id="token-choice" aria-live="polite">
+              {refusal ?? (selected?.kind === "alternative" && (
+                <>Replace <code>{tokenDisplayGlyph(step.token)}</code> with <strong>{tokenDisplayGlyph(selected.token)}</strong></>
+              ))}
+            </span>
+            <button type="button" className="btn btn-small btn-primary" disabled={refusal !== null}
+              aria-describedby="token-choice" title="Continue as new take (Enter)"
+              onClick={() => void continueFromToken()}>Continue as new take</button>
+          </div>
           <ul className="probs-rows">
             {rows.map((row, index) => (
               row.kind === "collapsed"

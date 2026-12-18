@@ -31,6 +31,8 @@ import {
 
 export interface HttpAttach {
   readonly origin: string;
+  /** Stable across listener restarts. Never use this value for mutation retries. */
+  readonly dataDirectoryPreferenceId: string;
   readonly authority: HttpListenerAuthority;
   readonly authRecord: HttpAuthRecord;
   readonly mutationIntents: HttpMutationIntentStore;
@@ -139,6 +141,7 @@ export async function attachHttpServer(
   });
   return {
     origin,
+    dataDirectoryPreferenceId: apiMetadata.dataDirectoryPreferenceId,
     authority,
     get authRecord() {
       return authority.snapshot().authRecord;

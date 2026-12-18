@@ -1,3 +1,4 @@
+import { MAX_ADVISOR_DESCRIPTION_CHARS } from "../shared/story-advisors.js";
 import {
   MAX_STORY_COLLECTION_ITEMS,
   MAX_STORY_COLOR_CHARS,
@@ -284,6 +285,7 @@ function nodeSchema(extraProperties: Record<string, Schema> = {}): Schema {
     id: ref("Identifier"),
     parentId: nullable(ref("Identifier")),
     instruction: boundedString(MAX_STORY_INSTRUCTION_CHARS),
+    mergeInstruction: { const: true },
     model: boundedString(MAX_STORY_MODEL_CHARS),
     createdAt: ref("V5Timestamp"),
     preview: boundedString(100),
@@ -349,6 +351,7 @@ function strictContentSchema(schemaVersion: number, nodeRef: string, factRef = "
     // Story-scoped override of the machine-wide author brief. Absent falls
     // back to the machine-wide value; absent again whenever it is cleared.
     authorBrief: boundedString(MAX_AUTHOR_BRIEF_CHARS),
+    advisorDescriptions: boundedString(MAX_ADVISOR_DESCRIPTION_CHARS),
     // Adds to the routed profile's own phraseBias/bannedStrings rather than
     // replacing it (issue #341). Absent means the story contributes nothing
     // beyond the profile's own value; absent again once cleared back to empty.

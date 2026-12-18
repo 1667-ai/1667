@@ -184,6 +184,10 @@ story can also hold these other kinds of stored object:
 1667 names each stored object with the SHA-256 of its exact bytes. Each time
 1667 saves the project, it removes a stored object that no take refers to.
 
+1667 stores custom advisor descriptions with the story. If you clear the
+descriptions, 1667 removes them from the story. An advisor request does
+not change the story. Continue stores the selected direction with each take.
+
 Each Fact has a list of Fact States. Each text state refers to one text
 revision. An End State has no text revision. A Fact Name is optional metadata.
 1667 reads an older Fact as one unscoped state. It keeps the older storage
@@ -198,6 +202,10 @@ request that created or changed a take. 1667 loads a Generation Record only
 when you open it. A Generation Record never contains a credential, a custom
 header value, a base URL, or provider response text. See [Generation
 Record](model-providers.md#generation-record).
+
+The `mergeInstruction` field identifies an instruction that needs two source
+takes. A copy of the take keeps this field. A change to the instruction
+removes the field. Earlier versions of 1667 cannot read stories with this field.
 
 A story can hold one legacy Aside document and multiple Aside sessions. Each
 Aside session has a stable ID. Its content stays in a bounded,

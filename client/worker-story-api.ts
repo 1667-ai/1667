@@ -3,12 +3,15 @@ import type {
   WorkerMethod,
   WorkerOutput
 } from "../shared/worker-protocol.js";
+import { decodeTakeComparison } from "../shared/take-merge.js";
+import { decodeStoryDirections } from "../shared/story-advisors.js";
 import {
   storyAggregateVersionIsAtLeast,
   type StoryAggregateVersion
 } from "../shared/story-aggregate-version.js";
 import type { ProviderRecoveryContext } from "../shared/provider-recovery.js";
 import {
+  requireTakeRevision,
   textHash,
   type StoryApi,
   type StreamCallbacks,
@@ -247,6 +250,23 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       { storyId, note, ...(depth === undefined ? {} : { depth }) },
       { expectedAggregateVersion: await expectedVersion(storyId) }
     )),
+    setStoryAdvisors: async (storyId, descriptions) => rememberPayload(await transport.call(
+      "setStoryAdvisors", { storyId, descriptions }, { expectedAggregateVersion: await expectedVersion(storyId) }
+    )),
+    compareTakes: async (storyId, pair, signal, reviewedVersion) => {
+      const result = await transport.call("compareTakes", {
+        storyId, pair, reviewedVersion: requireTakeRevision(reviewedVersion)
+      }, { signal });
+      signal.throwIfAborted();
+      return decodeTakeComparison(result);
+    },
+    suggestDirections: async (storyId, parentId, signal, reviewedVersion) => {
+      const result = await transport.call("suggestDirections", {
+        storyId, parentId, reviewedVersion: reviewedVersion ?? await expectedVersion(storyId, signal)
+      }, { signal });
+      signal.throwIfAborted();
+      return decodeStoryDirections(result);
+    },
     setAuthorBrief: async (storyId, brief) => rememberPayload(await transport.call(
       "setAuthorBrief",
       { storyId, brief },
@@ -416,10 +436,10 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       { storyId, factId },
       { expectedAggregateVersion: await expectedVersion(storyId) }
     )),
-    createFactState: async (storyId, factId, body) => rememberPayload(await transport.call(
+    createFactState: async (storyId, factId, body, reviewedVersion) => rememberPayload(await transport.call(
       "createFactState",
       { storyId, factId, body },
-      { expectedAggregateVersion: await expectedVersion(storyId) }
+      { expectedAggregateVersion: reviewedVersion ?? await expectedVersion(storyId) }
     )),
     patchFactState: async (storyId, factId, stateId, body) => rememberPayload(await transport.call(
       "patchFactState",
@@ -490,6 +510,10 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       await transport.call("getTakeLine", { storyId, nodeId }),
     // The decoders load before the call is sent: a paid check must never run
     // and then fail to read its own answer.
+    suggestFactStates: async (input) => {
+      const decoders = await factConsistencyDecoders();
+      return decoders.decodeFactStateProposals(await transport.call("suggestFactStates", input));
+    },
     planFactConsistency: async (input) => {
       const decoders = await factConsistencyDecoders();
       return decoders.decodeFactConsistencyPlanResponse(await transport.call("planFactConsistency", input));
@@ -820,7 +844,8 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       return result;
     },
 
-    continueStory: async (storyId, instruction, genId, target, onDelta, signal, callbacks: StreamCallbacks = {}, images) => {
+    continueStory: async (storyId, instruction, genId, target, onDelta, signal, callbacks: StreamCallbacks = {}, images, reviewedVersion) => {
+      if (target.merge) requireTakeRevision(reviewedVersion);
       const { onStopped, onReasoning, onReasoningStopped } = callbacks;
       return await runProviderMutation(storyId, async () => {
         const result = await transport.call(
@@ -841,7 +866,7 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
             ...(onReasoning === undefined ? {} : { onReasoning }),
             ...(onReasoningStopped === undefined ? {} : { onReasoningStopped }),
             signal,
-            expectedAggregateVersion: await expectedVersion(storyId)
+            expectedAggregateVersion: reviewedVersion ?? await expectedVersion(storyId)
           }
         );
         return result === null

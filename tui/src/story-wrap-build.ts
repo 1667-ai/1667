@@ -335,7 +335,8 @@ function* storyWrapPlans(input: PlanInput): Generator<StoryPartWrapPlan> {
   // A rewrite targets a node already on the path, never a claimed new take —
   // both new-take branches below must stay closed to it, or the node it splices
   // into gets fabricated a second time as a virtual sibling.
-  if (stream !== null && substantive && streamMode(stream) === "take" && stream.parentId === null) {
+  if (stream !== null && substantive && streamMode(stream) === "take"
+    && (stream.parentId === null || (stream.merge && !payload.path.some((part) => part.id === stream.parentId)))) {
     yield streamTakePlan(payload, stream, measure);
     return;
   }

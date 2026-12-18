@@ -680,17 +680,20 @@ test("a stalled provider stream survives its first-token floor and fails at the 
   assert.ok(Date.now() - startedAt >= 250);
 });
 
+// Match fetch's signal precedence. Node can lose abort propagation to the
+// Request's dependent signal after garbage collection.
+async function waitForFetchAbort(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  assert.ok(input instanceof Request);
+  const signal = init?.signal ?? input.signal;
+  signal.throwIfAborted();
+  return await new Promise<Response>((_resolve, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+}
+
 test("caller cancellation is preserved while waiting for response headers", async (t) => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async (input) => {
-    assert.ok(input instanceof Request);
-    if (input.signal.aborted) throw input.signal.reason;
-    return await new Promise<Response>((_resolve, reject) => {
-      input.signal.addEventListener("abort", () => reject(input.signal.reason), {
-        once: true
-      });
-    });
-  }) as typeof fetch;
+  globalThis.fetch = waitForFetchAbort;
   t.after(() => { globalThis.fetch = originalFetch; });
   const controller = new AbortController();
   const reason = new Error("caller stopped generation");
@@ -702,15 +705,7 @@ test("caller cancellation is preserved while waiting for response headers", asyn
 
 test("configured response-header deadline keeps typed timeout provenance", async (t) => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async (input) => {
-    assert.ok(input instanceof Request);
-    if (input.signal.aborted) throw input.signal.reason;
-    return await new Promise<Response>((_resolve, reject) => {
-      input.signal.addEventListener("abort", () => reject(input.signal.reason), {
-        once: true
-      });
-    });
-  }) as typeof fetch;
+  globalThis.fetch = waitForFetchAbort;
   t.after(() => { globalThis.fetch = originalFetch; });
 
   await assert.rejects(
@@ -784,13 +779,7 @@ test("a stream that sends headers and then stays silent survives past the first-
 
 test("a server that never sends response headers still fails at the configured header deadline, whatever the body size", async (t) => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async (input) => {
-    assert.ok(input instanceof Request);
-    if (input.signal.aborted) throw input.signal.reason;
-    return await new Promise<Response>((_resolve, reject) => {
-      input.signal.addEventListener("abort", () => reject(input.signal.reason), { once: true });
-    });
-  }) as typeof fetch;
+  globalThis.fetch = waitForFetchAbort;
   t.after(() => { globalThis.fetch = originalFetch; });
 
   const settings = attached({
@@ -1010,7 +999,7 @@ test("OpenAI parameter retries share one total deadline", async (t) => {
   const originalFetch = globalThis.fetch;
   let requests = 0;
   let firstResponseTimer: ReturnType<typeof setTimeout> | null = null;
-  globalThis.fetch = (async (input) => {
+  globalThis.fetch = (async (input, init) => {
     assert.ok(input instanceof Request);
     requests += 1;
     if (requests === 1) {
@@ -1023,12 +1012,7 @@ test("OpenAI parameter retries share one total deadline", async (t) => {
         }, { status: 400 })), 150);
       });
     }
-    if (input.signal.aborted) throw input.signal.reason;
-    return await new Promise<Response>((_resolve, reject) => {
-      input.signal.addEventListener("abort", () => reject(input.signal.reason), {
-        once: true
-      });
-    });
+    return await waitForFetchAbort(input, init);
   }) as typeof fetch;
   t.after(() => {
     globalThis.fetch = originalFetch;

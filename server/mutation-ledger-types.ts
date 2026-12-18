@@ -22,6 +22,7 @@ export const STORY_MUTATION_METHODS = [
   "renameStory",
   "setAuthorsNote",
   "setAuthorBrief",
+  "setStoryAdvisors",
   "setFactsBudget",
   "setPhraseBias",
   "setBannedStrings",

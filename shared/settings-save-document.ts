@@ -43,9 +43,11 @@ export function buildSettingsSaveDocument(
   }
   const writing = draftWriting(draft);
   for (const definition of WRITING_PROMPT_FIELD_DEFINITIONS) {
+    const value = writing[definition.field];
+    if (value === undefined) continue;
     const writingError = validateWritingPromptValue(
       definition,
-      writing[definition.field],
+      value,
       writing
     );
     if (writingError !== null) throw new Error(writingError);
@@ -82,6 +84,10 @@ export function buildSettingsSaveDocument(
   const presentation = promptCachePolicyPresentation(cacheContext, draft.cachePolicy);
   if (!presentation.available) {
     throw new Error(presentation.unavailableReason);
+  }
+  if (document.writing.advisorDescriptions?.trim() === "") {
+    const { advisorDescriptions, ...writing } = document.writing;
+    return { ...document, writing };
   }
   return document;
 }

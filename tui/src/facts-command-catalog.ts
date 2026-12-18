@@ -32,6 +32,12 @@ export const FACT_COMMAND_DEFINITIONS: readonly PaletteCommand[] = [
     searchTerms: ["facts", "fact manager", "manage facts", "fact overview"]
   },
   {
+    id: "fact-state-suggestions", section: "story", name: "Fact State suggestions", shortcut: "S",
+    description: "review proposed changes or turn suggestions on or off for this story",
+    requires: (context) => context.factSuggestionCount !== undefined && context.factEditor !== true,
+    searchTerms: ["suggest fact state changes", "fact proposals"]
+  },
+  {
     id: "new-fact", section: "story", name: "new unscoped fact", description: "create a story-wide Fact",
     requires: (context) => context.factEditor !== true,
     searchTerms: ["new fact", "unscoped fact", "fact-new"]

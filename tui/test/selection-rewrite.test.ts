@@ -1320,6 +1320,10 @@ describe("selection rewrite", () => {
     expect(state.retakePrompt?.intent.kind).toBe("rewrite");
     setComposerText(state.composer, "steady the flame");
 
+    await handleOverlayAction({ action: "open-memory-source", index: 0 }, state, source, context);
+    expect(state.mode).toBe("COMPOSE");
+    expect(state.toast).toBe("a highlighted rewrite's request is not projected yet");
+
     const handled = await handleOverlayAction({ action: "open-commands" }, state, source, context);
     expect(handled).toBeTrue();
     expect(state.commands?.returnMode).toBe("COMPOSE");

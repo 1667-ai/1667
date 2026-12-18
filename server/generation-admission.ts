@@ -1,7 +1,9 @@
 import {
   admitFactsWith,
   selectFactsForFixedContext,
+  type ContinuationReservation,
   type FixedContextAdmission,
+  type FixedContextSelection,
   type FixedContextSettings
 } from "../shared/fact-admission.js";
 import {
@@ -58,12 +60,13 @@ export function assertFixedContextFits(
   otherFixed: readonly string[],
   /** Visual tokens for the active prompt's images. See
    *  shared/fact-admission.ts's `fixedContextTokens`. Defaults to 0. */
-  fixedImageTokens = 0
-): FixedContextAdmission {
-  const selection = selectFactsForFixedContext(settings, candidateFacts, authorsNote, otherFixed, fixedImageTokens);
-  if (selection.fits) {
-    return { facts: selection.facts, factsMessage: selection.factsMessage, dropped: selection.dropped };
-  }
+  fixedImageTokens = 0,
+  lastPartTokens = 0
+): FixedContextSelection {
+  const selection = selectFactsForFixedContext(
+    settings, candidateFacts, authorsNote, otherFixed, fixedImageTokens, undefined, lastPartTokens
+  );
+  if (selection.fits) return selection;
   const usable = selection.usableTokens ?? 0;
   const fixed = selection.fixedTokens;
   if (selection.overBudgetCause === "note") {
@@ -112,23 +115,18 @@ export function admitFactsIntoPrompt<P extends { prompt: PromptPlan }>(
   candidateFacts: readonly FactSelectionCandidate[],
   authorsNote: string | null,
   build: (factsMessage: string | null) => P,
-  /** Visual tokens for the active prompt's images. See
-   *  shared/fact-admission.ts's `fixedContextTokens`. Defaults to 0.
-   *
-   *  The caller sums `estimateImageTokens` (shared/image-input-capabilities.ts)
-   *  over every active image, using the capability resolution's own strategy,
-   *  and passes the total here before it calls `build`. It uses the same
-   *  active image list that `assertImageContextAdmitted` checks, so one image
-   *  can never be counted for the budget and skipped for admission.
-   *  `server/generation-image-attachments.ts` does this work. */
-  fixedImageTokens = 0
+  reserve?: (plan: P) => ContinuationReservation,
+  includeSources = false
 ): { plan: P; admission: FixedContextAdmission } {
   return admitFactsWith(
-    (facts, note, otherFixed, images) => assertFixedContextFits(settings, facts, note, otherFixed, images),
+    (facts, note, otherFixed, cost) => assertFixedContextFits(
+      settings, facts, note, otherFixed, cost?.imageTokens, cost?.lastPartTokens
+    ),
     candidateFacts,
     authorsNote,
     build,
-    fixedImageTokens
+    reserve,
+    includeSources
   );
 }
 

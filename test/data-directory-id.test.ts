@@ -86,6 +86,8 @@ test("data lineage survives moves while each live location gets a claim", async 
     movedIdentity.dataDirectoryClaimId
   );
   assert.equal(copiedIdentity.dataDirectoryId, firstIdentity.dataDirectoryId);
+  assert.notEqual(copiedIdentity.dataDirectoryPreferenceId, firstIdentity.dataDirectoryPreferenceId);
+  assert.notEqual(copiedIdentity.dataDirectoryPreferenceId, relocatedIdentity.dataDirectoryPreferenceId);
   assert.notEqual(
     copiedIdentity.dataDirectoryClaimId,
     firstIdentity.dataDirectoryClaimId

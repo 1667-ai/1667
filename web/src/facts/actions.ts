@@ -76,10 +76,14 @@ function sameStateChoice(left: FactBody, right: FactBody): boolean {
   return left.anchorPartId === right.anchorPartId && left.ends === right.ends;
 }
 
+function storedState(body: FactBody, fact: StoryFact) {
+  return body.kind === "state" ? canonicalFactStates(fact).find((state) => state.id === body.stateId) : undefined;
+}
+
 /** The form a stored fact (and the editor's state) would open with. */
 function reloadedFormOf(editor: FactEditor, fact: StoryFact): FactForm {
   return editor.body.kind === "state"
-    ? formOfFactState(fact, canonicalFactStates(fact).find((state) => state.id === (editor.body as { stateId: string }).stateId) ?? null)
+    ? formOfFactState(fact, storedState(editor.body, fact) ?? null)
     : formOfDraft(factDraftOf(fact));
 }
 
@@ -88,6 +92,8 @@ function reloadedFormOf(editor: FactEditor, fact: StoryFact): FactForm {
  * baseline is read the way a reload formats it, and a new state's text is not
  * compared (it starts from the text in effect, not from a stored one). */
 function movedSinceOpened(editor: FactEditor, fact: StoryFact): boolean {
+  const state = storedState(editor.body, fact);
+  if (state && editor.body.kind === "state" && (state.anchorPartId ?? null) !== editor.body.baseAnchorPartId) return true;
   const parsed = parseForm(editor.base, false);
   const base = parsed.ok ? formOfDraft(parsed.draft) : editor.base;
   const stored = reloadedFormOf(editor, fact);
@@ -102,7 +108,14 @@ function mergeAfterConflict(editor: FactEditor, fact: StoryFact): FactEditor {
   const form = Object.fromEntries(
     (Object.keys(reloaded) as FactFormField[]).map((field) => [field, changed.has(field) ? editor.form[field] : reloaded[field]])
   ) as unknown as FactForm;
-  const body = editor.body.kind === "state" ? { ...editor.body, baseText: reloaded.text } : editor.body;
+  const draft = editor.body;
+  const state = storedState(draft, fact);
+  const anchor = state?.anchorPartId ?? null;
+  const body = draft.kind === "state" && state ? {
+    ...draft, baseText: reloaded.text, baseAnchorPartId: anchor, baseEnds: isFactEndState(state),
+    anchorPartId: draft.anchorPartId === draft.baseAnchorPartId ? anchor : draft.anchorPartId,
+    ends: draft.ends === draft.baseEnds && !changed.has("text") ? isFactEndState(state) : draft.ends
+  } : draft;
   return { ...editor, base: reloaded, form, body, saving: false, overwriteArmed: true };
 }
 

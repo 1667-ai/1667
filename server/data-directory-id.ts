@@ -44,6 +44,7 @@ const MAX_IGNORE_SUFFIX_BYTES = 256 * 1024;
 export interface HttpDataDirectoryIdentity {
   readonly dataDirectoryId: string;
   readonly dataDirectoryClaimId: string;
+  readonly dataDirectoryPreferenceId: string;
 }
 
 /**
@@ -70,6 +71,7 @@ export async function readHttpDataDirectoryIdentity(
         const dataDirectoryId = decodeDataDirectoryId(bytes);
         const identity = {
           dataDirectoryId,
+          dataDirectoryPreferenceId: authority.dataDirectoryPreferenceId,
           dataDirectoryClaimId: claimIdForAuthority(
             authority,
             dataDirectoryId

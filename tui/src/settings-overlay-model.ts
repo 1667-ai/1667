@@ -380,6 +380,8 @@ export function applyWritingPromptDraft(
   field: WritingPromptFieldId,
   value: string
 ): string | null {
+  if (field === "advisorDescriptions" && draftWriting(overlay.draft)[field] === undefined
+    && value === writingPromptFieldDefinition(field).defaultValue) return null;
   const error = validateWritingPromptValue(
     writingPromptFieldDefinition(field),
     value,

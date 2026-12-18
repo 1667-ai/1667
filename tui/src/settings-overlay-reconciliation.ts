@@ -319,7 +319,8 @@ export function draftRowEditValue(
   if (row === "max-tokens") return settings.maxTokens.toString();
   if (row === "context-window") return settings.contextWindow?.toString() ?? "";
   if (isWritingPromptRow(row)) {
-    return draftWriting(draft)[writingPromptFieldDefinitionForRow(row).field];
+    const definition = writingPromptFieldDefinitionForRow(row);
+    return draftWriting(draft)[definition.field] ?? definition.defaultValue;
   }
   return settings.systemPrompt;
 }

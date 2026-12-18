@@ -81,6 +81,7 @@ import {
 } from "./notice-log.js";
 import { copyToClipboard } from "./clipboard.js";
 import {
+  openMemorySource,
   openRequestViewer,
   requestViewerAction
 } from "./request-viewer-actions.js";
@@ -92,6 +93,7 @@ import {
   generationRecordAction,
   openGenerationRecordViewer
 } from "./generation-record-actions.js";
+import { factSuggestionAction, openFactSuggestions } from "./fact-suggestions.js";
 import { factConsistencyOverlayAction } from "./fact-consistency-runtime.js";
 import { factConsistencyRunAvailable } from "./fact-consistency-guard.js";
 import type { FactsOverlayState, RuntimeState } from "./state.js";
@@ -165,14 +167,15 @@ export async function handleOverlayAction(
     openAuthorsNoteEditor(state);
     return true;
   }
-  if (resolved.action === "open-request") {
-    if (state.mode === "REQUEST") requestViewerAction(resolved, state, context.renderer?.height);
-    else if (state.mode === "NAV" || state.mode === "COMPOSE") {
-      if (state.retakePrompt?.intent.kind === "rewrite") {
-        state.toast = REWRITE_REQUEST_NOT_PROJECTED_TOAST;
-      } else {
-        openRequestViewer(state);
-      }
+  if (resolved.action === "open-request" || resolved.action === "open-memory-source") {
+    if (state.retakePrompt?.intent.kind === "rewrite") {
+      state.toast = REWRITE_REQUEST_NOT_PROJECTED_TOAST;
+    } else if (resolved.action === "open-memory-source") {
+      openMemorySource(state, resolved);
+    } else if (state.mode === "REQUEST") {
+      requestViewerAction(resolved, state, context.renderer?.height);
+    } else if (state.mode === "NAV" || state.mode === "COMPOSE") {
+      openRequestViewer(state);
     }
     return true;
   }
@@ -227,6 +230,10 @@ export async function handleOverlayAction(
     return true;
   }
   if (resolved.action === "open-library") { await openLibrary(state, source, context); return true; }
+  if (resolved.action === "open-fact-suggestions" && state.mode === "NAV") {
+    await openFactSuggestions(state, source);
+    return true;
+  }
   if (resolved.action === "open-facts") {
     const factConsistencyReturn = state.mode === "FACT-CONSISTENCY"
       && state.factConsistency?.surface.phase === "results"
@@ -257,6 +264,10 @@ export async function handleOverlayAction(
       state.facts.cursor = cursor;
     }
     state.mode = "FACTS";
+    return true;
+  }
+  if (state.mode === "FACT-SUGGESTIONS") {
+    await factSuggestionAction(resolved, state, source, context);
     return true;
   }
   if (state.mode === "FACT-CONSISTENCY" && state.factConsistency !== null

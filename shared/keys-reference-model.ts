@@ -111,6 +111,7 @@ const SECTIONS: readonly KeysModalSection[] = [
       entry("write a take yourself", [binding("navWrite")]),
       entry("edit prose and prompt", [binding("navEdit")]),
       entry("author's note", [binding("navAuthorsNote")]),
+      entry("Fact State proposals", [binding("navFactSuggestions")]),
       entry("copy part · whole line", [
         binding("navCopyPart"),
         binding("navCopyLine")
@@ -146,7 +147,7 @@ const SECTIONS: readonly KeysModalSection[] = [
     entries: [
       entry("map of the whole story", [binding("navOpenMap")]),
       entry("facts kept for context", [binding("navOpenFacts")]),
-      entry("aside", [binding("navAside")]),
+      entry("aside · ask advisors", [binding("navAside"), binding("navAskAdvisors")]),
       entry("switch story · library", [binding("navOpenLibrary")]),
       entry("command palette", [
         binding("navOpenCommandsColon"),

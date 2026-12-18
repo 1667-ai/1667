@@ -51,9 +51,15 @@ export function StoryPanel({ payload }: { readonly payload: StoryPayload }) {
   const openSerial = useStore(store, (state) => state.panel.openSerial);
   const factsDocked = useStore(store, (state) => state.panel.factsDocked);
   const docked = useDockedLayout();
-  // A docked Facts view shows without being asked for; the drawer layout has
-  // no room for that, so it only opens on request.
-  const view = requested ?? (factsDocked && docked ? "facts" : null);
+  // Reveal new proposals beside the manuscript without taking the keyboard.
+  // A narrow drawer would cover the prose, so it only opens on request.
+  const latest = useStore(store, (state) => {
+    const change = state.facts.proposals.find((item) => item.storyId === payload.id);
+    return change?.genId ?? change?.partId;
+  });
+  const [dismissed, setDismissed] = useState<string>();
+  const preview = latest !== undefined && latest !== dismissed;
+  const view = requested ?? ((factsDocked || preview) && docked ? "facts" : null);
   const asideRef = useRef<HTMLElement>(null);
   const filterRef = useRef<HTMLInputElement>(null);
   const [cursor, setCursor] = useState(0);
@@ -91,11 +97,12 @@ export function StoryPanel({ payload }: { readonly payload: StoryPayload }) {
   }, [requested, openSerial]);
 
   if (view === null) return null;
-  const hiddenByDock = requested === null;
+  const hiddenByDock = requested === null && factsDocked;
   const chapters = manuscriptModelOf(payload).chapters;
   const selected = chapters[Math.min(cursor, chapters.length - 1)];
 
   const close = (): void => {
+    setDismissed(latest);
     actions.panel.close();
     focusCurrentPart();
   };
@@ -222,7 +229,7 @@ export function StoryPanel({ payload }: { readonly payload: StoryPayload }) {
             className="icon-btn"
             title={hiddenByDock ? "Hide (F)" : "Close (Esc)"}
             aria-label={hiddenByDock ? "Hide (F)" : "Close (Esc)"}
-            onClick={hiddenByDock ? actions.panel.toggleFactsDock : close}
+            onClick={hiddenByDock ? () => { setDismissed(latest); actions.panel.toggleFactsDock(); } : close}
           >
             <Icon path={ICONS.x} />
           </button>

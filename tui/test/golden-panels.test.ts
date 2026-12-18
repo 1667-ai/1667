@@ -222,15 +222,8 @@ describe("run C overlay frames", () => {
   });
 
   test("command palette groups actions and fuzzy-filters with a live Search field", async () => {
-    // Height 49, not 36: the Story section carries the Author Brief and
-    // Facts budget commands alongside the Author's Note (from this branch),
-    // and the palette also includes story settings and the Generation Record
-    // Viewer (from the Generation Records project), so the unfiltered
-    // palette needs every one of those extra rows to reach the System
-    // section without scrolling. "attach image" exists in Take but stays
-    // hidden while image input's entry points are closed
-    // (shared/image-input-release.ts), so it does not add a row here.
-    const grouped = await renderOnce(demoAppSource(), 120, 49, ":");
+    // Show all five sections of the unfiltered palette without scrolling.
+    const grouped = await renderOnce(demoAppSource(), 120, 52, ":");
     expect(grouped).toContain("┏━ commands ━");
     expect(grouped).toContain("Search");
     const sectionOffsets = ["Suggested", "Story", "Take", "View", "System"]
@@ -239,6 +232,8 @@ describe("run C overlay frames", () => {
     expect(sectionOffsets).toEqual([...sectionOffsets].sort((left, right) => left - right));
     expect(grouped).toContain("tag this line");
     expect(grouped).toContain("direct take");
+    expect(grouped).toContain("ask advisors");
+    expect(grouped).toContain("story advisors");
     expect(grouped).toContain("generation settings");
     expect(grouped).not.toContain("acknowledge unknown");
     expect(grouped).toContain("↑↓ move · ↵ run · esc close");
@@ -348,9 +343,10 @@ describe("run C overlay frames", () => {
     const clean = await renderOnce(demoAppSource(), 120, 36, ",");
     expect(clean).not.toContain("revision");
 
-    // Five downs reach provider in Simple view. Right changes its value.
+    // Six downs reach provider in Simple view. Right changes its value.
     const dirty = await renderWithKeys(demoAppSource(), 120, 36, [
       key(","),
+      key("down"),
       key("down"),
       key("down"),
       key("down"),

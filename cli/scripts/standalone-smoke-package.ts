@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   access,
@@ -12,7 +12,6 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import {
   parseBuildIdentity,
   sameBuildIdentity,
@@ -48,12 +47,8 @@ import {
 import {
   normalizeWindowsNpmLauncherTarball
 } from "../../scripts/windows-npm-launcher-tar.js";
-import {
-  removeSmokeTree,
-  runStandalone
-} from "./standalone-smoke-process.js";
+import { removeSmokeTree } from "./standalone-smoke-process.js";
 
-const execFileAsync = promisify(execFile);
 const cliRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const repositoryRoot = path.dirname(cliRoot);
 const WINDOWS_TARGET = releaseTargetForArtifact("windows-x64");
@@ -62,9 +57,8 @@ const DEFAULT_STATE_SMOKE_VARIABLE =
 
 type RunEntry = (
   args: readonly string[],
-  cwd: string,
   environment: Record<string, string>
-) => ReturnType<typeof runStandalone>;
+) => string;
 
 /** Stage the exact Windows package layout, pack it, install it, and run it. */
 export async function smokeWindowsNpmPackage(
@@ -140,10 +134,8 @@ export async function smokeWindowsNpmPackage(
 
   const packRoot = path.join(directory, "npm-pack");
   const npm = await resolveNpmInvocation();
-  const [launcherTarball, platformTarball] = await Promise.all([
-    packAndValidate(launcherRoot, packRoot, launcherManifest, npm),
-    packAndValidate(platformRoot, packRoot, platformManifest, npm)
-  ]);
+  const launcherTarball = await packAndValidate(launcherRoot, packRoot, launcherManifest, npm);
+  const platformTarball = await packAndValidate(platformRoot, packRoot, platformManifest, npm);
   const installRoot = path.join(directory, "npm-install");
   await mkdir(installRoot);
   await writeJson(path.join(installRoot, "package.json"), {
@@ -151,7 +143,7 @@ export async function smokeWindowsNpmPackage(
     private: true,
     version: identity.productVersion
   });
-  await runNpm(npm, [
+  runNodeScript(npm.executable, npm.cli, [
     "install",
     "--ignore-scripts",
     "--no-audit",
@@ -174,21 +166,19 @@ export async function smokeWindowsNpmPackage(
     platformManifest.name,
     WINDOWS_TARGET.executable
   );
-  const runEntry: RunEntry = (args, cwd, env) => {
-    return runStandalone("node", [installedLauncher, ...args], cwd, env);
+  const runEntry: RunEntry = (args, env) => {
+    const { stdout, stderr } = runNodeScript(npm.executable, installedLauncher, args, installRoot, env);
+    if (stderr !== "") {
+      throw new Error(`Windows launcher ${args.join(" ")} wrote to stderr: ${stderr.trim()}`);
+    }
+    return stdout;
   };
-  const launched = await runEntry(["--version", "--json"], installRoot, environment);
-  if (launched.exitCode !== 0 || launched.stderr !== "") {
-    throw new Error(
-      `Windows npm package smoke failed (${launched.exitCode}): `
-        + launched.stderr.trim()
-    );
-  }
-  const observed = parseBuildIdentity(JSON.parse(launched.stdout));
+  const launched = runEntry(["--version", "--json"], environment);
+  const observed = parseBuildIdentity(JSON.parse(launched));
   if (!sameBuildIdentity(observed, identity)) {
     throw new Error("Windows npm package did not execute the staged candidate");
   }
-  const render = await runEntry(
+  runEntry(
     [
       "--data",
       path.join(installRoot, "render-data"),
@@ -196,15 +186,8 @@ export async function smokeWindowsNpmPackage(
       "--size",
       "20x10"
     ],
-    installRoot,
     environment
   );
-  if (render.exitCode !== 0 || render.stderr !== "") {
-    throw new Error(
-      `Installed Windows npm worker smoke failed (${render.exitCode}): `
-      + render.stderr.trim()
-    );
-  }
   // The PowerShell upgrade refusal is not smoked here. An npm installation is
   // never PowerShell-managed, so reaching that branch meant writing an Ownership
   // Record the PowerShell Installer would never put in a package directory, and
@@ -238,7 +221,7 @@ async function smokeDefaultWindowsStateRoot(
   delete defaultEnvironment[MACHINE_TIER_OVERRIDE_VARIABLE];
   let created = false;
   try {
-    const render = await runEntry(
+    runEntry(
       [
         "--data",
         path.join(installRoot, "default-state-data"),
@@ -246,15 +229,8 @@ async function smokeDefaultWindowsStateRoot(
         "--size",
         "20x10"
       ],
-      installRoot,
       defaultEnvironment
     );
-    if (render.exitCode !== 0 || render.stderr !== "") {
-      throw new Error(
-        `Windows default state smoke failed (${render.exitCode}): `
-          + render.stderr.trim()
-      );
-    }
     const info = await lstat(stateRoot);
     const canonical = await realpath(stateRoot);
     if (!info.isDirectory()
@@ -300,7 +276,7 @@ async function packAndValidate(
   npm: NpmInvocation
 ): Promise<string> {
   await mkdir(packRoot, { recursive: true });
-  const stdout = await runNpm(npm, [
+  const { stdout } = runNodeScript(npm.executable, npm.cli, [
     "pack",
     "--ignore-scripts",
     "--json",
@@ -371,9 +347,9 @@ async function resolveNpmInvocation(): Promise<NpmInvocation> {
         "bin",
         "npm-cli.js"
       )
-    : await realpath((await execFileAsync("which", ["npm"], {
+    : await realpath(execFileSync("which", ["npm"], {
         encoding: "utf8"
-      })).stdout.trim());
+      }).trim());
   await access(cli);
   return { executable, cli };
 }
@@ -385,7 +361,7 @@ async function resolveNodeExecutable(): Promise<string> {
     return configured;
   }
   const command = process.platform === "win32" ? "where.exe" : "which";
-  const { stdout } = await execFileAsync(command, ["node"], {
+  const stdout = execFileSync(command, ["node"], {
     encoding: "utf8"
   });
   const executable = stdout.split(/\r?\n/u).find((line) => line.trim() !== "");
@@ -394,22 +370,28 @@ async function resolveNodeExecutable(): Promise<string> {
   return executable;
 }
 
-async function runNpm(
-  invocation: NpmInvocation,
+// Bun's asynchronous Windows process wait has reported UV_EBADF after
+// successful npm commands. These finite commands need no concurrent I/O.
+function runNodeScript(
+  node: string,
+  script: string,
   args: readonly string[],
-  cwd: string
-): Promise<string> {
-  const { stdout } = await execFileAsync(
-    invocation.executable,
-    [invocation.cli, ...args],
-    {
-      cwd,
-      encoding: "utf8",
-      maxBuffer: 1024 * 1024,
-      windowsHide: true
-    }
-  );
-  return stdout;
+  cwd: string,
+  env?: Record<string, string>
+): { stdout: string; stderr: string } {
+  const result = spawnSync(node, [script, ...args], {
+    cwd,
+    env,
+    encoding: "utf8",
+    windowsHide: true,
+    // Allow the same cold-start window as the Windows tokenizer smoke.
+    timeout: 90_000
+  });
+  if (result.error || result.status !== 0) {
+    const reason = result.error?.message ?? result.signal ?? `exit ${result.status}`;
+    throw new Error(`${path.basename(script)} ${args.join(" ")} failed (${reason}): ${result.stderr?.trim() ?? ""}`);
+  }
+  return result;
 }
 
 function smokeSbom(

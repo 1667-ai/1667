@@ -1,4 +1,5 @@
 import type { CreateNodeRequest, Story } from "../shared/types.js";
+import { newTakeText } from "../shared/stopped-generation.js";
 import { ServiceError } from "./errors.js";
 import { currentModel } from "./generation-http.js";
 import {
@@ -6,12 +7,13 @@ import {
   type GenerationAdmissionRegistry
 } from "./generation-admission.js";
 import {
+  takeMetadataForHandoff,
   generationRecordForHandoff,
   reasoningForHandoff,
   type GenerationRecordHandoff
 } from "./generation-record-handoff.js";
 import type { SettingsStore } from "./settings.js";
-import { commitTake, createEditedTake } from "./story-nodes.js";
+import { commitTake, createEditedTake, hasCommittedGeneration } from "./story-nodes.js";
 import type { StoryStore } from "./stories.js";
 
 /** One locked commit path for human takes, generated takes, appends, and
@@ -59,6 +61,7 @@ export async function commitNode(
         await stories.save(story);
         return;
       }
+      if (genId !== null && hasCommittedGeneration(story, genId)) return;
       const model = genId === null
         ? "human"
         : generationAdmission.modelFor(id, genId) ?? await currentModel(settings);
@@ -70,7 +73,7 @@ export async function commitNode(
         ? body.expectedTextHash
         : null;
       const parentId = body.parentId ?? null;
-      const text = appendTo === null ? rawText.trim() : rawText;
+      const text = appendTo === null ? newTakeText(rawText, handoff?.prefill !== undefined) : rawText;
       // A stop-and-save commit for a generated take: whatever the streaming
       // request that produced this text captured before it stopped, keyed by
       // the same genId. Absent for a human take, a duplicate settle (dedup
@@ -79,6 +82,7 @@ export async function commitNode(
       const generationRecord = generationRecordForHandoff(handoff, appendTo, text, new Date().toISOString());
       const reasoning = reasoningForHandoff(handoff, appendTo, text);
       const { duplicate } = commitTake(story, {
+        expectedLineFingerprint: handoff?.lineFingerprint,
         parentId: appendCrossesBreak ? requestedAppendTo : appendTo === null ? parentId : null,
         appendTo,
         expectedTextHash,
@@ -87,6 +91,7 @@ export async function commitNode(
         model,
         genId,
         generationRecord,
+        ...takeMetadataForHandoff(handoff, text, body),
         reasoning,
         ...(mutationNodeId === undefined ? {} : { nodeId: mutationNodeId })
       });

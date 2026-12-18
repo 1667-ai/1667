@@ -396,6 +396,17 @@ async function invokeReadOnly(
     case "searchStories": return await service.searchStories(input, signal);
     case "loadStory":
       return await service.loadStory(requireString(input.id, "id"));
+    case "suggestFactStates":
+      return await service.suggestFactStates(input, signal);
+    case "compareTakes":
+      return await service.compareTakes(requireString(input.storyId, "storyId"), input.pair, input.reviewedVersion, signal);
+    case "suggestDirections":
+      return await service.suggestDirections(
+        requireString(input.storyId, "storyId"),
+        input.parentId === null ? null : requireString(input.parentId, "parentId"),
+        input.reviewedVersion,
+        signal
+      );
     case "planFactConsistency":
       return await service.planFactConsistency(input);
     case "getFactConsistencyRun":

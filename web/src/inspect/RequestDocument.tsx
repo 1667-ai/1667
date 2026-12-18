@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 /** One message of a request document: the next request's, or a historical one. */
 export interface DocMessage {
@@ -10,6 +10,7 @@ export interface DocMessage {
   readonly figure?: string;
   /** Lines of metadata above the text (an image block). */
   readonly extra?: readonly string[];
+  readonly links?: ReactNode;
   readonly content: string;
 }
 
@@ -68,6 +69,7 @@ export function RequestDocument(
                   <span className="request-message-label">{message.label}</span>
                   {message.figure !== undefined && <span className="request-message-figure">{message.figure}</span>}
                 </header>
+                {message.links}
                 {message.extra?.map((line, extraIndex) => <p key={extraIndex} className="request-message-extra">{line}</p>)}
                 <pre className="request-message-body">{message.content}</pre>
               </li>

@@ -203,7 +203,10 @@ describe("generation draft restoration", () => {
     expect(state.composerClaimEpoch).toBe(claimEpoch);
     expect(state.toast).toBe("generation still landing · wait before changing this part");
 
-    gate.resolve({ payload: { ...state.payload, title: "virtual stream landed" }, droppedFacts: [] });
+    const saved = await source.api.createNode(state.payload.id, {
+      parentId: activeStream.parentId, genId: activeStream.genId, text: "The lantern went out."
+    });
+    gate.resolve({ payload: { ...saved, title: "virtual stream landed" }, droppedFacts: [] });
     await pending;
     expect(state.payload.title).toBe("virtual stream landed");
     expect(state.stream).toBe(null);
@@ -692,7 +695,10 @@ describe("generation draft restoration", () => {
     await navAction({ action: "compose" }, state, source, context(state), () => undefined);
     expect(state.toast).toBe("stream running · esc stops it first");
 
-    gate.resolve({ payload: { ...state.payload, title: "landed" }, droppedFacts: [] });
+    const saved = await source.api.createNode(state.payload.id, {
+      parentId: state.stream!.parentId, genId: state.stream!.genId, text: "The keeper returned."
+    });
+    gate.resolve({ payload: { ...saved, title: "landed" }, droppedFacts: [] });
     await pending;
 
     expect(state.toast).toBe(null);

@@ -150,6 +150,50 @@ In Library or Facts, press `/` to start a filter. The list changes when you
 type. A Fact search checks its Fact Name, tag, and all text states. Press
 `Enter` to close the filter.
 
+### Review Fact State proposals
+
+A Fact State proposal shows a possible change to a Fact after a model writes
+a take. The proposal includes a quote from the take.
+If the Fact has a tag, the TUI shows the tag after the name.
+
+1. Press `Ctrl+P` to open the command palette.
+2. Select **Fact State suggestions**.
+3. Press `s` to turn on proposals for this story.
+4. Press `Escape` to close the panel.
+5. Use Continue, Direct, or Retake.
+6. Press `Shift+S` in navigation mode to review the proposals.
+7. Use the Up Arrow or Down Arrow key to select a proposal.
+8. Compare the quote with the current Fact State and the proposed Fact State.
+
+The Facts rail shows the number of proposals that need review. If the rail
+is closed, the status bar shows the number when there is sufficient space.
+You can also click the number in navigation mode to open the panel.
+
+Use `Page Up` and `Page Down` to read long proposals.
+
+- Press `a` to accept a proposal. 1667 adds a Fact State with its Anchor at
+  the quoted story part.
+- Press `r` to reject a proposal. 1667 removes only this proposal.
+
+If you change the quoted take, you cannot accept the old proposal.
+If another writer deletes a part or a chapter summary, the TUI keeps your
+unsaved text in the editor. Copy the text before you close the editor.
+The TUI keeps proposals until you close the TUI.
+If a request fails, the panel shows the error message.
+The message stays until you close the panel or the next request starts.
+If the request fails after you open a different story, press `!` to read
+the message in the log.
+
+The switch is off by default. Press `s` again to turn it off. On this computer,
+the TUI and the web UI use the same setting for each story in a local project.
+A copy of the project starts with the switch off.
+If you use `--url`, the TUI keeps a separate setting for each story in the
+server data directory. The setting stays the same when you restart the
+computer or change the server port.
+When the switch is on, 1667 can send one extra utility request for each
+completed model take. This request can increase the cost. If no applicable
+Fact can receive a new Fact State at this part, 1667 skips the request.
+
 ### Check prose against Facts
 
 Select a story part, and open the command palette. Select **check chapter
@@ -241,6 +285,39 @@ estimates response growth from recent provider text. The configured maximum
 output remains the upper limit. The segment changes between two visible
 colors. The growth segment is always an estimate, because no tokenizer can
 count text that the model did not write.
+
+### Recall earlier text
+
+When a story line exceeds the input space, 1667 keeps the most recent
+complete story parts that fit. It can also send up to six short passages
+in the **Memory** section. Continue, Direct, and Retake use this section.
+
+1667 searches only the selected story line up to the request position.
+A Retake stops the search at the parent of the take. The search uses the
+direction, the keys of Facts in the request, and the current chapter title.
+It also uses capitalized words in recent text to find names.
+1667 uses BM25 to put the best matches first.
+
+1667 reserves space for the maximum output and images. The Memory section
+can use up to 20% of the remaining space. Its limit is 1,500 estimated
+tokens. The last story part stays complete. If that part cannot fit,
+1667 removes all earlier parts from a text request. The provider can
+reject the request. 1667 stops a request with images if the last part
+and the fixed input exceed the context window.
+
+If 1667 does not know the context window, it does not add a Memory section.
+You can set the context window in Settings.
+
+The context meter and the request viewer show the token count for the
+Memory section. Select a part number to read the source text.
+The chapter list shows **Memory only** if the request uses only short
+passages from that chapter. The Memory section includes their token count.
+
+The HTTP client and server must both use protocol 34. The Settings
+response can include `effectiveProseImageTokenCeiling`. This field gives
+the image token limit for the active model during a change to Settings.
+If the field is absent, 1667 uses the model formula. A value of `null`
+means that the active connection or model cannot accept images.
 
 ## Token counts
 
@@ -349,8 +426,8 @@ receives a late `system` message. Anthropic Messages uses the fold form in the
 last `user` message. Compatible, custom, and local endpoints also use the fold
 form.
 
-This feature applies to continuation and prompted retake requests. It does not
-rewrite a story. It does not create a summary. It does not name a story.
+1667 also sends the Author's Note when you ask the advisors for directions.
+The depth setting applies only to continuation and prompted retake requests.
 
 1667 shows a warning when the Author's Note is above 300 estimated tokens.
 1667 does not save an Author's Note that has more than 4,000 Unicode scalar
@@ -366,21 +443,84 @@ Default Author Brief is the **author brief** row in Settings. This row is the
 existing system prompt. 1667 uses this value. 1667 falls back to the Default
 Author Brief when a story has none of its own.
 
-1667 sends the resolved Author Brief with every continuation request, prompted
-retake, highlighted rewrite, and autoname request. The Author's Note applies to
-fewer operations: only continuation and prompted retake requests.
+1667 sends the resolved Author Brief with each continuation, prompted retake,
+highlighted rewrite, and autoname request. An advisor request includes up to
+the first 2,000 Unicode scalar values of the Author Brief.
 
 1667 does not save an Author Brief that has more than 65,536 Unicode scalar
 values.
 
+## Compare and merge sibling takes
+
+Sibling takes start at the same position in the story. You can also use two
+takes of the beginning of a story.
+
+1. Select a story part with two or more prose takes.
+2. Press `Ctrl+P` to open the command palette.
+3. Select **merge takes**.
+4. Press `a` to change Take A. Press `b` to change Take B.
+5. To compare the takes, press `c`. You can omit this step.
+
+The Utility Generation Profile compares the events, the tone, and the Facts
+in the two takes. The comparison uses the active Facts for each story line.
+It does not change the story.
+
+To specify what to keep, press `m`. Type an instruction such as "Keep the
+dialogue from A and the ending from B." To let the model write a new
+passage from both takes, press `s`. This option works best with a strong model.
+
+Press `Ctrl+S` to start the request. To return to the selection, press `Esc`.
+
+The Prose Generation Profile uses both takes and their common story context.
+1667 saves the result as a new sibling take. Both source takes stay in the
+story. Press `h` on the new take to see the two source revisions in its
+Generation Record.
+
+To use both sources again, select **merge takes**. Select the two takes again.
+To write a new instruction without the two sources, press `Shift+R`.
+You cannot use a token alternative while the instruction needs both sources.
+
+## Ask advisors for directions
+
+The default advisors are a plot editor, a genre reader, and a contrarian.
+1667 makes one short request to the Utility Generation Profile for all three
+directions. Each advisor suggests one sentence. You can still use Continue
+without an advisor request.
+
+1. Select the story part where you want to continue.
+2. Press `Shift+A` to ask the advisors. You can also select **ask advisors**
+   in the command palette.
+3. Check each direction against the goals of the characters.
+4. Edit the text after the brackets as necessary. Keep each direction on one line.
+5. Press `Ctrl+O` on each line that you want to use. The mark `[x]` shows a
+   selected line.
+6. Press `Ctrl+S` to start Continue. To cancel before you start, press `Esc`.
+
+1667 runs Continue once for each selected direction, in order. The results
+are sibling takes. If you stop a request, 1667 skips the remaining directions.
+If the provider refuses a request, 1667 shows the directions again.
+Only the directions that still need a take stay selected. If 1667 saves a
+partial take after a timeout, it clears the selection for that direction.
+
+To change the default advisors, open the **advisors** row in Settings.
+To change the advisors for one story, select **story advisors** in the
+command palette. Write one description on each of three lines. Use a maximum
+of 1,536 Unicode scalar values for all three descriptions. Clear the story
+descriptions to use the advisors from Settings. Clear the Settings field to
+use the built-in advisors.
+
+Earlier releases can reject a story or Settings document that contains
+advisor descriptions. Make a backup before you save custom descriptions.
+
 ## Writing prompts
 
-Settings holds six machine-wide writing prompts:
+Settings has seven machine-wide writing prompts.
 
 | Row | View | Effect |
 | --- | --- | --- |
 | Default Author Brief | Simple | Supplies the machine-wide Author Brief |
 | Default Continue direction | Simple | Replaces `Continue the story.` for a new empty Continue request |
+| Default advisors | Simple | Sets the three advisor descriptions for stories that have no descriptions |
 | Rewrite guidance | Advanced | Adds standing guidance to Rewrite requests |
 | Title guidance | Advanced | Adds standing guidance to autoname requests |
 | Summary guidance | Advanced | Adds standing guidance to summary-take and chapter-summary requests |
@@ -413,8 +553,9 @@ release refuses a schema 5 Settings document. Back up Settings before you try
 
 Settings has two views: **Simple view** and **Advanced view**. Simple view
 is the default. Simple view shows the Theme row, the Default Author Brief row,
-the Default Continue direction row, the provider row, the model row, the
-context size row, the base URL row, and the API key row. Advanced view shows
+the Default Continue direction row, the Default advisors row, the provider
+row, the model row, the context size row, the base URL row, and the API key
+row. Advanced view shows
 every row. Every row this document names that is not in that list appears only
 in Advanced view.
 
@@ -553,9 +694,9 @@ A **Generation Route** selects a Generation Profile for one type of work. The
 optional. An optional Generation Route uses the default route when its value is
 **same as default**.
 
-Continuation and rewrite operations use the prose route. Chapter summary,
-summary take, and story name operations use the utility route. The context
-meter uses the active prose route.
+Continuation and rewrite operations use the prose route. Advisor requests,
+chapter summaries, summary takes, and story names use the utility route.
+The context meter uses the active prose route.
 
 Select the **cache** row to set the cache policy. Use `Left Arrow` or
 `Right Arrow` to select `off`, `auto`, or `long`. Settings shows an unavailable
@@ -723,6 +864,38 @@ Below the prose, it shows the alternative tokens the model weighed at that
 position, with their probabilities and log probabilities. Use `←` and `→`
 to move between tokens. Use `↑` and `↓` to move between alternatives. Use
 `Tab` to move to the next story part.
+
+### Continue from an alternative token
+
+Use the llama.cpp preset for the prose model. Select a take that has token
+probabilities.
+
+1. Press `l` to open the token probability viewer.
+2. Use `←` or `→` to select the token to replace.
+3. Use `↑` or `↓` to select an alternative token.
+4. Press Enter to start a new take.
+
+1667 keeps the text before the selected token. It adds the alternative
+token to this text. The model continues from the last character. The new
+take has the same parent as the original take. The original take and its
+story line stay available.
+
+The new take keeps the human edit marks before the selected token. In
+the TUI, press Esc before the first new text to return to your selection.
+
+This operation requires assistant prefill. For chat and the server
+template, llama.cpp must accept `POST /apply-template`. Use the default Jinja template engine.
+Keep chat parsing on. The viewer shows why the command is unavailable for
+other presets.
+
+A token that contains only part of a character cannot replace a complete
+character. A stop sequence can also remove part of a token. If 1667
+cannot verify the complete token, select a different position.
+
+The llama.cpp server can select a token outside the list of alternatives.
+After generation, 1667 sends these token IDs in one request to
+`POST /tokenize`. If this check fails, 1667 keeps the prose. The viewer
+omits the alternatives at the positions that 1667 could not verify.
 
 ## Thoughts
 

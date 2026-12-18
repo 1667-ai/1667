@@ -1,6 +1,6 @@
 import type { StoryImageAttachment } from "./image-attachment.js";
 
-export type PromptOperation = "continue" | "rewrite" | "title" | "summary" | "aside" | "fact-check";
+export type PromptOperation = "continue" | "rewrite" | "title" | "summary" | "aside" | "fact-check" | "fact-state-proposals" | "directions" | "compare-takes";
 export type PromptRole = "system" | "user" | "assistant";
 
 export interface ChatMessage {
@@ -68,13 +68,13 @@ export function renderPromptPlan(plan: PromptPlan): ChatMessage[] {
   return renderTurns(plan.turns);
 }
 
-/** Non-story text used by conservative fixed-context admission checks. */
-export function fixedPromptTexts(plan: PromptPlan): string[] {
+/** Merges must fit both drafts and the shared story in the same request. */
+export function fixedPromptTexts(plan: PromptPlan, includeSources = false): string[] {
   return plan.turns.flatMap((turn) => turn.blocks)
     .filter((block) =>
       block.kind !== "facts"
       && block.kind !== "authors-note"
-      && block.kind !== "source"
+      && (includeSources || block.kind !== "source")
       && block.kind !== "selection")
     .flatMap((block) => block.kind === "image" ? [] : [block.text]);
 }

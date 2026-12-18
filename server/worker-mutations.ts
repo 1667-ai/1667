@@ -1,3 +1,4 @@
+import { advisorDescriptionError } from "../shared/story-advisors.js";
 import { activePath, unusedTakePruneSelection } from "../shared/story-tree.js";
 import { resolveRewriteDestination } from "../shared/types.js";
 import {
@@ -212,6 +213,22 @@ const MUTATIONS: MutationRegistry = {
         input.brief,
         context.storyMutationRequest
       );
+    }
+  }),
+  setStoryAdvisors: define<"setStoryAdvisors">({
+    parse: (value) => {
+      const input = requireRecord(value, "setStoryAdvisors input");
+      const text = requireStringValue(input.descriptions, "descriptions").normalize("NFC");
+      const error = advisorDescriptionError(text);
+      if (error !== null) throw badInput(error);
+      return { storyId: requireString(input.storyId, "storyId"), descriptions: text.trim() ? text : "" };
+    },
+    storyId: (input) => input.storyId,
+    execute: async (service, input, plan, context) => {
+      const recovered = await plan.reconcileStory(
+        service.stories, input.storyId, (story) => (story.advisorDescriptions ?? "") === input.descriptions
+      );
+      return recovered ?? await service.setStoryAdvisors(input.storyId, input.descriptions, context.storyMutationRequest);
     }
   }),
   setFactsBudget: define<"setFactsBudget">({

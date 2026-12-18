@@ -18,19 +18,24 @@ type FactsAnchorState = Pick<RuntimeState, "payload" | "stream" | "mode" | "comm
  * structural rows (chapter summaries and dividers) are not valid Fact anchors
  * and fail closed. */
 export function factsOpeningPartId(state: FactsAnchorState): string | null {
+  const candidateId = paletteOpeningPartId(state);
+  if (candidateId === null) return null;
+  const node = state.payload.nodes.find(({ id }) => id === candidateId);
+  return node === undefined || node.role === "summary" ? null : node.id;
+}
+
+/** Continue can follow a summary take, even though a Fact cannot start there. */
+export function paletteOpeningPartId(state: FactsAnchorState): string | null {
   const owner = state.mode === "COMMANDS"
     ? state.commands?.returnMode
     : state.mode;
-  const candidateId = owner === "MAP"
+  return owner === "MAP"
     ? mapCursorNodeId(state)
     : owner === "PROBS"
       ? state.probs?.nodeId ?? null
       : owner === "RECORD"
         ? state.record?.nodeId ?? null
         : focusedStoryPartId(state);
-  if (candidateId === null) return null;
-  const node = state.payload.nodes.find(({ id }) => id === candidateId);
-  return node === undefined || node.role === "summary" ? null : node.id;
 }
 
 function focusedStoryPartId(state: FactsAnchorState): string | null {
@@ -45,11 +50,14 @@ function focusedStoryPartId(state: FactsAnchorState): string | null {
  *  target picker or a parallel mutation path. */
 export function factsPaletteContext(state: {
   facts: RuntimeState["facts"];
+  factSuggestions?: RuntimeState["factSuggestions"];
+  factSuggestionCount?: number;
   payload: RuntimeState["payload"];
   map?: RuntimeState["map"];
   mode: RuntimeState["mode"];
   commands?: RuntimeState["commands"];
 }): {
+  factSuggestionCount?: number;
   factsPanel: boolean;
   factsDossier: boolean;
   factsFiltering: boolean;
@@ -63,9 +71,13 @@ export function factsPaletteContext(state: {
   const owner = state.commands?.returnMode ?? state.mode;
   const mapTree = owner === "MAP" && state.map?.view === "tree";
   const mapFactLens = mapTree && state.map?.factLensFactId != null;
+  const suggestions = state.factSuggestions === undefined
+    ? { factSuggestionCount: state.factSuggestionCount }
+    : { factSuggestionCount: state.factSuggestions.get(state.payload.id)?.changes.length ?? 0 };
   const overlay = owner === "FACTS" ? state.facts : null;
   if (overlay === null) {
     return {
+      ...suggestions,
       factsPanel: false,
       factsDossier: false,
       factsFiltering: false,
@@ -80,6 +92,7 @@ export function factsPaletteContext(state: {
   const factsDossier = overlay.dossier != null;
   if (factsDossier) {
     return {
+      ...suggestions,
       factsPanel: true,
       factsDossier: true,
       factsFiltering: false,
@@ -104,6 +117,7 @@ export function factsPaletteContext(state: {
     : state.payload.facts.findIndex(({ id }) => id === selected.id);
   const canReorder = !overlay.filtering && overlay.query.length === 0 && overlay.selectedTag === null;
   return {
+    ...suggestions,
     factsPanel: true,
     factsDossier: false,
     factsFiltering: overlay.filtering,

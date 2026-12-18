@@ -12,14 +12,15 @@ import {
   subtreeIds,
   switchToNode
 } from "../shared/story-tree.js";
-import { appendContinuationText } from "../shared/story-text.js";
+import { activeLineFingerprintSource, appendContinuationText } from "../shared/story-text.js";
 import {
   MAX_STORY_LINE_COPY_PARTS,
   type CoveredExtent,
   type EditNodeRequest,
   type HumanEditAttribution,
   type Story,
-  type StoryNode
+  type StoryNode,
+  type TextRange
 } from "../shared/types.js";
 import type { CapturedTokenProbabilities } from "../shared/token-probabilities.js";
 import type { GenerationRecord } from "../shared/generation-record.js";
@@ -36,6 +37,7 @@ import { attachTakeReasoning } from "./story-node-reasoning.js";
 
 export interface NewNodeOptions {
   id?: string;
+  mergeInstruction?: true;
   human?: true;
   role?: "summary";
   genId?: string;
@@ -131,6 +133,7 @@ export function createEditedTake(
     throw new HttpError(400, "Chapter summaries must be edited in place.");
   }
   const node = newNode(source.parentId, instruction, text, source.model, {
+    ...(source.mergeInstruction && instruction.normalize("NFC") === source.instruction && { mergeInstruction: true }),
     ...(newNodeId === undefined ? {} : { id: newNodeId }),
     ...(source.human === true ? { human: true as const } : {}),
     ...(source.role === "summary" ? { role: source.role } : {}),
@@ -220,6 +223,7 @@ export function pasteStoryLine(
   let parentId = target.id;
   chain.forEach((original, index) => {
     const clone = newNode(parentId, original.instruction, original.text, "copied", {
+      ...(original.mergeInstruction && { mergeInstruction: true }),
       ...(ids.nodeId === undefined ? {} : { id: ids.nodeId(index) }),
       ...(original.human === true ? { human: true as const } : {})
     });
@@ -255,6 +259,7 @@ function createCutTake(
   }
   const text = target.text.slice(0, offset).trimEnd();
   const node = newNode(target.parentId, target.instruction, text, target.model, {
+    ...(target.mergeInstruction && { mergeInstruction: true }),
     ...(newNodeId === undefined ? {} : { id: newNodeId }),
     ...(target.role === "summary" ? { role: target.role } : {})
   });
@@ -262,7 +267,14 @@ function createCutTake(
   return createTake(story, node, { activate });
 }
 
+/** A rename does not change the prose that the writer continued from. */
+export function activeProseFingerprint(story: Story): string {
+  return sha256(activeLineFingerprintSource("", activePath(story)));
+}
+
 export interface TakeCommit {
+  /** A generated take only becomes active if the writer stayed on the same prose. */
+  expectedLineFingerprint?: string;
   parentId: string | null;
   appendTo: string | null;
   expectedTextHash: string | null;
@@ -271,6 +283,7 @@ export interface TakeCommit {
   model: string;
   /** null = human take (no generation). */
   genId: string | null;
+  mergeInstruction?: true;
   nodeId?: string;
   committedAt?: string;
   /** Only ever set by a continuation commit that captured the model's token
@@ -283,6 +296,10 @@ export interface TakeCommit {
    *  rather than merging into it: the viewer shows the most recent
    *  generation, never a combination of several. */
   tokenProbabilities?: CapturedTokenProbabilities | null;
+  /** The prefilled part of a sibling has no newly sampled tokens. */
+  tokenProbabilityOffset?: number;
+  /** Only the unchanged portion before the chosen token can retain edits. */
+  prefillEdits?: Pick<StoryNode, "attribution" | "rewrittenSpans">;
   /** The Generation Record this commit's model request produced, when the
    *  caller captured one (server/generation-record-finalize.ts). Absent or
    *  null for a human take or a commit source unconcerned with this feature
@@ -360,13 +377,18 @@ export function commitTake(story: Story, commit: TakeCommit): { duplicate: boole
     commit.model,
     {
       ...(commit.nodeId === undefined ? {} : { id: commit.nodeId }),
+      ...(commit.mergeInstruction && { mergeInstruction: true }),
       ...(commit.genId === null ? { human: true as const } : { genId: commit.genId })
     }
   );
   if (commit.committedAt !== undefined) node.createdAt = commit.committedAt;
-  createTake(story, node);
+  if (commit.prefillEdits) Object.assign(node, commit.prefillEdits);
+  const activate = commit.expectedLineFingerprint === undefined
+    || activeProseFingerprint(story) === commit.expectedLineFingerprint;
+  createTake(story, node, { activate });
   if (commit.tokenProbabilities !== undefined && commit.tokenProbabilities !== null) {
-    attachTakeTokenProbabilities(node, commit.tokenProbabilities, commit.text, 0);
+    const offset = commit.tokenProbabilityOffset ?? 0;
+    attachTakeTokenProbabilities(node, commit.tokenProbabilities, commit.text.slice(offset), offset);
   }
   if (commit.generationRecord !== undefined && commit.generationRecord !== null) {
     appendPendingGenerationRecord(node, commit.generationRecord);
@@ -405,6 +427,11 @@ export function titleFrom(instruction: string): string {
   return clipped === words ? words : `${clipped}…`;
 }
 
+export function clipRanges(ranges: readonly TextRange[], textLength: number): TextRange[] {
+  return ranges.filter((range) => range.start < textLength)
+    .map((range) => ({ start: range.start, end: Math.min(range.end, textLength) }));
+}
+
 export function clipAttribution(
   attribution: HumanEditAttribution | null | undefined,
   textLength: number
@@ -412,9 +439,7 @@ export function clipAttribution(
   if (attribution === undefined || attribution === null) return attribution;
   return {
     source: "human",
-    ranges: attribution.ranges
-      .filter((range) => range.start < textLength)
-      .map((range) => ({ start: range.start, end: Math.min(range.end, textLength) })),
+    ranges: clipRanges(attribution.ranges, textLength),
     ...(attribution.deletedCharacters === undefined
       ? {}
       : { deletedCharacters: attribution.deletedCharacters })
@@ -508,6 +533,7 @@ export function applyHumanEdit(story: Story, nodeId: string, request: EditNodeRe
   const instruction = request.instruction?.normalize("NFC");
   if (instruction !== undefined && instruction !== node.instruction) {
     node.instruction = instruction;
+    delete node.mergeInstruction;
     changed = true;
   }
   if (changed) {

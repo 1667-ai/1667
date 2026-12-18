@@ -11,7 +11,7 @@ import { retryWhenBusy } from "../app/busy-retry.js";
 import { isGenerationActive } from "../generation/state.js";
 import type { AppState } from "../app/state.js";
 import type { Store } from "../app/store.js";
-import { composeDraftOf } from "../compose/state.js";
+import { composeDraftOf, type StoryComposeDraft } from "../compose/state.js";
 import { effectiveFocusedPartId } from "../story/state.js";
 import { promptFingerprint } from "./fingerprint.js";
 import type { ContextRuntime, ProjectionSnapshot } from "./state.js";
@@ -34,6 +34,7 @@ interface Inputs {
   readonly targetId: string | null;
   readonly retakeId: string | null;
   readonly instruction: string;
+  readonly images: StoryComposeDraft["images"];
   readonly runtime: ContextRuntime;
 }
 
@@ -42,6 +43,7 @@ function sameStructure(left: Inputs, right: Inputs): boolean {
     && left.payload === right.payload
     && left.targetId === right.targetId
     && left.retakeId === right.retakeId
+    && left.images === right.images
     && left.runtime === right.runtime;
 }
 
@@ -58,6 +60,7 @@ function readInputs(state: AppState): Inputs | null {
     targetId: effectiveFocusedPartId(story),
     retakeId: retake?.nodeId ?? null,
     instruction: retake === null ? draft.direct : retake.text,
+    images: draft.images,
     runtime: context.runtime
   };
 }
@@ -74,7 +77,9 @@ function project(inputs: Inputs): ProjectionSnapshot {
     continuationPromptLayout: runtime.continuationPromptLayout,
     contextWindow: runtime.contextWindow,
     maxTokens: runtime.maxTokens,
-    remoteModelId: runtime.model
+    remoteModelId: runtime.model,
+    draftImages: inputs.images.map((image) => image.attachment),
+    imageTokenStrategy: runtime.imageTokenStrategy
   };
   const lastId = inputs.payload.path.at(-1)?.id ?? null;
   const context: NextRequestContext = inputs.retakeId !== null

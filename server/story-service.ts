@@ -264,6 +264,11 @@ export class StoryService extends StoryServiceRuntime {
     );
   }
 
+  async suggestFactStates(input: unknown, signal: AbortSignal) {
+    this.ensureOpen();
+    return this.storyFactConsistency.suggest(input, signal);
+  }
+
   async planFactConsistency(input: unknown): Promise<{
     partCount: number;
     requestCount: number;
@@ -424,6 +429,18 @@ export class StoryService extends StoryServiceRuntime {
     mutationRequest?: unknown
   ): Promise<StoryPayload> {
     return await this.storyLocal.setAuthorsNote(id, note, depth, mutationRequest);
+  }
+
+  async setStoryAdvisors(id: string, descriptions: string, mutationRequest?: unknown): Promise<StoryPayload> {
+    return await this.storyLocal.setStoryAdvisors(id, descriptions, mutationRequest);
+  }
+
+  async compareTakes(id: string, pair: unknown, reviewedVersion: unknown, signal: AbortSignal) {
+    return await this.storyGeneration.compareTakes(id, pair, reviewedVersion, signal);
+  }
+
+  async suggestDirections(id: string, parentId: string | null, reviewedVersion: unknown, signal: AbortSignal) {
+    return await this.storyGeneration.suggestDirections(id, parentId, reviewedVersion, signal);
   }
 
   async setAuthorBrief(

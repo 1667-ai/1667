@@ -10,6 +10,7 @@ import {
 import { listenLoopback } from "../server/loopback-listen.js";
 import { ownedLoopbackHttpSupportedOn } from "../shared/provider-transport-capability.js";
 import type { ReadingPositions } from "../shared/reading-position.js";
+import { factProposalPreferenceRoute } from "./web-fact-proposal-preference.js";
 import type { UpdateNoticeStatus } from "../shared/update-notice.js";
 import {
   WEB_BRIDGE_SUBPROTOCOL,
@@ -91,6 +92,7 @@ export interface WebServerOptions {
   readonly assets: ReadonlyMap<string, WebAsset>;
   /** The project root, shown once `/api/status` is authorized. */
   readonly projectLabel: string;
+  readonly factProposalProject?: string;
   /** The running build's version, shown once `/api/status` is authorized. */
   readonly version: string;
   readonly readingPositions: ReadingPositionsService;
@@ -137,6 +139,7 @@ export async function startWebServer(options: WebServerOptions): Promise<WebServ
     tokenBuffer: Buffer.from(token, "hex"),
     assets: options.assets,
     projectLabel: options.projectLabel,
+    factProposalProject: options.factProposalProject ?? options.projectLabel,
     version: options.version,
     readingPositions: options.readingPositions,
     updateNotice: options.updateNotice
@@ -182,6 +185,7 @@ export interface RequestContext {
   readonly tokenBuffer: Buffer;
   readonly assets: ReadonlyMap<string, WebAsset>;
   readonly projectLabel: string;
+  readonly factProposalProject: string;
   readonly version: string;
   readonly readingPositions: ReadingPositionsService;
   readonly updateNotice: UpdateNoticeService;
@@ -233,7 +237,8 @@ const ROUTES: readonly Route[] = [
     })
   },
   readingPositionsGetRoute,
-  readingPositionsPutRoute
+  readingPositionsPutRoute,
+  factProposalPreferenceRoute
 ];
 
 function findRoute(pathname: string): { route: Route; params: Readonly<Record<string, string>> } | undefined {

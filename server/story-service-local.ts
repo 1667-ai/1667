@@ -1,11 +1,14 @@
+import { advisorDescriptionError } from "../shared/story-advisors.js";
 import { activePath, descendantLine, unusedTakePruneSelection } from "../shared/story-tree.js";
 import { activeLineFingerprintSource } from "../shared/story-text.js";
+import { newTakeText } from "../shared/stopped-generation.js";
 import type { Story, StoryPayload } from "../shared/types.js";
 import { ServiceError } from "./errors.js";
 import { currentModel } from "./generation-http.js";
 import { generatedTakeInstruction } from "./generation-admission.js";
 import type { GenerationAdmissionRegistry } from "./generation-admission.js";
 import {
+  takeMetadataForHandoff,
   generationRecordForHandoff,
   reasoningForHandoff,
   type GenerationRecordHandoff
@@ -50,6 +53,7 @@ import {
   applyHumanEdit,
   assertStoryLineCopySize,
   commitTake,
+  hasCommittedGeneration,
   createEditedTake,
   createTakeFromCut,
   countFactStatesAnchoredTo,
@@ -184,6 +188,22 @@ export class StoryServiceLocal {
       id,
       (story) => { setAuthorBrief(story, normalized); }
     ));
+  }
+
+  async setStoryAdvisors(id: string, descriptions: string, mutationRequest?: unknown): Promise<StoryPayload> {
+    this.dependencies.ensureOpen();
+    const text = descriptions.normalize("NFC");
+    const error = advisorDescriptionError(text);
+    if (error !== null) throw new ServiceError(400, error);
+    const request = mutationRequest ?? await mintStoryMutationRequest(
+      this.dependencies.stories, id, "setStoryAdvisors", text
+    );
+    return await this.localStoryPayload(request, "setStoryAdvisors", (story) => {
+      const value = text.trim() === "" ? undefined : text;
+      if (story.advisorDescriptions === value) return STORY_UNCHANGED;
+      if (value === undefined) delete story.advisorDescriptions;
+      else story.advisorDescriptions = value;
+    });
   }
 
   async setFactsBudget(
@@ -345,6 +365,7 @@ export class StoryServiceLocal {
               );
               return;
             }
+            if (genId !== null && hasCommittedGeneration(story, genId)) return STORY_UNCHANGED;
             const requestedAppendTo = body.appendTo ?? null;
             const appendCrossesBreak = requestedAppendTo !== null
               && story.chapterBreaks.some(
@@ -352,7 +373,7 @@ export class StoryServiceLocal {
               );
             const appendTo = appendCrossesBreak ? null : requestedAppendTo;
             if (appendTo !== null) await session.hydratePath(story, appendTo);
-            const text = appendTo === null ? rawText.trim() : rawText;
+            const text = appendTo === null ? newTakeText(rawText, handoff?.prefill !== undefined) : rawText;
             // A stop-and-save commit for a generated take: see the identical
             // handoff read in server/node-commit.ts. `appendTo` is resolved
             // above from the current story, not the one the original streaming
@@ -361,6 +382,7 @@ export class StoryServiceLocal {
             const generationRecord = generationRecordForHandoff(handoff, appendTo, text, new Date().toISOString());
             const reasoning = reasoningForHandoff(handoff, appendTo, text);
             const commit = commitTake(story, {
+              expectedLineFingerprint: handoff?.lineFingerprint,
               parentId: appendCrossesBreak
                 ? requestedAppendTo
                 : appendTo === null ? body.parentId ?? null : null,
@@ -373,6 +395,7 @@ export class StoryServiceLocal {
               model,
               genId,
               generationRecord,
+              ...takeMetadataForHandoff(handoff, text, body),
               reasoning,
               ...(nodeId === undefined ? {} : { nodeId })
             });

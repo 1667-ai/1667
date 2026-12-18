@@ -34,6 +34,16 @@ import {
   writePublishedArchives
 } from "./release-install-script-fixture.js";
 
+const SIGNAL_EXIT_TIMEOUT_MS = 10_000;
+
+// Keep the watchdog past both the probe startup and signal exit limits.
+// Only the installer's signal handler should be able to reap the probe in time.
+async function writeSignalInstaller(scriptPath: string, scriptBody: string): Promise<void> {
+  const timeout = /^PROBE_TIMEOUT_SEC=\d+$/m;
+  assert.match(scriptBody, timeout);
+  await writeFile(scriptPath, scriptBody.replace(timeout, "PROBE_TIMEOUT_SEC=30"), { mode: 0o755 });
+}
+
 test("SIGTERM during recovery probe exits 143, kills probe, keeps txn, no ownership", async (t) => {
   const homeScratch = path.join(homedir(), ".cache", "1667-tests");
   await mkdir(homeScratch, { recursive: true, mode: 0o755 });
@@ -56,8 +66,8 @@ test("SIGTERM during recovery probe exits 143, kills probe, keeps txn, no owners
   // exec replaces the shell so the recorded PID is the sleeper (no orphaned sleep child).
   const probePidPath = path.join(root, "probe.pid");
   const hangStub = `#!/bin/sh
-printf '%s\\n' "$$" > '${probePidPath.replace(/'/g, `'\\''`)}'
 trap '' TERM INT
+printf '%s\\n' "$$" > '${probePidPath.replace(/'/g, `'\\''`)}'
 exec sleep 3600
 `;
 
@@ -77,7 +87,7 @@ exec sleep 3600
   assert.match(scriptBody, /stop_probe/);
 
   const scriptPath = path.join(root, "install-recover-signal.sh");
-  await writeFile(scriptPath, scriptBody, { mode: 0o755 });
+  await writeSignalInstaller(scriptPath, scriptBody);
 
   const prefix = path.join(root, "prefix");
   await mkdir(prefix, { mode: 0o755 });
@@ -152,7 +162,7 @@ exec sleep 3600
         // Gone.
       }
     }
-  }, 5_000);
+  }, SIGNAL_EXIT_TIMEOUT_MS);
   let exitCode: number | null;
   try {
     exitCode = await exitPromise;
@@ -202,7 +212,7 @@ test("SIGTERM and SIGINT during managed active probe exit cleanly", async (t) =>
     assetBaseUrl: "http://127.0.0.1:1"
   })["install-beta.sh"]!;
   const scriptPath = path.join(root, "install-managed-signal.sh");
-  await writeFile(scriptPath, scriptBody, { mode: 0o755 });
+  await writeSignalInstaller(scriptPath, scriptBody);
 
   const signals: readonly [NodeJS.Signals, number][] = [
     ["SIGTERM", 143],
@@ -214,8 +224,8 @@ test("SIGTERM and SIGINT during managed active probe exit cleanly", async (t) =>
     await chmod(prefix, 0o755);
     const probePidPath = path.join(root, signal.toLowerCase() + ".probe.pid");
     const hangStub = `#!/bin/sh
-printf '%s\\n' "$$" > '${probePidPath.replace(/'/g, `'\\''`)}'
 trap '' TERM INT
+printf '%s\\n' "$$" > '${probePidPath.replace(/'/g, `'\\''`)}'
 exec sleep 3600
 `;
     const id = "0123456789abcdef0123456789abcdef";
@@ -264,7 +274,7 @@ exec sleep 3600
             // Gone.
           }
         }
-      }, 5_000);
+      }, SIGNAL_EXIT_TIMEOUT_MS);
       let exitCode: number | null;
       try {
         exitCode = await exitPromise;

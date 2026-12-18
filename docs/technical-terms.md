@@ -45,12 +45,19 @@ read_when:
 | scratch file | The temporary publication copy of one reserved file |
 | story part | One unit of story prose |
 | take | One alternative version of a story part |
+| sibling takes | Takes that start at the same position in a story line |
+| source take | One of the two sibling takes that you select for a comparison or a new take |
+| merge | To write a new sibling take from two source takes and an instruction |
+| synthesize | To write a new sibling take from ideas in both source takes |
+| advisor | One role that the model uses to suggest a direction |
+| direction | An instruction for the next story part |
 | rewritten span | The range of prose in a story part that a rewrite replaced |
 | story line | The selected path through story parts |
 | tag | A name and a status on the end of one story line |
 | Fact | One note that 1667 sends with a provider request |
 | Fact Name | The optional display name of one Fact |
 | Fact State | One version of a Fact body that starts at an optional story-part Anchor |
+| Fact State proposal | A possible new Fact State and the quote from a take that supports the change |
 | End State | A Fact State that stops a Fact on one story line |
 | Anchor | The story part where a Fact State starts |
 | Fact priority | The rank 1667 uses to choose which Fact to drop first |
@@ -71,13 +78,16 @@ read_when:
 | Lorebook Entry | One record in a Lorebook |
 | Entry Mapping | The map from one Lorebook Entry to one Fact |
 | Memory | The persistent NovelAI context block |
+| Memory section | The part of a 1667 request that contains short passages from earlier story parts |
+| BM25 | A method that uses word frequency and text length to rank search results |
 | Fidelity Report | A list of import or export changes and omissions |
 | Fact tag | A category name for a Fact |
 | context meter | The side-rail view of the next provider request size |
 | request viewer | The read-only view of the next provider request plan |
 | token probability | The probability that the model gave one generated token |
 | alternative token | One token that the model weighed at one position |
-| token probability viewer | The read-only view of the alternative tokens of one take |
+| token probability viewer | The view where you inspect alternative tokens and select one for a new take |
+| assistant prefill | Text at the start of the model response that the model must continue |
 | Generation Record | The durable record of one model request that created or changed a take |
 | Generation Record Viewer | The read-only view of the Generation Record history of one take |
 | thought | The reasoning text that a model writes before it writes the prose of one take |

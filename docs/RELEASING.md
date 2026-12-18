@@ -80,6 +80,11 @@ hold. This field controls the launcher's `optionalDependencies`, the release
 plan, the pack templates, the launcher's bill of materials, and the upgrade
 path.
 
+An earlier release can have a publication attempt ref for a target that is
+now on hold. The workflow accepts this ref only for a version older than
+the candidate. It rejects a publication attempt ref for an unknown target
+in all versions.
+
 A maintainer can build and smoke-test a held target. Local release tools can
 identify, stage, and pack it for verification. Batch commands do not do this
 work. The hosted npm workflow also has an explicit runner matrix for published
@@ -93,22 +98,26 @@ release. The launcher therefore never names a held target's package. It refuses
 that target by name. Its platform is supported, and a developer can build its
 executable from source. The package is withheld.
 
-No release target is currently held.
+`darwin-x64` is currently held. CI does not build or test it. On an Intel
+Mac, the launcher refuses the target and names version 0.11.6. Version 0.11.6
+is the last stable release that has a `darwin-x64` package.
 
 ## Release package matrix
 
-The release matrix contains exactly six release packages:
+The release matrix contains exactly five release packages:
 
 | Release target | Package name | `buildIdentity` |
 | --- | --- | --- |
 | Launcher | `@1667-ai/cli` | `null` |
 | macOS arm64 | `@1667-ai/darwin-arm64` | Trusted native identity |
-| macOS x64 | `@1667-ai/darwin-x64` | Trusted native identity |
 | Linux arm64 | `@1667-ai/linux-arm64` | Trusted native identity |
 | Linux x64 | `@1667-ai/linux-x64` | Trusted native identity |
 | Windows x64 | `@1667-ai/windows-x64` | Trusted native identity |
 
-The matrix contains one launcher package and five platform packages.
+The matrix contains one launcher package and four platform packages.
+
+`darwin-x64` is a release target, but it is held. Its package,
+`@1667-ai/darwin-x64`, is not in this matrix.
 
 Routine CI builds and tests `windows-x64`. It runs the PowerShell Installer
 end-to-end tests. It also runs the Windows package smoke through the launcher.
@@ -135,7 +144,7 @@ The HTTP server checks this requirement when it starts.
 
 ## Package contents
 
-Each of the six release packages contains these files:
+Each of the five release packages contains these files:
 
 - `package.json`, which declares `"license": "Apache-2.0"`
 - The executable for the package, which is `bin/1667.js` in the launcher
@@ -192,8 +201,8 @@ Collect these inputs before preflight:
    source commit.
 3. Select one millisecond-precision UTC build timestamp for all targets.
 4. Use the same version in the root package, TUI package, and root lockfile.
-5. Run `--version --json` on each of the five published native executables.
-6. Pack the launcher package and the five published platform packages.
+5. Run `--version --json` on each of the four published native executables.
+6. Pack the launcher package and the four published platform packages.
 
 If you verify a held target, its identity has no slot in the release plan. The
 release plan has one entry per release package.
@@ -248,7 +257,7 @@ Put each native executable in this directory structure:
 <builds>/<release-target>/<executable>
 ```
 
-Stage the six published release packages:
+Stage the five published release packages:
 
 ```sh
 npm run release:stage -- \
@@ -262,10 +271,10 @@ package manifest to each directory.
 The stage command sets each file modification time to the release build
 timestamp. It also sets each directory modification time to that timestamp.
 This action makes repeated pack operations reproducible for the same inputs.
-The stage command moves the staging directory into place only after all six
+The stage command moves the staging directory into place only after all five
 packages pass validation.
 
-Pack the six directories:
+Pack the five directories:
 
 ```sh
 npm run release:pack -- <version> <staging> <tarballs>
@@ -278,7 +287,7 @@ paths.
 The pack command disables lifecycle scripts. It validates each output tarball
 against the release package policy. It writes the tarball path, SHA-256, and
 size to standard output as canonical JSON.
-The pack command moves the tarball directory into place only after all six
+The pack command moves the tarball directory into place only after all five
 tarballs pass validation.
 
 The batch commands exclude each held target. Use `stageReleasePackage` and
@@ -311,7 +320,7 @@ The SHA-256 value covers the exact standard-output bytes.
 ## Release plan
 
 The release plan must use strict JSON. The `artifacts` array must contain
-exactly one entry per release package, and therefore exactly six entries.
+exactly one entry per release package, and therefore exactly five entries.
 
 This excerpt shows the source evidence and one launcher entry. The excerpt is
 not a complete release plan.
@@ -358,8 +367,7 @@ rejects package identities that do not agree with the source evidence.
 ## Hosted npm publication
 
 `.github/workflows/release-npm.yml` is the hosted npm publication workflow. npm
-Trusted Publishing trusts this exact workflow path for the six release
-packages.
+Trusted Publishing trusts this exact workflow path for each release package.
 
 The workflow accepts a manual dispatch on the `v<version>` tag. The tag needs no
 signature: this product has no user yet, and the signature requirement will
@@ -383,8 +391,8 @@ record also binds to that commit.
 The workflow has five jobs:
 
 1. `authorize` verifies the dispatcher before it starts release work.
-2. `build` builds and observes the five published native executables.
-3. `launcher` stages and packs the six release packages.
+2. `build` builds and observes the four published native executables.
+3. `launcher` stages and packs the five release packages.
 4. `preflight` verifies the package set and retains the result.
 5. `publish` completes the publication.
 
@@ -392,7 +400,7 @@ The `publish` job completes these phases:
 
 1. It creates and verifies the GitHub release draft.
 2. It makes the GitHub release immutable.
-3. It publishes the five platform packages before the launcher package.
+3. It publishes the four platform packages before the launcher package.
 4. It records completion.
 
 A failed job can use the retained inputs from the same workflow run. The
@@ -419,7 +427,7 @@ cannot move afterwards, and the version therefore decides the channel.
 The workflow waits for the platform packages before it publishes the launcher
 package. It creates
 `released/v<version>` only after npm and GitHub publication are complete.
-The final registry check requires that same tag to name this version for all six
+The final registry check requires that same tag to name this version for all five
 packages.
 The workflow fully verifies each package before it writes the next package.
 
@@ -470,15 +478,14 @@ AI_1667_BUILD_IDENTITY_JSON='<trusted release identity JSON>' \
 ```
 
 Use an identity that agrees with the source evidence. Run the release-candidate
-build on each release target:
+build on each published release target:
 
 - `darwin-arm64`
-- `darwin-x64`
 - `linux-arm64`
 - `linux-x64`
 - `windows-x64`
 
-All five candidates verify:
+All four candidates verify:
 
 - Embedded build identity
 - Protection from host `bunfig.toml` and `.env` files

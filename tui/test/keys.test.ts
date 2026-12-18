@@ -474,11 +474,13 @@ describe("text surfaces and palette", () => {
       ];
     };
     const declared = new Map([
+      ["a", "suggest-directions"],
       ["c", "create-chapter"],
       ["d", "prune"],
       ["f", "toggle-rail"],
       ["g", "leaf"],
       ["r", "retake-with-prompt"],
+      ["s", "open-fact-suggestions"],
       ["t", "toggle-thought"],
       ["y", "copy-line"]
     ]);

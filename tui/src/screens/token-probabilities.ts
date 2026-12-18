@@ -1,4 +1,6 @@
 import type { FrameDeadlineCollector } from "../animation-deadline.js";
+import { tokenRows, tokenSelectionRefusal } from "../../../shared/token-continuation.js";
+import { FACT_CONSISTENCY_RUNNING_TOAST, factConsistencyCheckRunning } from "../fact-consistency-guard.js";
 import type { HitRows } from "../hit.js";
 import { gaugeFill } from "../rail.js";
 import type { NextRequestEstimate } from "../../../shared/request-projection.js";
@@ -6,7 +8,6 @@ import { createStoryViewModel, type StoryPart, type StoryViewModel } from "../mo
 import type { StoryScreenState, TokenProbabilitiesViewerState } from "../state.js";
 import {
   tokenDisplayGlyph,
-  tokenProbabilityAlternativeRows,
   tokenProbabilityExcerpt,
   tokenProbabilitySpan,
   type TokenProbabilityAlternativeRow,
@@ -35,7 +36,7 @@ const LOGPROB_COL = 7;
 const BAR_CELLS_WIDE = 15;
 const BAR_CELLS_NARROW = 8;
 
-/** Read-only viewer of one take's alternative tokens (issue #291 phase 4).
+/** Viewer of one take's alternative tokens.
  *  Keeps the story's own status bar — unlike the map, search, or request
  *  viewer, which replace it with their own breadcrumb — because knowing
  *  which model produced the numbers on screen is part of reading them. */
@@ -57,11 +58,11 @@ export function renderTokenProbabilitiesScreen(
       ? messageBody("Loading token probabilities…", width)
       : probs.record === null
         ? emptyBody(probs.empty ?? { text: "This take has no token probabilities." }, width)
-        : populatedBody(probs, part, probs.record, width, barCellsFor(width));
+        : populatedBody(probs, part, probs.record, width, height, barCellsFor(width));
   const header = headerLine(state, view, part, probs, width);
   const keys = keylineRow(width);
   const status = fitLine(renderStatus(state, view, width, narrow, estimate, deadlines), width);
-  const rows: FrameLine[] = [header, [], ...body, [], keys, status];
+  const rows: FrameLine[] = [header, [], ...body, [], continuationLine(state, probs, width), keys, status];
   const padded = rows.slice(0, height);
   while (padded.length < height) padded.push([]);
   const lines = padded.map((line) => fitLine(line, width));
@@ -85,6 +86,20 @@ export function renderTokenProbabilitiesScreen(
       record: state.record
     }
   };
+}
+
+function continuationLine(state: StoryScreenState, probs: TokenProbabilitiesViewerState, width: number): FrameLine {
+  if (probs.loading) return [];
+  if (factConsistencyCheckRunning(state)) return fitLine([segment(FACT_CONSISTENCY_RUNNING_TOAST, "chrome")], width);
+  if (state.abort || state.stream) return fitLine([segment("Wait for generation to finish.", "chrome")], width);
+  const row = probs.record ? tokenRows(probs.record, probs.tokenIndex, probs.expanded)[probs.altIndex] : undefined;
+  const reason = probs.prefillRefusal ?? (probs.record && tokenSelectionRefusal(probs.record, probs.tokenIndex, row));
+  if (reason) return fitLine([segment("New take unavailable · " + reason, "chrome")], width);
+  if (row?.kind !== "alternative") return [];
+  return fitLine([
+    segment("Enter", "focus / accent"), segment(" continue as new take · ", "chrome"),
+    segment(tokenDisplayGlyph(row.token), "prose")
+  ], width);
 }
 
 function messageBody(text: string, width: number): FrameLine[] {
@@ -117,6 +132,7 @@ function populatedBody(
   part: StoryPart,
   record: NonNullable<TokenProbabilitiesViewerState["record"]>,
   width: number,
+  height: number,
   barCells: number | null
 ): FrameLine[] {
   // `tokenIndex`/`altIndex` are clamped once, in the reducer
@@ -143,10 +159,12 @@ function populatedBody(
     width
   ));
   lines.push(fitLine(columnHeader(barCells), width));
-  const rows = tokenProbabilityAlternativeRows(step, probs.expanded);
+  const rows = tokenRows(record, probs.tokenIndex, probs.expanded);
   const altIndex = probs.altIndex;
-  rows.forEach((row, index) => {
-    lines.push(fitLine(alternativeRow(row, index === altIndex, barCells), width));
+  const available = Math.max(1, height - lines.length - 7);
+  const start = Math.max(0, altIndex - available + 1);
+  rows.slice(start, start + available).forEach((row, index) => {
+    lines.push(fitLine(alternativeRow(row, start + index === altIndex, barCells), width));
   });
   lines.push(fitLine([segment("─".repeat(Math.max(0, width)), "chrome")], width));
   return lines;

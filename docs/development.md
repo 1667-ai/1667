@@ -73,11 +73,18 @@ Run the frame performance gate separately:
 bun bench/perf.ts
 ```
 
-GitHub CI runs the complete gates on Linux x64. Pull request CI also tests the
-macOS arm64, macOS x64, Linux arm64, Linux x64, and Windows x64 packages.
-Windows CI runs the native platform contracts, the PowerShell Installer tests,
-the upgrade command tests, and the standalone package smoke. CI does not run
-the frame performance gate.
+The `gate` job runs the full runtime, TUI, and CLI tests on Linux x64.
+The `web-ui` job runs the browser tests on Linux x64.
+CI does not run the frame performance gate.
+
+Each package job builds and tests the standalone executable on its target platform.
+CI does not build or test macOS x64, because the release does not publish that target.
+CI runs the macOS arm64 job for pull requests and manual runs.
+After a merge, CI does not repeat that job on `main`.
+The Linux x64 job also tests file system identity on Btrfs and ext4.
+The Linux and macOS arm64 jobs test file access, locks, images, installation, and upgrades.
+The macOS arm64 job also tests the clipboard.
+The Windows x64 job tests the PowerShell Installer, upgrades, the clipboard, and the npm package.
 
 On native macOS arm64, the local CI script runs the root build, root tests, TUI
 type check, TUI tests, CLI type check, CLI tests, and the standalone build. The

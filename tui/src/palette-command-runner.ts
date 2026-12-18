@@ -1,3 +1,6 @@
+import { openStoryScalarEditor } from "./editor-open.js";
+import { openTakeMerge } from "./take-merge.js";
+import { openDirections } from "./story-directions.js";
 import { type CommandId, type PaletteCommand } from "./command-model.js";
 import { connectionFailed, connectionSucceeded } from "./connection.js";
 import { createComposer } from "./composer-model.js";
@@ -54,7 +57,7 @@ import {
   factConsistencyCheckRunning
 } from "./fact-consistency-guard.js";
 import { mapAction } from "./map-actions.js";
-import { factsOpeningPartId } from "./facts-command-context.js";
+import { factsOpeningPartId, paletteOpeningPartId } from "./facts-command-context.js";
 import { runPaletteMapRetake } from "./palette-map-retake.js";
 import {
   capturePaletteOwner,
@@ -64,6 +67,7 @@ import {
   releasePaletteOwner,
   settingsPaletteHasUnsavedWork
 } from "./palette-owner.js";
+import { openFactSuggestions } from "./fact-suggestions.js";
 import type { AppSource } from "./app.js";
 import type { ResolvedKey } from "./keys.js";
 import type { FactsOverlayState, RuntimeState } from "./state.js";
@@ -118,13 +122,14 @@ const MAP_COMMAND_ACTIONS: Partial<Record<CommandId, ResolvedKey["action"]>> = {
 
 /** Commands that replace the surface which opened the global palette. */
 const PALETTE_DESTINATION_COMMANDS: ReadonlySet<CommandId> = new Set([
+  "merge-takes", "suggest-directions", "story-advisors",
   "facts", "new-fact", "new-fact-from-here", "new-fact-from-selection", "edit-fact",
   "new-fact-state", "end-fact-here", "token-probabilities",
   "generation-records", "tag-line", "authors-note", "author-brief", "facts-budget",
   "phrase-bias", "banned-strings", "aside", "switch-story", "rename-story",
   "direct-take", "retake", "rewrite-selection", "summary", "chapters", "chapter",
   "import-card", "import-archive", "attach-image", "settings", "reconnect", "prune",
-  "check-chapter-against-facts", "check-story-line-against-facts", "show-fact-findings"
+  "check-chapter-against-facts", "check-story-line-against-facts", "show-fact-findings", "fact-state-suggestions"
 ]);
 
 export async function runPaletteCommand(
@@ -296,7 +301,10 @@ export async function runPaletteCommand(
   // A command that does not open another surface returns to its exact owner.
   // Surface-changing commands below select their own mode as needed.
   state.mode = returnMode;
-  if (command.id === "show-fact-findings") {
+  if (command.id === "fact-state-suggestions") {
+    await openFactSuggestions(state, source);
+  }
+  else if (command.id === "show-fact-findings") {
     const shown = await showFactConsistencyFindings(state, source, context, returnMode);
     if (!shown && state.toast === null) state.toast = "Fact findings are not available";
   }
@@ -366,6 +374,14 @@ export async function runPaletteCommand(
     else openTag(state, anchorPartId);
   }
   else if (command.id === "authors-note") openAuthorsNoteEditor(state);
+  else if (command.id === "story-advisors") openStoryScalarEditor(state, "story-advisors");
+  else if (command.id === "merge-takes") openTakeMerge(state, paletteOpeningPartId(state));
+  else if (command.id === "suggest-directions") {
+    const parentId = paletteOpeningPartId(state);
+    state.mode = "NAV";
+    releasePaletteOwner(state, returnMode, dormantOwner, paletteSession);
+    return await openDirections(state, source, context, parentId);
+  }
   else if (command.id === "author-brief") openAuthorBriefEditor(state);
   else if (command.id === "facts-budget") openFactsBudgetEditor(state);
   else if (command.id === "phrase-bias") openPhraseBiasEditor(state);

@@ -1,3 +1,4 @@
+import { advisorDescriptionError } from "./story-advisors.js";
 import { assertStoryAggregateVersion } from "./story-aggregate-version.js";
 import type { SubscriptionProtocolV2 } from "./settings-v2-types.js";
 import { isValidAuthorsNoteDepth, MAX_AUTHORS_NOTE_CHARS, MAX_AUTHORS_NOTE_DEPTH } from "./authors-note.js";
@@ -190,6 +191,8 @@ export interface StoryNode {
   rewrittenSpans?: TextRange[];
   /** This take began when the user typed at a seam (or composer Write). */
   human?: true;
+  /** Reusing this instruction requires the two source takes. */
+  mergeInstruction?: true;
   genId?: string;
   role?: "summary";
   chapterBreakId?: string;
@@ -334,6 +337,7 @@ export interface StoryPayload {
   /** Story-scoped override of `writing.defaultAuthorBrief`; absent falls back
    *  to the machine-wide value. See `resolveAuthorBrief`. */
   authorBrief?: string;
+  advisorDescriptions?: string;
   /** Adds to the routed profile's own `phraseBias`, rather than replacing it
    *  — a vault-wide list of habits to avoid stays useful while one story
    *  adds its own words (issue #341). A story entry that conflicts with a
@@ -455,6 +459,10 @@ export function assertPromptReadyStoryPayload(value: unknown): asserts value is 
   assertAuthorsNote(candidate.authorsNote);
   assertAuthorsNoteDepth(candidate.authorsNoteDepth);
   assertAuthorBrief(candidate.authorBrief);
+  if (candidate.advisorDescriptions !== undefined
+    && (typeof candidate.advisorDescriptions !== "string" || advisorDescriptionError(candidate.advisorDescriptions))) {
+    invalidField("story payload", "advisorDescriptions");
+  }
   assertStoryPhraseBias(candidate.phraseBias);
   assertStoryBannedStrings(candidate.bannedStrings);
   optionalLiteral(candidate, "hasFactConsistencyRun", true, "story payload");
@@ -570,6 +578,7 @@ function assertStoryNodeShape(node: Record<string, unknown>, label: string): voi
     optionalString(node, field, label);
   }
   optionalLiteral(node, "human", true, label);
+  optionalLiteral(node, "mergeInstruction", true, label);
   optionalLiteral(node, "editedByUser", true, label);
   optionalLiteral(node, "tokenProbabilities", true, label);
   optionalLiteral(node, "reasoning", true, label);
@@ -826,6 +835,7 @@ export interface Story {
   /** Story-scoped override of `writing.defaultAuthorBrief`; absent falls back
    *  to the machine-wide value. See `resolveAuthorBrief`. */
   authorBrief?: string;
+  advisorDescriptions?: string;
   /** See the field comment on the same name in `StoryPayload`. */
   phraseBias?: readonly SamplingPhraseBiasEntryV2[];
   /** See the field comment on the same name in `StoryPayload`. */
@@ -938,6 +948,10 @@ interface CreateNodeRequestBase {
 
 export interface CreateChildNodeRequest extends CreateNodeRequestBase {
   parentId: string | null;
+  /** Saving a stopped token continuation requires its server handoff. */
+  prefilled?: true;
+  /** A stopped merge requires the captured source revisions. */
+  mergeInstruction?: true;
   appendTo?: never;
   sourceNodeId?: never;
   genId?: string;

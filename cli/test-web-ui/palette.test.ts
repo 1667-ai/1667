@@ -52,16 +52,16 @@ async function spawnPaletteWeb(): Promise<ReadyWeb> {
 }
 
 /** A story `A → B` of plain human parts, opened on its page. */
-async function openSeededStory(web: ReadyWeb, title: string): Promise<{ page: Page; storyId: string }> {
+async function openSeededStory(web: ReadyWeb, title: string, page?: Page): Promise<{ page: Page; storyId: string }> {
   const api = await openInspectionApi(web);
   const created = await api.createStory(title);
   const first = await api.createNode(created.id, { text: "A: the opening part.", parentId: null });
   await api.createNode(created.id, { text: "B: the last part.", parentId: first.path.at(-1)!.id });
-  return { page: await openStory(web, created.id, title), storyId: created.id };
+  return { page: await openStory(web, created.id, title, page), storyId: created.id };
 }
 
-async function openStory(web: ReadyWeb, storyId: string, title: string): Promise<Page> {
-  const page = await openTestPage(await sharedBrowser());
+async function openStory(web: ReadyWeb, storyId: string, title: string, target?: Page): Promise<Page> {
+  const page = target ?? await openTestPage(await sharedBrowser());
   await page.goto(web.url);
   await page.getByRole("button", { name: "New story" }).waitFor();
   await page.evaluate((id) => { location.hash = `#/story/${id}`; }, storyId);
@@ -98,6 +98,86 @@ test("case 1: : then 'directions' lists toggle directions first; Enter toggles a
   expect((await focusedPartText(page))?.includes("B:")).toBeTrue();
 });
 
+test("Shift+A asks advisors and writes the selected takes as siblings at the focused part", async () => {
+  const project = await scratchProject();
+  const web = await spawnWeb(["--data", project.dataDir, "--port", "0", "--no-open"],
+    { ...project.env, AI_1667_DRY_RUN_WORD_DELAY_MS: "0" });
+  const { page, storyId } = await openSeededStory(web, "The Watch");
+  const api = await openInspectionApi(web);
+  const before = await api.loadStory(storyId);
+  const parent = before.path[0]!;
+  await page.getByText(parent.text).click();
+  await page.keyboard.press("Shift+A");
+  const dialog = page.getByRole("dialog", { name: "Suggested directions" });
+  const choices = dialog.getByRole("checkbox");
+  await choices.first().waitFor();
+  expect(await choices.count()).toBe(3);
+  expect(await dialog.getByRole("button", { name: "Continue" }).isDisabled()).toBeTrue();
+  await choices.first().check();
+  await choices.last().check();
+  const edit = "Reveal the lost watch.";
+  const direction = dialog.getByRole("textbox", { name: "Direction 3" });
+  await direction.fill(edit);
+  await direction.press("Shift+A");
+  expect(await direction.inputValue()).toBe(edit + "A");
+  await direction.press("Backspace");
+  await screenshot(page, "suggested-directions");
+  await dialog.getByRole("button", { name: "Continue · 2 takes" }).click();
+  await dialog.waitFor({ state: "detached" });
+  expect(await poll(async () => (await api.loadStory(storyId)).nodes.length === 4)).toBeTrue();
+  const saved = await api.loadStory(storyId);
+  expect(saved.nodes.filter((part) => part.parentId === parent.id).length).toBe(3);
+  expect(saved.path.at(-1)?.instruction).toBe(edit);
+});
+
+test("ask advisors uses the story descriptions and falls back to the saved defaults", async () => {
+  const web = await spawnPaletteWeb();
+  const page = await openTestPage(await sharedBrowser());
+  // Returning from Settings reloads the story. Ask before that reload can
+  // supply the revision that the save already returned.
+  let holdReload = false;
+  const pending: Array<() => void> = [];
+  await page.routeWebSocket(/\/bridge/, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((message) => {
+      if (holdReload && typeof message === "string" && message.includes('"loadStory"')) {
+        pending.push(() => server.send(message));
+      } else server.send(message);
+    });
+  });
+  await openSeededStory(web, "The Crossing", page);
+  const defaults = "Pilot\nEngineer\nNavigator";
+  const custom = "Diplomat\nDetective\nPoet";
+  const view = page.getByRole("group", { name: "Settings view" });
+  await page.keyboard.press(",");
+  await page.getByLabel("Default advisors").fill(defaults);
+  await page.keyboard.press("ControlOrMeta+s");
+  await page.getByText("Settings saved", { exact: true }).waitFor();
+  await view.getByRole("button", { name: "Advanced" }).click();
+  for (const [descriptions, firstAdvisor] of [[custom, "Diplomat"], ["", "Pilot"]] as const) {
+    const field = page.getByLabel("Story advisors", { exact: true });
+    const save = page.getByRole("button", { name: "Save story advisors for this story" });
+    await field.fill("Only one");
+    expect(await save.isDisabled()).toBeTrue();
+    await field.fill(descriptions);
+    await save.click();
+    await save.waitFor({ state: "detached" });
+    holdReload = true;
+    await page.keyboard.press("Escape");
+    await page.getByRole("heading", { name: "The Crossing" }).waitFor();
+    await page.keyboard.press(":");
+    await palette(page).waitFor();
+    await page.keyboard.type("ask advisors");
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Suggested directions" });
+    await dialog.getByRole("checkbox", { name: firstAdvisor }).waitFor();
+    holdReload = false;
+    for (const send of pending.splice(0)) send();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    if (descriptions) await page.keyboard.press(",");
+  }
+});
+
 test("case 2: : inside the composer types a colon; Esc on the palette changes nothing", async () => {
   const web = await spawnPaletteWeb();
   const { page } = await openSeededStory(web, "Palette Composer");
@@ -105,6 +185,8 @@ test("case 2: : inside the composer types a colon; Esc on the palette changes no
   await composer.click();
   await page.keyboard.press(":");
   expect(await composer.inputValue()).toBe(":");
+  await page.keyboard.press("Shift+A");
+  expect(await composer.inputValue()).toBe(":A");
   expect(await palette(page).count()).toBe(0);
   await page.keyboard.press("Escape");
   expect(await poll(async () => (await focusedPartText(page)) !== null)).toBeTrue();
@@ -115,7 +197,7 @@ test("case 2: : inside the composer types a colon; Esc on the palette changes no
   await palette(page).waitFor({ state: "detached" });
   expect(await directionsToggle(page).getAttribute("aria-pressed")).toBe("false");
   expect(await poll(async () => (await focusedPartText(page)) !== null)).toBeTrue();
-  expect(await composer.inputValue()).toBe(":");
+  expect(await composer.inputValue()).toBe(":A");
 });
 
 test("case 3: ? lists Continue with Space, and no ⌃U, ⌃D or ⌃P; Esc closes it", async () => {
@@ -127,6 +209,8 @@ test("case 3: ? lists Continue with Space, and no ⌃U, ⌃D or ⌃P; Esc closes
   await keys.waitFor();
   const row = keys.locator(".keys-row").filter({ hasText: "continue this part" });
   expect(await row.locator("dt").textContent()).toBe("space");
+  const advisors = keys.locator(".keys-row").filter({ hasText: "ask advisors" });
+  expect(await advisors.locator("dt").textContent()).toBe("a A");
   const text = ((await keys.textContent()) ?? "").toLowerCase();
   for (const chord of ["⌃u", "⌃d", "⌃p", "ctrl+u", "ctrl+d", "ctrl+p"]) expect(text).not.toContain(chord);
   expect(text).not.toContain("quit");
@@ -172,4 +256,63 @@ test("case 5: ! on the map route opens the log; Esc goes back to the map", async
   await log.waitFor({ state: "detached" });
   expect(await page.evaluate(() => location.hash)).toBe(`#/story/${storyId}/map`);
   await page.getByRole("heading", { name: "Map" }).waitFor();
+});
+
+test("merge takes compares a chosen pair and creates a sibling with both sources", async () => {
+  const project = await scratchProject();
+  const web = await spawnWeb(["--data", project.dataDir, "--port", "0", "--no-open"],
+    { ...project.env, AI_1667_DRY_RUN_WORD_DELAY_MS: "0" });
+  const api = await openInspectionApi(web);
+  const title = "The Crossing";
+  const { id } = await api.createStory(title);
+  const takes = [];
+  for (const text of ["He hid the key under the oar.", "She stayed on the pier.", "The boat returned empty."]) {
+    takes.push((await api.createNode(id, { text, parentId: null })).path[0]!);
+  }
+  const page = await openStory(web, id, title);
+  await page.getByText(takes[2]!.text, { exact: true }).click();
+  await page.keyboard.press(":");
+  await palette(page).waitFor();
+  await page.keyboard.type("merge takes");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Merge takes" });
+  const merge = dialog.getByRole("radio", { name: "Merge", exact: true });
+  const synthesize = dialog.getByRole("radio", { name: "Synthesize", exact: true });
+  await dialog.getByText(/You tell the model what to keep/).waitFor();
+  await dialog.getByText(/The model chooses ideas from both takes/).waitFor();
+  const a = dialog.getByRole("combobox", { name: "Take A" });
+  const b = dialog.getByRole("combobox", { name: "Take B" });
+  expect(await a.inputValue()).toBe(takes[2]!.id);
+  await b.selectOption(takes[1]!.id);
+  await a.selectOption(takes[0]!.id);
+  await dialog.getByRole("button", { name: "Compare" }).click();
+  await dialog.getByText("Tone", { exact: true }).waitFor();
+  await dialog.getByText("Events", { exact: true }).waitFor();
+  await dialog.getByText("Facts", { exact: true }).waitFor();
+  expect((await api.loadStory(id)).nodes.length).toBe(3);
+  const write = dialog.getByRole("button", { name: "Merge", exact: true });
+  expect(await write.isDisabled()).toBeTrue();
+  const instruction = "Use the opening from A and the ending from B.";
+  await dialog.getByRole("textbox").fill(instruction);
+  await screenshot(page, "merge-takes");
+  await b.selectOption(takes[2]!.id);
+  expect(await dialog.getByText("Tone", { exact: true }).count()).toBe(0);
+  await synthesize.check();
+  await dialog.getByText(/strong model/).waitFor();
+  expect(await dialog.getByRole("textbox").count()).toBe(0);
+  await merge.check();
+  expect(await dialog.getByRole("textbox").inputValue()).toBe(instruction);
+  await write.click();
+  await dialog.waitFor({ state: "detached" });
+  expect(await poll(async () => (await api.loadStory(id)).nodes.length === 4)).toBeTrue();
+  const saved = (await api.loadStory(id)).path[0]!;
+  expect(saved.instruction).toBe(instruction);
+  const [record] = await api.getGenerationRecords(id, saved.id);
+  const detail = await api.getGenerationRecord(id, saved.id, record!.id);
+  const sources = detail.prompt.entries.flatMap((entry) => entry.source === "revisions" ? entry.parts : []);
+  expect(sources.map((source) => source.nodeId)).toEqual([takes[0]!.id, takes[2]!.id]);
+  await page.getByText(saved.text, { exact: true }).first().click();
+  await page.keyboard.press("r");
+  await page.getByText(/Choose Merge takes/).first().waitFor();
+  expect((await api.loadStory(id)).nodes.length).toBe(4);
 });

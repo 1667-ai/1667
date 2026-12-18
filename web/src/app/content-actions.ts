@@ -6,6 +6,8 @@ import { createEditorActions, type EditorActions } from "../editor/actions.js";
 import { createFactActions, type FactActions } from "../facts/index.js";
 import { createImportActions, type ImportActions } from "../imports/actions.js";
 import { createFactCheckActions, type FactCheckActions } from "../factcheck/actions.js";
+import { createTakeMergeActions } from "../generation/take-merge.js";
+import { createDirectionActions } from "../generation/directions.js";
 import { createGenerationActions, type GenerationActions } from "../generation/actions.js";
 import type { FlushScheduler } from "../generation/stream-buffer.js";
 import { createThoughtActions, type ThoughtActions } from "../inspect/thoughts.js";
@@ -50,6 +52,8 @@ export interface ContentActions {
   readonly library: LibraryActions;
   readonly story: StoryActions;
   readonly generation: GenerationActions;
+  readonly takeMerge: ReturnType<typeof createTakeMergeActions>;
+  readonly directions: ReturnType<typeof createDirectionActions>;
   readonly part: PartCommands;
   readonly compose: ComposeActions;
   readonly context: ContextActions;
@@ -95,17 +99,20 @@ export function createContentActions(
     isLocked: (storyId) => storyRunLocked(store.get(), storyId)
   });
   const library = createLibraryActions(store, { titleChanged: story.titleChanged });
+  const panel = createPanelActions(store);
+  const facts = createFactActions(store, { story, panel });
   const generation = createGenerationActions(store, {
     adoptPayload: story.adoptPayload,
+    onTakeComplete: facts.suggest,
     ...(deps.createScheduler === undefined ? {} : { createScheduler: deps.createScheduler })
   });
+  const directions = createDirectionActions(store, generation, story.load, facts.suggest);
+  const takeMerge = createTakeMergeActions(store, generation, story.load);
   const compose = createComposeActions(store, { story, generation });
   const context = createContextActions(store);
   const editor = createEditorActions(store, { story });
   const tags = createTagActions(store, { story });
   const chapters = createChapterActions(store, { story });
-  const panel = createPanelActions(store);
-  const facts = createFactActions(store, { story, panel });
   const factCheck = createFactCheckActions(store, { story, panel });
   const aside = { ...createAsideActions(store, { story, panel }), ...createAsideUseActions(store, { story, compose, facts, panel }) };
   const imports = createImportActions(store, { story, library });
@@ -113,6 +120,6 @@ export function createContentActions(
   const thoughts = createThoughtActions(store);
   const part = createPartCommands(store, { story, generation, compose, editor, tags, chapters, facts, panel });
   const settings = createLazySettings(store);
-  return { library, story, generation, part, compose, context, editor, tags, chapters, panel, aside, facts, factCheck, imports, notes, settings, thoughts };
+  return { library, story, generation, takeMerge, directions, part, compose, context, editor, tags, chapters, panel, aside, facts, factCheck, imports, notes, settings, thoughts };
 }
 

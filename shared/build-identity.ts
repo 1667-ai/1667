@@ -84,10 +84,20 @@ export const AI_1667_PRODUCT = "1667" as const;
  * a v27 server would otherwise receive a Fact with no state history and could
  * write a state mutation that the older server cannot apply. v29 adds the Fact
  * consistency routes and payload presence field. A v29 client must not send a
- * paid check to a server that cannot store or reopen its result. */
-export const HTTP_API_PROTOCOL_VERSION = 29;
-export const HTTP_MIN_CLIENT_PROTOCOL_VERSION = 29;
-export const HTTP_MAX_CLIENT_PROTOCOL_VERSION = 29;
+ * paid check to a server that cannot store or reopen its result. v30 adds
+ * the Fact State proposals route. A v29 server cannot run this request
+ * after the client has already paid for the take. v31 adds
+ * the advisor routes and an optional field in the closed writing object.
+ * v32 requires the saved text hash and story version on proposal requests.
+ * A v31 server ignores both and can send a later edit to the utility model.
+ * v32 also gives the client a persistent directory ID for preferences.
+ * v33 adds take comparison and merge sources. A v32 server would silently
+ * discard both sources and charge for an ordinary continuation.
+ * v34 adds the active image token ceiling to the closed Settings response
+ * so a pending revision cannot change which story parts fit the preview. */
+export const HTTP_API_PROTOCOL_VERSION = 34;
+export const HTTP_MIN_CLIENT_PROTOCOL_VERSION = 34;
+export const HTTP_MAX_CLIENT_PROTOCOL_VERSION = 34;
 
 export type ArtifactTarget = "source" | BuiltArtifactTarget;
 

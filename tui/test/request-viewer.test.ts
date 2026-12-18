@@ -42,6 +42,38 @@ function harness() {
 }
 
 describe("next request viewer", () => {
+  test("opens a Memory source without changing the generation target or draft", async () => {
+    const { state, source, pressRequest } = harness();
+    const parts = state.payload.path;
+    state.payload.chapterBreaks = [];
+    state.payload.facts = [];
+    parts[0]!.text = "A diamond hid inside the sextant." + " gold".repeat(300) + " End of source.";
+    parts[1]!.text = "the waves broke. ".repeat(1_100);
+    state.contextWindow = 4_096;
+    state.maxTokens = 512;
+    state.contextMeterExpanded = true;
+    state.mode = "COMPOSE";
+    setComposerText(state.composer, "Find the sextant.");
+    const focus = state.focusIndex;
+    const render = () => renderStoryScreen(state, { width: 140, height: 55 });
+    expect(frameText(render().lines)).toContain("▮ memory");
+    await pressRequest();
+    expect(frameText(render().lines)).toContain("A diamond hid inside the sextant.");
+    expect(frameText(render().lines)).not.toContain("End of source.");
+    const press = (name: string) => handleKey(
+      { name, sequence: name } as KeyEvent, state, source, createWrapCache(),
+      () => undefined, async () => undefined, () => undefined
+    );
+    await press("1");
+    expect(frameText(render().lines)).toContain("End of source.");
+    await press("escape");
+    expect(frameText(render().lines)).not.toContain("End of source.");
+    await press("escape");
+    expect(state.mode).toBe("COMPOSE");
+    expect(state.focusIndex).toBe(focus);
+    expect(state.composer.text).toBe("Find the sextant.");
+  });
+
   test("renders the canonical prompt plan as one bounded full-screen document", () => {
     for (const [width, height] of [[120, 36], [80, 24]] as const) {
       const { state } = harness();

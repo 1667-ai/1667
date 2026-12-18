@@ -97,6 +97,7 @@ import {
   type StorySelectionProjection
 } from "../selection-projection.js";
 import {
+  advisorStatus,
   authorNoteStatus,
   composerHitTarget,
   editorFooterHints,
@@ -320,7 +321,8 @@ export function renderStoryScreen(state: StoryScreenState, options: StoryScreenO
       frameLayout.railRight ?? frameLayout.fullWidth,
       narrow,
       estimate,
-      options.deadlines
+      options.deadlines,
+      rail
     ),
     frameLayout.fullWidth
   );
@@ -373,7 +375,7 @@ export function renderStoryScreen(state: StoryScreenState, options: StoryScreenO
         rowPart(view, state.focusIndex)?.id ?? null
       ),
       hitRows, surfaceRows, frameLayout, state.contextMeterExpanded, state.now, options.deadlines,
-      growthPulse);
+      growthPulse, pendingSuggestions(state));
   }
   if (state.mode === "COMPOSE") {
     lines = applyComposePageMode(
@@ -848,7 +850,8 @@ function renderInlineEditor(
     ? host.target.owner.conflict?.message
     : host.conflict?.message;
   const footerNotice = state.toast ?? editorConflict ?? null;
-  const status = authorNoteStatus(host, width) ?? writingPromptEditorStatus(host, width);
+  const readingTakes = host.kind === "document" && host.target.kind === "take-merge" && host.target.step !== "merge";
+  const status = advisorStatus(host, width) ?? authorNoteStatus(host, width) ?? writingPromptEditorStatus(host, width);
   const layout = host.kind === "fact"
     ? renderFactEditorLayout(host, {
         width,
@@ -870,12 +873,14 @@ function renderInlineEditor(
         measure: width,
         title: host.title,
         status,
+        caret: readingTakes ? "none" : "focused",
         footerHints: editorFooterHints(host),
         placeholder: host.placeholder,
         footerNotice,
         scrollTop: state.editorScrollTop,
+        followCursor: !readingTakes || state.editorScrollDetached !== true,
         narrow: width < 100,
-        softWrap: state.config.wordWrap === "on"
+        softWrap: readingTakes || state.config.wordWrap === "on"
       });
   return renderEditorLayoutFrame(state, view, width, height, estimate, layout, deadlines);
 }
@@ -956,15 +961,30 @@ function composerPartNumber(state: StoryScreenState, view: StoryViewModel): numb
   return rowPart(view, index)?.number ?? null;
 }
 
+function pendingSuggestions(state: StoryScreenState): FrameLine | undefined {
+  if (state.mode !== "NAV" && state.mode !== "COMPOSE") return undefined;
+  const count = state.factSuggestions?.get(state.payload.id)?.changes.length ?? 0;
+  if (!count) return undefined;
+  const label = ` ${count} suggestion${count === 1 ? "" : "s"}`;
+  return [state.mode === "NAV"
+    ? actionHint(label + " · ⇧S ", "open-fact-suggestions", "context facts")
+    : segment(label + " ", "context facts")];
+}
+
 function renderStoryStatus(
   state: StoryScreenState,
   view: StoryViewModel,
   width: number,
   narrow: boolean,
   estimate: NextRequestEstimate,
-  deadlines?: FrameDeadlineCollector
+  deadlines?: FrameDeadlineCollector,
+  rail = false
 ): FrameLine {
-  const status = renderCanonicalStatus(state, view, width, narrow, estimate, deadlines);
+  const hint = rail || state.prune !== null ? undefined : pendingSuggestions(state);
+  const hintWidth = hint ? visibleWidth(plainLine(hint)) : 0;
+  const room = hint && width - hintWidth >= 32 ? width - hintWidth : width;
+  const status = renderCanonicalStatus(state, view, room, narrow, estimate, deadlines);
+  if (hint && room < width) status.push(...hint);
   const prompt = state.mode === "COMPOSE" ? state.retakePrompt : null;
   if (prompt === null) return status;
   const [modeBlock, ...rest] = status;

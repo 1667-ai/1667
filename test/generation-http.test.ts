@@ -23,6 +23,7 @@ import {
   json,
   modelSettings,
   post,
+  providerFailureMessage,
   providerTest,
   seededStory,
   stream,
@@ -232,9 +233,8 @@ providerTest("generation HTTP: provider failure permits a reviewed retry", async
   };
 
   const failed = await fetchWithApiProtocol(`${base}/api/stories/${story.id}/continue`, post(request));
-  assert.equal(failed.status, 502);
-  const failedBody = await failed.json() as { error: string; code: string };
-  assert.equal(failedBody.code, "provider_failure");
+  assert.match(await providerFailureMessage(failed), /temporary/);
+  assert.equal((await getStory(base, story.id)).nodes.length, 1);
 
   const retried = await fetchWithApiProtocol(`${base}/api/stories/${story.id}/continue`, post(request));
   assert.equal(retried.status, 200);
@@ -271,11 +271,7 @@ providerTest("generation HTTP: a dropped model stream permits a reviewed retry",
     `${base}/api/stories/${story.id}/continue`,
     post(request)
   );
-  assert.equal(failed.status, 502);
-  assert.equal(
-    (await failed.json() as { code: string }).code,
-    "provider_failure"
-  );
+  await providerFailureMessage(failed);
   assert.equal((await getStory(base, story.id)).nodes.length, 1);
 
   const retried = await fetchWithApiProtocol(
@@ -703,8 +699,7 @@ providerTest("generation HTTP: an empty provider response remains an actionable 
   const response = await fetchWithApiProtocol(`${base}/api/stories/${story.id}/continue`, post({
     parentId: story.path[0]!.id, instruction: "Continue.", genId: "empty-provider"
   }));
-  assert.equal(response.status, 502);
-  assert.match(await response.text(), /model returned no text/i);
+  assert.match(await providerFailureMessage(response), /model returned no text/i);
   assert.equal((await getStory(base, story.id)).nodes.length, 1);
 });
 

@@ -289,6 +289,9 @@ describe("backend recovery orchestration", () => {
       repaint
     });
 
+    await handleKey(key("space", " "), state, source, createWrapCache<ProseStyle>(), repaint,
+      async () => undefined, () => undefined);
+    expect(state.toast).toContain("offline");
     connection.publish(connectionSucceeded());
     await staleEntered.promise;
     const firstOwnerId = state.backendTask?.id ?? null;

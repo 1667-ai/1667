@@ -29,6 +29,7 @@ const HTTP_OPERATION_LIFETIME_BY_METHOD = {
   createStory: "local",
   loadStory: "local",
   planFactConsistency: "local",
+  suggestFactStates: "generation",
   checkFactConsistency: "fact-consistency",
   getFactConsistencyRun: "transfer",
   getUnknownOutcomeStatus: "local",
@@ -36,6 +37,9 @@ const HTTP_OPERATION_LIFETIME_BY_METHOD = {
   renameStory: "local",
   setAuthorsNote: "local",
   setAuthorBrief: "local",
+  setStoryAdvisors: "local",
+  suggestDirections: "generation",
+  compareTakes: "generation",
   setFactsBudget: "local",
   setPhraseBias: "local",
   setBannedStrings: "local",
@@ -219,6 +223,9 @@ function httpWorkerMethod(httpMethod: string, path: string): WorkerMethod {
     if (httpMethod === "PATCH") return "renameStory";
     if (httpMethod === "DELETE") return "deleteStory";
   }
+  if (sub === "fact-state-proposals" && parts.length === 5 && httpMethod === "POST") {
+    return "suggestFactStates";
+  }
   if (sub === "fact-consistency") {
     if (subId === undefined && parts.length === 5 && httpMethod === "GET") {
       return "getFactConsistencyRun";
@@ -234,6 +241,9 @@ function httpWorkerMethod(httpMethod: string, path: string): WorkerMethod {
     && httpMethod === "GET") return "exportMarkdown";
   if (sub === "authors-note" && parts.length === 5
     && httpMethod === "PUT") return "setAuthorsNote";
+  if (sub === "advisors" && parts.length === 5 && httpMethod === "PUT") return "setStoryAdvisors";
+  if (sub === "compare-takes" && parts.length === 5 && httpMethod === "POST") return "compareTakes";
+  if (sub === "directions" && parts.length === 5 && httpMethod === "POST") return "suggestDirections";
   if (sub === "author-brief" && parts.length === 5
     && httpMethod === "PUT") return "setAuthorBrief";
   if (sub === "facts-budget" && parts.length === 5
@@ -244,7 +254,7 @@ function httpWorkerMethod(httpMethod: string, path: string): WorkerMethod {
     && httpMethod === "PUT") return "setBannedStrings";
   if (sub === "switch" && parts.length === 5
     && httpMethod === "POST") return "switchLine";
-  if (sub === "continue" && parts.length === 5
+  if ((sub === "continue" || sub === "continue-from-token") && parts.length === 5
     && httpMethod === "POST") return "continueStory";
   if (sub === "summary-take" && parts.length === 5
     && httpMethod === "POST") return "createSummaryTake";

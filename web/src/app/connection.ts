@@ -5,6 +5,7 @@ import {
 } from "../../../client/web-bridge-connect.js";
 import { storyApiFromWorkerTransport } from "../../../client/worker-story-api.js";
 import type { StoryApi } from "../../../client/api.js";
+import { createFactProposalPreference, type FactProposalPreference } from "../../../client/fact-proposal-preference.js";
 import { createReadingPositionsApi } from "../../../client/reading-positions-api.js";
 import { createUpdateNoticeApi } from "../../../client/update-notice-api.js";
 import type { WebBridgeTransport } from "../../../client/web-bridge-transport.js";
@@ -36,6 +37,7 @@ export type ConnectionState =
       readonly status: WebBridgeStatus;
       readonly api: StoryApi;
       readonly readingPositions: ReadingPositionSync;
+      readonly factProposalPreference?: FactProposalPreference;
       /** The recovery banner's Dismiss: the bridge transport's own call on
        * a live connection, a no-op in the demo. */
       readonly dismissArchivedMutation: (mutationId: string) => Promise<void>;
@@ -141,6 +143,7 @@ export function connect(store: Store<AppState>, onConnected: () => void): () => 
         kind: "connected",
         status: outcome.status,
         api,
+        factProposalPreference: createFactProposalPreference(fetch, outcome.token),
         readingPositions,
         dismissArchivedMutation: (mutationId) => outcome.transport.dismissArchivedMutation(mutationId)
       },
