@@ -6,6 +6,7 @@ import { frameText } from "../src/screens/story/frame.js";
 import { deferred, key, settingsHarness } from "./settings-test-harness.js";
 import { ApiFailureError } from "../src/api-error.js";
 import { requestGenerationStop } from "../src/generation-action.js";
+import { drainStreamPresentation } from "../src/stream-text.js";
 import { dispatch } from "../src/app.js";
 import { mouseToAction } from "../src/mouse-actions.js";
 
@@ -85,6 +86,35 @@ test("the map compares and merges siblings on another branch without switching l
   expect(state.payload.path.at(-1)?.parentId).toBe("p11");
   expect(state.payload.path.at(-1)?.mergeInstruction).toBeTrue();
 }, 15000);
+
+test("a stopped merge on another branch keeps unsaved prose visible if the save fails", async () => {
+  const { state, source, press, cache } = settingsHarness();
+  state.payload = await source.api.switchLine(state.payload.id, "p8-alt-1");
+  const started = deferred<void>();
+  source.api.continueStory = async (_id, _text, _gen, _target, delta, signal) => {
+    delta("She found the silver key.");
+    started.resolve();
+    return new Promise((resolve) => signal.addEventListener("abort", () => resolve(null)));
+  };
+  source.api.createNode = async () => { throw new Error("Cannot save the partial take."); };
+  await press(key("m"));
+  await press(key("m"));
+  state.map!.treeCursorId = "p12-t1";
+  await press(key("p", { ctrl: true }));
+  for (const char of "merge takes") await press(key(char));
+  await press(key("return"));
+  await press(key("s"));
+  const writing = press(key("s", { ctrl: true }));
+  await started.promise;
+  const screen = () => frameText(renderStoryScreen(state, { width: 100, height: 29, wrapCache: cache }).lines);
+  await drainStreamPresentation(state.stream!);
+  const streaming = screen();
+  requestGenerationStop(state, () => {});
+  await writing;
+  expect(streaming).toContain("She found the silver key.");
+  expect(screen()).toContain("She found the silver key.");
+  expect(state.payload.path.at(-1)?.id).toBe("p8-alt-1");
+});
 
 test("a lost terminal response after Stop prevents a second submission", async () => {
   const { state, source, press } = await openMerge();

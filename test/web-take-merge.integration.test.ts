@@ -86,31 +86,39 @@ test("a lost response after Stop blocks a duplicate even when another line becom
   assert.equal(store.get().takeMerge?.comparison, undefined);
 });
 
-test("stopping an empty merge from another story keeps the original story's draft", async () => {
-  const initial = siblings("one");
-  const { api, continueCalls } = fakeApi({
-    continueStory: async (_id, _text, _gen, _target, _delta, signal) =>
-      new Promise((resolve) => signal.addEventListener("abort", () => resolve(null))),
-    loadStory: async () => initial
+for (const mode of ["merge", "synthesize"] as const) {
+  test(mode + " keeps the draft after Stop in another story", async () => {
+    const initial = siblings("one");
+    const comparison = { events: "A departs", tone: "Light", facts: "None" };
+    const { api, continueCalls } = fakeApi({
+      continueStory: async (_id, _text, _gen, _target, _delta, signal) =>
+        new Promise((resolve) => signal.addEventListener("abort", () => resolve(null))),
+      methods: { compareTakes: async () => comparison },
+      loadStory: async () => initial
+    });
+    const store = storeOpenOn(initial, "first");
+    store.set((state) => ({ ...state, connection: connectedState(api) }));
+    const { actions: { takeMerge, generation } } = createActionsForStore(store);
+    takeMerge.open();
+    const instruction = mode === "merge" ? "Keep both departures." : "";
+    takeMerge.change({ mode, instruction });
+    await takeMerge.run("compare");
+    const write = takeMerge.run("write");
+    await waitFor(() => continueCalls.length === 1);
+    const visit = (id: string) => {
+      const { route, story } = storeOpenOn(siblings(id), "first").get();
+      store.set((state) => ({ ...state, route, story }));
+    };
+    visit("two");
+    generation.stop();
+    await write;
+    assert.equal(store.get().takeMerge, null);
+    visit("one");
+    assert.equal(store.get().takeMerge?.instruction, instruction);
+    assert.equal(store.get().takeMerge?.mode, mode);
+    assert.deepEqual(store.get().takeMerge?.comparison, comparison);
   });
-  const store = storeOpenOn(initial, "first");
-  store.set((state) => ({ ...state, connection: connectedState(api) }));
-  const { actions: { takeMerge, generation } } = createActionsForStore(store);
-  takeMerge.open();
-  takeMerge.change({ instruction: "Keep both departures." });
-  const write = takeMerge.run("write");
-  await waitFor(() => continueCalls.length === 1);
-  const visit = (id: string) => {
-    const { route, story } = storeOpenOn(siblings(id), "first").get();
-    store.set((state) => ({ ...state, route, story }));
-  };
-  visit("two");
-  generation.stop();
-  await write;
-  assert.equal(store.get().takeMerge, null);
-  visit("one");
-  assert.equal(store.get().takeMerge?.instruction, "Keep both departures.");
-});
+}
 
 test("a comparison can retry after a receipt advances the revision without changing the manuscript", async () => {
   const initial = { ...siblings("one"), aggregateVersion: { kind: "v6" as const, revision: "00000000000000000001" } };

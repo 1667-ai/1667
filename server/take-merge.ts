@@ -1,5 +1,5 @@
 import type { ContinuationPlan, ContinuationPromptEntry } from "../shared/continuation-plan.js";
-import { createGenerationRecord } from "../shared/generation-record.js";
+import { createGenerationRecord, MAX_GENERATION_RECORD_BYTES, serializeGenerationRecord } from "../shared/generation-record.js";
 import type { TakeMerge, TakePair } from "../shared/take-merge.js";
 import type { Provider, Story, StoryNode } from "../shared/types.js";
 import { ServiceError } from "./errors.js";
@@ -72,19 +72,27 @@ export function addMergeSources(plan: ContinuationPlan, takes: readonly StoryNod
   return { ...plan, entries, prompt: { ...plan.prompt, turns: entries.map(({ turn }) => turn) } };
 }
 
-/** A merge needs both revision references. Check the folded prompt with the
- * storage codec before generation. Only the provider can supply the actual
- * sampling parameters, so use an empty parameter set for this check. */
+// The provider supplies these after streaming. At six JSON bytes per scalar,
+// 32 name/value pairs of 128/256 characters and 16 adjustments with two
+// 128-character names require at most 96 KiB plus keys and punctuation.
+const PARAMETER_RESERVE_BYTES = 128 * 1024;
+
+/** Check the folded prompt and both revision references before generation. */
 export function mergeRecordEntries(
   story: Story, entries: readonly ContinuationPromptEntry[], provider: Provider, model: string
 ) {
   try {
-    return createGenerationRecord({
+    const record = createGenerationRecord({
       kind: "continue", createdAt: new Date().toISOString(), provider: { provider, model },
       effective: dryRunEffectiveParameters(),
       prompt: { operation: "continue", entries: continuationRecordEntries(story, entries) }
-    }).prompt.entries;
-  } catch {
+    });
+    if (provider !== "dry-run" && Buffer.byteLength(serializeGenerationRecord(record)) + PARAMETER_RESERVE_BYTES > MAX_GENERATION_RECORD_BYTES) {
+      throw new ServiceError(400, "The merge prompt leaves no room for provider settings in the Generation Record.");
+    }
+    return record.prompt.entries;
+  } catch (error) {
+    if (error instanceof ServiceError) throw error;
     throw new ServiceError(400, "The merge prompt does not fit in a Generation Record. Shorten the instruction or story context.");
   }
 }

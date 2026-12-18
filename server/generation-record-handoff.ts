@@ -281,5 +281,9 @@ export function generationRecordForHandoff(
   createdAt: string
 ): GenerationRecord | undefined {
   if (handoff === undefined) return undefined;
-  return finalizeHandoffGenerationRecord(handoff, { appendTo, committedText, createdAt });
+  const record = finalizeHandoffGenerationRecord(handoff, { appendTo, committedText, createdAt });
+  if (handoff.mergeParentId !== undefined && record.kind === "unsupported") {
+    throw new ServiceError(409, "Cannot verify the stopped merge and both source revisions. Copy the text before you discard it.");
+  }
+  return record;
 }

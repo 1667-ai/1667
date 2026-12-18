@@ -40,7 +40,7 @@ export function createTakeMergeActions(
     if (takeMerge && takeMerge.payload.id !== storyId && takeMerge.pending !== "write") {
       pending?.abort();
       pending = null;
-      const saved = takeMerge.instruction.trim() || takeMerge.pendingGenId
+      const saved = takeMerge.instruction.trim() || takeMerge.pendingGenId || takeMerge.comparison || takeMerge.mode === "synthesize"
         ? { ...mergeDrafts, [takeMerge.payload.id]: { ...takeMerge, pending: undefined } } : mergeDrafts;
       store.set((state) => ({ ...state, takeMerge: null, mergeDrafts: saved }));
       return;

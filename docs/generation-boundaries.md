@@ -75,6 +75,7 @@ cannot supply them. Select **merge takes** to use both sources again.
 A stopped merge or synthesis uses `createNode` with `mergeInstruction: true`.
 The server must have the Generation Record data for that request.
 The new take must have the same parent as both source takes.
+The saved text must match the text that the server sent.
 If the server loses this data before the save, copy the unsaved text.
 
 ## HTTP stream liveness

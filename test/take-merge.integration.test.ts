@@ -234,6 +234,8 @@ providerTest("stopping synthesis keeps the partial passage and both source revis
   assert.equal(result, null);
   await assert.rejects(api.createNode(id, { parentId: null, text, genId: "lost", mergeInstruction: true }), /stopped merge/);
   await assert.rejects(api.createNode(id, { parentId: takeA, text, genId, mergeInstruction: true }), /same parent/);
+  await assert.rejects(api.createNode(id, { parentId: null, text: text.slice(0, -4), genId, mergeInstruction: true }),
+    /source revisions/);
   const saved = await api.createNode(id, { parentId: null, text, genId, mergeInstruction: true });
   const part = saved.path[0]!;
   assert.equal(part.mergeInstruction, true);
