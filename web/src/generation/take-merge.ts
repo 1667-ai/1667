@@ -1,6 +1,7 @@
 import { apiErrorCode } from "../../../client/api-error.js";
 import {
-  NEED_SIBLINGS, sameTakeReview, siblingTakes, SYNTHESIS_DIRECTION, type TakeComparison, type TakeMerge, type TakePair
+  MERGE_UNCONFIRMED, NEED_SIBLINGS, sameTakeReview, siblingTakes, SYNTHESIS_DIRECTION,
+  type TakeComparison, type TakeMerge, type TakePair
 } from "../../../shared/take-merge.js";
 import type { StoryPayload } from "../../../shared/types.js";
 import { isStoryPage } from "../app/router.js";
@@ -18,6 +19,7 @@ export interface TakeMergeSession extends TakeMerge {
   readonly instruction: string;
   readonly comparison?: TakeComparison;
   readonly pending?: "compare" | "write";
+  readonly pendingGenId?: string;
   readonly error?: string;
 }
 
@@ -26,10 +28,30 @@ export function createTakeMergeActions(
 ) {
   let pending: AbortController | null = null;
 
+  store.subscribe(() => {
+    const { takeMerge, route, story, mergeDrafts } = store.get();
+    const storyId = isStoryPage(route) ? route.id : null;
+    if (takeMerge && takeMerge.payload.id !== storyId && takeMerge.pending !== "write") {
+      pending?.abort();
+      pending = null;
+      const saved = takeMerge.instruction.trim() || takeMerge.pendingGenId
+        ? { ...mergeDrafts, [takeMerge.payload.id]: { ...takeMerge, pending: undefined } } : mergeDrafts;
+      store.set((state) => ({ ...state, takeMerge: null, mergeDrafts: saved }));
+      return;
+    }
+    if (!storyId || story.kind !== "loaded" || story.payload.id !== storyId) return;
+    if (!takeMerge && Object.hasOwn(mergeDrafts, storyId)) {
+      const { [storyId]: draft, ...rest } = mergeDrafts;
+      store.set((state) => ({ ...state, takeMerge: draft!, mergeDrafts: rest }));
+    } else if (takeMerge?.pendingGenId && story.payload.path.some((part) => part.genId === takeMerge.pendingGenId)) {
+      close();
+    }
+  });
+
   function open() {
     const state = store.get();
     const { story, route, connection } = state;
-    if (!isStoryPage(route) || story.kind !== "loaded" || story.payload.id !== route.id
+    if (state.takeMerge || !isStoryPage(route) || story.kind !== "loaded" || story.payload.id !== route.id
       || connection.kind !== "connected") return;
     const focusedId = effectiveFocusedPartId(story);
     const takes = siblingTakes(story.payload, focusedId);
@@ -58,7 +80,7 @@ export function createTakeMergeActions(
 
   function select(side: keyof TakePair, id: string) {
     const session = store.get().takeMerge;
-    if (!session || session.pending) return;
+    if (!session || session.pending || session.pendingGenId) return;
     const other = side === "takeA" ? "takeB" : "takeA";
     update({
       [side]: id, [other]: session[other] === id ? session[side] : session[other],
@@ -68,7 +90,7 @@ export function createTakeMergeActions(
 
   async function run(action: "compare" | "write") {
     const { story, connection, takeMerge: session } = store.get();
-    if (!session || session.pending || connection.kind !== "connected") return;
+    if (!session || session.pending || session.pendingGenId || connection.kind !== "connected") return;
     if (story.kind !== "loaded" || !sameTakeReview(session.payload, story.payload)) {
       return update({ error: "Story changed. Copy your instruction and select the takes again." });
     }
@@ -76,15 +98,16 @@ export function createTakeMergeActions(
     if (action === "compare") {
       const controller = new AbortController();
       pending = controller;
+      const current = () => pending === controller && store.get().takeMerge?.payload === payload;
       update({ pending: action, error: undefined });
       try {
-        const comparison = await connection.api.compareTakes(payload.id, { takeA, takeB }, controller.signal, story.payload.aggregateVersion);
-        if (!controller.signal.aborted) update({ comparison });
+        const comparison = await connection.api.compareTakes(payload.id, { takeA, takeB }, controller.signal, payload.aggregateVersion);
+        if (current()) update({ comparison });
       } catch (error) {
-        if (!controller.signal.aborted && apiErrorCode(error) === "revision_conflict") await reload(payload.id);
-        if (!controller.signal.aborted) update({ error: errorMessage(error) });
+        if (current() && apiErrorCode(error) === "revision_conflict") await reload(payload.id);
+        if (current()) update({ error: errorMessage(error), comparison: undefined });
       } finally {
-        if (pending === controller) {
+        if (current()) {
           pending = null;
           update({ pending: undefined });
         }
@@ -94,12 +117,16 @@ export function createTakeMergeActions(
     const instruction = mode === "merge" ? session.instruction.trim() : SYNTHESIS_DIRECTION;
     if (!instruction) return;
     update({ pending: action, error: undefined });
-    const result = await generation.continue({ instruction, retakeOf: focusedId, merge: { takeA, takeB, mode } });
+    const result = await generation.continue({
+      instruction, retakeOf: focusedId, merge: { takeA, takeB, mode }, reviewedVersion: payload.aggregateVersion
+    });
     if (store.get().takeMerge?.payload !== payload) return;
     const current = store.get().story;
     const unchanged = current.kind === "loaded" && sameTakeReview(payload, current.payload);
-    if (result.kind === "failed" || (result.kind === "stopped" && unchanged)) {
-      update({ pending: undefined, ...(!unchanged && {
+    if (result.kind === "uncertain") {
+      update({ pending: undefined, pendingGenId: result.genId, error: MERGE_UNCONFIRMED });
+    } else if (result.kind === "failed" || (result.kind === "stopped" && unchanged)) {
+      update({ pending: undefined, ...(unchanged ? { payload: current.payload } : {
         comparison: undefined, error: "Story changed. Copy your instruction and select the takes again."
       }) });
     } else close();

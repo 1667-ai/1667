@@ -63,6 +63,7 @@ export interface AppState {
    * the story it targets. See `generation/state.ts`. */
   readonly generation: GenerationState;
   readonly takeMerge: TakeMergeSession | null;
+  readonly mergeDrafts: Readonly<Record<string, TakeMergeSession>>;
   readonly directions: DirectionSession | null;
   readonly directionDrafts: Readonly<Record<string, DirectionDraft>>;
   /** The composer's drafts and history (#409 step 6). See `compose/state.ts`. */
@@ -122,6 +123,7 @@ export function initialAppState(
     story: initialStoryState(),
     generation: initialGenerationState(),
     takeMerge: null,
+    mergeDrafts: {},
     directions: null,
     directionDrafts: {},
     compose: initialComposeState(),

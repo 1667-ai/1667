@@ -306,9 +306,13 @@ test("merge takes compares a chosen pair and creates a sibling with both sources
   await dialog.waitFor({ state: "detached" });
   expect(await poll(async () => (await api.loadStory(id)).nodes.length === 4)).toBeTrue();
   const saved = (await api.loadStory(id)).path[0]!;
-  expect(saved.instruction).toBe(instruction);
+  expect(saved.instruction).toBe("Merge takes A and B.\n" + instruction);
   const [record] = await api.getGenerationRecords(id, saved.id);
   const detail = await api.getGenerationRecord(id, saved.id, record!.id);
   const sources = detail.prompt.entries.flatMap((entry) => entry.source === "revisions" ? entry.parts : []);
   expect(sources.map((source) => source.nodeId)).toEqual([takes[0]!.id, takes[2]!.id]);
+  await page.getByText(saved.text, { exact: true }).first().click();
+  await page.keyboard.press("r");
+  await page.getByText(/Choose Merge takes/).first().waitFor();
+  expect((await api.loadStory(id)).nodes.length).toBe(4);
 });

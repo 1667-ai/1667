@@ -338,7 +338,9 @@ export interface StoryApi {
      *  `target` is a closed union about append versus parent. A Retake's
      *  inherited attachments are never sent: the server derives those from the
      *  current manifest. */
-    images?: readonly DraftImageReference[]
+    images?: readonly DraftImageReference[],
+    /** A merge must use the exact story revision selected by the writer. */
+    reviewedVersion?: StoryPayload["aggregateVersion"]
   ): Promise<{ payload: StoryPayload; droppedFacts: readonly FactBudgetDrop[] } | null>;
   rewriteNode(
     storyId: string,

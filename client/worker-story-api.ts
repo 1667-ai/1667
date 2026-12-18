@@ -843,7 +843,7 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       return result;
     },
 
-    continueStory: async (storyId, instruction, genId, target, onDelta, signal, callbacks: StreamCallbacks = {}, images) => {
+    continueStory: async (storyId, instruction, genId, target, onDelta, signal, callbacks: StreamCallbacks = {}, images, reviewedVersion) => {
       const { onStopped, onReasoning, onReasoningStopped } = callbacks;
       return await runProviderMutation(storyId, async () => {
         const result = await transport.call(
@@ -864,7 +864,7 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
             ...(onReasoning === undefined ? {} : { onReasoning }),
             ...(onReasoningStopped === undefined ? {} : { onReasoningStopped }),
             signal,
-            expectedAggregateVersion: await expectedVersion(storyId)
+            expectedAggregateVersion: reviewedVersion ?? await expectedVersion(storyId)
           }
         );
         return result === null

@@ -1,4 +1,5 @@
 import { activeBudgetedFacts } from "../shared/fact-selection.js";
+import { selectFactsForFixedContext } from "../shared/fact-admission.js";
 import type { PromptPlan } from "../shared/prompt-plan.js";
 import { parseStoryAggregateVersion } from "../shared/story-aggregate-version.js";
 import { pathTo } from "../shared/story-tree.js";
@@ -36,18 +37,24 @@ export async function compareTakes(
     throw new ServiceError(409, "Story changed. Select the takes again.", "revision_conflict");
   }
   const takes = await loadTakePair(dependencies.stories, story, pair);
-  const source = JSON.stringify(takes.map((part, index) => {
-    const { kept } = activeBudgetedFacts(story, {
-      contextParts: pathTo(story, part.id), chapterBreaks: story.chapterBreaks, nodes: story.nodes
-    });
-    return {
-      take: index === 0 ? "A" : "B", prose: part.text,
-      activeFacts: kept.map(({ name, text }) => ({ name, text }))
-    };
-  }));
+  const branches = takes.map((part) => activeBudgetedFacts(story, {
+    contextParts: pathTo(story, part.id), chapterBreaks: story.chapterBreaks, nodes: story.nodes
+  }).kept);
   const { settings, promptCache } = await dependencies.settings.loadGeneration("utility");
   const limited = { ...settings, maxTokens: Math.min(settings.maxTokens, 640) };
-  assertFixedContextFits(limited, [], null, [CONTRACT, source]);
+  // Shed a Fact from both sides together. Each line still supplies its own
+  // active state, and each probe measures the exact JSON sent to the model.
+  const candidates = [...new Map(branches.flat().map((fact) => [fact.id, fact])).values()];
+  const render = (facts: readonly { id: string }[]) => {
+    const active = new Set(facts.map((fact) => fact.id));
+    return JSON.stringify(takes.map((part, index) => ({
+      take: index === 0 ? "A" : "B", prose: part.text,
+      activeFacts: branches[index]!.filter((fact) => active.has(fact.id)).map(({ name, text }) => ({ name, text }))
+    })));
+  };
+  const selection = selectFactsForFixedContext(limited, candidates, null, [CONTRACT], 0, render);
+  const source = selection.factsMessage!;
+  if (!selection.fits) assertFixedContextFits(limited, [], null, [CONTRACT, source]);
   const prompt: PromptPlan = {
     operation: "compare-takes",
     turns: [

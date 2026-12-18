@@ -1,4 +1,5 @@
 import { apiErrorCode } from "../../../client/api-error.js";
+import { MERGE_RETAKE_NOTICE, needsMergeSources } from "../../../shared/take-merge.js";
 import type { StoryPayload } from "../../../shared/types.js";
 import { NO_SELECTION_MESSAGE } from "../../../shared/rewrite-target.js";
 import { continuationStats, rememberedLeafId } from "../../../shared/story-model.js";
@@ -204,6 +205,7 @@ export function createPartCommands(store: Store<AppState>, deps: PartCommandDepe
         focusComposer();
         break;
       case "retake":
+        if (needsMergeSources(target.node.instruction)) return pushToast(store, MERGE_RETAKE_NOTICE);
         // Focus first: a landed take moves focus only if it still sits where
         // the run started, and that is the part being retaken.
         deps.story.focusPart(partId);

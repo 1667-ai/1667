@@ -16,7 +16,7 @@ export function LazyDialogs() {
   const noteOpen = useStore(store, (state) => state.notes.open !== null);
   const merge = useStore(store, (state) =>
     state.connection.kind === "connected" && state.route.kind === "story" && state.takeMerge?.payload.id === state.route.id
-    && state.takeMerge.pending !== "write" ? state.takeMerge : null);
+    && state.generation.kind === "idle" && state.takeMerge.pending !== "write" ? state.takeMerge : null);
   const directions = useStore(store, (state) =>
     state.connection.kind === "connected" && state.generation.kind === "idle" ? state.directions : null);
   const factCheckOpen = useStore(store, (state) => state.factCheck.confirm !== null);

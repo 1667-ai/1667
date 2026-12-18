@@ -443,6 +443,9 @@ The Prose Generation Profile uses both takes and their common story context.
 story. Press `h` on the new take to see the two source revisions in its
 Generation Record.
 
+To use both sources again, select **merge takes**. Select the two takes again.
+To write a new instruction without the two sources, press `Shift+R`.
+
 ## Ask advisors for directions
 
 The default advisors are a plot editor, a genre reader, and a contrarian.

@@ -59,7 +59,7 @@ import {
   resolveContinueStoryImages,
   type ImageAttachmentStore
 } from "./generation-image-attachments.js";
-import { SYNTHESIS_DIRECTION } from "../shared/take-merge.js";
+import { savedTakeInstruction, SYNTHESIS_DIRECTION } from "../shared/take-merge.js";
 import { addMergeSources, loadTakePair, mergeDirection, parseTakeMerge } from "./take-merge.js";
 import { parseWorkerContinueImages } from "./worker-continue-target.js";
 import { inlinePrefill, prepareTokenContinuation, type TokenRecordReader } from "./token-continuation.js";
@@ -427,7 +427,8 @@ export async function continueStory(
   // the prompt is never reported as if nothing had been dropped (issue #281
   // review finding I).
   onFactsDropped?.([...budgetedFacts.dropped, ...admission.dropped]);
-  if (!genuineAppend) generationAdmission.rememberContinueDirection(id, genId, instruction);
+  const savedInstruction = savedTakeInstruction(instruction, merge);
+  if (!genuineAppend) generationAdmission.rememberContinueDirection(id, genId, savedInstruction);
   await bindIntent?.(settings, {
     kind: "continue",
     story: { title: story.title, nodes: story.nodes, chapterBreaks: story.chapterBreaks },
@@ -617,7 +618,7 @@ export async function continueStory(
       parentId,
       appendTo,
       expectedTextHash,
-      instruction,
+      instruction: savedInstruction,
       text: committedText,
       model,
       genId,

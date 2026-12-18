@@ -9,6 +9,7 @@ export function TakeMergeDialog({ session }: { readonly session: TakeMergeSessio
   const { actions: { takeMerge } } = useAppContext();
   const takes = siblingTakes(session.payload, session.focusedId);
   const { mode, comparison, pending, instruction } = session;
+  const locked = !!pending || !!session.pendingGenId;
   const writing = mode === "merge";
   return (
     <Modal onCancel={takeMerge.close} ariaLabel="Merge takes" className="take-merge">
@@ -18,7 +19,7 @@ export function TakeMergeDialog({ session }: { readonly session: TakeMergeSessio
         {(["takeA", "takeB"] as const).map((side) => (
           <label key={side} className="field">
             <span>Take {side === "takeA" ? "A" : "B"}</span>
-            <select value={session[side]} disabled={!!pending}
+            <select value={session[side]} disabled={locked}
               onChange={(event) => takeMerge.select(side, event.currentTarget.value)}>
               {takes.map((take, index) => <option key={take.id} value={take.id}>{takeLabel(take, index)}</option>)}
             </select>
@@ -26,7 +27,7 @@ export function TakeMergeDialog({ session }: { readonly session: TakeMergeSessio
         ))}
       </div>
       <div className="merge-compare">
-        <button type="button" className="btn btn-ghost" disabled={!!pending} onClick={() => void takeMerge.run("compare")}>
+        <button type="button" className="btn btn-ghost" disabled={locked} onClick={() => void takeMerge.run("compare")}>
           {pending === "compare" ? "Comparing…" : "Compare"}
         </button>
         <span className="modal-status">Ask the utility model about events, tone and Facts.</span>
@@ -51,13 +52,13 @@ export function TakeMergeDialog({ session }: { readonly session: TakeMergeSessio
       </div>
       {writing
         ? <label className="field">What should the new take keep?
-          <textarea rows={3} value={instruction} placeholder="Keep the dialogue from A and the ending from B."
+          <textarea rows={3} value={instruction} readOnly={!!session.pendingGenId} placeholder="Keep the dialogue from A and the ending from B."
             onChange={(event) => takeMerge.change({ instruction: event.currentTarget.value })} />
         </label>
         : <p className="modal-status">{SYNTHESIS_HINT}</p>}
       <div className="modal-actions">
         <button type="button" className="btn btn-ghost" onClick={takeMerge.close}>Cancel</button>
-        <button type="button" className="btn btn-primary" disabled={!!pending || (writing && !instruction.trim())}
+        <button type="button" className="btn btn-primary" disabled={locked || (writing && !instruction.trim())}
           onClick={() => void takeMerge.run("write")}>{writing ? "Merge" : "Synthesize"}</button>
       </div>
     </Modal>

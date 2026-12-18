@@ -5,6 +5,7 @@ import { renderStoryScreen } from "../src/screens/story.js";
 import { frameText } from "../src/screens/story/frame.js";
 import { deferred, key, settingsHarness } from "./settings-test-harness.js";
 import { ApiFailureError } from "../src/api-error.js";
+import { requestGenerationStop } from "../src/generation-action.js";
 
 async function openMerge() {
   const harness = settingsHarness();
@@ -43,10 +44,52 @@ test("terminal compares siblings, clears the comparison on selection, and writes
   for (const char of "Keep A") await press(key(char, { sequence: char }));
   await press(key("s", { ctrl: true }));
   expect(targets).toEqual([{ parentId: "p11", merge: { mode: "merge", takeA: "p12", takeB: "p12-t2" } }]);
-  expect(state.payload.path.at(-1)?.instruction).toBe("Keep A");
+  expect(state.payload.path.at(-1)?.instruction).toContain("Keep A");
   expect(state.payload.nodes.length).toBe(before + 1);
   expect(state.payload.nodes.some((node) => node.id === "p12")).toBeTrue();
+  await press(key("r"));
+  expect(targets).toHaveLength(1);
+  expect(state.toast).toContain("Merge takes");
 }, 15000);
+
+test("Stop before any prose returns to the merge instruction and retries the same pair", async () => {
+  const { state, source, press, targets } = await openMerge();
+  const original = source.api.continueStory;
+  const started = deferred<void>();
+  let first: ContinueTarget | undefined;
+  source.api.continueStory = async (_id, _text, _gen, target, _delta, signal) => {
+    first = target;
+    started.resolve();
+    return new Promise((resolve) => signal.addEventListener("abort", () => resolve(null)));
+  };
+  await press(key("b"));
+  await press(key("m"));
+  for (const char of "keep both") await press(key(char));
+  const writing = press(key("s", { ctrl: true }));
+  await started.promise;
+  requestGenerationStop(state, () => {});
+  await writing;
+  expect(state.editor?.composer.text).toBe("keep both");
+  expect(state.retakePrompt).toBeNull();
+  source.api.continueStory = original;
+  await press(key("s", { ctrl: true }));
+  expect(targets).toEqual([first!]);
+}, 15000);
+
+test("lost merge confirmation keeps the instruction without sending a second request", async () => {
+  const { state, source, press } = await openMerge();
+  let requests = 0;
+  source.api.continueStory = async () => {
+    requests++;
+    throw new Error("Lost confirmation.");
+  };
+  await press(key("m"));
+  for (const char of "keep both") await press(key(char));
+  await press(key("s", { ctrl: true }));
+  expect(state.editor?.composer.text).toBe("keep both");
+  await press(key("s", { ctrl: true }));
+  expect(requests).toBe(1);
+});
 
 test("terminal shows the strong model advice before synthesis and permits cancel without writing", async () => {
   const { press, targets, screen } = await openMerge();

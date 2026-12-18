@@ -1,4 +1,5 @@
 import { resolveRewriteRange } from "../../../shared/rewrite-target.js";
+import { needsMergeSources } from "../../../shared/take-merge.js";
 import type { GenerationActions } from "../generation/actions.js";
 import { createImageActions, type ImageActions } from "../images/actions.js";
 import type { AppState } from "../app/state.js";
@@ -119,7 +120,8 @@ export function createComposeActions(store: Store<AppState>, deps: ComposeAction
       const open = composeDraftOf(store.get().compose, storyId).retake;
       if (open?.nodeId !== node.id || open.rewrite !== undefined) archiveRetake(storyId);
       writeDraft(storyId, (draft) => (
-        draft.retake?.nodeId === node.id && draft.retake.rewrite === undefined ? draft : { ...draft, retake: { nodeId: node.id, text: node.instruction } }
+        draft.retake?.nodeId === node.id && draft.retake.rewrite === undefined ? draft
+          : { ...draft, retake: { nodeId: node.id, text: needsMergeSources(node.instruction) ? "" : node.instruction } }
       ));
       deps.story.focusPart(partId);
       focusComposer();

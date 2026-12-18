@@ -369,15 +369,13 @@ export function createApi(
     payload: unknown,
     onDelta: (text: string) => void,
     signal: AbortSignal,
-    callbacks: StreamCallbacks = {}
+    callbacks: StreamCallbacks = {},
+    reviewedVersion?: StoryAggregateVersion
   ) => {
     if (signal.aborted) return null;
     try {
       return await runProviderMutation(storyId, async () => {
-        const expectedAggregateVersion = await expectedVersion(
-          storyId,
-          signal
-        );
+        const expectedAggregateVersion = reviewedVersion ?? await expectedVersion(storyId, signal);
         return await compatible(
           async (binding) => {
             const entryRecoveryEpoch = connection.recoveryEpoch;
@@ -1172,7 +1170,7 @@ export function createApi(
     ...providerMethods({ request }),
     ...importMethods({ runAbsentImportMutation, request, versions, expectedVersion }),
     ...imageMethods({ request }),
-    continueStory: async (storyId, instruction, genId, target, onDelta, signal, callbacks, images) => {
+    continueStory: async (storyId, instruction, genId, target, onDelta, signal, callbacks, images, reviewedVersion) => {
       const done = await stream(
         storyId,
         // An older HTTP server ignores unknown fields on /continue. Use a
@@ -1188,7 +1186,8 @@ export function createApi(
         },
         onDelta,
         signal,
-        callbacks
+        callbacks,
+        reviewedVersion
       );
       if (done === null) return null;
       const result = decodeContinueStoryResponse(done);

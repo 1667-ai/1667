@@ -158,6 +158,9 @@ This option works best with a strong model. Select the "Synthesize" button.
 1667 saves a new sibling take. Both source takes stay in the story.
 The Generation Record of the new take identifies both source revisions.
 
+To use both sources again, select "merge takes". Select the two takes again.
+To write a new instruction without the two sources, press `Shift+R`.
+
 ### Ask advisors for directions
 
 1. Select the story part where you want to continue.

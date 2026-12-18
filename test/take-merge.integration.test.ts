@@ -49,7 +49,7 @@ providerTest("compare the complete sibling takes without writing, then merge and
   assert.match(JSON.stringify(model.requests[1]!.messages), /keeper found the key.*mood of A/);
   const saved = result.payload.path.at(-1)!;
   assert.equal(saved.parentId, parentId);
-  assert.equal(saved.instruction, instruction);
+  assert.equal(saved.instruction, "Merge takes A and B.\n" + instruction);
   assert.equal(saved.text, "The keeper chose the thief.");
   assert.equal(result.payload.nodes.filter((part) => part.parentId === parentId).length, 3);
   assert.equal((await api.getTakeLine(id, a.id)).parts.at(-1)?.text, a.text);
@@ -192,10 +192,33 @@ providerTest("a concurrent edit to the inactive take invalidates the comparison 
   await takeMerge.run("compare");
   await other.loadStory(id);
   await other.editNode(id, first.path[0]!, { text: "She threw the key into the sea." });
+  // A background read refreshes the transport's cache during admission.
+  const settings = api.getSettings;
+  api.getSettings = async () => {
+    await api.loadStory(id);
+    return settings();
+  };
   await takeMerge.run("write");
   assert.match(store.get().takeMerge?.error ?? "", /changed/i);
   assert.equal(store.get().takeMerge?.instruction, "Keep both reactions.");
   assert.equal(store.get().takeMerge?.comparison, undefined);
   await takeMerge.run("write");
   assert.equal(model.requests.length, 1);
+});
+
+providerTest("comparison drops low priority Facts before rejecting complete passages", async (t) => {
+  const model = await fakeModel(t, (_, response) => stream(response, [JSON.stringify(comparison)]));
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-compare-budget-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  const { id } = await api.createStory("North Light");
+  const a = await api.createNode(id, { parentId: null, text: "The keeper waved." });
+  const b = await api.createNode(id, { parentId: null, text: "The boat sailed." });
+  await api.createFact(id, { text: "The boat is green." });
+  await api.createFact(id, { text: "雪".repeat(3000), priority: "low" });
+  await api.compareTakes(id, { takeA: a.path[0]!.id, takeB: b.path[0]!.id }, new AbortController().signal);
+  const prompt = JSON.stringify(model.requests[0]!.messages);
+  assert.match(prompt, /The keeper waved.*The boat is green.*The boat sailed.*The boat is green/);
+  assert.doesNotMatch(prompt, /雪/);
 });

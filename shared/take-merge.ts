@@ -17,6 +17,21 @@ export interface TakeComparison {
 }
 
 export const SYNTHESIS_DIRECTION = "Synthesize a new take from A and B.";
+const MERGE_HEADING = "Merge takes A and B.\n";
+export const MERGE_RETAKE_NOTICE = "Choose Merge takes to select the sources again. Use Shift+R for a new instruction.";
+export const MERGE_UNCONFIRMED = "Save not confirmed. Check the map before starting another merge.";
+
+// Keep the operation visible in the saved direction, including on partial
+// saves and copies. An ordinary retake has neither of the source passages.
+export function savedTakeInstruction(instruction: string, merge?: TakeMerge | null): string {
+  if (!merge) return instruction;
+  return merge.mode === "merge" ? MERGE_HEADING + instruction : SYNTHESIS_DIRECTION;
+}
+
+export function needsMergeSources(instruction: string): boolean {
+  return instruction === SYNTHESIS_DIRECTION || instruction.startsWith(MERGE_HEADING);
+}
+
 export const MERGE_DESCRIPTION = "You tell the model what to keep from each take.";
 export const SYNTHESIS_DESCRIPTION = "The model chooses ideas from both takes and writes a new version.";
 export const SYNTHESIS_HINT = "Synthesis works best with a strong model.";
@@ -32,6 +47,9 @@ export function siblingTakes(story: StoryPayload, focusedId: string | null): Nod
 // touching the manuscript. A real story edit invalidates the comparison.
 export function sameTakeReview(before: StoryPayload, after: StoryPayload): boolean {
   return before === after || (before.id === after.id && before.updatedAt === after.updatedAt
+    && before.nodes.length === after.nodes.length
+    && before.nodes.every((node, index) => node.id === after.nodes[index]?.id
+      && node.preview === after.nodes[index]?.preview && node.lastTouched === after.nodes[index]?.lastTouched)
     && before.path.length === after.path.length
     && before.path.every((part, index) => part.id === after.path[index]?.id && part.text === after.path[index]?.text));
 }

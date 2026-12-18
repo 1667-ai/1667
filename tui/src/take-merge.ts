@@ -1,5 +1,5 @@
 import {
-  MERGE_DESCRIPTION, NEED_SIBLINGS, sameTakeReview, siblingTakes, SYNTHESIS_DESCRIPTION, SYNTHESIS_DIRECTION,
+  MERGE_DESCRIPTION, MERGE_UNCONFIRMED, NEED_SIBLINGS, sameTakeReview, siblingTakes, SYNTHESIS_DESCRIPTION, SYNTHESIS_DIRECTION,
   SYNTHESIS_HINT, takeLabel, type TakeComparison
 } from "../../shared/take-merge.js";
 import type { NodeStub, StoryNode, StoryPayload } from "../../shared/types.js";
@@ -25,6 +25,7 @@ export interface TakeMergeTarget {
   draft: string;
   comparison?: TakeComparison;
   comparing?: AbortController;
+  pendingGenId?: string;
 }
 
 function display(state: RuntimeState, target: TakeMergeTarget) {
@@ -75,7 +76,7 @@ async function compare(state: RuntimeState, source: AppSource, context: ActionCo
     context.repaint();
     try {
       const pair = { takeA: target.takes[target.a]!.id, takeB: target.takes[target.b]!.id };
-      const comparison = await source.api.compareTakes(task.storyId, pair, controller.signal, state.payload.aggregateVersion);
+      const comparison = await source.api.compareTakes(task.storyId, pair, controller.signal, target.payload.aggregateVersion);
       if (controller.signal.aborted || !task.storyCurrent() || state.editor?.target !== target) return;
       target.comparison = comparison;
       display(state, target);
@@ -134,6 +135,13 @@ export async function takeMergeAction(
     return target.step !== "merge" && !action.startsWith("cursor-") && action !== "copy-selection"
       && action !== "select-all" && action !== "compose";
   }
+  if (target.pendingGenId) {
+    if (state.payload.path.some((part) => part.genId === target.pendingGenId)) {
+      close();
+      state.toast = "The new take was saved.";
+    } else state.toast = MERGE_UNCONFIRMED;
+    return true;
+  }
   if (!sameTakeReview(target.payload, state.payload)) {
     state.toast = "Story changed. Copy your instruction and select the takes again.";
     return true;
@@ -156,20 +164,29 @@ export async function takeMergeAction(
     close();
     const result = await generateTake(
       state, source, context.cache, context.repaint, instruction, target.focused, null, task, context.backend,
-      { target: { merge: { takeA: target.takes[target.a]!.id, takeB: target.takes[target.b]!.id, mode } } }
+      {
+        target: { merge: { takeA: target.takes[target.a]!.id, takeB: target.takes[target.b]!.id, mode } },
+        reviewedVersion: target.payload.aggregateVersion
+      }
     );
     if (!task.storyCurrent()) return;
-    if (result.kind === "failed") {
-      // Refresh the worker client's held revision after a provider refusal.
+    if (result.kind === "failed" || result.kind === "uncertain") {
+      // Reload the receipt revision and check for a committed generation.
       try {
         const latest = await source.api.loadStory(task.storyId);
         if (!task.storyCurrent()) return;
-        adoptSameStoryPayload(state, latest, context.cache);
+        if (!state.stream) adoptSameStoryPayload(state, latest, context.cache);
+        if (result.kind === "uncertain" && latest.path.some((part) => part.genId === result.genId)) return;
       } catch (error) {
         if (!task.storyCurrent()) return;
         state.toast = error instanceof Error ? error.message : String(error);
       }
     } else if (result.kind !== "stopped" || !sameTakeReview(target.payload, state.payload)) return;
+    if (result.kind === "uncertain") {
+      target.pendingGenId = result.genId;
+      state.toast = MERGE_UNCONFIRMED;
+    } else if (sameTakeReview(target.payload, state.payload)) target.payload = state.payload;
+    else target.comparison = undefined;
     state.pendingDirections = editor;
     resumeDirections(state);
   });

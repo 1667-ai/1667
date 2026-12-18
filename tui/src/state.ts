@@ -68,6 +68,8 @@ export interface StreamView {
   append: boolean;
   /** Restore the selected token if Stop precedes the first prose. */
   tokenViewer?: TokenProbabilitiesViewerState;
+  /** The merge editor owns restoration after the request settles. */
+  merge?: import("../../shared/take-merge.js").TakeMerge;
   /** Set for a highlighted rewrite: the node keeps its id, and the streamed
    *  replacement splices into [start, end) of its settled text in place. */
   rewrite?: Readonly<TextRange>;

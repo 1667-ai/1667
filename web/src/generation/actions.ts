@@ -59,6 +59,7 @@ export interface GenerationContinueRequest {
   /** A reviewed direction keeps its parent even if the reader moves focus. */
   readonly parentId?: string | null;
   readonly merge?: ContinueTarget["merge"];
+  readonly reviewedVersion?: StoryPayload["aggregateVersion"];
   readonly retakeOf?: string;
   readonly tokenTarget?: TokenRetakeTarget;
   readonly draft?: DraftHandle;
@@ -737,7 +738,8 @@ export function createGenerationActions(
           },
           request.images === undefined || request.images.length === 0
             ? undefined
-            : request.images.map((image) => ({ leaseId: image.leaseId, objectId: image.attachment.objectId }))
+            : request.images.map((image) => ({ leaseId: image.leaseId, objectId: image.attachment.objectId })),
+          request.reviewedVersion
         ));
         await finishRun(run, result, null);
         if (controller.signal.aborted) return { kind: "stopped" };

@@ -159,7 +159,7 @@ export async function generateTake(
   task: ActionTask,
   backend?: ActionRunner,
   retake?: { target: TokenRetakeTarget; viewer: NonNullable<RuntimeState["probs"]> }
-    | { target: { merge: TakeMerge }; viewer?: never }
+    | { target: { merge: TakeMerge }; reviewedVersion: StoryPayload["aggregateVersion"]; viewer?: never }
 ): Promise<ContinueResult> {
   if (regenerateNode === null && blockUncertainRootCreation(state)) {
     restorePendingGenerationDraft(state, pendingDraft);
@@ -251,7 +251,7 @@ export async function generateTake(
     targetId,
     parentId,
     append,
-    ...(retake?.viewer ? { tokenViewer: retake.viewer } : {}),
+    ...(retake?.viewer ? { tokenViewer: retake.viewer } : retake?.target),
     startedAt: new Date().toISOString(),
     composerClaimEpoch,
     instruction: append ? instruction : intent.instruction,
@@ -345,7 +345,8 @@ export async function generateTake(
           appendStreamReasoning(stream, tail, stream.reasoning?.tokenCount ?? 0);
         }
       },
-      imageReferences
+      imageReferences,
+      retake && "reviewedVersion" in retake ? retake.reviewedVersion : undefined
     );
     if (result !== null && storyCurrent()) {
       await drainStreamPresentation(stream);
@@ -562,7 +563,7 @@ export function restoreStoppedGenerationDraft(
 ): boolean {
   // An abort in generate's pre-stream await has no StreamView yet; generate's
   // finally block still holds and restores that request's exact draft object.
-  if (stream === null) return false;
+  if (stream === null || stream.merge) return false;
   if (stream.tokenViewer) {
     if (!revealIfUnclaimed || !isPlainNavigation(state) || stream.composerClaimEpoch !== state.composerClaimEpoch) {
       return false;
