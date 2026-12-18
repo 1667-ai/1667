@@ -1,5 +1,5 @@
 import type { StoryApi } from "../../../client/api.js";
-import { createdFact, createdFactState, matchingCreatedFacts } from "../../../shared/created-fact.js";
+import { createdFact, createdFactState, reconcileCreatedFact } from "../../../shared/created-fact.js";
 import type {
   FactInput,
   FactPatch,
@@ -55,9 +55,9 @@ export async function runFactSave(api: StoryApi, request: FactSaveRequest): Prom
           return { payload, factId: createdFact(payload, request.input, request.knownFactIds)?.id ?? null, stateId: null };
         },
         (reloaded) => {
-          const matches = matchingCreatedFacts(reloaded, request.input, request.knownFactIds);
-          if (matches.length > 1) return "ambiguous";
-          return matches.length === 0 ? null : { factId: matches[0]!.id, stateId: null };
+          const found = reconcileCreatedFact(reloaded, request.input, request.knownFactIds);
+          if (found === "ambiguous" || found === null) return found;
+          return { factId: found.id, stateId: null };
         }
       );
     case "patch":

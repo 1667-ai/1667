@@ -109,6 +109,29 @@ test("a pending create that left nothing behind is sent again by the next Save",
 });
 
 for (const failedFirstLoad of [false, true]) {
+  test(`an edited Fact after a lost create prevents resubmission (first reload fails: ${failedFirstLoad})`, async () => {
+    const text = "Mara keeps the light.";
+    const edited = fact("f1", text, { priority: "high", budgetTokens: 100 });
+    let loads = 0;
+    const { actions, fake, store } = open(withFacts([]), {
+      loadStory: async () => {
+        if (++loads === 1 && failedFirstLoad) throw lostAnswer();
+        return withFacts([edited]);
+      },
+      methods: { createFact: async () => { throw lostAnswer(); } }
+    });
+    actions.facts.openNew();
+    actions.facts.setField("name", "Mara");
+    actions.facts.setField("tag", "people");
+    actions.facts.setField("text", text);
+    await actions.facts.save();
+    await actions.facts.save();
+    assert.equal(fake.calls.filter(name => name === "createFact").length, 1);
+    assert.ok(editorOf(store)?.pending);
+    assert.equal(editorOf(store)?.saving, false);
+    assert.equal(factsOf(store)[0]?.priority, "high");
+  });
+
   test(`an ambiguous create stays pending without a second write (first reload fails: ${failedFirstLoad})`, async () => {
     const text = "Mara keeps the light.";
     const matches = [fact("f1", text), fact("f2", text)];

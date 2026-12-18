@@ -327,7 +327,8 @@ test("case 6: while writing, take controls are disabled and ←/→ toast; "
   await continueButton(page).click();
   await waitForCount(streamingPart(page), 1);
 
-  const prevTakeButton = page.getByRole("button", { name: /Previous take/ });
+  // A partial save can add a second take selector below the original one.
+  const prevTakeButton = page.locator(`[data-part-id="${seeded.b1}"]`).getByRole("button", { name: /Previous take/ });
   expect(await prevTakeButton.isDisabled()).toBeTrue();
 
   await page.keyboard.press("ArrowLeft");

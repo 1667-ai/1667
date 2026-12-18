@@ -1,7 +1,7 @@
 import { EMPTY_FACT_DRAFT, factDraftOf, sameFactDraft } from "./fact-draft.js";
 import { factMetadataOverrides } from "./fact-metadata.js";
 import { normalizeFactName } from "./fact-name.js";
-import { isFactEndState, type FactState } from "./fact-state.js";
+import { firstFactText, isFactEndState, type FactState } from "./fact-state.js";
 import { parseFactMetadata } from "./fact-validation.js";
 import type { FactInput, FactStateInput, StoryFact, StoryPayload } from "./types.js";
 
@@ -10,14 +10,15 @@ import type { FactInput, FactStateInput, StoryFact, StoryPayload } from "./types
 export function createdFact(payload: StoryPayload, input: FactInput, known: ReadonlySet<string>): StoryFact | null {
   const ids = payload.createdFactIds;
   if (ids !== undefined) return payload.facts.find(fact => fact.id === ids[0]) ?? null;
-  const matches = matchingCreatedFacts(payload, input, known);
-  return matches.length === 1 ? matches[0]! : null;
+  const found = reconcileCreatedFact(payload, input, known);
+  return found === "ambiguous" ? null : found;
 }
 
-/** Recovery must distinguish no match from multiple possible writes. */
-export function matchingCreatedFacts(
+/** A reload can show a new Fact after another window changed its settings.
+ * A partial match blocks a retry but cannot identify the original write. */
+export function reconcileCreatedFact(
   payload: StoryPayload, input: FactInput, known: ReadonlySet<string>
-): StoryFact[] {
+): StoryFact | "ambiguous" | null {
   const metadata = parseFactMetadata(input);
   const submitted = {
     ...EMPTY_FACT_DRAFT,
@@ -29,11 +30,17 @@ export function matchingCreatedFacts(
     text: input.text.normalize("NFC"),
     budgetTokens: input.budgetTokens
   };
-  return payload.facts.filter(fact =>
+  const candidates = payload.facts.filter(fact =>
     !known.has(fact.id)
-    && fact.sourcePartId === input.sourcePartId
+    && fact.name === submitted.name
+    && fact.tag === submitted.tag
+    && firstFactText(fact) === submitted.text);
+  if (candidates.length === 0) return null;
+  const matches = candidates.filter(fact =>
+    fact.sourcePartId === input.sourcePartId
     && (fact.states[0]?.anchorPartId ?? null) === (input.anchorPartId ?? null)
     && sameFactDraft(factDraftOf(fact), submitted));
+  return matches.length === 1 ? matches[0]! : "ambiguous";
 }
 
 export function createdFactState(
