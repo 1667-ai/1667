@@ -333,6 +333,29 @@ test("the evidence CLI emits canonical JSON the release validator accepts", asyn
   assert.match(stderr, new RegExp(`release-tag ${TAG} annotated unsigned`));
 });
 
+test("the release gate accepts a held target only in earlier publication attempts", async (t) => {
+  const fixture = await createFixture(t, { tag: "lightweight" });
+  const { sourceCommit } = await collect(fixture);
+  const options = { cwd: fixture.repository, env: FIXTURE_GIT_ENVIRONMENT };
+  const recordAttempt = (version: string, target: string, commit: string) =>
+    execFileAsync("git", [
+      "tag", `released/v${version}_attempt_${target}_${"a".repeat(64)}`, commit
+    ], options);
+  const check = (command: string) => execFileAsync(process.execPath, [
+    "--import", import.meta.resolve("tsx"),
+    path.join(REPOSITORY_ROOT, "scripts", "release-completion.ts"),
+    command, VERSION, sourceCommit
+  ], options);
+
+  await recordAttempt("9.8.6", "darwin-x64", fixture.baseCommit);
+  await check("gate");
+  await check("replay");
+  assert.equal((await check("status")).stdout.trim(), "missing");
+
+  await recordAttempt(VERSION, "darwin-x64", sourceCommit);
+  await assert.rejects(check("gate"), /Malformed release publication attempt ref/u);
+});
+
 test("the evidence collector reads no file", () => {
   // The fixtures above are the stronger guard — each asks Git rather than
   // reading a file directly. This is the cheap one that names the mistake

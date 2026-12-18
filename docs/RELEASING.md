@@ -80,6 +80,11 @@ hold. This field controls the launcher's `optionalDependencies`, the release
 plan, the pack templates, the launcher's bill of materials, and the upgrade
 path.
 
+An earlier release can have a publication attempt ref for a target that is
+now on hold. The workflow accepts this ref only for a version older than
+the candidate. It rejects a publication attempt ref for an unknown target
+in all versions.
+
 A maintainer can build and smoke-test a held target. Local release tools can
 identify, stage, and pack it for verification. Batch commands do not do this
 work. The hosted npm workflow also has an explicit runner matrix for published
