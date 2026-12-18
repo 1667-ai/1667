@@ -658,7 +658,7 @@ export function deterministicMutationEntityId(
 
 /** Reconstruct the same IDs that MutationPlan assigned to this operation.
  * A receipt replay can return a much newer story, even after a deletion. */
-function withCreationIds<T>(
+export function withCreationIds<T>(
   value: T, method: MutatingWorkerMethod, mutationId: string, input: unknown, result?: MutationReceipt["result"]
 ): T {
   if (!isStoryPayload(value)) return value;

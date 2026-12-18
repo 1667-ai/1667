@@ -6,7 +6,15 @@ import type { FactInput, FactStateInput, StoryFact, StoryPayload } from "./types
 export function createdFact(payload: StoryPayload, input: FactInput, known: ReadonlySet<string>): StoryFact | null {
   const ids = payload.createdFactIds;
   if (ids !== undefined) return payload.facts.find(fact => fact.id === ids[0]) ?? null;
-  const matches = payload.facts.filter(fact =>
+  const matches = matchingCreatedFacts(payload, input, known);
+  return matches.length === 1 ? matches[0]! : null;
+}
+
+/** Recovery must distinguish no match from multiple possible writes. */
+export function matchingCreatedFacts(
+  payload: StoryPayload, input: FactInput, known: ReadonlySet<string>
+): StoryFact[] {
+  return payload.facts.filter(fact =>
     !known.has(fact.id)
     && (fact.name ?? "") === (input.name ?? "")
     && fact.tag === (input.tag ?? null)
@@ -15,7 +23,6 @@ export function createdFact(payload: StoryPayload, input: FactInput, known: Read
     && (input.keys === undefined || (fact.keys.length === input.keys.length
       && input.keys.every((key, index) => fact.keys[index] === key)))
     && firstFactText(fact) === input.text);
-  return matches.length === 1 ? matches[0]! : null;
 }
 
 export function createdFactState(

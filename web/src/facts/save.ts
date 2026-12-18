@@ -1,5 +1,5 @@
 import type { StoryApi } from "../../../client/api.js";
-import { createdFact, createdFactState } from "../../../shared/created-fact.js";
+import { createdFact, createdFactState, matchingCreatedFacts } from "../../../shared/created-fact.js";
 import type {
   FactInput,
   FactPatch,
@@ -9,8 +9,6 @@ import type {
   StoryPayload
 } from "../../../shared/types.js";
 import { runStoryMutation, type StoryMutationOutcome } from "../app/story-mutation.js";
-
-export { createdFact };
 
 /**
  * The fact editor's API calls, with the conflict and unknown-outcome handling
@@ -57,8 +55,9 @@ export async function runFactSave(api: StoryApi, request: FactSaveRequest): Prom
           return { payload, factId: createdFact(payload, request.input, request.knownFactIds)?.id ?? null, stateId: null };
         },
         (reloaded) => {
-          const found = createdFact(reloaded, request.input, request.knownFactIds);
-          return found === null ? null : { factId: found.id, stateId: null };
+          const matches = matchingCreatedFacts(reloaded, request.input, request.knownFactIds);
+          if (matches.length > 1) return "ambiguous";
+          return matches.length === 0 ? null : { factId: matches[0]!.id, stateId: null };
         }
       );
     case "patch":

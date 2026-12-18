@@ -25,7 +25,7 @@ export type StoryMutationOutcome<R extends object> =
   | { readonly kind: "conflict"; readonly payload: StoryPayload | null }
   /** Nothing is known to have changed. */
   | { readonly kind: "failed"; readonly payload: StoryPayload | null; readonly error: unknown }
-  /** The outcome is unknown and the reload that would tell failed too. */
+  /** The reload failed or did not uniquely identify the write. */
   | { readonly kind: "unresolved"; readonly error: unknown };
 
 const CONFLICT_CODES: ReadonlySet<string | null> = new Set(["conflict", "revision_conflict"]);
@@ -50,7 +50,7 @@ export async function runStoryMutation<R extends object>(
   api: StoryApi,
   storyId: string,
   send: () => Promise<R & { readonly payload: StoryPayload }>,
-  verify: (reloaded: StoryPayload) => R | null
+  verify: (reloaded: StoryPayload) => R | null | "ambiguous"
 ): Promise<StoryMutationOutcome<R>> {
   try {
     const result = await retryWhenBusy(send);
@@ -61,6 +61,7 @@ export async function runStoryMutation<R extends object>(
     if (!outcomeUnknown(error)) return { kind: "failed", payload: reloaded, error };
     if (reloaded === null) return { kind: "unresolved", error };
     const found = verify(reloaded);
+    if (found === "ambiguous") return { kind: "unresolved", error };
     if (found !== null) return { kind: "saved", payload: reloaded, value: found, reconciled: true };
     return { kind: "failed", payload: reloaded, error };
   }

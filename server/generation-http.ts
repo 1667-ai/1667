@@ -348,10 +348,14 @@ export async function continueStory(
   }
   const sources = merge ? await loadTakePair(stories, story, merge) : null;
   if (sources && sources[0].parentId !== parentId) throw new HttpError(400, "The takes have a different parent.");
-  // A sibling can have the same parent. Only a Retake names its image source.
+  // Queued requests through protocol 18 used the parent's selected child.
+  // Keep their provider input and recovery identity on replay.
+  const legacyChildId = body.legacyRetakeImages === true && parentId !== null && retake === null
+    ? nodeById(story, parentId)?.activeChildId ?? null : null;
+  const imageSource = legacyChildId === null ? retake : nodeById(story, legacyChildId);
   const resolvedImages = prefill || merge
     ? { attachments: prefill?.part.imageAttachments ?? [], leaseIds: [] }
-    : await resolveContinueStoryImages(imageStore ?? null, id, retake, appendTo, draftImageReferences);
+    : await resolveContinueStoryImages(imageStore ?? null, id, imageSource, appendTo, draftImageReferences);
   // One read, not two: `settings` and `imageInputCapability` both come out of
   // `settingsStore.loadGeneration`'s single snapshot
   // (`SettingsV2Store.loadRuntime`, server/settings-v2-store.ts). Reading

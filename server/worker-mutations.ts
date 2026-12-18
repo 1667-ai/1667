@@ -1070,14 +1070,14 @@ const MUTATIONS: MutationRegistry = {
   }),
 
   continueStory: define<"continueStory">({
-    parse: (value) => {
+    parse: (value, protocolVersion) => {
       const input = requireRecord(value, "continueStory input");
       const images = parseWorkerContinueImages(input.images);
       return {
         storyId: requireString(input.storyId, "storyId"),
         instruction: requireStringValue(input.instruction, "instruction"),
         genId: requireString(input.genId, "genId"),
-        target: parseWorkerContinueTarget(input.target),
+        target: parseWorkerContinueTarget(input.target, protocolVersion),
         ...(images.length === 0 ? {} : { images })
       };
     },

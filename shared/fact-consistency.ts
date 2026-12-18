@@ -11,6 +11,7 @@ import {
   type FactConsistencyScope
 } from "./fact-consistency-contract.js";
 import {
+  isChapterSummary,
   isProseTake,
   pathTo,
   descendantLine,
@@ -46,24 +47,14 @@ export interface FactConsistencyStructuralSelection<Node extends TreeNode & Chap
   readonly skippedPartCount: number;
 }
 
-/** Return the exact active line used by both scope selection and run
- * provenance. Summary nodes never enter a provider request or the persisted
- * selected-take list. */
+/** Keep summary takes for chapter boundaries and manuscript part numbers.
+ * Only the provider selection below excludes them. */
 export function factConsistencyLine<Node extends TreeNode & ChapterPartLike = StoryNode>(
   story: FactConsistencySelectionStory<Node>,
   focusedPartId: string
 ): readonly Node[] {
-  return selectedPath(story, focusedPartId).filter(isProseTake);
-}
-
-/** A chapter break can follow a summary take. Keep that position until
- * the chapter and Fact State boundaries have been resolved. */
-function selectedPath<Node extends TreeNode & ChapterPartLike>(
-  story: FactConsistencySelectionStory<Node>,
-  focusedPartId: string
-): readonly Node[] {
   const focus = story.nodes.find((node) => node.id === focusedPartId);
-  if (focus === undefined || !isProseTake(focus)) {
+  if (focus === undefined || isChapterSummary(focus)) {
     throw new Error(`Unknown prose part: ${focusedPartId}`);
   }
   return dedupeNodes([
@@ -78,7 +69,7 @@ export function selectFactConsistencyStructure<Node extends TreeNode & ChapterPa
   input: FactConsistencySelectionInput<Node>
 ): FactConsistencyStructuralSelection<Node> {
   const { story, focusedPartId, scope } = input;
-  const line = selectedPath(story, focusedPartId);
+  const line = factConsistencyLine(story, focusedPartId);
   const parts = (scope === "chapter"
     ? chapterParts(story, line, focusedPartId)
     : line).filter(isProseTake);

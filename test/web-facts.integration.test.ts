@@ -108,6 +108,35 @@ test("a pending create that left nothing behind is sent again by the next Save",
   assert.equal(editorOf(store), null);
 });
 
+for (const failedFirstLoad of [false, true]) {
+  test(`an ambiguous create stays pending without a second write (first reload fails: ${failedFirstLoad})`, async () => {
+    const text = "Mara keeps the light.";
+    const matches = [fact("f1", text), fact("f2", text)];
+    let loads = 0;
+    const { actions, fake, store } = open(withFacts([]), {
+      loadStory: async () => {
+        if (++loads === 1 && failedFirstLoad) throw lostAnswer();
+        return withFacts(matches);
+      },
+      methods: { createFact: async () => { throw lostAnswer(); } }
+    });
+    actions.facts.openNew();
+    actions.facts.setField("name", "Mara");
+    actions.facts.setField("tag", "people");
+    actions.facts.setField("text", text);
+    await actions.facts.save();
+    await actions.facts.save();
+    assert.equal(fake.calls.filter(name => name === "createFact").length, 1);
+    assert.ok(editorOf(store)?.pending);
+    assert.equal(editorOf(store)?.saving, false);
+
+    matches.pop();
+    await actions.facts.save();
+    assert.equal(fake.calls.filter(name => name === "createFact").length, 1);
+    assert.equal(editorOf(store), null);
+  });
+}
+
 test("a conflict keeps the draft, takes the other window's untouched fields, and the next Save sends only the typed ones", async () => {
   const original = fact("f1", "Mara keeps the light.");
   const changedElsewhere = fact("f1", "Mara left.", { tag: "rules" });

@@ -22,7 +22,8 @@ import {
   type FactFormField
 } from "./form.js";
 import { editorOnFact, editorOnNewFact, editorOnNewState, editorOnState, formOfFactState } from "./open.js";
-import { createdFact, runFactSave, type FactSaveRequest, type FactSaveValue } from "./save.js";
+import { matchingCreatedFacts } from "../../../shared/created-fact.js";
+import { runFactSave, type FactSaveRequest, type FactSaveValue } from "./save.js";
 import "./editor-ops.js";
 import { factEditorDirty, STATES_UNAVAILABLE_TOAST, type FactBody, type FactEditor, type FactsState } from "./state.js";
 
@@ -367,8 +368,14 @@ export function createFactEditorActions(store: Store<AppState>, deps: FactEditor
         return;
       }
       deps.story.adoptPayload(editor.storyId, reloaded);
-      const found = createdFact(reloaded, editor.pending.input, new Set(editor.pending.knownFactIds));
-      if (found !== null) {
+      const matches = matchingCreatedFacts(reloaded, editor.pending.input, new Set(editor.pending.knownFactIds));
+      if (matches.length > 1) {
+        update((current) => ({ ...current, saving: false }));
+        pushToast(store, "Several new facts match this draft. Check them before saving again. Draft kept.");
+        return;
+      }
+      const found = matches[0];
+      if (found !== undefined) {
         const sent = editor.pending.form;
         update((current) => afterSaved({ ...current, pending: null }, sent, { factId: found.id, stateId: null }, editor.body));
         pushToast(store, FACT_EARLIER_LANDED_TOAST);

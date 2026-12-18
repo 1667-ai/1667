@@ -3,6 +3,8 @@ import test from "node:test";
 import { continuationPlan } from "../shared/continuation-plan.js";
 import { activeImageAttachments } from "../shared/prompt-plan.js";
 import { continueStory } from "../server/generation-http.js";
+import { parseWorkerMutation } from "../server/worker-mutations.js";
+import { PRE_EXPLICIT_RETAKE_WORKER_PROTOCOL_VERSION, WORKER_PROTOCOL_VERSION } from "../shared/worker-protocol.js";
 import { GenerationAdmissionRegistry } from "../server/generation-admission.js";
 import { LEGACY_PROMPT_CACHE_CONTEXT, PromptCacheRuntime } from "../server/provider-cache-policy.js";
 import {
@@ -306,6 +308,41 @@ test("an oversized final part cannot bring an unaffordable old image back into g
       loadImage: async () => { throw new Error("unexpected image read"); }
     } }
   ), /context window/);
+});
+
+test("only retained worker requests infer Retake images from a parent", async () => {
+  const root = part("root", null, { activeChildId: "last" });
+  const bytes = await opaquePng(4, 4);
+  const photo = attachment(OBJECT_A, { byteLength: bytes.byteLength });
+  const story = storyOf([root, part("last", root.id, { imageAttachments: [photo] })], root.id);
+  const settingsStore = {
+    loadGeneration: async () => ({ settings: anthropicSettings(), promptCache: LEGACY_PROMPT_CACHE_CONTEXT, imageInputCapability: null })
+  } as unknown as SettingsStore;
+  for (const protocol of [PRE_EXPLICIT_RETAKE_WORKER_PROTOCOL_VERSION, WORKER_PROTOCOL_VERSION]) {
+    const input = parseWorkerMutation("continueStory", {
+      storyId: story.id, genId: "gen-replay", instruction: "Open.", target: { parentId: root.id }
+    }, protocol);
+    let request = "";
+    const provider = (async (input, init) => {
+      request = await new Request(input, init).text();
+      return new Response('data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"More."}}\n\ndata: {"type":"message_stop"}\n\n',
+        { headers: { "content-type": "text/event-stream" } });
+    }) as typeof fetch;
+    await assert.rejects(withFetch(provider, () => continueStory(
+      input.storyId, { ...input.target, instruction: input.instruction, genId: input.genId },
+      {
+        loadForMutation: async () => story,
+        hydratePath: async () => {},
+        commitProviderEffect: async () => { throw new Error("stop after dispatch"); }
+      },
+      settingsStore, new PromptCacheRuntime(), new GenerationAdmissionRegistry(), () => {}, new AbortController().signal,
+      { imageStore: {
+        resolveDraftImage: async () => { throw new Error("unexpected draft"); },
+        loadImage: async () => Buffer.from(bytes)
+      } }
+    )), /stop after dispatch/);
+    assert.equal(request.includes(Buffer.from(bytes).toString("base64")), protocol === PRE_EXPLICIT_RETAKE_WORKER_PROTOCOL_VERSION);
+  }
 });
 
 test("an append that carries a new image creates a child and leaves its parent unchanged", async () => {
