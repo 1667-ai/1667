@@ -91,6 +91,15 @@ export async function buildOpenAiChatRequestBody(
   applyTokenProbabilities(body, settings, reasoningPolicy);
   if (reasoningPolicy?.kind === "available") applyReasoningPolicy(body, reasoningPolicy);
   else applyGenerationEffort(body, settings, "openai");
+  // Gemma can spend the entire advisor request thinking. Ask llama.cpp
+  // templates for a direct answer unless the writer chose a reasoning policy.
+  if (prompt.operation === "directions") {
+    const runtime = providerRuntimeFor(settings);
+    if (runtime.preset === "llama-cpp" && runtime.effort === "default"
+      && (runtime.thinkingMode ?? "default") === "default") {
+      body.chat_template_kwargs = { enable_thinking: false };
+    }
+  }
   return body;
 }
 

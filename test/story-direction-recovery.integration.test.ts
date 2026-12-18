@@ -1,17 +1,52 @@
 import assert from "node:assert/strict";
-import type { TestContext } from "node:test";
+import test, { type TestContext } from "node:test";
 import { createApi } from "../client/http-api.js";
 import { attachHttpServer } from "../client/http-attach.js";
+import { createDurableMutationId } from "../shared/durable-mutation-id.js";
 import type { StoryPayload } from "../shared/types.js";
 import { currentDataFormatTestApp, fakeModel, modelSettings, providerTest, stream } from "./provider-http-fixture.js";
-import { connectedState, createActionsForStore, storeOpenOn, toasts } from "./web-story-fixtures.js";
+import {
+  connectedState, createActionsForStore, deferred, fakeApi, linearPayload, providerFailure, storeOpenOn, toasts
+} from "./web-story-fixtures.js";
+
+test("the map and inspector dismiss failed or pending requests for the same story", async () => {
+  const story = linearPayload(["part"]);
+  const store = storeOpenOn(story, "part");
+  const answer = deferred<unknown>();
+  const signals: AbortSignal[] = [];
+  const { api } = fakeApi({ methods: { suggestDirections: (_story: string, _parent: string, signal: AbortSignal) => {
+    signals.push(signal);
+    if (signals.length === 1) throw providerFailure("Model unavailable.");
+    return answer.promise;
+  } } });
+  store.set((state) => ({ ...state, connection: connectedState(api) }));
+  const { actions: { directions } } = createActionsForStore(store);
+  await directions.suggest();
+  assert.match(store.get().directions?.error ?? "", /Model unavailable/);
+  store.set((state) => ({ ...state, route: { kind: "story", id: story.id, map: true } }));
+  assert.equal(store.get().directions, null);
+
+  store.set((state) => ({ ...state, route: { kind: "story", id: story.id } }));
+  const pending = directions.suggest();
+  assert.equal(signals[1]?.aborted, false);
+  store.set((state) => ({ ...state, route: { kind: "story", id: story.id, page: { kind: "request" } } }));
+  assert.equal(signals[1]?.aborted, true);
+  assert.equal(store.get().directions, null);
+  answer.reject(providerFailure("Late failure."));
+  await pending;
+  assert.equal(store.get().directions, null);
+});
 
 async function setup(t: TestContext) {
   let takes = 0;
+  let asked = false;
   const model = await fakeModel(t, async (body, response) => {
     const marker = /\[\[summary-complete-[a-f0-9]+\]\]/.exec(JSON.stringify(body.messages))?.[0];
     if (marker) return stream(response, ["The boat returned empty.\n", marker]);
-    if (body.max_tokens === 256) return stream(response, ["Hide the key.\nLight the lamp.\nOpen the gate."]);
+    if (!asked) {
+      asked = true;
+      return stream(response, ["Hide the key.\nLight the lamp.\nOpen the gate."]);
+    }
     if (await fixture.onTake(++takes) === "refuse") {
       response.writeHead(400).end();
       return;
@@ -40,6 +75,48 @@ async function setup(t: TestContext) {
   };
   return fixture;
 }
+
+providerTest("advisors preserve explicit reasoning and recent prose in a small context window", async (t) => {
+  const model = await fakeModel(t, (_, response) => stream(response, ["Wait.\nRun.\nHide."]));
+  const base = await currentDataFormatTestApp(t, {
+    ...modelSettings(model.baseUrl), contextWindow: 1024, maxTokens: 900
+  }, "1667-local-advisors-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  const story = await api.createStory("North Light");
+  const payload = await api.createNode(story.id, { parentId: null, text: "Low tide. ".repeat(120) + "The lamp went out." });
+  const parent = payload.path[0]!.id;
+  const signal = new AbortController().signal;
+  await api.suggestDirections(story.id, parent, signal);
+  assert.equal(model.requests[0]!.chat_template_kwargs, undefined);
+  const view = await api.getSettings();
+  assert.ok(view.editable);
+  const doc = view.document;
+  const id = doc.routing.default;
+  const profile = doc.profiles[id]!;
+  const target = doc.models[profile.modelId]!;
+  const connection = doc.connections[target.connectionId]!;
+  const mutationId = createDurableMutationId();
+  await api.saveSettings({
+    transportOperationId: `fixture:${mutationId}`, mutationId, expectedStateGeneration: view.stateGeneration,
+    document: {
+      ...doc,
+      connections: { ...doc.connections, [target.connectionId]: { ...connection, preset: "llama-cpp" } },
+      models: { ...doc.models, [profile.modelId]: { ...target,
+        capabilities: { ...target.capabilities, reasoningEffort: "supported" } } },
+      profiles: { ...doc.profiles, [id]: { ...profile,
+        generationReasoning: { kind: "independent", effort: "high", thinkingMode: "default" } } }
+    }
+  });
+  await api.suggestDirections(story.id, parent, signal);
+  assert.equal(model.requests.length, 2);
+  const request = model.requests[1]!;
+  assert.equal(request.reasoning_effort, "high");
+  assert.equal(request.chat_template_kwargs, undefined);
+  assert.match(JSON.stringify(request.messages), /The lamp went out/);
+  assert.ok(Number(request.max_tokens) > 256 && Number(request.max_tokens) < 900);
+});
 
 providerTest("a newly created Fact remains valid for the whole sibling batch without a reload", async (t) => {
   const app = await setup(t);
