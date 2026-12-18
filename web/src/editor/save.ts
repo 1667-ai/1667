@@ -196,21 +196,20 @@ async function findExactNewTake(
     node.text === request.text && node.instruction === request.instruction.normalize("NFC");
   const onPath = payload.path.find((node) =>
     !request.knownNodeIds.has(node.id) && node.parentId === parentId && exact(node));
-  if (onPath !== undefined) return { kind: "found", id: onPath.id };
+  let match = onPath?.id;
   const candidates = payload.nodes
     .filter((node) => !request.knownNodeIds.has(node.id) && node.parentId === parentId
-      && !payload.path.some((onLine) => onLine.id === node.id))
-    .slice(-MAX_CANDIDATES);
-  let unread = false;
+      && !payload.path.some((onLine) => onLine.id === node.id));
+  if (candidates.length > MAX_CANDIDATES) return { kind: "unresolved" };
   for (const candidate of candidates) {
     // The stub has only a preview; the take's own line has its full text.
     const line = await api.getTakeLine(request.storyId, candidate.id).catch(() => null);
-    if (line === null) {
-      unread = true;
-      continue;
-    }
+    if (line === null) return { kind: "unresolved" };
     const full = line.parts.at(-1);
-    if (full !== undefined && full.id === candidate.id && exact(full)) return { kind: "found", id: candidate.id };
+    if (full === undefined || full.id !== candidate.id) return { kind: "unresolved" };
+    if (!exact(full)) continue;
+    if (match !== undefined) return { kind: "unresolved" };
+    match = candidate.id;
   }
-  return unread ? { kind: "unresolved" } : { kind: "absent" };
+  return match === undefined ? { kind: "absent" } : { kind: "found", id: match };
 }

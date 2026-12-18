@@ -12,20 +12,17 @@ export function findCreatedTake(
   text: string
 ): StoryNode | undefined {
   const id = payload.createdNodeId;
-  const active = payload.path.find((node) => id !== undefined ? node.id === id :
-    !knownNodeIds.has(node.id)
-    && node.parentId === parentId
-    && node.instruction === instruction
-    && node.text === text
-  );
-  if (active !== undefined) return active;
+  const active = payload.path.find(node => id !== undefined ? node.id === id : node.parentId === parentId);
   const candidates = payload.nodes.filter((node) => id !== undefined ? node.id === id :
     !knownNodeIds.has(node.id)
     && node.parentId === parentId
-    && matchesCreatedTake(node, instruction, text)
+    && (node.id === active?.id
+      ? active.instruction === instruction && active.text === text
+      : matchesCreatedTake(node, instruction, text))
   );
   const stub = candidates.length === 1 ? candidates[0] : undefined;
   if (stub === undefined) return undefined;
+  if (active?.id === stub.id) return active;
   return {
     id: stub.id,
     parentId,

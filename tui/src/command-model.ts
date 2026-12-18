@@ -99,6 +99,8 @@ export interface CommandPaletteContext {
   asideEntryPointsOpen?: boolean;
   /** A story part is focused and can be used as a Fact anchor. */
   hasStoryPart?: boolean;
+  /** A take has focus, including a summary take that locates the scope. */
+  hasFactCheckTarget?: boolean;
   /** The story has at least one Fact that a check can resolve. */
   hasFacts?: boolean;
   /** Absent when the backend cannot request or save proposals. */
@@ -250,6 +252,7 @@ export function commandContext(
     canRewriteSelection: boolean;
     asideEntryPointsOpen?: boolean;
     hasStoryPart?: boolean;
+    hasFactCheckTarget?: boolean;
     hasFacts?: boolean;
     factSuggestionCount?: number;
     hasFactConsistencyRun?: boolean;
@@ -280,6 +283,7 @@ export function commandContext(
     canRewriteSelection: context.canRewriteSelection,
     asideEntryPointsOpen: context.asideEntryPointsOpen,
     hasStoryPart: context.hasStoryPart ?? payload.path.length > 0,
+    hasFactCheckTarget: context.hasFactCheckTarget ?? context.hasStoryPart ?? payload.path.length > 0,
     hasFacts: context.hasFacts ?? payload.facts.length > 0,
     factSuggestionCount: context.factSuggestionCount,
     hasFactConsistencyRun: context.hasFactConsistencyRun ?? payload.hasFactConsistencyRun === true,
@@ -424,7 +428,7 @@ function suggestedCommands(context: CommandPaletteContext): CommandId[] {
     ...((context.factSuggestionCount ?? 0) > 0 ? ["fact-state-suggestions" as const] : []),
     ...(context.hasFactConsistencyRun
       ? ["show-fact-findings" as const]
-      : context.hasStoryPart && context.hasFacts
+      : (context.hasFactCheckTarget ?? context.hasStoryPart) && context.hasFacts
         ? ["check-chapter-against-facts" as const]
         : []),
     ...(context.hasProse ? ["summary" as const] : []),

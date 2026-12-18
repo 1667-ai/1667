@@ -36,6 +36,9 @@ providerTest("creation responses identify a take, a Fact batch and a state even 
   const lookup = (payload: StoryPayload) => findCreatedTake(payload, new Set(), null, "", "Opening.\nLeft.");
   assert.equal(lookup({ ...third, createdNodeId: first.createdNodeId })?.id, first.path[0]!.id);
   assert.equal(lookup(await api.loadStory(id)), undefined);
+  const identical = await api.createNode(id, { parentId: null, text: "Opening.\nLeft." });
+  assert.equal(lookup(identical)?.id, identical.createdNodeId);
+  assert.equal(lookup(await api.loadStory(id)), undefined);
   const batch = await api.createFact(id, { facts: [{ text: "Rain." }, { text: "Rain." }] });
   assert.deepEqual(batch.createdFactIds, batch.facts.map(fact => fact.id));
   assert.equal(createdFact(batch, { text: "Rain." }, new Set())?.id, batch.facts[0]!.id);

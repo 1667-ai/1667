@@ -204,7 +204,7 @@ export function factConsistencyPreflight(
   focusIndex: number
 ): FactConsistencyPreflight {
   const focusedPart = rowPart(view, focusIndex);
-  if (focusedPart === null || focusedPart.node.role === "summary") {
+  if (focusedPart === null) {
     return {
       scope,
       totalPartCount: 0,
@@ -215,17 +215,7 @@ export function factConsistencyPreflight(
       requestCountExact: false
     };
   }
-  const selection = selectionForPart(payload, focusedPart.id, scope);
-  const checkedParts = selection.eligibleParts.map(({ id }) => takeReference(id));
-  return {
-    scope,
-    totalPartCount: selection.totalPartCount,
-    eligiblePartCount: checkedParts.length,
-    skippedPartCount: selection.skippedPartCount,
-    checkedParts,
-    requestCount: checkedParts.length,
-    requestCountExact: false
-  };
+  return factConsistencyPreflightForPart(payload, focusedPart.id, scope);
 }
 
 export function emptyFactConsistencyRun(

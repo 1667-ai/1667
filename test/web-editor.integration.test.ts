@@ -363,6 +363,23 @@ test("an unknown outcome never counts a sibling that only looks alike: the full 
   assert.equal(fake.loadStoryCalls.length, 1);
 });
 
+test("a lost fork stays pending when two new siblings match, even with one selected", async () => {
+  const fork = { instruction: "Go left.", text: "Fork text." };
+  const selected = linearPayload(["a1", "b2"], { nodeOverrides: { b2: fork } });
+  const sibling = { ...selected.path[1]!, id: "b3" };
+  const { actions, store, fake } = open(THREE, "b1", {
+    createNode: async () => { throw new Error("socket closed"); },
+    loadStory: async () => ({ ...selected, nodes: [...selected.nodes, stub(sibling.id, "a1", fork.text)] }),
+    getTakeLine: async () => ({ forkIndex: 0, skipped: 0, parts: [sibling] })
+  });
+  actions.editor.openEdit("b1");
+  actions.editor.setText(fork.text);
+  await actions.editor.save("new");
+  await actions.editor.save("new");
+  assert.equal(fake.createNodeCalls.length, 1);
+  assert.ok(store.get().editor?.pending);
+});
+
 test("an off-line take that matches exactly is found through its own line", async () => {
   const exactStub = { ...stub("b9", "a1", "Fork text."), words: 2 };
   const reloaded: StoryPayload = { ...THREE, nodes: [...THREE.nodes, exactStub] };

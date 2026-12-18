@@ -22,7 +22,10 @@ the summary. A manual edit changes `updatedAt` and keeps `madeAt`. The
 summary can still supply context when it is stale. Refresh the summary to
 use the current chapter text.
 
-The Fact consistency check excludes both types of summary.
+You can start a Fact consistency check from a summary take. The check uses
+the position of that take to find the chapter or story line. The report
+keeps the original part numbers. The check excludes the text of both
+types of summary.
 
 The saved instruction tells later continuations to treat the recap as
 established context and resume from its final `BRANCH-POINT STATE`, without

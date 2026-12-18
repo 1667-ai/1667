@@ -1,4 +1,5 @@
 import { factRows } from "./facts-model.js";
+import { isChapterSummary, isProseTake } from "../../shared/story-tree.js";
 import { mapCursorNodeId } from "./map-actions.js";
 import { createStoryViewModel, rowPart } from "./model.js";
 import type { RuntimeState } from "./state.js";
@@ -18,10 +19,21 @@ type FactsAnchorState = Pick<RuntimeState, "payload" | "stream" | "mode" | "comm
  * structural rows (chapter summaries and dividers) are not valid Fact anchors
  * and fail closed. */
 export function factsOpeningPartId(state: FactsAnchorState): string | null {
+  const node = factCheckOpeningPart(state);
+  return node !== null && isProseTake(node) ? node.id : null;
+}
+
+/** A summary take locates a chapter or line but cannot anchor a Fact. */
+export function factCheckOpeningPart(state: FactsAnchorState) {
   const candidateId = paletteOpeningPartId(state);
   if (candidateId === null) return null;
   const node = state.payload.nodes.find(({ id }) => id === candidateId);
-  return node === undefined || node.role === "summary" ? null : node.id;
+  return node === undefined || isChapterSummary(node) ? null : node;
+}
+
+export function factCommandTargets(state: FactsAnchorState) {
+  const node = factCheckOpeningPart(state);
+  return { hasStoryPart: node !== null && isProseTake(node), hasFactCheckTarget: node !== null };
 }
 
 /** Continue can follow a summary take, even though a Fact cannot start there. */
