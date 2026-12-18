@@ -91,7 +91,6 @@ export async function suggestDirections(
   }
   const parts = path.slice(0, index + 1);
   const { settings, promptCache, writing } = await dependencies.settings.loadGeneration("utility");
-  const limited = { ...settings, maxTokens: Math.min(settings.maxTokens, 256) };
   const advisors = resolveAdvisors(story.advisorDescriptions, writing?.advisorDescriptions);
   const brief = sliceUnicodeScalarPrefix(resolveAuthorBrief(story.authorBrief, settings.systemPrompt), 2_000);
   const instruction = [
@@ -104,9 +103,14 @@ export async function suggestDirections(
   const note = story.authorsNote ?? null;
   const fixed = [brief, instruction, heading];
   const context = assembleChapterContext(parts, story.chapterBreaks, story.nodes);
-  // Reserve recent prose before shedding optional Facts. If mandatory text
-  // crowds the reservation, let the excerpt shrink to the actual space left.
-  const reserved = selectFactsForFixedContext(limited, facts.kept, note, [...fixed, excerpt(context, 128)]);
+  // Allow for models that count thinking and all three directions together.
+  // In a small window, reserve recent prose and reduce the budget as needed.
+  // Below the previous 256-token allowance, shorten the excerpt first.
+  const reserved = selectFactsForFixedContext(settings, facts.kept, note, [...fixed, excerpt(context, 128)]);
+  const limited = reserved.fits || settings.contextWindow === null ? settings : {
+    ...settings,
+    maxTokens: Math.min(settings.maxTokens, Math.max(256, settings.contextWindow - reserved.fixedTokens))
+  };
   const selection = assertFixedContextFits(limited, reserved.facts, note, fixed);
   const remaining = (selection.usableTokens ?? Infinity) - selection.fixedTokens;
   const prose = excerpt(context, remaining);
@@ -133,7 +137,10 @@ export async function suggestDirections(
   }
   signal.throwIfAborted();
   if (outcome.finishReason === "length") {
-    throw new GenerationResultError(502, "The advisors reached the output limit. Try again.");
+    const hint = limited.maxTokens < settings.maxTokens
+      ? "The prompt leaves too little room. Check the utility model's context window."
+      : "Check Max tokens for the utility profile and the model's output limit.";
+    throw new GenerationResultError(502, `The model reached its output limit. The advisors requested ${limited.maxTokens} tokens. ${hint}`);
   }
   return parseDirections(advisors, raw);
 }

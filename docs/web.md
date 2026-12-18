@@ -172,6 +172,12 @@ You cannot use a token alternative while the instruction needs both sources.
 5. Select the check box for each direction that you want to use.
 6. Select "Continue". Each selected direction gives you one sibling take.
 
+While you wait, "Suggested directions" shows the elapsed time in seconds.
+If the model request fails, the dialog shows the error. Select "Try again"
+to send one new request for the same part. To change the model settings
+first, select "Cancel". The advisor request does not change the story.
+If you leave the story page while you wait, 1667 cancels the request.
+
 If the provider refuses a request, 1667 shows the directions again.
 Only the directions that still need a take stay selected. If 1667 saves a
 partial take after a timeout, it clears the selection for that direction.

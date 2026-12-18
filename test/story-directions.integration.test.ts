@@ -20,7 +20,7 @@ const directions = [
 
 providerTest("advisors use one utility request and Continue writes the selected sibling takes", async (t) => {
   const model = await fakeModel(t, (body, response) => {
-    if (body.max_tokens === 256) {
+    if (body.temperature === 0.3) {
       stream(response, directions.map((text, index) => `${index + 1}. ${text}\n`));
     } else {
       stream(response, ["The keeper waited by the sea."]);
@@ -36,13 +36,16 @@ providerTest("advisors use one utility request and Continue writes the selected 
   const defaults = "Historian\nPoet\nDetective";
   const document = view.document;
   const profile = document.profiles[document.routing.default]!;
+  const connectionId = document.models[profile.modelId]!.connectionId;
   await api.saveSettings({
     transportOperationId: `fixture:${mutationId}`, mutationId, expectedStateGeneration: view.stateGeneration,
     document: {
       ...document,
+      connections: { ...document.connections,
+        [connectionId]: { ...document.connections[connectionId]!, preset: "llama-cpp" } },
       writing: { ...document.writing, advisorDescriptions: defaults },
       routing: { ...document.routing, utility: "utility" },
-      profiles: { ...document.profiles, utility: { ...profile, name: "Utility", temperature: 0.3 } }
+      profiles: { ...document.profiles, utility: { ...profile, name: "Utility", temperature: 0.3, maxOutputTokens: 1024 } }
     }
   });
   assert.equal((await api.getSettings()).activeWriting.advisorDescriptions, defaults);
@@ -69,6 +72,8 @@ providerTest("advisors use one utility request and Continue writes the selected 
   assert.doesNotMatch(prompt, /Later prose|Historian/);
   for (const advisor of overrides.split("\n")) assert.ok(prompt.includes(advisor));
   assert.equal(model.requests[0]!.temperature, 0.3);
+  assert.equal(model.requests[0]!.max_tokens, 1024);
+  assert.deepEqual(model.requests[0]!.chat_template_kwargs, { enable_thinking: false });
   assert.deepEqual((await api.loadStory(id)).aggregateVersion, before.aggregateVersion);
 
   const edited = "Hide the key in the clock.";
@@ -84,6 +89,7 @@ providerTest("advisors use one utility request and Continue writes the selected 
   assert.match(JSON.stringify(model.requests[1]!.messages), /Hide the key in the clock/);
   assert.doesNotMatch(JSON.stringify(model.requests[2]!.messages), /keeper waited|Hide the key|Later prose/);
   assert.equal(model.requests[2]!.temperature, 0);
+  assert.equal(model.requests[1]!.chat_template_kwargs, undefined);
   await api.setStoryAdvisors(id, "");
   const restored = await api.suggestDirections(id, parentId, new AbortController().signal);
   assert.deepEqual(restored.map((choice) => choice.advisor), defaults.split("\n"));
@@ -130,13 +136,26 @@ providerTest("a truncated third line cannot be used as a direction", async (t) =
     const delta = { content: directions.slice(0, 2).join("\n") + "\nReveal the" };
     response.end(`data: ${JSON.stringify({ choices: [{ delta, finish_reason: "length" }] })}\n\ndata: [DONE]\n\n`);
   });
-  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-advisors-");
+  const base = await currentDataFormatTestApp(t, { ...modelSettings(model.baseUrl), maxTokens: 1024 }, "1667-advisors-");
   const attach = await attachHttpServer(base);
   t.after(() => attach.dispose());
   const api = createApi(base, undefined, attach);
+  const view = await api.getSettings();
+  assert.ok(view.editable);
+  const doc = view.document;
+  const modelId = doc.profiles[doc.routing.default]!.modelId;
+  const target = doc.models[modelId]!;
+  const mutationId = createDurableMutationId();
+  await api.saveSettings({
+    transportOperationId: `fixture:${mutationId}`, mutationId, expectedStateGeneration: view.stateGeneration,
+    document: { ...doc, models: { ...doc.models, [modelId]: {
+      ...target, overrides: { ...target.overrides, maxOutputTokens: 128 }
+    } } }
+  });
   const { id } = await api.createStory("North Light");
-  await assert.rejects(api.suggestDirections(id, null, new AbortController().signal), /output limit/);
+  await assert.rejects(api.suggestDirections(id, null, new AbortController().signal), /output limit.*requested 128.*Max tokens.*model/i);
   assert.equal(model.requests.length, 1);
+  assert.equal(model.requests[0]!.max_tokens, 128);
 });
 
 providerTest("invalid suggestions and a dismissed review leave an empty story unchanged", async (t) => {
@@ -155,8 +174,8 @@ providerTest("invalid suggestions and a dismissed review leave an empty story un
   const { actions } = createActionsForStore(store);
   for (let i = 0; i < 4; i++) {
     await actions.directions.suggest();
-    assert.equal(store.get().directions, null);
-    assert.match(toasts(store).at(-1)!, /three different/);
+    assert.equal(store.get().directions?.choices, null);
+    assert.match(store.get().directions?.error ?? "", /three different/);
   }
   await actions.directions.suggest();
   assert.deepEqual(store.get().directions?.choices?.map((row) => row.direction), valid);
@@ -168,8 +187,8 @@ providerTest("invalid suggestions and a dismissed review leave an empty story un
 
 providerTest("Stop during the first take skips the remaining directions", async (t) => {
   const started = deferred<void>();
-  const model = await fakeModel(t, (body, response) => {
-    if (body.max_tokens === 256) return stream(response, [directions.join("\n")]);
+  const model = await fakeModel(t, (_, response) => {
+    if (model.requests.length === 1) return stream(response, [directions.join("\n")]);
     response.writeHead(200, { "content-type": "text/event-stream" });
     response.flushHeaders();
     started.resolve();
@@ -196,8 +215,8 @@ providerTest("Stop during the first take skips the remaining directions", async 
 
 providerTest("a failed sibling keeps the edited directions and retries only unfinished takes", async (t) => {
   let takes = 0;
-  const model = await fakeModel(t, (body, response) => {
-    if (body.max_tokens === 256) return stream(response, [directions.join("\n")]);
+  const model = await fakeModel(t, (_, response) => {
+    if (model.requests.length === 1) return stream(response, [directions.join("\n")]);
     if (++takes === 2) {
       response.writeHead(400).end();
       return;
