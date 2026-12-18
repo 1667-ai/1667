@@ -10,8 +10,7 @@
  * `continueStory` delegates to, so the call site there stays a short,
  * readable sequence.
  */
-import { nodeById } from "../shared/story-tree.js";
-import type { Story, StoryNode } from "../shared/types.js";
+import type { StoryNode } from "../shared/types.js";
 import {
   MAX_ACTIVE_PROMPT_IMAGES,
   type DraftImageReference,
@@ -45,19 +44,6 @@ export interface ResolvedContinueStoryImages {
   readonly leaseIds: readonly string[];
 }
 
-/** The current active child of `parentId`: the take a plain Retake would
- *  replace. Its own Image Attachments are what a Retake inherits. The
- *  server derives inherited attachments from the Retake target in the
- *  current manifest (image-input design). Returns null for a fresh root, a
- *  parent with no current take, or a request that names no parent at all.
- *  Every one of those cases has nothing to inherit from. */
-function retakeTarget(story: Story, parentId: string | null): StoryNode | null {
-  if (parentId === null) return null;
-  const parent = nodeById(story, parentId);
-  if (parent === null || parent.activeChildId === null) return null;
-  return nodeById(story, parent.activeChildId);
-}
-
 /**
  * Resolve one `continueStory` request's Image Attachments. Refuses before
  * any Image Object byte is read:
@@ -84,8 +70,7 @@ function retakeTarget(story: Story, parentId: string | null): StoryNode | null {
 export async function resolveContinueStoryImages(
   store: ImageAttachmentStore | null,
   storyId: string,
-  story: Story,
-  parentId: string | null,
+  retake: StoryNode | null,
   appendTo: string | null,
   images: readonly DraftImageReference[]
 ): Promise<ResolvedContinueStoryImages> {
@@ -99,7 +84,7 @@ export async function resolveContinueStoryImages(
     }
     return { attachments: [], leaseIds: [] };
   }
-  const inherited = retakeTarget(story, parentId)?.imageAttachments ?? [];
+  const inherited = retake?.imageAttachments ?? [];
   const drafted: StoryImageAttachment[] = [];
   const leaseIds: string[] = [];
   if (images.length > 0) {

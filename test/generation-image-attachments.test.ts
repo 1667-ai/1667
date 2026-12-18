@@ -3,6 +3,8 @@ import test from "node:test";
 import { continuationPlan } from "../shared/continuation-plan.js";
 import { activeImageAttachments } from "../shared/prompt-plan.js";
 import { continueStory } from "../server/generation-http.js";
+import { parseWorkerMutation } from "../server/worker-mutations.js";
+import { PRE_EXPLICIT_RETAKE_WORKER_PROTOCOL_VERSION, WORKER_PROTOCOL_VERSION } from "../shared/worker-protocol.js";
 import { GenerationAdmissionRegistry } from "../server/generation-admission.js";
 import { LEGACY_PROMPT_CACHE_CONTEXT, PromptCacheRuntime } from "../server/provider-cache-policy.js";
 import {
@@ -79,7 +81,7 @@ test("duplicate Draft Image object ids in one request fail before any object rea
   ]));
   const story = storyOf([part("root", null)], "root");
   await assert.rejects(
-    resolveContinueStoryImages(store, story.id, story, null, null, [
+    resolveContinueStoryImages(store, story.id, null, null, [
       { leaseId: LEASE_1, objectId: OBJECT_A },
       { leaseId: LEASE_2, objectId: OBJECT_A }
     ]),
@@ -93,7 +95,7 @@ test("a Retake duplicate across inherited and drafted images also fails", async 
   const story = storyOf([root, target], root.id);
   const store = refStore(new Map([[LEASE_1, attachment(OBJECT_A)]]));
   await assert.rejects(
-    resolveContinueStoryImages(store, story.id, story, root.id, null, [
+    resolveContinueStoryImages(store, story.id, target, null, [
       { leaseId: LEASE_1, objectId: OBJECT_A }
     ]),
     (error: unknown) => (error as { code?: string }).code === "image_attachment_duplicate"
@@ -105,7 +107,7 @@ test("plain Retake reuses every one of the target take's own attachments, with n
   const root = part("root", null, { activeChildId: target.id });
   const story = storyOf([root, target], root.id);
   const store = refStore(new Map());
-  const resolved = await resolveContinueStoryImages(store, story.id, story, root.id, null, []);
+  const resolved = await resolveContinueStoryImages(store, story.id, target, null, []);
   assert.deepEqual(resolved.attachments, [attachment(OBJECT_A), attachment(OBJECT_B)]);
   assert.deepEqual(resolved.leaseIds, []);
 });
@@ -115,7 +117,7 @@ test("Retake with a prompt combines the inherited attachments first, then new Dr
   const root = part("root", null, { activeChildId: target.id });
   const story = storyOf([root, target], root.id);
   const store = refStore(new Map([[LEASE_1, attachment(OBJECT_B)]]));
-  const resolved = await resolveContinueStoryImages(store, story.id, story, root.id, null, [
+  const resolved = await resolveContinueStoryImages(store, story.id, target, null, [
     { leaseId: LEASE_1, objectId: OBJECT_B }
   ]);
   assert.deepEqual(resolved.attachments, [attachment(OBJECT_A), attachment(OBJECT_B)]);
@@ -126,7 +128,7 @@ test("a fresh child under a leaf with no existing take inherits nothing", async 
   const root = part("root", null);
   const story = storyOf([root], root.id);
   const store = refStore(new Map([[LEASE_1, attachment(OBJECT_A)]]));
-  const resolved = await resolveContinueStoryImages(store, story.id, story, root.id, null, [
+  const resolved = await resolveContinueStoryImages(store, story.id, null, null, [
     { leaseId: LEASE_1, objectId: OBJECT_A }
   ]);
   assert.deepEqual(resolved.attachments, [attachment(OBJECT_A)]);
@@ -306,6 +308,41 @@ test("an oversized final part cannot bring an unaffordable old image back into g
       loadImage: async () => { throw new Error("unexpected image read"); }
     } }
   ), /context window/);
+});
+
+test("only retained worker requests infer Retake images from a parent", async () => {
+  const root = part("root", null, { activeChildId: "last" });
+  const bytes = await opaquePng(4, 4);
+  const photo = attachment(OBJECT_A, { byteLength: bytes.byteLength });
+  const story = storyOf([root, part("last", root.id, { imageAttachments: [photo] })], root.id);
+  const settingsStore = {
+    loadGeneration: async () => ({ settings: anthropicSettings(), promptCache: LEGACY_PROMPT_CACHE_CONTEXT, imageInputCapability: null })
+  } as unknown as SettingsStore;
+  for (const protocol of [PRE_EXPLICIT_RETAKE_WORKER_PROTOCOL_VERSION, WORKER_PROTOCOL_VERSION]) {
+    const input = parseWorkerMutation("continueStory", {
+      storyId: story.id, genId: "gen-replay", instruction: "Open.", target: { parentId: root.id }
+    }, protocol);
+    let request = "";
+    const provider = (async (input, init) => {
+      request = await new Request(input, init).text();
+      return new Response('data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"More."}}\n\ndata: {"type":"message_stop"}\n\n',
+        { headers: { "content-type": "text/event-stream" } });
+    }) as typeof fetch;
+    await assert.rejects(withFetch(provider, () => continueStory(
+      input.storyId, { ...input.target, instruction: input.instruction, genId: input.genId },
+      {
+        loadForMutation: async () => story,
+        hydratePath: async () => {},
+        commitProviderEffect: async () => { throw new Error("stop after dispatch"); }
+      },
+      settingsStore, new PromptCacheRuntime(), new GenerationAdmissionRegistry(), () => {}, new AbortController().signal,
+      { imageStore: {
+        resolveDraftImage: async () => { throw new Error("unexpected draft"); },
+        loadImage: async () => Buffer.from(bytes)
+      } }
+    )), /stop after dispatch/);
+    assert.equal(request.includes(Buffer.from(bytes).toString("base64")), protocol === PRE_EXPLICIT_RETAKE_WORKER_PROTOCOL_VERSION);
+  }
 });
 
 test("an append that carries a new image creates a child and leaves its parent unchanged", async () => {

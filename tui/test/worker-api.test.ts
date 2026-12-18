@@ -91,10 +91,12 @@ describe("embedded backend worker", () => {
 
       story = await api.createNode(story.id, { parentId: null, instruction: "Open", text: "The red door opened." });
       const root = story.path[0]!;
+      expect(story.createdNodeId).toBe(root.id);
       story = await api.editNode(story.id, root, { text: "The blue door opened." });
       expect(story.path[0]!.text).toContain("blue");
       const cut = await api.takeFromCut(story.id, root.id, { offset: 8, expected: "The blue" });
       expect(cut.path[0]!.text).toBe("The blue");
+      expect(cut.createdNodeId).toBe(cut.path[0]!.id);
       story = await api.switchLine(story.id, root.id, { stopAtNode: true });
 
       story = await api.putBookmark(story.id, root.id, "Opening", "");
@@ -118,6 +120,7 @@ describe("embedded backend worker", () => {
         keys: ["blue door"]
       });
       const factId = story.facts[0]!.id;
+      expect(story.createdFactIds).toEqual([factId]);
       story = await api.patchFact(story.id, factId, {
         text: "The door is midnight blue.",
         activation: "always",
@@ -142,6 +145,7 @@ describe("embedded backend worker", () => {
         text: "The door is brass."
       });
       const stateId = story.facts[0]!.states.find(({ id }) => id !== factId)!.id;
+      expect(story.createdFactStateId).toBe(stateId);
       story = await api.patchFactState(story.id, factId, stateId, {
         text: "The door is iron."
       });

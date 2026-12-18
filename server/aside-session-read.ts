@@ -127,7 +127,7 @@ function presenceAnchors(
   const entries = [...grouped.values()].map((entry) => {
     const take = story.nodes.find((node) => node.id === entry.takeId);
     const position = take === undefined ? null : takeIndex(story, take.id);
-    const partNumber = partNumberFor(story, entry.partId, entry.takeId);
+    const partNumber = take === undefined ? null : pathTo(story, take.id).length;
     return {
       ...entry,
       ...(partNumber === null ? {} : { partNumber }),
@@ -147,15 +147,4 @@ function presenceAnchors(
     return left.takeId.localeCompare(right.takeId);
   });
   return entries;
-}
-
-function partNumberFor(story: Story, partId: string, takeId: string): number | null {
-  const candidate = story.nodes.some((node) => node.id === partId)
-    ? partId
-    : takeId;
-  try {
-    return pathTo(story, candidate).length;
-  } catch {
-    return null;
-  }
 }

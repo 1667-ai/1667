@@ -31,9 +31,9 @@ target.
 
 ## Field policy
 
-A clone carries forward the source part's prose and instruction. It also
-carries forward the human-take marker and the human-edit attribution. These
-fields let a reader read and continue the clone.
+A clone keeps the prose, instruction, human-take marker, and human-edit
+attribution. It also keeps the `mergeInstruction` marker. A copy of a
+summary take stays a summary take. It starts the context for the new story line.
 
 A clone uses `copied` as its model name. This name shows that a provider did
 not generate the clone. A clone never carries the source part's generation
@@ -62,17 +62,22 @@ The server rejects a paste before it changes the story when:
 
 ## Wire protocol
 
-`POST /api/stories/:id/nodes/:nodeId/paste-line` accepts:
+The Client sends these fields to `POST /api/stories/:id/nodes/:nodeId/paste-line`.
 
 ```json
-{ "sourceNodeId": "source-part-id", "expectedLeafId": "leaf-part-id" }
+{
+  "sourceNodeId": "source-part-id",
+  "expectedLeafId": "leaf-part-id",
+  "expectedLineFingerprint": "13537d9f6feb7eb735c76db9159a4c26c7250e48ed94ff9830d2f3b12b6e055b"
+}
 ```
 
-`nodeId` in the URL names the target story part. `expectedLeafId` names the
-last part of the copied story line, captured at copy time. A mismatch means
-the copied story line changed since the copy, and the server answers `409`.
-A successful response carries the full story payload, with `path` ending at
-the new leaf.
+`nodeId` in the URL identifies the target story part. `expectedLeafId`
+identifies the last take in the copy. `expectedLineFingerprint` gives the
+story line fingerprint at the time of the copy. The server returns `409`
+if the last take or the fingerprint changes. Older requests without a
+fingerprint check only the last take. A successful response includes the
+new story line in `path`.
 
 ## UI and mutation rules
 
@@ -81,8 +86,6 @@ story part action menu. The last story part of the active story line hides
 "Copy story line below": nothing continues below it to copy. Every story
 part hides "Paste story line below" until the writer copies a story line.
 
-The client holds only the source story part's id and its story line's last
-part id between the two actions. It never holds the copied prose. The paste
-request re-derives and re-validates the live story line from that id, the
-same way every other multi-step mutation in 1667 re-checks a captured id
-against the live story instead of trusting held content.
+The Client keeps the IDs, the story line fingerprint, and the number of
+story parts. It does not keep a copy of the prose. If you edit a copied
+part, copy the story line again before you paste it.

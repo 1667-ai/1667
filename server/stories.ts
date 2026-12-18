@@ -588,7 +588,7 @@ export class StoryStore {
       const sourceLine = descendantLine(story, body.sourceNodeId);
       assertStoryLineCopySize(sourceLine.length);
       await this.hydrateNodes(story, sourceLine.map((node) => node.id));
-      pasteLineNodes(story, body.sourceNodeId, targetParentId, body.expectedLeafId, ids);
+      pasteLineNodes(story, body.sourceNodeId, targetParentId, body.expectedLeafId, ids, body.expectedLineFingerprint);
     });
   }
 

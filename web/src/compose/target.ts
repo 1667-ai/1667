@@ -9,11 +9,12 @@ import type { StoryPayload } from "../../../shared/types.js";
 export function continuationTargetLabel(
   payload: StoryPayload,
   focusedPartId: string | null,
-  typedText: string
+  typedText: string,
+  forceTake = false
 ): string {
   const path = payload.path;
   if (path.length === 0) return "→ the first part";
-  const intent = continuationIntent(payload, focusedPartId, typedText);
+  const intent = continuationIntent(payload, focusedPartId, typedText, null, undefined, forceTake);
   if (intent.appendLast) return `→ continues part ${path.length}`;
   if (intent.fromSeam) return `→ new take of part ${intent.focusPathIndex + 2}`;
   return `→ after part ${path.length}`;

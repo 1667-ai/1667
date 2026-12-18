@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { textRevisionId } from "./story-format.js";
+import { reusableStoredRevisionId } from "./story-node-text.js";
 import { suggestFactStates } from "./fact-state-proposals.js";
 import type { GenerationSettings, Story, StoryPayload } from "../shared/types.js";
-import { activePath } from "../shared/story-tree.js";
+import { activePath, takeReference } from "../shared/story-tree.js";
 import {
   factConsistencyLine,
   parseFactConsistencyFindings,
@@ -19,6 +21,7 @@ import {
   type FactConsistencyScope
 } from "../shared/fact-consistency-types.js";
 import { factConsistencyPrompt } from "../shared/fact-consistency-prompt.js";
+import { FACT_CONSISTENCY_RUN_WRITE_VERSION } from "../shared/fact-consistency-release.js";
 import type { PromptCacheContext } from "../shared/prompt-cache-capabilities.js";
 import type { SettingsStore } from "./settings.js";
 import { streamCompletion, type StreamOutcome } from "./providers.js";
@@ -211,6 +214,12 @@ export class StoryServiceFactConsistency {
             if (workload.requestCount === 0) await ensureStarted();
             let completedProviderResponses = 0;
             let firstProviderError: unknown | null = null;
+            const line = factConsistencyLine(story, request.focusedPartId);
+            // Migrated takes can retain an earlier revision format. Match the
+            // revision published by buildStoryPayload for the checked snapshot.
+            const storedRevisions = FACT_CONSISTENCY_RUN_WRITE_VERSION === 2
+              ? new Map(line.map(node => [node.id, reusableStoredRevisionId(node)]))
+              : undefined;
             const checked = await mapWithConcurrency(
               parts,
               FACT_CONSISTENCY_REQUEST_CONCURRENCY,
@@ -226,7 +235,8 @@ export class StoryServiceFactConsistency {
                 ensureStarted,
                 providerSignal,
                 () => { completedProviderResponses += 1; },
-                (error) => { firstProviderError ??= error; }
+                (error) => { firstProviderError ??= error; },
+                storedRevisions?.get(part.takeId)
               )
             );
             providerSignal.throwIfAborted();
@@ -238,17 +248,17 @@ export class StoryServiceFactConsistency {
             const selectedTakeIds = new Set(activePath(story).map(({ id }) => id));
             const run = boundFactConsistencyRun({
               format: "1667-fact-consistency-run",
-              schemaVersion: 1,
+              schemaVersion: FACT_CONSISTENCY_RUN_WRITE_VERSION,
               runId,
               scope: request.scope,
-              anchor: { partId: request.focusedPartId, takeId: request.focusedPartId },
+              anchor: takeReference(request.focusedPartId),
               checkedAt: new Date().toISOString(),
               provider: {
                 profile: "utility",
                 preset: providerRuntimeFor(settings).preset,
                 model: settings.model
               },
-              storyLineTakeIds: factConsistencyLine(story, request.focusedPartId).map((part) => part.id),
+              storyLineTakeIds: line.map((part) => part.id),
               parts: checked.map((part) => ({
                 ...part,
                 selectedAtRun: selectedTakeIds.has(part.takeId)
@@ -544,7 +554,8 @@ async function checkPart(
   providerStarted: () => Promise<void>,
   signal: AbortSignal,
   providerResponseCompleted: () => void,
-  providerError: (error: unknown) => void
+  providerError: (error: unknown) => void,
+  takeRevisionId: string | undefined
 ): Promise<FactConsistencyRunPart> {
   if (batches === null) {
     return {
@@ -609,13 +620,27 @@ async function checkPart(
           droppedFindings += 1;
           continue;
         }
-        const bytes = factFindingBytes(finding)
+        let verified = finding;
+        if (FACT_CONSISTENCY_RUN_WRITE_VERSION === 2) {
+          const fact = facts.find(candidate => candidate.factId === finding.fact_id);
+          if (fact === undefined) throw new Error("Missing checked Fact State");
+          takeRevisionId ??= textRevisionId(part.text);
+          verified = {
+            ...finding,
+            evidence: {
+              stateId: fact.stateId,
+              stateRevisionId: textRevisionId(fact.text),
+              takeRevisionId
+            }
+          };
+        }
+        const bytes = factFindingBytes(verified)
           + (findings.size === 0 ? 0 : 1);
         if (budget.usedBytes + bytes > budget.maxBytes) {
           droppedFindings += 1;
           continue;
         }
-        findings.set(key, finding);
+        findings.set(key, verified);
         budget.usedBytes += bytes;
       }
     } catch (error) {

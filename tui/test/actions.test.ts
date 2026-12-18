@@ -940,7 +940,7 @@ describe("demo action pipeline", () => {
     state.actions!.cursor = actions.findIndex(({ id }) => id === "copy-line");
     await press("return", "\r");
     expect(state.toast).toBe("copied story line · 2 parts");
-    expect(state.lineClipboard).toEqual({
+    expect(state.lineClipboard).toMatchObject({
       storyId: state.payload.id,
       sourceNodeId: "p11",
       expectedLeafId: "p13",

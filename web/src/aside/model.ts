@@ -9,14 +9,14 @@ import {
 } from "../../../shared/aside-hop-model.js";
 import type { AsidePresenceAnchorResponse } from "../../../shared/aside-transport.js";
 import type { StoryPart } from "../../../shared/manuscript-model.js";
-import { isChapterSummary } from "../../../shared/story-tree.js";
+import { isChapterSummary, takeReference } from "../../../shared/story-tree.js";
 import type { StoryPayload } from "../../../shared/types.js";
 import type { AsideAnchorLabel, AsideSurface } from "./state.js";
 
 /** The anchor of a part: the web's part id is its take id, and the TUI anchors
  * a part row on that same id for both fields. */
 export function anchorOfPart(partId: string): AsideAnchor {
-  return { partId, takeId: partId };
+  return takeReference(partId);
 }
 
 export function labelOfPart(part: Pick<StoryPart, "number" | "takeIndex" | "siblingCount">): AsideAnchorLabel {

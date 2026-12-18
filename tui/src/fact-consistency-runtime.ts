@@ -21,7 +21,8 @@ import {
   takeFactConsistencyFailureForStory
 } from "./fact-consistency-guard.js";
 import type { FactConsistencyApi, FactConsistencyInput } from "./fact-consistency-api.js";
-import { factsOpeningPartId } from "./facts-command-context.js";
+import { factCheckOpeningPart } from "./facts-command-context.js";
+import { isChapterSummary } from "../../shared/story-tree.js";
 import { openMap } from "./map-actions.js";
 import { createStoryViewModel, rowIndexForNode } from "./model.js";
 import { adoptSameStoryPayload } from "./story-adoption.js";
@@ -47,7 +48,7 @@ export async function openFactConsistencyCheck(
     state.toast = "Fact consistency check already running";
     return;
   }
-  const focusedPartId = factsOpeningPartId(state);
+  const focusedPartId = factCheckOpeningPart(state)?.id ?? null;
   if (focusedPartId === null) {
     state.toast = "select a story part before checking Facts";
     return;
@@ -244,7 +245,7 @@ export async function factConsistencyOverlayAction(
       const finding = overlay.surface.phase === "results"
         ? overlay.surface.run.findings[overlay.surface.cursor]
         : undefined;
-      await focusFactConsistencyPart(state, source, context, overlay, action.partId, finding);
+      await focusFactConsistencyPart(state, source, context, overlay, finding?.takeId ?? action.partId, finding);
       return true;
   }
 }
@@ -358,15 +359,15 @@ export async function loadLatestFactConsistencyRun(
   const localScope = run.scope === "story-line" ? "line" : "chapter";
   // Keep the original scope counts while the anchor exists. If the anchor was
   // deleted or pruned, the persisted run still has enough data for results.
-  const anchorExists = state.payload.nodes.some(({ id, role }) =>
-    id === run.anchor.partId && role !== "summary"
+  const anchorExists = state.payload.nodes.some(node =>
+    node.id === run.anchor.takeId && !isChapterSummary(node)
   );
   const preflight = anchorExists
-    ? factConsistencyPreflightForPart(state.payload, run.anchor.partId, localScope)
+    ? factConsistencyPreflightForPart(state.payload, run.anchor.takeId, localScope)
     : factConsistencyPreflightFromRun(run);
   const input: FactConsistencyInput = {
     storyId: state.payload.id,
-    focusedPartId: run.anchor.partId,
+    focusedPartId: run.anchor.takeId,
     scope: run.scope
   };
   state.factConsistency = {

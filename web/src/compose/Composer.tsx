@@ -72,7 +72,7 @@ export function Composer(
     : 0;
   const excerpt = draft.retake?.rewrite === undefined ? "" : excerptOf(draft.retake.rewrite.expected);
   const head = draft.retake === null
-    ? (story === null ? "" : continuationTargetLabel(story.payload, effectiveFocusedPartId(story), text))
+    ? (story === null ? "" : continuationTargetLabel(story.payload, effectiveFocusedPartId(story), text, draft.images.length > 0))
     : draft.retake.rewrite !== undefined
       ? (retakeNumber > 0 ? `Rewrite “${excerpt}” in part ${retakeNumber} — instruction` : "Rewrite — that part is no longer on the line")
       : (retakeNumber > 0 ? `Retake part ${retakeNumber} — new direction` : "Retake — that part is no longer on the line");

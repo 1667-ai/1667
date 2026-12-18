@@ -400,7 +400,7 @@ function renderFactsDossier(
     ? "story"
     : lineName(state.payload, resolutionPart.id);
   const contentWidth = panelHorizontalGeometry(width).contentWidth;
-  const diff = dossier.diff ? factStateDiff(fact, selectedIndex) : null;
+  const diff = dossier.diff ? factStateDiff(fact, selectedIndex, state.payload) : null;
   const diffRows = !dossier.diff
     ? 0
     : diff === null
@@ -447,7 +447,7 @@ function renderFactsDossier(
     content.push([]);
     targets.push(null);
     if (diff === null) {
-      content.push([raisedSegment("  d · select a later state for a diff", "chrome")]);
+      content.push([raisedSegment("  no earlier state on this story line", "chrome")]);
       targets.push(null);
     } else {
       content.push([raisedSegment("  derived diff · never stored", "chrome")]);

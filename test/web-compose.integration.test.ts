@@ -287,7 +287,7 @@ test("retake opens a sibling take: parentId, the old direction, and the part's o
   h.actions.part.run("retake", "b1");
   await waitFor(() => h.fake.continueCalls.length === 1);
 
-  assert.deepEqual(h.fake.continueCalls[0]!.target, { parentId: "a1" });
+  assert.deepEqual(h.fake.continueCalls[0]!.target, { parentId: "a1", retakeId: "b1" });
   assert.equal(h.fake.continueCalls[0]!.instruction, "Go left.");
   const story = h.store.get().story;
   assert.equal(story.kind === "loaded" ? story.focusedPartId : null, "b1", "focus moves onto the part first");
@@ -305,7 +305,7 @@ test("retaking the first part opens a root take", async () => {
   h.actions.part.run("retake", "a1");
   await waitFor(() => h.fake.continueCalls.length === 1);
 
-  assert.deepEqual(h.fake.continueCalls[0]!.target, { parentId: null });
+  assert.deepEqual(h.fake.continueCalls[0]!.target, { parentId: null, retakeId: "a1" });
   const view = manuscriptGenerationView(h.store.get().generation, STORY_ID);
   assert.equal(view?.seamPathIndex, -1);
   assert.equal(view?.partNumber, 1);
@@ -387,7 +387,7 @@ test("a retake send uses the typed direction and sets retakeOf; the Direct draft
   await waitFor(() => h.fake.continueCalls.length === 1);
 
   assert.equal(h.fake.continueCalls[0]!.instruction, "Go right.");
-  assert.deepEqual(h.fake.continueCalls[0]!.target, { parentId: "a1" });
+  assert.deepEqual(h.fake.continueCalls[0]!.target, { parentId: "a1", retakeId: "b1" });
   assert.equal(retakeOf(h), null);
   assert.equal(directOf(h), "direct draft");
   await idle(h);

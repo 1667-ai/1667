@@ -7,14 +7,14 @@ import type { CreateNodeRequest } from "./types.js";
  * (`web/src/generation/settle.ts`), so both build the exact same
  * `CreateNodeRequest` shape from the same run-time facts (#409 step 5
  * review, item 7). `"append"` grows an existing leaf in place; `"take"`
- * opens a new part (`parentId: null` only for a brand new story's first
- * part).
+ * opens a new part or replaces a selected take with a sibling.
  */
 export type GenerationTarget =
   | { readonly mode: "append"; readonly appendTo: string; readonly expectedTextHash: string }
   | {
     readonly mode: "take";
     readonly parentId: string | null;
+    readonly retakeId?: string;
     readonly prefilled?: boolean;
     readonly mergeInstruction?: boolean;
   };

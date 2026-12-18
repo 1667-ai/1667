@@ -24,7 +24,7 @@ import {
 import {
   isProviderRecoveryContext
 } from "../shared/provider-recovery.js";
-import { mutationFingerprint } from "./mutation-receipts.js";
+import { mutationFingerprint, withCreationIds } from "./mutation-receipts.js";
 import { toPublicServiceError } from "./service-error-policy.js";
 import { StoryService } from "./story-service.js";
 import { storyIdForMutation } from "./story-identity.js";
@@ -339,7 +339,7 @@ async function executeLocalTierMutation<M extends LocalDurabilityMutationMethod>
   onReasoning: (delta: ReasoningStreamDelta) => void,
   signal: AbortSignal
 ): Promise<unknown> {
-  return await service.runLocalMutation(
+  const value = await service.runLocalMutation(
     message.mutationId!,
     method,
     (plan) => {
@@ -374,6 +374,7 @@ async function executeLocalTierMutation<M extends LocalDurabilityMutationMethod>
       });
     }
   );
+  return withCreationIds(value, method, message.mutationId!, message.input);
 }
 
 async function invokeReadOnly(

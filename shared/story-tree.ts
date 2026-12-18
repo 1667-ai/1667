@@ -12,6 +12,13 @@ export interface TreeState<Node extends TreeNode = StoryNode> {
   activeRootId: string | null;
 }
 
+/** A new anchor follows the exact take. The wire format also carries
+ * partId for readers that distinguish a part from its selected take.
+ * Preserve both original fields when reading an existing anchor. */
+export function takeReference(takeId: string): { partId: string; takeId: string } {
+  return { partId: takeId, takeId };
+}
+
 /** Reusable O(1) browser lookups for tree-heavy views. The arrays stored in
  * these maps are in document order, matching TreeState.nodes. */
 export interface TreeIndex<Node extends TreeNode = StoryNode> extends TreeState<Node> {
@@ -262,7 +269,7 @@ export function computeRollups(
 }
 
 export function contextSlice(path: StoryNode[]): StoryNode[] {
-  const summaryIndex = path.findLastIndex((node) => node.role === "summary");
+  const summaryIndex = path.findLastIndex(isSummaryTake);
   return path.slice(summaryIndex === -1 ? 0 : summaryIndex);
 }
 
@@ -297,6 +304,15 @@ export function recordRecentLeaf<Node extends TreeNode>(state: LineState<Node>, 
 
 function isTreeIndex<Node extends TreeNode>(state: TreeSource<Node>): state is TreeIndex<Node> {
   return "nodesById" in state;
+}
+
+/** Only summary takes belong to the story line and reset its context. */
+export function isSummaryTake(node: { role?: "summary"; chapterBreakId?: string }): boolean {
+  return node.role === "summary" && !isChapterSummary(node);
+}
+
+export function isProseTake(node: { role?: "summary"; chapterBreakId?: string }): boolean {
+  return node.role !== "summary" && !isChapterSummary(node);
 }
 
 export function isChapterSummary<Node extends { chapterBreakId?: string }>(

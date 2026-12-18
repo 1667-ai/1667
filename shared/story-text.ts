@@ -1,3 +1,5 @@
+import type { StoryNode } from "./types.js";
+
 /** Join at the exact cursor boundary; the continuation owns any separator. */
 export function appendContinuationText(current: string, continuation: string): string {
   return `${current}${continuation}`;
@@ -5,6 +7,15 @@ export function appendContinuationText(current: string, continuation: string): s
 
 export function countWords(text: string): number {
   return appendWordCount(WORD_COUNT_START, text).words;
+}
+
+/** Capture the ordered take IDs and exactly the fields that a paste carries. */
+export function copiedLineFingerprintSource(chain: readonly StoryNode[]): string {
+  return JSON.stringify(chain.map(node => [
+    node.id, node.instruction, node.mergeInstruction === true, node.text, node.role, node.human === true,
+    node.attribution?.ranges.map(({ start, end }) => [start, end]),
+    node.attribution?.deletedCharacters
+  ]));
 }
 
 /** Stable bytes hashed by both browser and server before an asynchronous

@@ -9,7 +9,7 @@ import {
   retainCommandSelection
 } from "../command-model.js";
 import { factEditorPaletteContext } from "../facts-command-catalog.js";
-import { factsOpeningPartId, factsPaletteContext } from "../facts-command-context.js";
+import { factCommandTargets, factsPaletteContext } from "../facts-command-context.js";
 import {
   libraryAge,
   libraryRows,
@@ -519,7 +519,7 @@ function renderCommands(
       connectionDown: state.connection.down,
       requestActive: state.requestActive,
       canRewriteSelection: canRewriteSelection(overlay.selection?.spans ?? []),
-      hasStoryPart: factsOpeningPartId(state) !== null,
+      ...factCommandTargets(state),
       hasFactConsistencyRun,
       hasStorySelection: Boolean(overlay.selection?.text?.trim()),
       ...factEditorPaletteContext(state.editor?.kind === "fact" ? state.editor : null),

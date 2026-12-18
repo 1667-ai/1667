@@ -2,6 +2,7 @@
  * Open and drive the Aside surface.
  */
 import { asideEntryPointsOpen } from "../../shared/aside-release.js";
+import { takeReference } from "../../shared/story-tree.js";
 import type { StoryPayload } from "../../shared/types.js";
 import type { ActionTask } from "./action-runtime.js";
 import type { StoryApi } from "./api.js";
@@ -601,8 +602,7 @@ export async function openAside(
   const openingAnchor: AsideSessionAnchor | null = openingTakeId === null
     ? null
     : {
-      partId: openingPartId ?? openingTakeId,
-      takeId: openingTakeId,
+      ...takeReference(openingTakeId),
       ...(openingPart === null || openingPart === undefined ? {} : {
         partNumber: openingPart.number,
         takeIndex: openingPart.takeIndex,

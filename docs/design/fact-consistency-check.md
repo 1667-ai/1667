@@ -240,21 +240,29 @@ which is information worth having.
 
 ## Storage
 
-Store a run the way an Aside session is stored: a bounded, content-addressed
-object, with only presence data in the story payload, loaded when the writer
-opens it. See [Story storage](../story-storage.md).
+Store each run as a bounded, content-addressed object. Load it when the
+writer opens the findings. See [Story storage](../story-storage.md).
 
 Keep runs separate from Side Notes. A Side Note is a question the writer chose
 to keep. A finding is machine output the writer has not yet judged. Merging
 them would make the Aside history untrustworthy as a record of the writer's own
 thinking.
 
-A run records the story line it checked and the take at each part. Each part
-also records whether its take was selected when the run started. A finding
-from an active-line run whose take is no longer selected is stale, and the
-list marks it so. A run started on an unselected take marks that finding off
-line while the take exists and still contains the quote. A changed or deleted
-take is stale.
+A run records the story line and the selected takes. This release reads both
+run versions and writes version 1. Keep the original version when you replay a
+run. Version 1 has no record of the text revisions at the time of the check.
+
+Before you enable version 2 writes, verify that the previous stable release
+can open version 2 findings. Then set `FACT_CONSISTENCY_RUN_WRITE_VERSION` to
+`2` in [the release settings](../../shared/fact-consistency-release.ts).
+
+Each version 2 finding records the Fact State ID and both text revision IDs.
+Resolve the Fact State on the path to the checked take. Mark the finding as
+stale if the state changes or either text revision changes. A missing take
+or Fact also makes the finding stale.
+
+A finding from an unselected take can show as off the story line. For a
+version 1 finding, check the selection and the quote when the prose is available.
 
 ## Cost and the size of a run
 
@@ -276,8 +284,8 @@ One request for each part means a long story line costs real money and time.
 
 ## Decisions
 
-- A finding belongs to the take. A finding is stale when that take is no
-  longer selected.
+- A finding belongs to the checked take and the applicable Fact State.
+  A change of selection makes a finding on the previous story line stale.
 - A Fact tag cannot opt out of the check. Add an opt-out only after use shows
   that a stable tag policy is necessary.
 - Each request contains one part. This keeps request size and finding

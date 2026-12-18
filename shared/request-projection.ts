@@ -25,7 +25,6 @@ import {
   type ImageTokenStrategy
 } from "./image-input-capabilities.js";
 import { continuationIntent } from "./continuation-intent.js";
-import { DEFAULT_CONTINUE_DIRECTION, resolveDefaultContinueDirection } from "./writing-prompt-runtime.js";
 import { factRequestStatuses, type FactRequestStatus } from "./facts-model.js";
 
 export interface ContextBreakdown {
@@ -162,17 +161,10 @@ export function nextRequestEstimate(payload: StoryPayload, request: NextRequestC
     request.targetId,
     request.instruction,
     regenerateNode,
-    request.defaultContinueDirection
+    request.defaultContinueDirection,
+    (request.draftImages?.length ?? 0) > 0
   );
-  // The server inherits the active child's images when the request names
-  // a parent. A draft image turns an append into a new child.
-  const inherited = !intent.appendLast && intent.parentId !== null
-    ? payload.path[intent.contextParts.length]?.imageAttachments ?? []
-    : [];
-  const newImages = [...inherited, ...(request.draftImages ?? [])];
-  const instruction = intent.appendLast && newImages.length > 0
-    ? resolveDefaultContinueDirection(request.defaultContinueDirection ?? DEFAULT_CONTINUE_DIRECTION)
-    : intent.instruction;
+  const { instruction } = intent;
   // The same candidate selection shared/fact-selection.ts's activeBudgetedFacts
   // runs for a real request — StoryPayload satisfies its structural
   // FactsBudgetSource parameter the same way Story does, so this meter's
@@ -198,7 +190,7 @@ export function nextRequestEstimate(payload: StoryPayload, request: NextRequestC
     null,
     payload.chapterBreaks,
     promptNodes(payload),
-    newImages,
+    [...(regenerateNode?.imageAttachments ?? []), ...(request.draftImages ?? [])],
     request.continuationPromptLayout
   );
   // The same window-pressure selection server/generation-admission.ts's

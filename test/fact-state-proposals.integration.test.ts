@@ -92,7 +92,8 @@ providerTest("no active Fact skips inference and a malformed proposal list leave
   };
   assert.deepEqual(await api.suggestFactStates!(input), []);
   assert.equal(model.requests.length, 1);
-  const before = await api.createFact(id, { text: "The gate is shut." });
+  await api.createFact(id, { text: "The gate is shut." });
+  const before = await api.loadStory(id);
   await assert.rejects(api.suggestFactStates!({
     ...input, expectedAggregateVersion: before.aggregateVersion!
   }), /invalid list of Fact State changes/u);

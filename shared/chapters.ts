@@ -1,5 +1,5 @@
 import { estimateTokens } from "./tokens.js";
-import { contextSlice, isChapterSummary } from "./story-tree.js";
+import { contextSlice, isChapterSummary, isSummaryTake } from "./story-tree.js";
 import type { ChapterBreak, CoveredExtent, StoryNode } from "./types.js";
 
 export const SUMMARY_TARGET_TOKENS = 240;
@@ -88,10 +88,7 @@ export function assembleChapterContext<Node extends ChapterPartLike>(
   if (!chapterBreaks.some((chapterBreak) => pathIds.has(chapterBreak.parentPartId))) {
     return contextSlice([...path]);
   }
-  const legacySummaryIndex = path.findLastIndex(
-    (node) => node.role === "summary" && !isChapterSummary(node)
-  );
-  const segment = path.slice(legacySummaryIndex === -1 ? 0 : legacySummaryIndex);
+  const segment = path.slice(Math.max(0, path.findLastIndex(isSummaryTake)));
   const chapters = deriveChapters<StoryNode | Node>(segment, chapterBreaks, nodes);
   return chapters.flatMap((chapter) => chapter.closedBy !== null && chapter.summary !== null
     ? [chapter.summary]

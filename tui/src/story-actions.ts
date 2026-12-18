@@ -1,4 +1,5 @@
-import { continuationStats, createStoryIndex, rememberedLeafId } from "../../shared/story-model.js";
+import { createStoryIndex, rememberedLeafId } from "../../shared/story-model.js";
+import { copyStoryLine, pasteRequest } from "../../client/story-line-copy.js";
 import { MERGE_RETAKE_NOTICE, needsMergeSources } from "../../shared/take-merge.js";
 import { TAG_STATUSES, type StoryNode } from "../../shared/types.js";
 import type { AppSource } from "./app.js";
@@ -452,23 +453,14 @@ export async function runPartAction(
   else if (id === "paste-line") await pasteStoryLineBelow(state, source, context, node.id);
 }
 
-/** Hold the source anchor, not the copied prose: `pasteStoryLineBelow`
- *  re-derives and re-validates the live chain at paste time, the same way
- *  every other multi-step story mutation here re-checks a captured id
- *  against the current payload instead of trusting stale content. */
 function copyStoryLineBelow(state: RuntimeState, nodeId: string): void {
-  const stats = continuationStats(state.payload, nodeId);
-  if (stats.parts === 0) {
+  const clip = copyStoryLine(state.payload, nodeId);
+  if (clip === null) {
     state.toast = "nothing below this part to copy";
     return;
   }
-  state.lineClipboard = {
-    storyId: state.payload.id,
-    sourceNodeId: nodeId,
-    expectedLeafId: rememberedLeafId(state.payload, nodeId),
-    parts: stats.parts
-  };
-  state.toast = `copied story line · ${stats.parts} ${stats.parts === 1 ? "part" : "parts"}`;
+  state.lineClipboard = clip;
+  state.toast = `copied story line · ${clip.parts} ${clip.parts === 1 ? "part" : "parts"}`;
 }
 
 async function pasteStoryLineBelow(
@@ -483,13 +475,10 @@ async function pasteStoryLineBelow(
     return;
   }
   await context.backend.run("pasting story line", async (task) => {
-    const payload = await source.api.pasteStoryLine(task.storyId, targetParentId, {
-      sourceNodeId: clipboard.sourceNodeId,
-      expectedLeafId: clipboard.expectedLeafId
-    });
+    const payload = await source.api.pasteStoryLine(task.storyId, targetParentId, await pasteRequest(clipboard));
     if (!task.storyCurrent()) return;
     adoptSameStoryPayload(state, payload, context.cache);
-    state.lineClipboard = null;
+    if (state.lineClipboard === clipboard) state.lineClipboard = null;
     state.toast = `pasted story line · ${clipboard.parts} ${clipboard.parts === 1 ? "part" : "parts"}`;
   });
 }

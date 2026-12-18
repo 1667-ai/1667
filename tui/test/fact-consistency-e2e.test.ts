@@ -136,6 +136,32 @@ test("Fact consistency runs through the palette, confirmation, result panel, and
   ));
 });
 
+test("a summary take locates a Fact check without becoming a Fact anchor", async () => {
+  const source = demoAppSource();
+  const state = initialState(source, false);
+  const cache = createWrapCache<ProseStyle>();
+  const backend = new ActionRuntime(state, () => undefined);
+  const summaryId = state.payload.path[1]!.id;
+  state.payload = {
+    ...state.payload,
+    path: state.payload.path.map(node => node.id === summaryId ? { ...node, role: "summary" } : node),
+    nodes: state.payload.nodes.map(node => node.id === summaryId ? { ...node, role: "summary" } : node)
+  };
+  state.focusIndex = rowIndexForNode(createStoryViewModel(state.payload), summaryId);
+  expect(factsOpeningPartId(state)).toBeNull();
+  const press = (event: KeyEvent) => handleKey(
+    event, state, source, cache, () => undefined, async () => undefined,
+    () => undefined, null, undefined, undefined, backend
+  );
+  await press(ctrlP());
+  await typeQuery(press, "check story line against Facts");
+  await press(key("return"));
+  expect(state.factConsistency?.input.focusedPartId).toBe(summaryId);
+  const checked = state.factConsistency!.surface.preflight.checkedParts;
+  expect(checked.length).toBeGreaterThan(0);
+  expect(checked.some(part => part.takeId === summaryId)).toBeFalse();
+});
+
 test("keeps an empty preflight confirmation and reports nothing to check", async () => {
   const source = demoAppSource();
   const state = initialState(source, false);

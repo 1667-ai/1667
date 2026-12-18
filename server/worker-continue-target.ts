@@ -1,4 +1,4 @@
-import type { WorkerInput } from "../shared/worker-protocol.js";
+import { PRE_EXPLICIT_RETAKE_WORKER_PROTOCOL_VERSION, type WorkerInput } from "../shared/worker-protocol.js";
 import { isDraftImageLeaseId, MAX_ACTIVE_PROMPT_IMAGES, type DraftImageReference } from "../shared/image-attachment.js";
 import { ServiceError } from "./errors.js";
 import { parseTakeMerge } from "./take-merge.js";
@@ -8,14 +8,16 @@ import { requireRecord } from "./validation.js";
 /** Project the nested continuation target into its closed protocol shape. The
  * outer instruction and genId remain authoritative mutation-envelope fields. */
 export function parseWorkerContinueTarget(
-  value: unknown
-): WorkerInput<"continueStory">["target"] {
+  value: unknown,
+  protocolVersion?: number
+): WorkerInput<"continueStory">["target"] & { legacyRetakeImages?: true } {
   const target = requireRecord(value, "target");
   for (const [key, child] of Object.entries(target)) {
     if (child === undefined) continue;
     switch (key) {
       case "merge":
       case "parentId":
+      case "retakeId":
       case "appendTo":
       case "expectedTextHash":
       case "alternative":
@@ -30,9 +32,13 @@ export function parseWorkerContinueTarget(
     throw badTarget("target.parentId must be a string or null");
   }
   return {
+    // This flag comes only from the retained envelope. Never accept it on the wire.
+    ...(protocolVersion !== undefined && protocolVersion <= PRE_EXPLICIT_RETAKE_WORKER_PROTOCOL_VERSION
+      ? { legacyRetakeImages: true as const } : {}),
     ...(target.alternative === undefined ? {} : { alternative: parseTokenAlternative(target.alternative) }),
     ...(target.merge === undefined ? {} : { merge: parseTakeMerge(target.merge) }),
     ...(target.parentId === undefined ? {} : { parentId: target.parentId }),
+    ...(target.retakeId === undefined ? {} : { retakeId: targetString(target.retakeId, "target.retakeId") }),
     ...(target.appendTo === undefined
       ? {}
       : { appendTo: targetString(target.appendTo, "target.appendTo") }),

@@ -1,12 +1,10 @@
 import type { FactConsistencyRun } from "../../../shared/fact-consistency-contract.js";
+import { findingStatus, type FindingStatus } from "../../../shared/fact-finding-status.js";
 import { factName } from "../../../shared/fact-view.js";
 import { pathTo } from "../../../shared/story-tree.js";
 import type { StoryPayload } from "../../../shared/types.js";
 
-/** Where a finding's part is now: on the line being read, on another line the
- * check had selected, or gone (replaced, deleted, or its text no longer holds
- * the quote). The same three states the TUI uses. */
-export type FindingStatus = "current" | "off-line" | "stale";
+export type { FindingStatus };
 
 export interface FindingRow {
   readonly key: string;
@@ -17,21 +15,6 @@ export interface FindingRow {
   /** The part's place on the line being read, or `null` when it is not on it. */
   readonly partNumber: number | null;
   readonly status: FindingStatus;
-}
-
-function statusOf(
-  payload: StoryPayload,
-  takeId: string,
-  quote: string,
-  selectedAtRun: boolean | undefined
-): FindingStatus {
-  const take = payload.nodes.find((node) => node.id === takeId);
-  if (take === undefined || take.role === "summary") return "stale";
-  const onLine = payload.path.find((node) => node.id === takeId);
-  const text = onLine?.text ?? take.text;
-  if (text !== undefined && !text.includes(quote)) return "stale";
-  if (onLine !== undefined) return "current";
-  return selectedAtRun === false ? "off-line" : "stale";
 }
 
 /** The findings of a run, in the order the check found them. */
@@ -53,7 +36,10 @@ export function findingRows(run: FactConsistencyRun, payload: StoryPayload): rea
         statement: finding.statement,
         partId: part.takeId,
         partNumber: index < 0 ? null : index + 1,
-        status: statusOf(payload, part.takeId, finding.quote, part.selectedAtRun)
+        status: findingStatus(payload, {
+          takeId: part.takeId, factId: finding.fact_id, quote: finding.quote,
+          evidence: finding.evidence, offLineAtRun: part.selectedAtRun === false
+        })
       });
     });
   }

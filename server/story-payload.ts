@@ -4,7 +4,8 @@ import { MAX_AUTHORS_NOTE_CHARS, storedAuthorsNoteDepth } from "../shared/author
 import { MAX_AUTHOR_BRIEF_CHARS, storedAuthorBrief } from "../shared/author-brief.js";
 import { humanEditIsMeaningful } from "../shared/human-edit.js";
 import type { StoryAggregateVersion } from "../shared/story-aggregate-version.js";
-import { nodeStubPreview, nodeStubTokens, nodeStubWords } from "./story-node-text.js";
+import { nodeStubPreview, nodeStubTokens, nodeStubWords, reusableStoredRevisionId } from "./story-node-text.js";
+import { textRevisionId } from "./story-format.js";
 import { boundedString } from "./story-wire-validation.js";
 import { asidePresenceFromIndex } from "../shared/aside.js";
 import { allAsideSessionRefs, visibleLegacyAsideSessionId } from "./aside-session-store.js";
@@ -38,6 +39,7 @@ export function buildStoryPayload(
   aggregateVersion?: StoryAggregateVersion
 ): StoryPayload {
   const rollups = computeRollups(story);
+  const checked = story.factConsistencyRunId != null;
   const authorsNote = story.authorsNote === undefined || story.authorsNote === ""
     ? undefined
     : boundedString(story.authorsNote, "story.authorsNote", MAX_AUTHORS_NOTE_CHARS);
@@ -88,7 +90,7 @@ export function buildStoryPayload(
     ...(story.asideDocumentId !== undefined && story.asideDocumentId !== null
       ? { hasAside: true as const }
       : {}),
-    ...(story.factConsistencyRunId !== undefined && story.factConsistencyRunId !== null
+    ...(checked
       ? { hasFactConsistencyRun: true as const }
       : {}),
     ...(asideRefs.length > 0 || virtualLegacySessionId !== null
@@ -100,6 +102,7 @@ export function buildStoryPayload(
       if (rollup === undefined) throw new Error(`Missing rollup for node: ${node.id}`);
       const base = {
         id: node.id,
+        ...(checked ? { revisionId: reusableStoredRevisionId(node) ?? textRevisionId(node.text) } : {}),
         parentId: node.parentId,
         preview: nodeStubPreview(node),
         words: nodeStubWords(node),
@@ -140,7 +143,9 @@ export function buildStoryPayload(
     facts: story.facts.map((fact) => ({
       ...fact,
       keys: [...fact.keys],
-      states: fact.states.map((state) => ({ ...state }))
+      states: fact.states.map(state => checked && "text" in state
+        ? { ...state, revisionId: textRevisionId(state.text) }
+        : { ...state })
     })),
     chapterBreaks: story.chapterBreaks.map((chapterBreak) => ({ ...chapterBreak })),
     ...(aggregateVersion === undefined ? {} : {
