@@ -18,6 +18,7 @@ export interface TakeComparison {
 
 export const SYNTHESIS_DIRECTION = "Synthesize a new take from A and B.";
 export const MERGE_RETAKE_NOTICE = "Choose Merge takes to select the sources again. Use Shift+R for a new instruction.";
+export const MERGE_TOKEN_NOTICE = "Token alternatives cannot include both sources. Choose Merge takes to use them again.";
 export const MERGE_UNCONFIRMED = "Save not confirmed. Check the map before starting another merge.";
 
 export function needsMergeSources(take: StoryNode): boolean {
@@ -30,7 +31,7 @@ export const SYNTHESIS_HINT = "Synthesis works best with a strong model.";
 export const NEED_SIBLINGS = "Select a part with at least two prose takes.";
 
 export function siblingTakes(story: StoryPayload, focusedId: string | null): NodeStub[] {
-  const part = story.path.find((node) => node.id === focusedId);
+  const part = story.nodes.find((node) => node.id === focusedId);
   if (!part) return [];
   return story.nodes.filter((node) => node.parentId === part.parentId && !node.role && node.preview.trim());
 }

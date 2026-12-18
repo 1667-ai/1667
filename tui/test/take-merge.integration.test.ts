@@ -54,6 +54,26 @@ test("terminal compares siblings, clears the comparison on selection, and writes
   expect(state.toast).toContain("Merge takes");
 }, 15000);
 
+test("the map cursor selects an inactive take for comparison without switching lines", async () => {
+  const { state, source, press } = settingsHarness();
+  const path = state.payload.path.map((part) => part.id);
+  const pairs: unknown[] = [];
+  const compare = source.api.compareTakes;
+  source.api.compareTakes = async (...args) => {
+    pairs.push(args[1]);
+    return compare(...args);
+  };
+  await press(key("m"));
+  await press(key("m"));
+  state.map!.treeCursorId = "p12-t1";
+  await press(key("p", { ctrl: true }));
+  for (const char of "merge takes") await press(key(char));
+  await press(key("return"));
+  await press(key("c"));
+  expect(pairs).toEqual([{ takeA: "p12-t1", takeB: "p12-t2" }]);
+  expect(state.payload.path.map((part) => part.id)).toEqual(path);
+});
+
 test("Stop before any prose returns to the merge instruction and retries the same pair", async () => {
   const { state, source, press, targets } = await openMerge();
   const original = source.api.continueStory;

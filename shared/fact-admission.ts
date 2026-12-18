@@ -241,11 +241,12 @@ export function admitFactsWith<Fact extends FactSelectionCandidate, P extends { 
   build: (factsMessage: string | null) => P,
   /** See `fixedContextTokens`. Defaults to 0, unchanged from before image
    *  support existed. */
-  fixedImageTokens = 0
+  fixedImageTokens = 0,
+  includeSources = false
 ): { plan: P; admission: FixedContextAdmission<Fact> } {
   const initialFactsMessage = formatFactsMessage(candidateFacts);
   const initial = build(initialFactsMessage);
-  const admission = select(candidateFacts, authorsNote, fixedPromptTexts(initial.prompt), fixedImageTokens);
+  const admission = select(candidateFacts, authorsNote, fixedPromptTexts(initial.prompt, includeSources), fixedImageTokens);
   const plan = sameFactSequence(admission.facts, candidateFacts) ? initial : build(admission.factsMessage);
   return { plan, admission };
 }

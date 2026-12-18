@@ -950,6 +950,8 @@ export interface CreateChildNodeRequest extends CreateNodeRequestBase {
   parentId: string | null;
   /** Saving a stopped token continuation requires its server handoff. */
   prefilled?: true;
+  /** A stopped merge requires the captured source revisions. */
+  mergeInstruction?: true;
   appendTo?: never;
   sourceNodeId?: never;
   genId?: string;

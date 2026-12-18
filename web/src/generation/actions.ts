@@ -680,7 +680,9 @@ export function createGenerationActions(
         genId,
         storyId,
         storyTitle,
-        target: request.tokenTarget && plan.target.mode === "take" ? { ...plan.target, prefilled: true } : plan.target,
+        target: plan.target.mode === "take" && (request.tokenTarget || request.merge)
+          ? { ...plan.target, ...(request.tokenTarget ? { prefilled: true } : { mergeInstruction: true }) }
+          : plan.target,
         seamPathIndex: plan.seamPathIndex,
         instruction: plan.instruction,
         focusAtStart: focusedPartId,

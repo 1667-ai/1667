@@ -229,6 +229,9 @@ export function finalizeHandoffGenerationRecord(
 export function prefillForHandoff(
   handoff: GenerationRecordHandoff | undefined, text: string, body: CreateNodeRequest
 ) {
+  if ("mergeInstruction" in body && body.mergeInstruction && !handoff?.mergeInstruction) {
+    throw new ServiceError(409, "The server no longer has the stopped merge. Copy the text before you discard it.");
+  }
   const prefix = handoff?.prefill;
   if (!prefix && "prefilled" in body && body.prefilled) {
     throw new ServiceError(409, "The server no longer has the stopped prefill. Copy the text before you discard it.");

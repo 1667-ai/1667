@@ -49,14 +49,12 @@ export function mergeDirection(mode: TakeMerge["mode"], instruction: string): st
 // Keep these turns outside chapter substitution. They represent two alternatives
 // at the same seam. The ordinary source pairs let both the completed and stopped
 // Generation Records reference the exact revisions without copying prose.
-export function mergeSources(takes: readonly StoryNode[]) {
+export function addMergeSources(plan: ContinuationPlan, takes: readonly StoryNode[]): ContinuationPlan {
   const sources: ContinuationPromptEntry[] = [];
-  const required: string[] = [];
   for (const [index, take] of takes.entries()) {
     const label = index === 0 ? "Take A (first alternative draft)" : "Take B (alternative to A at the same starting point)";
     for (const role of ["user", "assistant"] as const) {
       const text = role === "user" ? label : take.text;
-      required.push(text);
       sources.push({
         category: "recent",
         partId: take.id,
@@ -67,11 +65,6 @@ export function mergeSources(takes: readonly StoryNode[]) {
       });
     }
   }
-  return {
-    required,
-    addTo(plan: ContinuationPlan): ContinuationPlan {
-      const entries = [...plan.entries.slice(0, -1), ...sources, plan.entries.at(-1)!];
-      return { ...plan, entries, prompt: { ...plan.prompt, turns: entries.map(({ turn }) => turn) } };
-    }
-  };
+  const entries = [...plan.entries.slice(0, -1), ...sources, plan.entries.at(-1)!];
+  return { ...plan, entries, prompt: { ...plan.prompt, turns: entries.map(({ turn }) => turn) } };
 }

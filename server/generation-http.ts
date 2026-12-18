@@ -60,7 +60,8 @@ import {
   type ImageAttachmentStore
 } from "./generation-image-attachments.js";
 import { SYNTHESIS_DIRECTION } from "../shared/take-merge.js";
-import { loadTakePair, mergeDirection, mergeSources, parseTakeMerge } from "./take-merge.js";
+import { mergeFactScanText } from "../shared/fact-scan.js";
+import { addMergeSources, loadTakePair, mergeDirection, parseTakeMerge } from "./take-merge.js";
 import { parseWorkerContinueImages } from "./worker-continue-target.js";
 import { inlinePrefill, prepareTokenContinuation, type TokenRecordReader } from "./token-continuation.js";
 import { tokenPrefillRefusal } from "../shared/token-continuation.js";
@@ -334,7 +335,7 @@ export async function continueStory(
     contextParts = parentId === null ? [] : pathTo(story, parentId);
   }
   const sources = merge ? await loadTakePair(stories, story, merge) : null;
-  const mergeInstruction = merge ? true : prefill?.part.mergeInstruction;
+  const mergeInstruction = merge ? true : undefined;
   if (sources && sources[0].parentId !== parentId) throw new HttpError(400, "The takes have a different parent.");
   // Resolve before admission builds the prompt: a plain Retake reuses all of
   // the target take's own attachments, a Retake with a prompt combines them
@@ -375,8 +376,7 @@ export async function continueStory(
     contextParts,
     chapterBreaks: story.chapterBreaks,
     nodes: story.nodes,
-    ...(sources ? { selectedText: sources.map((part) => part.text).join("\n\n") } : {}),
-    instruction
+    ...(sources ? { selectedText: mergeFactScanText(instruction, sources.map((part) => part.text)) } : { instruction })
   });
   const model = settings.provider === "dry-run" ? "dry-run" : settings.model;
   // Record it now: a Stop that saves the partial must credit this model, even if
@@ -413,14 +413,13 @@ export async function continueStory(
     appendLast: prefill === null ? genuineAppend : "token",
     images: newImages
   });
-  const drafts = sources && mergeSources(sources);
   const { plan: continuation, admission } = admitFactsIntoPrompt(
     settings,
     budgetedFacts.kept,
     continuationAssembly.authorsNote,
-    drafts ? (facts) => drafts.addTo(continuationAssembly.plan(facts)) : continuationAssembly.plan,
+    sources ? (facts) => addMergeSources(continuationAssembly.plan(facts), sources) : continuationAssembly.plan,
     fixedImageTokens,
-    drafts?.required
+    sources !== null
   );
   assertImageContextAdmitted(continuation.prompt, imageCapability);
   // `admission.dropped` alone misses whatever the story's own Facts budget or

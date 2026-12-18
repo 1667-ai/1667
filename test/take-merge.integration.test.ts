@@ -52,6 +52,10 @@ providerTest("compare the complete sibling takes without writing, then merge and
   assert.equal(saved.parentId, parentId);
   assert.equal(saved.instruction, instruction);
   assert.equal(saved.text, "The keeper chose the thief.");
+  await assert.rejects(api.continueStory(id, saved.instruction, "merge-token", {
+    parentId, expectedTextHash: await textHash(saved.text),
+    alternative: { sourceId: saved.id, tokenIndex: 0, alternativeIndex: 1, token: "A" }
+  }, () => {}, signal), /Merge takes/);
   assert.equal(result.payload.nodes.filter((part) => part.parentId === parentId).length, 3);
   assert.equal((await api.getTakeLine(id, a.id)).parts.at(-1)?.text, a.text);
   assert.equal((await api.getTakeLine(id, b.id)).parts.at(-1)?.text, b.text);
@@ -158,6 +162,41 @@ providerTest("oversized source prose prevents comparison and generation without 
   assert.equal(model.requests.length, 0);
 });
 
+providerTest("a merge must fit the shared history and both takes together", async (t) => {
+  const model = await fakeModel(t, (_, response) => stream(response, ["Unexpected request."]));
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-merge-context-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  const { id } = await api.createStory("North Light");
+  const parentId = (await api.createNode(id, { parentId: null, text: "History. ".repeat(1200) })).path[0]!.id;
+  const takeA = (await api.createNode(id, { parentId, text: "The sun. ".repeat(500) })).path.at(-1)!.id;
+  const takeB = (await api.createNode(id, { parentId, text: "The sea. ".repeat(500) })).path.at(-1)!.id;
+  await assert.rejects(api.continueStory(id, "Combine them.", "over-budget",
+    { parentId, merge: { takeA, takeB, mode: "merge" } }, () => {}, new AbortController().signal), /context window/);
+  assert.equal(model.requests.length, 0);
+});
+
+providerTest("a long take cannot exclude the direction or the other take from Fact activation", async (t) => {
+  const model = await fakeModel(t, (_, response) => stream(response, ["The sea."]));
+  const base = await currentDataFormatTestApp(t, { ...modelSettings(model.baseUrl), contextWindow: null }, "1667-merge-facts-");
+  const attach = await attachHttpServer(base);
+  t.after(() => attach.dispose());
+  const api = createApi(base, undefined, attach);
+  const { id } = await api.createStory("North Light");
+  await api.createFact(id, { activation: "keyed", keys: ["keeper"], text: "She has the key." });
+  await api.createFact(id, { activation: "keyed", keys: ["boat"], text: "The hull is red." });
+  const takeA = (await api.createNode(id, { parentId: null, text: "The keeper waited." })).path[0]!.id;
+  const draft = "Deep water. ".repeat(1800) + "The tide rose.";
+  const takeB = (await api.createNode(id, { parentId: null, text: draft })).path[0]!.id;
+  await api.continueStory(id, "Bring back the boat.", "fact-scan",
+    { parentId: null, merge: { takeA, takeB, mode: "merge" } }, () => {}, new AbortController().signal);
+  const prompt = JSON.stringify(model.requests[0]!.messages);
+  assert.match(prompt, /She has the key/);
+  assert.match(prompt, /The hull is red/);
+  assert.ok(prompt.includes(draft));
+});
+
 providerTest("stopping synthesis keeps the partial passage and both source revisions", async (t) => {
   const model = await fakeModel(t, async (_, response) => {
     response.writeHead(200, { "content-type": "text/event-stream" });
@@ -180,8 +219,10 @@ providerTest("stopping synthesis keeps the partial passage and both source revis
   const result = await api.continueStory(id, "", genId, { parentId: null, merge: { takeA, takeB, mode: "synthesize" } },
     (delta) => { text += delta; controller.abort(); }, controller.signal);
   assert.equal(result, null);
-  const saved = await api.createNode(id, { parentId: null, text, genId });
+  await assert.rejects(api.createNode(id, { parentId: null, text, genId: "lost", mergeInstruction: true }), /stopped merge/);
+  const saved = await api.createNode(id, { parentId: null, text, genId, mergeInstruction: true });
   const part = saved.path[0]!;
+  assert.equal(part.mergeInstruction, true);
   assert.equal(part.text, "She pocketed the key.");
   assert.match(part.instruction, /Synthesize/);
   const [record] = await api.getGenerationRecords(id, part.id);

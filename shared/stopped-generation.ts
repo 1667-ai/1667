@@ -12,7 +12,12 @@ import type { CreateNodeRequest } from "./types.js";
  */
 export type GenerationTarget =
   | { readonly mode: "append"; readonly appendTo: string; readonly expectedTextHash: string }
-  | { readonly mode: "take"; readonly parentId: string | null; readonly prefilled?: boolean };
+  | {
+    readonly mode: "take";
+    readonly parentId: string | null;
+    readonly prefilled?: boolean;
+    readonly mergeInstruction?: boolean;
+  };
 
 /** A selected token can start with a space. Keep that exact first character
  * on both sides of a stop-save, just as a completed continuation does. */
@@ -45,7 +50,8 @@ export function stoppedGenerationSaveBody(
   }
   return {
     parentId: target.parentId, instruction, text: newTakeText(text, target.prefilled), genId,
-    ...(target.prefilled ? { prefilled: true as const } : {})
+    ...(target.prefilled ? { prefilled: true as const } : {}),
+    ...(target.mergeInstruction ? { mergeInstruction: true as const } : {})
   };
 }
 

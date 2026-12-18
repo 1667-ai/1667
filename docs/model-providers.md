@@ -445,6 +445,7 @@ Generation Record.
 
 To use both sources again, select **merge takes**. Select the two takes again.
 To write a new instruction without the two sources, press `Shift+R`.
+You cannot use a token alternative while the instruction needs both sources.
 
 ## Ask advisors for directions
 

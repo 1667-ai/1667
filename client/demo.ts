@@ -843,7 +843,8 @@ export function demoStoryApi(demo: DemoController): StoryApi {
         body.instruction ?? "",
         body.text,
         body.genId === undefined,
-        body.genId
+        body.genId,
+        body.mergeInstruction
       );
     },
     editNode: async (_storyId, node, patch) => demo.editNode(node.id, patch),

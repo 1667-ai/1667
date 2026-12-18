@@ -10,6 +10,8 @@ import type { AppSource } from "./app.js";
 import { createComposer, moveComposerTo } from "./composer-model.js";
 import { openInlineEditor } from "./editor-open.js";
 import { generateTake } from "./generation-action.js";
+import { landPaletteMapTarget } from "./palette-map-retake.js";
+import type { PaletteSession } from "./palette-owner.js";
 import type { ResolvedKey } from "./keys.js";
 import { resumeDirections } from "./story-directions.js";
 import type { InlineEditorSession, RuntimeState } from "./state.js";
@@ -63,10 +65,19 @@ function display(state: RuntimeState, target: TakeMergeTarget) {
   });
 }
 
-export function openTakeMerge(state: RuntimeState, focusedId: string | null) {
+export async function openTakeMerge(
+  state: RuntimeState, focusedId: string | null, source: AppSource, context: ActionContext, palette: PaletteSession
+) {
+  // The selected stub identifies A. Its active sibling supplies the stream
+  // position, so comparing another take here does not switch the line.
+  const selected = state.payload.nodes.find((part) => part.id === focusedId);
+  if (state.mode === "MAP" && selected && !selected.role
+    && !state.payload.path.some((part) => part.parentId === selected.parentId)
+    && siblingTakes(state.payload, focusedId).length >= 2
+    && !await landPaletteMapTarget(state, source, context, selected.id, palette)) return;
   const payload = state.payload;
-  const focused = payload.path.find((part) => part.id === focusedId);
   const takes = siblingTakes(payload, focusedId);
+  const focused = payload.path.find((part) => part.parentId === takes[0]?.parentId);
   const a = takes.findIndex((take) => take.id === focusedId);
   if (!focused || a < 0 || takes.length < 2) {
     state.toast = NEED_SIBLINGS;

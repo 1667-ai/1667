@@ -686,7 +686,10 @@ async function settleStoppedGeneration(
         if (expectedTextHash === undefined) throw new Error("Stopped append lost its source hash");
         target = { mode: "append", appendTo: stream.targetId, expectedTextHash };
       } else {
-        target = { mode: "take", parentId: stream.parentId, prefilled: stream.tokenViewer !== undefined };
+        target = {
+          mode: "take", parentId: stream.parentId, prefilled: stream.tokenViewer !== undefined,
+          mergeInstruction: stream.merge !== undefined
+        };
       }
       // Shared with the web's own `settle.ts` (#409 step 5 review item 7) —
       // both surfaces build the exact same `createNode` body from a stopped

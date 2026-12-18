@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { tokenRetakeTarget } from "../../../client/api.js";
+import { MERGE_TOKEN_NOTICE } from "../../../shared/take-merge.js";
 import {
   STALE_TOKEN_RECORD, tokenRecordMatches, tokenRouteRefusal, tokenRows, tokenSelectionRefusal, visibleTokenRecord
 } from "../../../shared/token-continuation.js";
@@ -46,7 +47,7 @@ export function ProbsViewer(
 ) {
   const { store, actions } = useAppContext();
   const busy = useStore(store, (app) => runBusyToast(app, storyId));
-  const [routeRefusal, setRouteRefusal] = useState<string | null>("Checking the prose model…");
+  const [modelRefusal, setModelRefusal] = useState<string | null>("Checking the prose model…");
   const [state, setState] = useState<RecordState>({ status: "loading" });
   const [tokenIndex, setTokenIndex] = useState(0);
   const [altIndex, setAltIndex] = useState(0);
@@ -54,6 +55,7 @@ export function ProbsViewer(
   const markRef = useRef<HTMLElement>(null);
 
   const part = payload.path.find((node) => node.id === nodeId) ?? null;
+  const routeRefusal = part?.mergeInstruction ? MERGE_TOKEN_NOTICE : modelRefusal;
   const partIndex = part === null ? -1 : payload.path.indexOf(part);
   const hasRecord = part !== null && part.tokenProbabilities === true;
 
@@ -62,7 +64,7 @@ export function ProbsViewer(
     setAltIndex(0);
     setExpanded(false);
     setState({ status: "loading" });
-    setRouteRefusal("Checking the prose model…");
+    setModelRefusal("Checking the prose model…");
     const connection = store.get().connection;
     if (part === null || connection.kind !== "connected") return;
     let current = true;
@@ -80,7 +82,7 @@ export function ProbsViewer(
       }
       const view = await settings;
       if (!current) return;
-      setRouteRefusal(view ? tokenRouteRefusal(view) : "Cannot check the prose model.");
+      setModelRefusal(view ? tokenRouteRefusal(view) : "Cannot check the prose model.");
       if (record && !tokenRecordMatches(record, part.text)) {
         setState({ status: "empty", reason: { text: STALE_TOKEN_RECORD } });
       } else if (record) setState({ status: "ready", record });

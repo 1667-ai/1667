@@ -121,14 +121,15 @@ export function admitFactsIntoPrompt<P extends { prompt: PromptPlan }>(
    *  can never be counted for the budget and skipped for admission.
    *  `server/generation-image-attachments.ts` does this work. */
   fixedImageTokens = 0,
-  requiredSources: readonly string[] = []
+  includeSources = false
 ): { plan: P; admission: FixedContextAdmission } {
   return admitFactsWith(
-    (facts, note, otherFixed, images) => assertFixedContextFits(settings, facts, note, [...otherFixed, ...requiredSources], images),
+    (facts, note, otherFixed, images) => assertFixedContextFits(settings, facts, note, otherFixed, images),
     candidateFacts,
     authorsNote,
     build,
-    fixedImageTokens
+    fixedImageTokens,
+    includeSources
   );
 }
 
