@@ -57,7 +57,11 @@ import {
 } from "../shared/story-search.js";
 import type { RemovedChapterBreak, StoryApi } from "./api.js";
 import { demoResolveSamplingBias } from "./demo-token-ids.js";
-import { discoverDemoModels } from "./demo-model-discovery.js";
+import {
+  discoverDemoModels,
+  NO_DEMO_PLAN_CATALOGS,
+  type DemoSubscriptionCatalogs
+} from "./demo-model-discovery.js";
 import { streamFake } from "./fake-stream.js";
 import { createDemoFactConsistencyStore } from "./demo-fact-consistency.js";
 import {
@@ -760,7 +764,10 @@ export const DEMO_SETTINGS_VIEW: SettingsView = {
 /** The demo fixture behind the same StoryApi the live server speaks — the app
  *  never branches on which backend it has. Aside keeps answer text that
  *  streamed before a user Stop. Other aborted streams do not commit. */
-export function demoStoryApi(demo: DemoController): StoryApi {
+export function demoStoryApi(
+  demo: DemoController,
+  planCatalogs: DemoSubscriptionCatalogs = NO_DEMO_PLAN_CATALOGS
+): StoryApi {
   const unavailable = (feature: string) => { throw new Error(`${feature} is not available in the demo fixture`); };
   let settingsView = structuredClone(DEMO_SETTINGS_VIEW);
   const asideDocuments = new Map<string, DemoAsideDocument>();
@@ -909,7 +916,7 @@ export function demoStoryApi(demo: DemoController): StoryApi {
     // The demo has no provider behind it, so there is never a tokenize source.
     countPromptTokens: async () => ({ kind: "estimate", reason: "no-source" }),
     discoverModels: async (target): Promise<ModelDiscoveryResultV2> =>
-      discoverDemoModels(target),
+      discoverDemoModels(target, planCatalogs),
     importSillyTavern: async () => unavailable("SillyTavern import"),
     importMarkdown: async () => unavailable("Markdown import"),
     importNovelAI: async () => unavailable("NovelAI import"),
