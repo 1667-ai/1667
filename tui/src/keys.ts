@@ -277,6 +277,7 @@ export function pasteInto(
   if (state.mode === "EDITOR") {
     const editor = state.editor;
     if (editor === null) return false;
+    if (editor.kind === "document" && editor.target.kind === "take-merge" && editor.target.step !== "merge") return true;
     if (editor.kind === "fact" && factEditorChromeOwnsInput(editor)) {
       state.toast = "select a Fact field before typing";
       return true;

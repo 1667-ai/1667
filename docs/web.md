@@ -140,6 +140,24 @@ brief" to edit the Author Brief. Choose "autoname story" to ask for a title.
 Press `z` to turn typewriter mode on or off. Typewriter mode keeps the
 selected story part in the middle of the page.
 
+### Compare and merge sibling takes
+
+1. Select a story part with two or more prose takes.
+2. Open the command palette.
+3. Select "merge takes".
+4. Select "Take A" and "Take B".
+5. To see the differences in events, tone, and Facts, select "Compare".
+   You can omit this step. The comparison makes one model request.
+
+To specify what to keep, select "Merge". Type an instruction such as
+"Keep the dialogue from A and the ending from B." Select the "Merge" button.
+
+To let the model write a new passage from both takes, select "Synthesize".
+This option works best with a strong model. Select the "Synthesize" button.
+
+1667 saves a new sibling take. Both source takes stay in the story.
+The Generation Record of the new take identifies both source revisions.
+
 ### Ask advisors for directions
 
 1. Select the story part where you want to continue.

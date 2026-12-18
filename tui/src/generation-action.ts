@@ -1,3 +1,4 @@
+import type { TakeMerge } from "../../shared/take-merge.js";
 import type { CreateNodeRequest, StoryNode, StoryPayload } from "../../shared/types.js";
 import type { TokenRetakeTarget } from "../../client/api.js";
 import { tokenRecordMatches } from "../../shared/token-continuation.js";
@@ -157,7 +158,8 @@ export async function generateTake(
   pendingDraft: PendingGenerationDraft | null,
   task: ActionTask,
   backend?: ActionRunner,
-  tokenChoice?: { target: TokenRetakeTarget; viewer: NonNullable<RuntimeState["probs"]> }
+  retake?: { target: TokenRetakeTarget; viewer: NonNullable<RuntimeState["probs"]> }
+    | { target: { merge: TakeMerge }; viewer?: never }
 ): Promise<ContinueResult> {
   if (regenerateNode === null && blockUncertainRootCreation(state)) {
     restorePendingGenerationDraft(state, pendingDraft);
@@ -249,7 +251,7 @@ export async function generateTake(
     targetId,
     parentId,
     append,
-    ...(tokenChoice ? { tokenViewer: tokenChoice.viewer } : {}),
+    ...(retake?.viewer ? { tokenViewer: retake.viewer } : {}),
     startedAt: new Date().toISOString(),
     composerClaimEpoch,
     instruction: append ? instruction : intent.instruction,
@@ -282,7 +284,7 @@ export async function generateTake(
   try {
     const apiTarget = append
       ? { appendTo: leaf!.id, expectedTextHash: appendBaseHash! }
-      : { parentId, ...tokenChoice?.target };
+      : { parentId, ...retake?.target };
     // The ordered Draft Images this submission captured. They come from the
     // pending draft rather than from the live composer, because the composer
     // is cleared the moment the request goes out and a retry after a failure

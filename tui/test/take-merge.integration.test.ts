@@ -1,0 +1,84 @@
+import { expect, test } from "bun:test";
+import type { ContinueTarget } from "../../client/api.js";
+import { createStoryViewModel, rowIndexForNode } from "../src/model.js";
+import { renderStoryScreen } from "../src/screens/story.js";
+import { frameText } from "../src/screens/story/frame.js";
+import { deferred, key, settingsHarness } from "./settings-test-harness.js";
+import { ApiFailureError } from "../src/api-error.js";
+
+async function openMerge() {
+  const harness = settingsHarness();
+  const { state, source, cache, press } = harness;
+  state.focusIndex = rowIndexForNode(createStoryViewModel(state.payload), "p12");
+  const targets: ContinueTarget[] = [];
+  const original = source.api.continueStory;
+  source.api.continueStory = async (...args) => {
+    targets.push(args[3]);
+    return original(...args);
+  };
+  await press(key("p", { ctrl: true }));
+  for (const char of "merge takes") await press(key(char));
+  await press(key("return"));
+  const screen = () => frameText(renderStoryScreen(state, { width: 100, height: 29, wrapCache: cache }).lines);
+  expect(screen()).toContain("Take A");
+  expect(screen()).toContain("Take B");
+  return { ...harness, targets, screen };
+}
+
+test("terminal compares siblings, clears the comparison on selection, and writes the instructed pair", async () => {
+  const { state, press, targets, screen } = await openMerge();
+  const before = state.payload.nodes.length;
+  await press(key("c"));
+  expect(screen()).toContain("Events");
+  expect(screen()).toContain("Facts");
+  expect(screen()).toContain("Tone");
+  expect(targets).toHaveLength(0);
+  await press(key("b"));
+  expect(screen()).not.toContain("Sample comparison");
+  await press(key("m"));
+  await press(key("s", { ctrl: true }));
+  expect(targets).toHaveLength(0);
+  for (const char of "Keep A") await press(key(char, { sequence: char }));
+  await press(key("s", { ctrl: true }));
+  expect(targets).toEqual([{ parentId: "p11", merge: { mode: "merge", takeA: "p12", takeB: "p12-t2" } }]);
+  expect(state.payload.path.at(-1)?.instruction).toBe("Keep A");
+  expect(state.payload.nodes.length).toBe(before + 1);
+  expect(state.payload.nodes.some((node) => node.id === "p12")).toBeTrue();
+}, 15000);
+
+test("terminal shows the strong model advice before synthesis and permits cancel without writing", async () => {
+  const { press, targets, screen } = await openMerge();
+  await press(key("s"));
+  expect(screen()).toContain("strong model");
+  expect(targets).toHaveLength(0);
+  await press(key("escape"));
+  await press(key("a"));
+  await press(key("s"));
+  await press(key("s", { ctrl: true }));
+  expect(targets).toEqual([{ parentId: "p11", merge: { mode: "synthesize", takeA: "p12-t4", takeB: "p12-t1" } }]);
+}, 15000);
+
+test("the terminal keeps a refused instruction while the writer looks at the map", async () => {
+  const { state, source, press, targets } = await openMerge();
+  const original = source.api.continueStory;
+  const start = deferred<void>();
+  const refuse = deferred<void>();
+  source.api.continueStory = async () => {
+    start.resolve();
+    await refuse.promise;
+    throw new ApiFailureError({ kind: "plain", code: "provider_failure", status: 422, message: "Provider refused." });
+  };
+  await press(key("m"));
+  for (const char of "keep both") await press(key(char));
+  const writing = press(key("s", { ctrl: true }));
+  await start.promise;
+  await press(key("m"));
+  refuse.resolve();
+  await writing;
+  expect(state.mode).toBe("MAP");
+  await press(key("escape"));
+  expect(state.editor?.composer.text).toBe("keep both");
+  source.api.continueStory = original;
+  await press(key("s", { ctrl: true }));
+  expect(targets[0]?.merge).toEqual({ mode: "merge", takeA: "p12", takeB: "p12-t1" });
+}, 15000);

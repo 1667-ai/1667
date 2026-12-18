@@ -29,9 +29,11 @@ export function unsavedWork(
   aside: AsideState = initialAsideState(),
   storyLists: StoryListDrafts = {},
   directions: DirectionSession | null = null,
-  directionDrafts: Readonly<Record<string, DirectionDraft>> = {}
+  directionDrafts: Readonly<Record<string, DirectionDraft>> = {},
+  mergeInstruction = ""
 ): UnsavedItem[] {
   const items: UnsavedItem[] = [];
+  if (mergeInstruction.trim()) items.push({ id: "merge", label: "Unsent merge instruction", text: mergeInstruction });
   const drafts = directions ? { ...directionDrafts, [directions.payload.id]: directions } : directionDrafts;
   for (const [storyId, draft] of Object.entries(drafts)) {
     draft.choices?.forEach(({ direction }, index) => {

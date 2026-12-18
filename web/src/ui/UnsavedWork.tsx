@@ -19,9 +19,10 @@ function useUnsavedItems() {
   const aside = useStore(store, (state) => state.aside);
   const storyLists = useStore(store, (state) => state.storyListDrafts);
   const directions = useStore(store, (state) => state.directions);
+  const merge = useStore(store, (state) => state.takeMerge?.instruction);
   const drafts = useStore(store, (state) => state.directionDrafts);
-  return useMemo(() => unsavedWork(editor, compose, facts, notes, settings, aside, storyLists, directions, drafts),
-    [editor, compose, facts, notes, settings, aside, storyLists, directions, drafts]);
+  return useMemo(() => unsavedWork(editor, compose, facts, notes, settings, aside, storyLists, directions, drafts, merge),
+    [editor, compose, facts, notes, settings, aside, storyLists, directions, drafts, merge]);
 }
 
 export function UnsavedWork() {

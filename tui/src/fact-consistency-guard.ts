@@ -136,6 +136,7 @@ export function blockFactConsistencyCheck(
 /** Palette commands that start provider work covered by the same guard. */
 export function factConsistencyBlocksPaletteCommand(commandId: string): boolean {
   return commandId === "summary"
+    || commandId === "merge-takes"
     || commandId === "suggest-directions"
     || commandId === "autoname"
     || commandId === "direct-take"

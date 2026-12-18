@@ -1,3 +1,4 @@
+import type { TakeComparison, TakeMerge, TakePair } from "../shared/take-merge.js";
 import type { StoryDirection } from "../shared/story-advisors.js";
 import type { ReasoningDelta } from "./reasoning.js";
 import type { RemovedChapterBreak } from "./api-response-decoders.js";
@@ -77,6 +78,7 @@ export {
 } from "./api-error.js";
 
 export interface ContinueTarget {
+  merge?: TakeMerge;
   parentId?: string | null;
   appendTo?: string;
   expectedTextHash?: string;
@@ -169,6 +171,9 @@ export interface StoryApi {
   setAuthorsNote(storyId: string, note: string, depth?: number): Promise<StoryPayload>;
   setAuthorBrief(storyId: string, brief: string): Promise<StoryPayload>;
   setStoryAdvisors(storyId: string, descriptions: string): Promise<StoryPayload>;
+  compareTakes(
+    storyId: string, pair: TakePair, signal: AbortSignal, reviewedVersion?: StoryPayload["aggregateVersion"]
+  ): Promise<TakeComparison>;
   suggestDirections(
     storyId: string, parentId: string | null, signal: AbortSignal, reviewedVersion?: StoryPayload["aggregateVersion"]
   ): Promise<readonly StoryDirection[]>;

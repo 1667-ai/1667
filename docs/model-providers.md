@@ -417,6 +417,32 @@ the first 2,000 Unicode scalar values of the Author Brief.
 1667 does not save an Author Brief that has more than 65,536 Unicode scalar
 values.
 
+## Compare and merge sibling takes
+
+Sibling takes start at the same position in the story. You can also use two
+takes of the beginning of a story.
+
+1. Select a story part with two or more prose takes.
+2. Press `Ctrl+P` to open the command palette.
+3. Select **merge takes**.
+4. Press `a` to change Take A. Press `b` to change Take B.
+5. To compare the takes, press `c`. You can omit this step.
+
+The Utility Generation Profile compares the events, the tone, and the Facts
+in the two takes. The comparison uses the active Facts for each story line.
+It does not change the story.
+
+To specify what to keep, press `m`. Type an instruction such as "Keep the
+dialogue from A and the ending from B." To let the model write a new
+passage from both takes, press `s`. This option works best with a strong model.
+
+Press `Ctrl+S` to start the request. To return to the selection, press `Esc`.
+
+The Prose Generation Profile uses both takes and their common story context.
+1667 saves the result as a new sibling take. Both source takes stay in the
+story. Press `h` on the new take to see the two source revisions in its
+Generation Record.
+
 ## Ask advisors for directions
 
 The default advisors are a plot editor, a genre reader, and a contrarian.

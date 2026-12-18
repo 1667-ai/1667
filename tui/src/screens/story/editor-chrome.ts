@@ -29,6 +29,11 @@ import {
 } from "./frame.js";
 
 export function editorFooterHints(editor: DocumentEditorSession): string {
+  if (editor.kind === "document" && editor.target.kind === "take-merge") {
+    if (editor.target.comparing) return "Comparing takes… · esc stop";
+    if (editor.target.step === "select") return "a/b change takes · c compare · m merge · s synthesize · esc close";
+    return editor.target.step === "merge" ? "ctrl+s merge · esc back" : "ctrl+s synthesize · esc back";
+  }
   if (editor.kind === "document" && editor.target.kind === "directions") {
     return editor.target.inactiveNotice ?? "ctrl+o select line · type to edit · ctrl+s continue · esc cancel";
   }

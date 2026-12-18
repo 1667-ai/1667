@@ -12,7 +12,7 @@ import {
 
 export type CommandSectionId = "suggested" | "story" | "take" | "view" | "system" | "settings";
 export type CommandId =
-  | "suggest-directions" | "story-advisors"
+  | "merge-takes" | "suggest-directions" | "story-advisors"
   | "export" | "summary" | "tag-line"
   | "switch-story" | "rename-story" | "folder" | "autoname" | "import-card" | "import-archive"
   | "authors-note" | "author-brief" | "facts" | "new-fact" | "new-fact-from-here"
@@ -181,6 +181,7 @@ const COMMANDS: readonly PaletteCommand[] = [
   { id: "import-card", section: "story", name: "import character card", description: "add a card's fields as Facts", mutating: true },
   { id: "authors-note", section: "story", name: "author's note", description: "steer the next passage with style, tone, or current truth", shortcut: "n", mutating: true },
   { id: "author-brief", section: "story", name: "author brief", description: "override the machine-wide author brief for this story", mutating: true },
+  { id: "merge-takes", section: "take", name: "merge takes", description: "compare two sibling takes, merge them or synthesize a new take", mutating: true },
   { id: "suggest-directions", section: "take", name: "ask advisors", description: "choose and edit a suggested direction for each sibling take", shortcut: "A", mutating: true },
   { id: "story-advisors", section: "story", name: "story advisors", description: "override the three default advisors for this story", mutating: true },
   ...FACT_COMMAND_DEFINITIONS,

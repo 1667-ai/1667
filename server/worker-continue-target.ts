@@ -1,6 +1,7 @@
 import type { WorkerInput } from "../shared/worker-protocol.js";
 import { isDraftImageLeaseId, MAX_ACTIVE_PROMPT_IMAGES, type DraftImageReference } from "../shared/image-attachment.js";
 import { ServiceError } from "./errors.js";
+import { parseTakeMerge } from "./take-merge.js";
 import { HASH_PATTERN } from "./story-format.js";
 import { requireRecord } from "./validation.js";
 
@@ -13,6 +14,7 @@ export function parseWorkerContinueTarget(
   for (const [key, child] of Object.entries(target)) {
     if (child === undefined) continue;
     switch (key) {
+      case "merge":
       case "parentId":
       case "appendTo":
       case "expectedTextHash":
@@ -29,6 +31,7 @@ export function parseWorkerContinueTarget(
   }
   return {
     ...(target.alternative === undefined ? {} : { alternative: parseTokenAlternative(target.alternative) }),
+    ...(target.merge === undefined ? {} : { merge: parseTakeMerge(target.merge) }),
     ...(target.parentId === undefined ? {} : { parentId: target.parentId }),
     ...(target.appendTo === undefined
       ? {}

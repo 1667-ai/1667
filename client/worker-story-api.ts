@@ -3,6 +3,7 @@ import type {
   WorkerMethod,
   WorkerOutput
 } from "../shared/worker-protocol.js";
+import { decodeTakeComparison } from "../shared/take-merge.js";
 import { decodeStoryDirections } from "../shared/story-advisors.js";
 import {
   storyAggregateVersionIsAtLeast,
@@ -251,6 +252,13 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
     setStoryAdvisors: async (storyId, descriptions) => rememberPayload(await transport.call(
       "setStoryAdvisors", { storyId, descriptions }, { expectedAggregateVersion: await expectedVersion(storyId) }
     )),
+    compareTakes: async (storyId, pair, signal, reviewedVersion) => {
+      const result = await transport.call("compareTakes", {
+        storyId, pair, reviewedVersion: reviewedVersion ?? await expectedVersion(storyId, signal)
+      }, { signal });
+      signal.throwIfAborted();
+      return decodeTakeComparison(result);
+    },
     suggestDirections: async (storyId, parentId, signal, reviewedVersion) => {
       const result = await transport.call("suggestDirections", {
         storyId, parentId, reviewedVersion: reviewedVersion ?? await expectedVersion(storyId, signal)

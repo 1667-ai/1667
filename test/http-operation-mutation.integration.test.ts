@@ -6,6 +6,7 @@ import test from "node:test";
 import {
   MUTATION_INPUT_PROTOCOL_VERSION,
   PRE_ADVISORS_WORKER_PROTOCOL_VERSION,
+  PRE_TAKE_MERGE_WORKER_PROTOCOL_VERSION,
   PRE_ASIDE_REPROMPT_WORKER_PROTOCOL_VERSION,
   PRE_ASIDE_WORKER_PROTOCOL_VERSION,
   PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION,
@@ -44,7 +45,8 @@ test("HTTP retries receipts retained across worker protocol bumps", async (t) =>
     [PRE_FACT_STATES_WORKER_PROTOCOL_VERSION, "Retained before Fact States"],
     [PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION, "Retained before Fact consistency"],
     [PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION, "Retained before Fact State proposals"],
-    [PRE_ADVISORS_WORKER_PROTOCOL_VERSION, "Retained before advisor suggestions"]
+    [PRE_ADVISORS_WORKER_PROTOCOL_VERSION, "Retained before advisor suggestions"],
+    [PRE_TAKE_MERGE_WORKER_PROTOCOL_VERSION, "Retained before take merge"]
   ] as const;
   for (const [legacyProtocol, title] of legacyCases) {
     const mutationId = createDurableMutationId();

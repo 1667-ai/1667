@@ -32,7 +32,7 @@ function directionEditor(target: DirectionTarget, choices: readonly DirectionCho
 
 export function resumeDirections(state: RuntimeState): boolean {
   const pending = state.pendingDirections;
-  if (!pending || pending.target.kind !== "directions") return false;
+  if (!pending || (pending.target.kind !== "directions" && pending.target.kind !== "take-merge")) return false;
   if (pending.target.payload.id !== state.payload.id) {
     state.pendingDirections = undefined;
     return false;

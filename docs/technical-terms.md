@@ -46,6 +46,9 @@ read_when:
 | story part | One unit of story prose |
 | take | One alternative version of a story part |
 | sibling takes | Takes that start at the same position in a story line |
+| source take | One of the two sibling takes that you select for a comparison or a new take |
+| merge | To write a new sibling take from two source takes and an instruction |
+| synthesize | To write a new sibling take from ideas in both source takes |
 | advisor | One role that the model uses to suggest a direction |
 | direction | An instruction for the next story part |
 | rewritten span | The range of prose in a story part that a rewrite replaced |

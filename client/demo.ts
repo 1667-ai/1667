@@ -37,6 +37,7 @@ import type {
   SettingsView
 } from "../shared/settings-v2-types.js";
 import type { SettingsDocumentV5 } from "../shared/settings-v5-types.js";
+import { SAMPLE_COMPARISON } from "../shared/take-merge.js";
 import { resolveAdvisors, SAMPLE_DIRECTIONS } from "../shared/story-advisors.js";
 import { writingPromptSettingsFromAuthorBrief } from "../shared/settings-v5-writing.js";
 import { legacyGenerationReasoningV5 } from "../shared/settings-v5-reasoning.js";
@@ -772,6 +773,7 @@ export function demoStoryApi(demo: DemoController): StoryApi {
     renameStory: async (_id, title) => demo.renameStory(title),
     setAuthorsNote: async (_storyId, authorsNote, depth) => demo.setAuthorsNote(authorsNote, depth),
     setStoryAdvisors: async (_storyId, descriptions) => demo.setStoryAdvisors(descriptions),
+    compareTakes: async () => SAMPLE_COMPARISON,
     suggestDirections: async () => resolveAdvisors(
       demo.payload().advisorDescriptions, settingsView.activeWriting.advisorDescriptions
     ).map((advisor, index) => ({ advisor, direction: SAMPLE_DIRECTIONS[index]! })),

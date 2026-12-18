@@ -2,6 +2,7 @@ import { httpCapabilityScopeForApiPath } from "../shared/http-capability-scope.j
 import { parseCanonicalLoopbackOrigin } from "../shared/http-loopback-origin.js";
 import type { HttpFetch } from "./direct-loopback-http.js";
 import type { ReasoningDelta } from "./reasoning.js";
+import { decodeTakeComparison } from "../shared/take-merge.js";
 import { decodeStoryDirections } from "../shared/story-advisors.js";
 import {
   readSseEvents,
@@ -716,6 +717,11 @@ export function createApi(
       decodeFactStateProposals,
       { partId, genId, expectedTextHash, expectedAggregateVersion },
       HTTP_GENERATION_REQUEST_TIMEOUT_MS
+    ),
+    compareTakes: async (storyId, pair, signal, reviewedVersion) => request(
+      "POST", `/api/stories/${storyId}/compare-takes`, decodeTakeComparison,
+      { pair, reviewedVersion: reviewedVersion ?? await expectedVersion(storyId, signal) },
+      HTTP_GENERATION_REQUEST_TIMEOUT_MS, undefined, signal
     ),
     suggestDirections: async (storyId, parentId, signal, reviewedVersion) => request(
       "POST", `/api/stories/${storyId}/directions`, decodeStoryDirections,

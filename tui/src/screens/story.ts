@@ -850,6 +850,7 @@ function renderInlineEditor(
     ? host.target.owner.conflict?.message
     : host.conflict?.message;
   const footerNotice = state.toast ?? editorConflict ?? null;
+  const readingTakes = host.kind === "document" && host.target.kind === "take-merge" && host.target.step !== "merge";
   const status = advisorStatus(host, width) ?? authorNoteStatus(host, width) ?? writingPromptEditorStatus(host, width);
   const layout = host.kind === "fact"
     ? renderFactEditorLayout(host, {
@@ -872,12 +873,13 @@ function renderInlineEditor(
         measure: width,
         title: host.title,
         status,
+        caret: readingTakes ? "none" : "focused",
         footerHints: editorFooterHints(host),
         placeholder: host.placeholder,
         footerNotice,
         scrollTop: state.editorScrollTop,
         narrow: width < 100,
-        softWrap: state.config.wordWrap === "on"
+        softWrap: readingTakes || state.config.wordWrap === "on"
       });
   return renderEditorLayoutFrame(state, view, width, height, estimate, layout, deadlines);
 }

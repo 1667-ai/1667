@@ -582,6 +582,7 @@ export interface PromptTokenCountRecord {
 }
 
 export type InlineEditorTarget =
+  | import("./take-merge.js").TakeMergeTarget
   | { kind: "directions"; payload: StoryPayload; parentId: string | null; advisors: readonly string[]; sibling?: StoryNode; inactiveNotice?: string }
   | { kind: "part"; node: StoryNode; pathIndex: number; savedNode: StoryNode | null }
   | {
