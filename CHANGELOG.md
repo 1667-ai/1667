@@ -11,7 +11,38 @@ This file records notable changes to 1667. Product terms use the definitions in
   the command palette. Compare events, tone, and Facts. Tell the model what
   to keep from each take. You can also let the model write a new passage
   from both takes. 1667 keeps the two source takes and saves a new sibling
-  take. Its Generation Record identifies both sources.
+  take. Its Generation Record identifies both sources. Earlier versions of
+  1667 cannot read a story that contains a merged take.
+
+- **You can ask three advisors for directions.** Press `Shift+A` in the
+  terminal or the web UI. One request gives you three directions for the next
+  story part. Edit the directions, and select one or more of them. Then select
+  **Continue**. Each selected direction gives you one sibling take. You can
+  change the advisor descriptions in Settings for all stories or for one story.
+  Earlier versions of 1667 cannot read a story or a Settings file that contains
+  custom advisor descriptions.
+
+- **1667 can suggest changes to your Facts.** After Continue, Direct, or
+  Retake, the model can suggest a new Fact State. 1667 shows the quote, the
+  current Fact State, and the proposed Fact State together. A Fact changes only
+  when you accept the proposal. The switch is off by default, and each story
+  has its own switch. To find it in the terminal, press `Shift+S`. To find it
+  in the web UI, press `f` to open the Facts panel. When the switch is on, 1667
+  can send one extra model request after each completed take. This request can
+  increase the cost.
+
+- **You can continue from an alternative token.** Press `l` to open the token
+  probability viewer. Select an alternative token, and press Enter. The model
+  continues from that token in a new take. The original take and its later
+  story parts stay available. This function operates only with the llama.cpp
+  preset, and the take must have token probabilities.
+
+- **1667 can recall earlier text from a long story.** When a story line does
+  not fit in the context window, 1667 can send short passages from earlier
+  story parts. The request shows them in the **Memory** section. 1667 searches
+  only the selected story line, and it sends a maximum of six passages. The
+  context meter and the request viewer show the source of each passage. Select
+  a part number to read the source text.
 
 - **1667 does not publish a package for Intel Macs.** This version has no
   `@1667-ai/darwin-x64` package, and CI does not build or test that target. On
