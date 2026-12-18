@@ -65,6 +65,11 @@ export interface FixedContextAdmission<Fact extends FactSelectionCandidate = Fac
  *  supplies just these two rather than a full `GenerationSettings`. */
 export type FixedContextSettings = Pick<GenerationSettings, "contextWindow" | "maxTokens">;
 
+export interface ContinuationReservation {
+  readonly imageTokens: number;
+  readonly lastPartTokens: number;
+}
+
 export interface FixedContextSelection<Fact extends FactSelectionCandidate = FactSelectionCandidate>
   extends FixedContextAdmission<Fact> {
   /** False only once every droppable Fact is already gone and the fixed
@@ -119,7 +124,8 @@ export function selectFactsForFixedContext<Fact extends FactSelectionCandidate>(
   otherFixed: readonly string[],
   /** See `fixedContextTokens`. Defaults to 0, so a caller that never passes
    *  images gets the exact same selection as before image support existed. */
-  fixedImageTokens = 0
+  fixedImageTokens = 0,
+  lastPartTokens = 0
 ): FixedContextSelection<Fact> {
   const notePresent = authorsNote !== null && authorsNote.trim().length > 0;
   // A Fact over its own declared cap is dropped outright, independent of
@@ -142,7 +148,11 @@ export function selectFactsForFixedContext<Fact extends FactSelectionCandidate>(
   }
   const usable = settings.contextWindow - settings.maxTokens;
   const initialFixed = fixedContextTokens(initialMessage, authorsNote, otherFixed, fixedImageTokens);
-  if (initialFixed <= usable) {
+  // Give the mandatory final passage priority over droppable Facts.
+  // Its estimate affects shedding only. The history fitter handles a
+  // last passage that cannot fit even after all such Facts are gone.
+  const target = usable - (droppableCount === 0 ? 0 : lastPartTokens);
+  if (initialFixed <= target) {
     return {
       facts: ownCapSurvivors, factsMessage: initialMessage, dropped: ownCapDrops,
       fits: true, fixedTokens: initialFixed, usableTokens: usable, droppableCount, overBudgetCause: null
@@ -164,7 +174,7 @@ export function selectFactsForFixedContext<Fact extends FactSelectionCandidate>(
   // never drift from what the request actually sends, because it never
   // estimates that cost — it always measures it.
   const fits = (facts: readonly Fact[]): boolean =>
-    fixedContextTokens(formatFactsMessage(facts), authorsNote, otherFixed, fixedImageTokens) <= usable;
+    fixedContextTokens(formatFactsMessage(facts), authorsNote, otherFixed, fixedImageTokens) <= target;
   const keptAfterShedding = (shedCount: number): readonly Fact[] => {
     const shedIds = new Set(sheddable.slice(0, shedCount).map((fact) => fact.id));
     return ownCapSurvivors.filter((candidate) => !shedIds.has(candidate.id));
@@ -233,18 +243,16 @@ export function admitFactsWith<Fact extends FactSelectionCandidate, P extends { 
     candidateFacts: readonly Fact[],
     authorsNote: string | null,
     otherFixed: readonly string[],
-    fixedImageTokens: number
+    reservation?: ContinuationReservation
   ) => FixedContextAdmission<Fact>,
   candidateFacts: readonly Fact[],
   authorsNote: string | null,
   build: (factsMessage: string | null) => P,
-  /** See `fixedContextTokens`. Defaults to 0, unchanged from before image
-   *  support existed. */
-  fixedImageTokens = 0
+  reserve?: (plan: P) => ContinuationReservation
 ): { plan: P; admission: FixedContextAdmission<Fact> } {
   const initialFactsMessage = formatFactsMessage(candidateFacts);
   const initial = build(initialFactsMessage);
-  const admission = select(candidateFacts, authorsNote, fixedPromptTexts(initial.prompt), fixedImageTokens);
+  const admission = select(candidateFacts, authorsNote, fixedPromptTexts(initial.prompt), reserve?.(initial));
   const plan = sameFactSequence(admission.facts, candidateFacts) ? initial : build(admission.factsMessage);
   return { plan, admission };
 }
@@ -269,15 +277,15 @@ export function previewFixedContextAdmission<Fact extends FactSelectionCandidate
   candidateFacts: readonly Fact[],
   authorsNote: string | null,
   build: (factsMessage: string | null) => P,
-  /** See `fixedContextTokens`. Defaults to 0, unchanged from before image
-   *  support existed. */
-  fixedImageTokens = 0
+  reserve?: (plan: P) => ContinuationReservation
 ): { plan: P; admission: FixedContextAdmission<Fact> } {
   return admitFactsWith(
-    (facts, note, otherFixed, images) => selectFactsForFixedContext(settings, facts, note, otherFixed, images),
+    (facts, note, otherFixed, cost) => selectFactsForFixedContext(
+      settings, facts, note, otherFixed, cost?.imageTokens, cost?.lastPartTokens
+    ),
     candidateFacts,
     authorsNote,
     build,
-    fixedImageTokens
+    reserve
   );
 }

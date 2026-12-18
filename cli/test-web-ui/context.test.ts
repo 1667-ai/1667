@@ -222,3 +222,38 @@ test("case 6: the chapters table says what the next request does with each chapt
   await chapters.getByRole("listitem").nth(1).getByText(/Sent in full/).waitFor();
   await screenshot(page, "10f-chapters-context");
 }, 60_000);
+
+test("Memory links in the meter and request lead to the cited story part", async () => {
+  const web = await spawnContextWeb();
+  const api = await openInspectionApi(web);
+  await setContextWindow(api, 4_096);
+  const title = "The sextant";
+  const { id } = await api.createStory(title);
+  const first = await api.createNode(id, { parentId: null, text: "The sextant was under the hatch." });
+  const second = await api.createNode(id, { parentId: first.path[0]!.id, text: "the waves broke. ".repeat(1_100) });
+  await api.createNode(id, { parentId: second.path[1]!.id, text: "The boat reached port." });
+  await api.createChapterBreak(id, first.path[0]!.id, "The sextant");
+  const page = await openStory(web, id, title);
+  await page.keyboard.press("c");
+  await page.getByRole("list", { name: "Chapters" }).getByText("Memory only").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("textbox", { name: "What happens next?" }).fill("Find the sextant.");
+  await meter(page).click();
+  await detail(page).getByText("Memory", { exact: true }).waitFor();
+  const counts = await breakdown(page);
+  expect(counts.parts.reduce((sum, n) => sum + n, 0)).toBe(counts.total);
+  const link = page.getByRole("button", { name: "Part 1", exact: true });
+  await link.waitFor();
+  await screenshot(page, "memory-meter");
+  await detail(page).getByRole("button", { name: "View next request" }).click();
+  await page.getByRole("heading", { name: "Next request" }).waitFor();
+  await page.getByText(/Memory[\s\S]*under the hatch/).waitFor();
+  await screenshot(page, "memory-request");
+  await link.click();
+  const part = page.getByRole("article").first();
+  expect(await poll(async () => await part.getAttribute("aria-current") === "true")).toBeTrue();
+  await page.getByRole("article").last().focus();
+  await meter(page).click();
+  await link.click();
+  expect(await poll(async () => await part.getAttribute("aria-current") === "true")).toBeTrue();
+}, 60_000);

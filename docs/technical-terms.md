@@ -75,6 +75,8 @@ read_when:
 | Lorebook Entry | One record in a Lorebook |
 | Entry Mapping | The map from one Lorebook Entry to one Fact |
 | Memory | The persistent NovelAI context block |
+| Memory section | The part of a 1667 request that contains short passages from earlier story parts |
+| BM25 | A method that uses word frequency and text length to rank search results |
 | Fidelity Report | A list of import or export changes and omissions |
 | Fact tag | A category name for a Fact |
 | context meter | The side-rail view of the next provider request size |

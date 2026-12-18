@@ -35,6 +35,11 @@ request plan in provider order. It shows each message and its estimated token
 count. It also shows chapter summary replacements and the latest summary take
 that resets the raw context.
 
+For long story lines, the [Memory section](../docs/model-providers.md#recall-earlier-text)
+can contain short passages from earlier story parts. In the request viewer,
+press the number beside a passage to read the complete story part.
+Press `Escape` to return to the request. The writing position stays the same.
+
 Press `l` on a story part to open the token probability viewer. It shows the
 take's prose with the alternative tokens the model weighed at the selected
 token, if the story stored them.

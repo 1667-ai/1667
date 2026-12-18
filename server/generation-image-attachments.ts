@@ -18,7 +18,6 @@ import {
   type StoryImageAttachment
 } from "../shared/image-attachment.js";
 import {
-  estimateImageTokens,
   resolveImageInputCapability,
   type ImageInputCapabilityResolution,
   type ImageInputContext
@@ -202,44 +201,13 @@ export async function loadActiveImageBytes(
   return new Map(entries);
 }
 
-export interface ActiveImageContext {
-  /** Every image the active prompt will carry: already-committed context
-   *  parts' own attachments, in prompt order, plus this take's own newly
-   *  resolved ones. */
-  readonly activeImages: readonly StoryImageAttachment[];
-  /** Undefined for a text-only request. `server/generation-admission.ts`'s
-   *  `assertImageContextAdmitted` treats an undefined capability as fail
-   *  closed, so this stays undefined exactly when there is nothing to
-   *  authorize. */
-  readonly capability?: ImageInputCapabilityResolution;
-  /** Visual tokens for the whole active prompt, summed with the
-   *  capability's own strategy. 0 when the capability has no strategy to
-   *  estimate with (`unknown` or `unsupported`); a later admission check
-   *  refuses that case once the prompt exists, so this value is never
-   *  load-bearing for it. */
-  readonly fixedImageTokens: number;
-}
-
-/** Assemble the image half of prompt admission for one `continueStory`
- *  request: every active image, whether the model's resolved capability
- *  authorizes any of them, and the visual-token total to reserve. A
- *  text-only request (no context part carries an attachment and the take
- *  resolved none) never calls `resolveImageInputCapability`, so its
- *  behavior and request bytes stay exactly as they were before Image Input
- *  existed. */
-export function activeImageContext(
+/** Resolve the strategy before fitting history. Admission checks the images
+ * left in the final prompt before any Image Object is read. */
+export function continuationImageCapability(
   contextParts: readonly StoryNode[],
   resolvedAttachments: readonly StoryImageAttachment[],
   imageContext: ImageInputContext
-): ActiveImageContext {
-  const activeImages: readonly StoryImageAttachment[] = [
-    ...contextParts.flatMap((part) => part.imageAttachments ?? []),
-    ...resolvedAttachments
-  ];
-  if (activeImages.length === 0) return { activeImages, fixedImageTokens: 0 };
-  const capability = resolveImageInputCapability(imageContext);
-  const fixedImageTokens = capability.support === "supported"
-    ? activeImages.reduce((sum, image) => sum + estimateImageTokens(capability.strategy, image.width, image.height), 0)
-    : 0;
-  return { activeImages, capability, fixedImageTokens };
+): ImageInputCapabilityResolution | undefined {
+  if (!resolvedAttachments.length && !contextParts.some((part) => part.imageAttachments?.length)) return undefined;
+  return resolveImageInputCapability(imageContext);
 }

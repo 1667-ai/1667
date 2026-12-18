@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { renderPromptPlan } from "../shared/prompt-plan.js";
+import { activeImageAttachments, renderPromptPlan } from "../shared/prompt-plan.js";
 import { resolveAuthorBrief } from "../shared/author-brief.js";
 import { rewriteStreamDigest } from "../shared/rewrite-partial-contract.js";
 import {
@@ -43,6 +43,7 @@ import { reasoningCapture, reasoningSafeToStore } from "./reasoning-capture.js";
 import { storySamplingBias } from "./sampling-phrase-bias.js";
 import { AnchoredOutputFilter, phraseRewritePlan, rewritePlan, supportsAssistantPrefill } from "./generation-prompts.js";
 import { assembleContinuation } from "./continuation-assembly.js";
+import { continuationReservation, fitContinuationHistory } from "../shared/continuation-memory.js";
 import { admitFactsIntoPrompt, assertImageContextAdmitted, type GenerationAdmissionRegistry } from "./generation-admission.js";
 import {
   operationGuidanceContext,
@@ -54,7 +55,7 @@ import type { SettingsStore } from "./settings.js";
 import type { ProviderStoryRuntime } from "./story-mutation-runtime.js";
 import { activeProseFingerprint, hasCommittedGeneration, requireNode } from "./story-nodes.js";
 import {
-  activeImageContext,
+  continuationImageCapability,
   loadActiveImageBytes,
   resolveContinueStoryImages,
   type ImageAttachmentStore
@@ -337,7 +338,7 @@ export async function continueStory(
   // rolled-back writer's own explicit verdict, honored on read even though no
   // path in this release can set it yet. It is resolved unconditionally,
   // alongside settings, rather than only when the request turns out to carry
-  // an image: `activeImageContext` below never calls
+  // an image: `continuationImageCapability` below never calls
   // `resolveImageInputCapability` for a text-only request, so this value sits
   // unused for the common case, and the request's own text-only bytes never
   // change either way. Writing prompts come from that same active revision.
@@ -359,15 +360,10 @@ export async function continueStory(
   // Record it now: a Stop that saves the partial must credit this model, even if
   // the user switches models while the stream is still running.
   generationAdmission.rememberModel(id, genId, model);
-  // Every image the active prompt will carry, whether the model authorizes
-  // it, and the visual tokens to reserve. Closes the matching TODO in
-  // server/generation-admission.ts. A text-only request resolves no
-  // capability at all, so its behavior and request bytes stay exactly as
-  // before Image Input existed (image-input design's byte-identity promise).
   // The stored override rides in ahead of built-in model knowledge, exactly
   // the explicit-override-first order `resolveImageInputCapability`
   // (shared/image-input-capabilities.ts) already documents.
-  const { activeImages, capability: imageCapability, fixedImageTokens } = activeImageContext(
+  const imageCapability = continuationImageCapability(
     contextParts,
     resolvedImages.attachments,
     {
@@ -377,6 +373,7 @@ export async function continueStory(
       overrideTokenCeiling: imageInputCapability?.imageTokenCeiling
     }
   );
+  const imageStrategy = imageCapability?.support === "supported" ? imageCapability.strategy : null;
   // Compatible endpoints get SillyTavern-style assistant prefill. Providers that
   // reject prefill must first echo a short exact boundary which we strip below.
   const continuationAssembly = assembleContinuation({
@@ -387,13 +384,19 @@ export async function continueStory(
     appendLast: appendTo !== null,
     images: resolvedImages.attachments
   });
-  const { plan: continuation, admission } = admitFactsIntoPrompt(
+  const { plan: fullPlan, admission } = admitFactsIntoPrompt(
     settings,
     budgetedFacts.kept,
     continuationAssembly.authorsNote,
     continuationAssembly.plan,
-    fixedImageTokens
+    (plan) => continuationReservation(plan, imageStrategy)
   );
+  const continuation = fitContinuationHistory(
+    fullPlan, story, contextParts, instruction, admission, settings, imageStrategy
+  );
+  if (continuation === null) {
+    throw new HttpError(400, "The last story part and images exceed the context window. Shorten the part or increase the context window.");
+  }
   assertImageContextAdmitted(continuation.prompt, imageCapability);
   // `admission.dropped` alone misses whatever the story's own Facts budget or
   // a Fact's own budgetTokens cap already removed from `budgetedFacts.kept`
@@ -406,6 +409,9 @@ export async function continueStory(
     kind: "continue",
     story: { title: story.title, nodes: story.nodes, chapterBreaks: story.chapterBreaks },
     contextPartIds: contextParts.map((part) => part.id),
+    // Preserve existing recovery identities for unchanged requests. If
+    // history was fitted, bind the exact selection and recalled passages.
+    ...(continuation === fullPlan ? {} : { fittedPromptHash: sha256(JSON.stringify(continuation.prompt)) }),
     facts: admission.factsMessage,
     authorsNote: continuationAssembly.authorsNote,
     authorsNoteDepth: story.authorsNoteDepth ?? null,
@@ -474,6 +480,7 @@ export async function continueStory(
   // Distinct object ids only: the same Image Object can occur on more than
   // one active story part, and loading it once still lets every occurrence
   // reference the same bytes.
+  const activeImages = activeImageAttachments(continuation.prompt);
   const imageBytes = activeImages.length === 0
     ? undefined
     : await loadActiveImageBytes(imageStore ?? null, id, activeImages);

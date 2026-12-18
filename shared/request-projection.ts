@@ -6,6 +6,7 @@ import {
   type PromptPart
 } from "./chapters.js";
 import { continuationPlan, type ContinuationPlan } from "./continuation-plan.js";
+import { continuationReservation, fitContinuationHistory } from "./continuation-memory.js";
 import { resolveAuthorBrief } from "./author-brief.js";
 import { resolveAuthorsNoteDepth, type AuthorsNotePlacement } from "./authors-note.js";
 import { previewFixedContextAdmission } from "./fact-admission.js";
@@ -24,6 +25,7 @@ import {
   type ImageTokenStrategy
 } from "./image-input-capabilities.js";
 import { continuationIntent } from "./continuation-intent.js";
+import { DEFAULT_CONTINUE_DIRECTION, resolveDefaultContinueDirection } from "./writing-prompt-runtime.js";
 import { factRequestStatuses, type FactRequestStatus } from "./facts-model.js";
 
 export interface ContextBreakdown {
@@ -31,6 +33,7 @@ export interface ContextBreakdown {
   facts: number;
   recent: number;
   summary: number;
+  memory: number;
   note: number;
   /** Estimated visual tokens for every Image Attachment in the prompt —
    *  stable ones already on a story part, and the volatile ones this
@@ -90,6 +93,10 @@ export type RequestSubstitutionProjection =
 export interface RequestChapterProjection {
   number: number;
   included: boolean;
+  /** The window kept only part of this chapter's raw text. */
+  partial?: boolean;
+  /** The Memory section accounts for the tokens of these passages. */
+  memoryOnly?: boolean;
   /** Exact provider-message tokens contributed by this chapter. */
   tokens: number;
   closed: boolean;
@@ -122,6 +129,8 @@ interface NextRequestBaseContext {
    *  so a caller built before Image Input keeps compiling; absence
    *  estimates zero visual tokens for every image. */
   remoteModelId?: string;
+  /** Resolved from the active model, including its stored token ceiling. */
+  imageTokenStrategy?: ImageTokenStrategy | null;
   /** Draft Images attached to the composer this request would submit,
    *  previewed exactly as `continuationPlan`'s own `newImages` parameter
    *  would send them. Optional for the same reason as `remoteModelId`;
@@ -143,7 +152,7 @@ export type NextRequestContext = NextRequestBaseContext & (
 );
 
 /** Build the same shared continuation plan the server sends, then explain its
- * exact estimate as voice/facts/note/recent/summary slices. */
+ * exact estimate by category, including recalled passages. */
 export function nextRequestEstimate(payload: StoryPayload, request: NextRequestContext): NextRequestEstimate {
   const regenerateNode = request.operation === "continue"
     ? null
@@ -155,6 +164,15 @@ export function nextRequestEstimate(payload: StoryPayload, request: NextRequestC
     regenerateNode,
     request.defaultContinueDirection
   );
+  // The server inherits the active child's images when the request names
+  // a parent. A draft image turns an append into a new child.
+  const inherited = !intent.appendLast && intent.parentId !== null
+    ? payload.path[intent.contextParts.length]?.imageAttachments ?? []
+    : [];
+  const newImages = [...inherited, ...(request.draftImages ?? [])];
+  const instruction = intent.appendLast && newImages.length > 0
+    ? resolveDefaultContinueDirection(request.defaultContinueDirection ?? DEFAULT_CONTINUE_DIRECTION)
+    : intent.instruction;
   // The same candidate selection shared/fact-selection.ts's activeBudgetedFacts
   // runs for a real request — StoryPayload satisfies its structural
   // FactsBudgetSource parameter the same way Story does, so this meter's
@@ -164,7 +182,7 @@ export function nextRequestEstimate(payload: StoryPayload, request: NextRequestC
     contextParts: intent.contextParts,
     chapterBreaks: payload.chapterBreaks,
     nodes: promptNodes(payload),
-    instruction: intent.instruction
+    instruction
   });
   const authorsNotePlacement: AuthorsNotePlacement | null = payload.authorsNote === undefined
     ? null
@@ -174,13 +192,13 @@ export function nextRequestEstimate(payload: StoryPayload, request: NextRequestC
     factsMessage,
     authorsNotePlacement,
     intent.contextParts,
-    intent.instruction,
+    instruction,
     intent.appendLast,
     request.assistantPrefill,
     null,
     payload.chapterBreaks,
     promptNodes(payload),
-    request.draftImages ?? [],
+    newImages,
     request.continuationPromptLayout
   );
   // The same window-pressure selection server/generation-admission.ts's
@@ -189,17 +207,25 @@ export function nextRequestEstimate(payload: StoryPayload, request: NextRequestC
   // previewFixedContextAdmission. Reusing that function (not just its
   // arithmetic) is what keeps this meter from describing a prompt the server
   // would not actually send.
-  const { plan, admission: windowAdmission } = previewFixedContextAdmission(
+  const imageStrategy = request.imageTokenStrategy === undefined
+    ? estimatedImageTokenStrategy(request.remoteModelId ?? "")
+    : request.imageTokenStrategy;
+  const { plan: fullPlan, admission: windowAdmission } = previewFixedContextAdmission(
     { contextWindow: request.contextWindow, maxTokens: request.maxTokens },
     budgetedFacts.kept,
     payload.authorsNote ?? null,
-    buildPlan
+    buildPlan,
+    (plan) => continuationReservation(plan, imageStrategy)
   );
+  // Keep the full estimate for over-window diagnostics when no suffix fits.
+  const plan = fitContinuationHistory(
+    fullPlan, payload, intent.contextParts, instruction, windowAdmission, request, imageStrategy
+  ) ?? fullPlan;
   // windowAdmission.dropped can only add "priority" (window-pressure) drops:
   // its own-cap re-check runs against budgetedFacts.kept, which is already
   // under every Fact's own cap, so it never finds a new own-cap drop there.
   const droppedFacts = [...budgetedFacts.dropped, ...windowAdmission.dropped];
-  const breakdown: ContextBreakdown = { voice: 0, facts: 0, recent: 0, summary: 0, note: 0, visual: 0 };
+  const breakdown: ContextBreakdown = { voice: 0, facts: 0, recent: 0, summary: 0, memory: 0, note: 0, visual: 0 };
   const tokensByPart = new Map<string, number>();
   const messages = renderPromptPlan(plan.prompt);
   const messageTokenCounts = messages.map((message) => messageTokens(message.content));
@@ -214,7 +240,6 @@ export function nextRequestEstimate(payload: StoryPayload, request: NextRequestC
   // is text only (shared/prompt-plan.ts's ImagePromptBlock has no `text`),
   // so this is a second pass over the same plan, keyed by object id for the
   // request viewer's own per-block lookup.
-  const imageStrategy = estimatedImageTokenStrategy(request.remoteModelId ?? "");
   const imageTokens = new Map<string, number>();
   for (const entry of plan.entries) {
     for (const block of entry.turn.blocks) {
@@ -227,6 +252,8 @@ export function nextRequestEstimate(payload: StoryPayload, request: NextRequestC
     }
   }
   const structuralPartIds = new Set(plan.contextPartIds);
+  const memory = plan.entries.find((entry) => entry.category === "memory");
+  const recalledIds = new Set(memory?.sources.map((source) => source.partId));
   const stubById = new Map(payload.nodes.map((node) => [node.id, node] as const));
   const chapterPath = payload.path.map((node) => ({ ...node, tokens: stubById.get(node.id)?.tokens }));
   const summaryRequestTokens = messageTokens(summaryNodeInstruction(payload.title)) + SUMMARY_TARGET_TOKENS + 4;
@@ -237,17 +264,22 @@ export function nextRequestEstimate(payload: StoryPayload, request: NextRequestC
       const rawTokens = chapter.parts.reduce((sum, part) => sum + (tokensByPart.get(part.id) ?? 0), 0);
       const summaryTokens = chapter.summary === null ? 0 : tokensByPart.get(chapter.summary.id) ?? 0;
       const tokens = rawTokens + summaryTokens;
+      const memoryOnly = tokens === 0 && chapter.parts.some((part) => recalledIds.has(part.id));
       const summaryIncluded = chapter.summary !== null && structuralPartIds.has(chapter.summary.id);
+      const partial = rawTokens > 0 && (plan.omittedParts ?? 0) > 0
+        && chapter.parts.some((part) => !structuralPartIds.has(part.id));
       const closed = chapter.closedBy !== null
         && (structuralPartIds.has(chapter.closedBy.parentPartId) || summaryIncluded);
       return {
         number: chapter.number,
-        included: tokens > 0,
+        included: tokens > 0 || memoryOnly,
+        ...(memoryOnly ? { memoryOnly: true } : {}),
+        ...(partial ? { partial: true } : {}),
         tokens,
         closed,
         summarized: summaryIncluded,
         stale: summaryIncluded && chapter.stale,
-        savings: closed && !summaryIncluded ? Math.max(0, rawTokens - summaryRequestTokens) : 0
+        savings: closed && !summaryIncluded && !partial ? Math.max(0, rawTokens - summaryRequestTokens) : 0
       };
     });
   const substitutions: RequestSubstitutionProjection[] = [];

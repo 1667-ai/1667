@@ -5,6 +5,7 @@ import type { ContinuationPromptLayout } from "./continuation-prompt-optimizatio
 import { isOfficialAnthropicBaseUrl } from "./settings-provider-defaults.js";
 import { isSubscriptionProtocolV2, type SettingsProtocolV2 } from "./settings-v2-types.js";
 import type { StoryImageAttachment } from "./image-attachment.js";
+import type { MemorySource } from "./story-memory.js";
 import type { ChapterBreak, GenerationSettings, StoryNode } from "./types.js";
 
 export const DEFAULT_INSTRUCTION = "Continue the story.";
@@ -28,6 +29,7 @@ const PREFILL_CONTINUITY_GUARD = "Preserve the established point of view and ten
 
 export type ContinuationPromptEntry =
   | { category: "voice" | "facts"; turn: PromptTurn; partId?: never }
+  | { category: "memory"; turn: PromptTurn; partId?: never; sources: readonly MemorySource[] }
   /** `partsAfterNote` is the placement the plan really used, which is the
    *  requested depth clamped to the parts available. It is 0 when the note
    *  precedes the request itself, a placement no stored depth can name. */
@@ -41,6 +43,8 @@ export interface ContinuationPlan {
   entries: ContinuationPromptEntry[];
   /** Structural context after chapter-summary replacement, including empty endpoints. */
   contextPartIds: string[];
+  /** Complete history pairs that did not fit the input window. */
+  omittedParts?: number;
   leftAnchor: string;
   requiresEcho: boolean;
 }

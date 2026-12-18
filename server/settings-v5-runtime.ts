@@ -4,6 +4,7 @@ import {
 } from "../shared/settings-v2-types.js";
 import type { SettingsDocumentV5, SettingsStateV5 } from "../shared/settings-v5-types.js";
 import { continuationPromptLayoutForOptimization } from "../shared/continuation-prompt-optimization.js";
+import { resolveImageInputCapability } from "../shared/image-input-capabilities.js";
 import { convertSettingsDocumentV2ToV5 } from "./settings-v5-conversion.js";
 import { convertSettingsStateSlotToV5 } from "./settings-state-authority.js";
 import { shownSettingsDocumentV5, activeWritingFromSlot } from "./settings-working-document.js";
@@ -27,6 +28,14 @@ export function settingsViewFromStateV5(
   const active = state.documents[String(activeRevision)]!;
   const effective = runtimeResolver.resolveV5({ document: active, purpose: "default" });
   const effectiveProse = runtimeResolver.resolveV5({ document: active, purpose: "prose" });
+  const { capabilities } = active.models[effectiveProse.route.modelId]!;
+  const image = resolveImageInputCapability({
+    protocol: effectiveProse.providerRuntime.protocol ?? "dry-run",
+    remoteModelId: effectiveProse.settings.model,
+    override: capabilities.imageInput,
+    overrideTokenCeiling: capabilities.imageTokenCeiling
+  });
+  const ceiling = image.support === "supported" ? capabilities.imageTokenCeiling : null;
   return {
     dataFormat: 2,
     editable: true,
@@ -36,6 +45,7 @@ export function settingsViewFromStateV5(
     document: shown,
     effective: effective.settings,
     effectiveProse: effectiveProse.settings,
+    ...(ceiling === undefined ? {} : { effectiveProseImageTokenCeiling: ceiling }),
     effectiveProseReasoning: effectiveProse.route.reasoning,
     effectiveProseContinuationPromptLayout: continuationPromptLayoutForOptimization(
       effectiveProse.route.continuationPromptOptimization

@@ -242,6 +242,39 @@ output remains the upper limit. The segment changes between two visible
 colors. The growth segment is always an estimate, because no tokenizer can
 count text that the model did not write.
 
+### Recall earlier text
+
+When a story line exceeds the input space, 1667 keeps the most recent
+complete story parts that fit. It can also send up to six short passages
+in the **Memory** section. Continue, Direct, and Retake use this section.
+
+1667 searches only the selected story line up to the request position.
+A Retake stops the search at the parent of the take. The search uses the
+direction, the keys of Facts in the request, and the current chapter title.
+It also uses capitalized words in recent text to find names.
+1667 uses BM25 to put the best matches first.
+
+1667 reserves space for the maximum output and images. The Memory section
+can use up to 20% of the remaining space. Its limit is 1,500 estimated
+tokens. The last story part stays complete. If that part cannot fit,
+1667 removes all earlier parts from a text request. The provider can
+reject the request. 1667 stops a request with images if the last part
+and the fixed input exceed the context window.
+
+If 1667 does not know the context window, it does not add a Memory section.
+You can set the context window in Settings.
+
+The context meter and the request viewer show the token count for the
+Memory section. Select a part number to read the source text.
+The chapter list shows **Memory only** if the request uses only short
+passages from that chapter. The Memory section includes their token count.
+
+The HTTP client and server must both use protocol 32. The Settings
+response can include `effectiveProseImageTokenCeiling`. This field gives
+the image token limit for the active model during a change to Settings.
+If the field is absent, 1667 uses the model formula. A value of `null`
+means that the active connection or model cannot accept images.
+
 ## Token counts
 
 A token count has one of three grades. Each grade has its own mark:

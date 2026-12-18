@@ -97,6 +97,7 @@ export function renderRequestViewer(
   height: number,
   count: PromptTokenCount | null = null
 ): RequestViewerFrame {
+  if (request.source !== undefined) return renderMemorySource(story, request, request.source, width, height);
   const resolved = resolveTokenCount(estimate, count);
   const header = requestHeader(context, estimate, story.model, story.contextWindow, width, resolved, count);
   const cursor = Math.max(0, Math.min(Math.max(0, estimate.messages.length - 1), request.cursor));
@@ -120,6 +121,34 @@ export function renderRequestViewer(
     selectable: null,
     hitRows: shell.hitRows,
     request: { ...request, cursor, scrollTop: shell.scrollTop }
+  };
+}
+
+function renderMemorySource(
+  story: RequestViewerStory,
+  request: RequestViewerState,
+  source: NonNullable<RequestViewerState["source"]>,
+  width: number,
+  height: number
+): RequestViewerFrame {
+  const index = story.payload.path.findIndex((part) => part.id === source.partId);
+  const content = story.payload.path[index]?.text ?? "This part is no longer on the selected story line.";
+  const shell = renderRequestDocumentShell({
+    header: [titleRule(index < 0 ? "Memory" : `Memory ━ Part ${index + 1}`, width)],
+    body: wrapText(content, [], Math.max(1, width - 4)).map(({ text }) => ({
+      line: [segment("  "), segment(text, "prose")], target: null
+    })),
+    footer: [[
+      segment(" ↑↓ scroll · ", "chrome"),
+      segment("esc back to request", "focus / accent", { kind: "action", action: "cancel" })
+    ]],
+    width, height, scrollTop: source.scrollTop, reveal: 0, revealAtStart: true
+  });
+  return {
+    lines: shell.lines,
+    hitRows: shell.hitRows,
+    selectable: null,
+    request: { ...request, source: { ...source, scrollTop: shell.scrollTop } }
   };
 }
 
@@ -199,6 +228,7 @@ function requestHeader(
     [segment(
       ` voice ${formatTokensGraded(breakdown.voice, resolved.perMessageGrade)}`
         + ` · facts ${formatTokensGraded(breakdown.facts, resolved.perMessageGrade)}`
+        + (breakdown.memory > 0 ? ` · memory ${formatTokensGraded(breakdown.memory, resolved.perMessageGrade)}` : "")
         + ` · note ${formatTokensGraded(breakdown.note, resolved.perMessageGrade)}`
         + ` · story ${formatTokensGraded(breakdown.recent, resolved.perMessageGrade)}`
         + ` · summaries ${formatTokensGraded(breakdown.summary, resolved.perMessageGrade)}`
@@ -263,7 +293,16 @@ function requestBody(
     // wrapped text — and never a data URL: only the position, media type,
     // dimensions, byte length, and an estimated token count, the same
     // closed metadata shape the story bundle itself stores.
-    const imageRows: RequestDocumentRow[] = [];
+    const extraRows: RequestDocumentRow[] = [];
+    if (entry.category === "memory") {
+      entry.sources.forEach(({ partId, partNumber }, index) => {
+        const link: HitTarget = { kind: "action", action: "open-memory-source", rowId: partId, index };
+        extraRows.push({
+          line: [segment(`  ${index + 1} ↗ read Part ${partNumber}`, "focus / accent", link)],
+          target: link
+        });
+      });
+    }
     for (const block of entry.turn.blocks) {
       if (block.kind !== "image") continue;
       imageOrdinal += 1;
@@ -274,13 +313,13 @@ function requestBody(
         + (tokens !== undefined && tokens > 0 ? ` · ${formatTokensEstimate(tokens)} tokens` : "")
         + "]";
       for (const wrapped of wrapText(label, [], Math.max(1, width - 4))) {
-        imageRows.push({
+        extraRows.push({
           line: [segment("  ", "chrome"), segment(wrapped.text, "focus / accent")],
           target: null
         });
       }
     }
-    rows.push(...messageDocumentRows(target, header, message.content, width, imageRows));
+    rows.push(...messageDocumentRows(target, header, message.content, width, extraRows));
   }
   if (rows.length === 0) rows.push({ line: [segment(" no prompt messages", "prose · dim")], target: null });
   return { rows, starts };
