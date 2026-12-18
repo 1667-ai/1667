@@ -413,11 +413,19 @@ artifact manifest. Promotion does not depend on the Actions artifact retention
 period.
 
 The publish job creates a publication attempt ref before each npm write. The ref
-binds the package target and tarball digest to the release commit. A retry does
-not immediately repeat a write that has a publication attempt ref. It first
-waits for the first write to become visible. If the wait expires, the job tries
-the same immutable version again. npm rejects an existing version without a
-replacement. The job then continues the visibility check.
+binds the package target and tarball digest to the release commit. On a retry,
+the job first waits for npm to show the package. If the wait expires, the job
+tries the same version again.
+
+npm can return HTTP 404 during its automatic review. A second write can then
+return HTTP 409 with the message "Cannot publish over previously staged version".
+The job waits up to one hour for npm to show and verify the package.
+The job checks the tarball digest, npm tag, and provenance before it continues.
+
+If the job stops during review, check the exact version with
+`npm view <package>@<version> version`. If npm still does not show the version
+after one hour, [contact npm Support](https://www.npmjs.com/support).
+When npm shows the version, rerun the failed job in the same workflow run.
 
 The workflow publishes with the npm tag the version selects. A prerelease
 publishes to `beta`. Every other version publishes to `latest`. npm performs its
