@@ -37,7 +37,8 @@ import { ServiceError } from "./errors.js";
  * from.
  */
 export interface GenerationRecordHandoff {
-  readonly mergeInstruction?: true;
+  /** null identifies sibling roots. Only a non-merge omits this field. */
+  readonly mergeParentId?: string | null;
   readonly prefill?: {
     readonly parentId: string | null;
     readonly length: number;
@@ -95,7 +96,7 @@ export function generationRecordHandoffRevisionIds(
  *  that gets null must not register anything: there is nothing truthful to
  *  attach to a later stop-save commit. */
 export function captureGenerationRecordHandoff(input: {
-  readonly mergeInstruction?: true;
+  readonly mergeParentId?: string | null;
   readonly provider: Provider;
   readonly model: string;
   readonly operation: PromptOperation;
@@ -133,7 +134,7 @@ export function captureGenerationRecordHandoff(input: {
   }
   return {
     lineFingerprint: activeProseFingerprint(input.story),
-    mergeInstruction: input.mergeInstruction,
+    mergeParentId: input.mergeParentId,
     provider: input.provider,
     model: input.model,
     operation: input.operation,
@@ -226,15 +227,21 @@ export function finalizeHandoffGenerationRecord(
 /** Stop can leave the last streamed delta in transit. Inherited edits and
  * images belong to the unchanged prefix. Reasoning and the Generation
  * Record still require the digest of the entire output. */
-export function prefillForHandoff(
+export function takeMetadataForHandoff(
   handoff: GenerationRecordHandoff | undefined, text: string, body: CreateNodeRequest
 ) {
-  if ("mergeInstruction" in body && body.mergeInstruction && !handoff?.mergeInstruction) {
+  if ("mergeInstruction" in body && body.mergeInstruction && handoff?.mergeParentId === undefined) {
     throw new ServiceError(409, "The server no longer has the stopped merge. Copy the text before you discard it.");
   }
   const prefix = handoff?.prefill;
   if (!prefix && "prefilled" in body && body.prefilled) {
     throw new ServiceError(409, "The server no longer has the stopped prefill. Copy the text before you discard it.");
+  }
+  if (handoff?.mergeParentId !== undefined) {
+    if (body.parentId !== handoff.mergeParentId) {
+      throw new ServiceError(409, "The stopped merge must have the same parent as both source takes.");
+    }
+    return { mergeInstruction: true as const };
   }
   if (!prefix) return undefined;
   if (body.parentId !== prefix.parentId) {

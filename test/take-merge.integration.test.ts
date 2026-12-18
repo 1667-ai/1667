@@ -36,7 +36,7 @@ providerTest("compare the complete sibling takes without writing, then merge and
   assert.deepEqual((await api.loadStory(id)).aggregateVersion, before.aggregateVersion);
   const instruction = "Use the mood of A and the ending of B.";
   const result = await api.continueStory(id, instruction, "merge-1",
-    { parentId, merge: { ...pair, mode: "merge" } }, () => {}, signal);
+    { parentId, merge: { ...pair, mode: "merge" } }, () => {}, signal, {}, [], before.aggregateVersion);
   assert.ok(result);
   assert.equal(model.requests.length, 2);
   for (const request of model.requests) {
@@ -93,21 +93,25 @@ providerTest("synthesis accepts roots and refuses stale comparisons, duplicates,
   const first = await api.createNode(id, { parentId: null, text: "A ship arrived." });
   const takeA = first.path[0]!.id;
   const child = (await api.createNode(id, { parentId: takeA, text: "It sank." })).path.at(-1)!.id;
-  const takeB = (await api.createNode(id, { parentId: null, text: "A train departed." })).path[0]!.id;
+  const second = await api.createNode(id, { parentId: null, text: "A train departed." });
+  const takeB = second.path[0]!.id;
   const signal = new AbortController().signal;
   const pair = { takeA, takeB };
   await assert.rejects(api.compareTakes(id, pair, signal, first.aggregateVersion), /changed/i);
-  await assert.rejects(api.compareTakes(id, { takeA, takeB: takeA }, signal), /different/i);
+  await assert.rejects(api.compareTakes(id, { takeA, takeB: takeA }, signal, second.aggregateVersion), /different/i);
+  await assert.rejects(api.continueStory(id, "", "unreviewed",
+    { parentId: null, merge: { ...pair, mode: "synthesize" } }, () => {}, signal), /story revision/i);
   for (const [index, target] of ([
     { parentId: null, merge: { takeA, takeB: child, mode: "synthesize" } },
     { parentId: takeA, merge: { ...pair, mode: "synthesize" } },
     { parentId: null, merge: { ...pair, mode: "merge" } }
   ] as const).entries()) {
-    await assert.rejects(api.continueStory(id, "", "invalid-" + index, target, () => {}, signal), /sibling|parent|instruction/i);
+    await assert.rejects(api.continueStory(id, "", "invalid-" + index, target, () => {}, signal, {}, [],
+      second.aggregateVersion), /sibling|parent|instruction/i);
   }
   assert.equal(model.requests.length, 0);
   const result = await api.continueStory(id, "", "synthesis",
-    { parentId: null, merge: { ...pair, mode: "synthesize" } }, () => {}, signal);
+    { parentId: null, merge: { ...pair, mode: "synthesize" } }, () => {}, signal, {}, [], second.aggregateVersion);
   assert.ok(result);
   assert.match(JSON.stringify(model.requests[0]!.messages), /synthesize/i);
   assert.equal(result.payload.path.length, 1);
@@ -156,9 +160,9 @@ providerTest("oversized source prose prevents comparison and generation without 
   const b = await api.createNode(id, { parentId: null, text: "The tide went out." });
   const pair = { takeA: a.path[0]!.id, takeB: b.path[0]!.id };
   const signal = new AbortController().signal;
-  await assert.rejects(api.compareTakes(id, pair, signal), /context window/);
+  await assert.rejects(api.compareTakes(id, pair, signal, b.aggregateVersion), /context window/);
   await assert.rejects(api.continueStory(id, "Combine both tides.", "too-big",
-    { parentId: null, merge: { ...pair, mode: "merge" } }, () => {}, signal), /context window/);
+    { parentId: null, merge: { ...pair, mode: "merge" } }, () => {}, signal, {}, [], b.aggregateVersion), /context window/);
   assert.equal(model.requests.length, 0);
 });
 
@@ -171,9 +175,11 @@ providerTest("a merge must fit the shared history and both takes together", asyn
   const { id } = await api.createStory("North Light");
   const parentId = (await api.createNode(id, { parentId: null, text: "History. ".repeat(1200) })).path[0]!.id;
   const takeA = (await api.createNode(id, { parentId, text: "The sun. ".repeat(500) })).path.at(-1)!.id;
-  const takeB = (await api.createNode(id, { parentId, text: "The sea. ".repeat(500) })).path.at(-1)!.id;
+  const second = await api.createNode(id, { parentId, text: "The sea. ".repeat(500) });
+  const takeB = second.path.at(-1)!.id;
   await assert.rejects(api.continueStory(id, "Combine them.", "over-budget",
-    { parentId, merge: { takeA, takeB, mode: "merge" } }, () => {}, new AbortController().signal), /context window/);
+    { parentId, merge: { takeA, takeB, mode: "merge" } }, () => {}, new AbortController().signal,
+    {}, [], second.aggregateVersion), /context window/);
   assert.equal(model.requests.length, 0);
 });
 
@@ -188,9 +194,11 @@ providerTest("a long take cannot exclude the direction or the other take from Fa
   await api.createFact(id, { activation: "keyed", keys: ["boat"], text: "The hull is red." });
   const takeA = (await api.createNode(id, { parentId: null, text: "The keeper waited." })).path[0]!.id;
   const draft = "Deep water. ".repeat(1800) + "The tide rose.";
-  const takeB = (await api.createNode(id, { parentId: null, text: draft })).path[0]!.id;
+  const second = await api.createNode(id, { parentId: null, text: draft });
+  const takeB = second.path[0]!.id;
   await api.continueStory(id, "Bring back the boat.", "fact-scan",
-    { parentId: null, merge: { takeA, takeB, mode: "merge" } }, () => {}, new AbortController().signal);
+    { parentId: null, merge: { takeA, takeB, mode: "merge" } }, () => {}, new AbortController().signal,
+    {}, [], second.aggregateVersion);
   const prompt = JSON.stringify(model.requests[0]!.messages);
   assert.match(prompt, /She has the key/);
   assert.match(prompt, /The hull is red/);
@@ -217,9 +225,10 @@ providerTest("stopping synthesis keeps the partial passage and both source revis
   const controller = new AbortController();
   let text = "";
   const result = await api.continueStory(id, "", genId, { parentId: null, merge: { takeA, takeB, mode: "synthesize" } },
-    (delta) => { text += delta; controller.abort(); }, controller.signal);
+    (delta) => { text += delta; controller.abort(); }, controller.signal, {}, [], b.aggregateVersion);
   assert.equal(result, null);
   await assert.rejects(api.createNode(id, { parentId: null, text, genId: "lost", mergeInstruction: true }), /stopped merge/);
+  await assert.rejects(api.createNode(id, { parentId: takeA, text, genId, mergeInstruction: true }), /same parent/);
   const saved = await api.createNode(id, { parentId: null, text, genId, mergeInstruction: true });
   const part = saved.path[0]!;
   assert.equal(part.mergeInstruction, true);
@@ -273,8 +282,8 @@ providerTest("comparison drops low priority Facts before rejecting complete pass
   const a = await api.createNode(id, { parentId: null, text: "The keeper waved." });
   const b = await api.createNode(id, { parentId: null, text: "The boat sailed." });
   await api.createFact(id, { text: "The boat is green." });
-  await api.createFact(id, { text: "雪".repeat(3000), priority: "low" });
-  await api.compareTakes(id, { takeA: a.path[0]!.id, takeB: b.path[0]!.id }, new AbortController().signal);
+  const reviewed = await api.createFact(id, { text: "雪".repeat(3000), priority: "low" });
+  await api.compareTakes(id, { takeA: a.path[0]!.id, takeB: b.path[0]!.id }, new AbortController().signal, reviewed.aggregateVersion);
   const prompt = JSON.stringify(model.requests[0]!.messages);
   assert.match(prompt, /The keeper waved.*The boat is green.*The boat sailed.*The boat is green/);
   assert.doesNotMatch(prompt, /雪/);

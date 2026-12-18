@@ -335,7 +335,6 @@ export async function continueStory(
     contextParts = parentId === null ? [] : pathTo(story, parentId);
   }
   const sources = merge ? await loadTakePair(stories, story, merge) : null;
-  const mergeInstruction = merge ? true : undefined;
   if (sources && sources[0].parentId !== parentId) throw new HttpError(400, "The takes have a different parent.");
   // Resolve before admission builds the prompt: a plain Retake reuses all of
   // the target take's own attachments, a Retake with a prompt combines them
@@ -483,7 +482,7 @@ export async function continueStory(
     const emittedText = prefix + partialOutput.text;
     const reasoningSafeWithRawProse = reasoningForTake(partialOutput.text, emittedText);
     const handoff = captureGenerationRecordHandoff({
-      mergeInstruction,
+      mergeParentId: sources?.[0].parentId,
       provider: settings.provider,
       model,
       operation: continuation.prompt.operation,
@@ -620,7 +619,7 @@ export async function continueStory(
       appendTo,
       expectedTextHash,
       instruction,
-      mergeInstruction,
+      mergeInstruction: merge ? true : undefined,
       text: committedText,
       model,
       genId,

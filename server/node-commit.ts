@@ -7,7 +7,7 @@ import {
   type GenerationAdmissionRegistry
 } from "./generation-admission.js";
 import {
-  prefillForHandoff,
+  takeMetadataForHandoff,
   generationRecordForHandoff,
   reasoningForHandoff,
   type GenerationRecordHandoff
@@ -83,7 +83,6 @@ export async function commitNode(
       const reasoning = reasoningForHandoff(handoff, appendTo, text);
       const { duplicate } = commitTake(story, {
         expectedLineFingerprint: handoff?.lineFingerprint,
-        mergeInstruction: handoff?.mergeInstruction,
         parentId: appendCrossesBreak ? requestedAppendTo : appendTo === null ? parentId : null,
         appendTo,
         expectedTextHash,
@@ -92,7 +91,7 @@ export async function commitNode(
         model,
         genId,
         generationRecord,
-        ...prefillForHandoff(handoff, text, body),
+        ...takeMetadataForHandoff(handoff, text, body),
         reasoning,
         ...(mutationNodeId === undefined ? {} : { nodeId: mutationNodeId })
       });

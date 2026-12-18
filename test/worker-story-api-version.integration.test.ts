@@ -35,6 +35,22 @@ async function withWorker(
   }
 }
 
+test("a worker merge cannot replace the reviewed version with a later read", async () => {
+  await withWorker(async (host) => {
+    const api = storyApiFromWorkerTransport(host.transport);
+    const { id } = await api.createStory("Bridge");
+    const a = await api.createNode(id, { parentId: null, text: "She watched the tide." });
+    const b = await api.createNode(id, { parentId: null, text: "She ran." });
+    const merge = { takeA: a.path[0]!.id, takeB: b.path[0]!.id, mode: "synthesize" } as const;
+    const signal = new AbortController().signal;
+    await api.editNode(id, b.path[0]!, { text: "She waited." });
+    await api.loadStory(id);
+    await assert.rejects(api.continueStory(id, "", "missing", { parentId: null, merge }, () => {}, signal), /story revision/i);
+    await expectRevisionConflict(api.continueStory(id, "", "stale", { parentId: null, merge }, () => {}, signal,
+      {}, [], b.aggregateVersion), "the worker must reject the old take");
+  });
+});
+
 test("unopened catalog versions refresh before rename and delete", async () => {
   await withWorker(async (host) => {
     const writer = storyApiFromWorkerTransport(host.transport);

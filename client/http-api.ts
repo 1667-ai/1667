@@ -170,7 +170,7 @@ import type {
   StreamCallbacks,
   SummaryStreamCallbacks
 } from "./api.js";
-import { textHash } from "./api.js";
+import { requireTakeRevision, textHash } from "./api.js";
 
 export interface HttpApiAccess {
   readonly authority: HttpListenerAuthority;
@@ -718,7 +718,7 @@ export function createApi(
     ),
     compareTakes: async (storyId, pair, signal, reviewedVersion) => request(
       "POST", `/api/stories/${storyId}/compare-takes`, decodeTakeComparison,
-      { pair, reviewedVersion: reviewedVersion ?? await expectedVersion(storyId, signal) },
+      { pair, reviewedVersion: requireTakeRevision(reviewedVersion) },
       HTTP_GENERATION_REQUEST_TIMEOUT_MS, undefined, signal
     ),
     suggestDirections: async (storyId, parentId, signal, reviewedVersion) => request(
@@ -1187,7 +1187,7 @@ export function createApi(
         onDelta,
         signal,
         callbacks,
-        reviewedVersion
+        target.merge ? requireTakeRevision(reviewedVersion) : reviewedVersion
       );
       if (done === null) return null;
       const result = decodeContinueStoryResponse(done);

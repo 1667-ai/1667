@@ -1,4 +1,5 @@
 import type { TakeComparison, TakeMerge, TakePair } from "../shared/take-merge.js";
+import { ApiError, markExplicitMutationUnsent } from "./api-error.js";
 import type { StoryDirection } from "../shared/story-advisors.js";
 import type { ReasoningDelta } from "./reasoning.js";
 import type { RemovedChapterBreak } from "./api-response-decoders.js";
@@ -83,6 +84,12 @@ export interface ContinueTarget {
   appendTo?: string;
   expectedTextHash?: string;
   alternative?: import("../shared/token-continuation.js").TokenAlternative;
+}
+
+/** A later read can update the transport cache without updating the take picker. */
+export function requireTakeRevision(version: StoryPayload["aggregateVersion"]) {
+  if (!version) throw markExplicitMutationUnsent(new ApiError("Missing story revision. Select the takes again."));
+  return version;
 }
 
 export type TokenRetakeTarget = Required<Pick<ContinueTarget, "alternative" | "expectedTextHash">>;
@@ -172,7 +179,7 @@ export interface StoryApi {
   setAuthorBrief(storyId: string, brief: string): Promise<StoryPayload>;
   setStoryAdvisors(storyId: string, descriptions: string): Promise<StoryPayload>;
   compareTakes(
-    storyId: string, pair: TakePair, signal: AbortSignal, reviewedVersion?: StoryPayload["aggregateVersion"]
+    storyId: string, pair: TakePair, signal: AbortSignal, reviewedVersion: StoryPayload["aggregateVersion"]
   ): Promise<TakeComparison>;
   suggestDirections(
     storyId: string, parentId: string | null, signal: AbortSignal, reviewedVersion?: StoryPayload["aggregateVersion"]

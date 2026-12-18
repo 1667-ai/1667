@@ -11,6 +11,7 @@ import {
 } from "../shared/story-aggregate-version.js";
 import type { ProviderRecoveryContext } from "../shared/provider-recovery.js";
 import {
+  requireTakeRevision,
   textHash,
   type StoryApi,
   type StreamCallbacks,
@@ -254,7 +255,7 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
     )),
     compareTakes: async (storyId, pair, signal, reviewedVersion) => {
       const result = await transport.call("compareTakes", {
-        storyId, pair, reviewedVersion: reviewedVersion ?? await expectedVersion(storyId, signal)
+        storyId, pair, reviewedVersion: requireTakeRevision(reviewedVersion)
       }, { signal });
       signal.throwIfAborted();
       return decodeTakeComparison(result);
@@ -844,6 +845,7 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
     },
 
     continueStory: async (storyId, instruction, genId, target, onDelta, signal, callbacks: StreamCallbacks = {}, images, reviewedVersion) => {
+      if (target.merge) requireTakeRevision(reviewedVersion);
       const { onStopped, onReasoning, onReasoningStopped } = callbacks;
       return await runProviderMutation(storyId, async () => {
         const result = await transport.call(
