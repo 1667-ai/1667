@@ -720,7 +720,7 @@ export class StoryServiceLocal {
           const sourceLine = descendantLine(story, body.sourceNodeId);
           assertStoryLineCopySize(sourceLine.length);
           await session.hydrateNodes(story, sourceLine.map((node) => node.id));
-          pasteStoryLineNodes(story, body.sourceNodeId, targetParentId, body.expectedLeafId, ids);
+          pasteStoryLineNodes(story, body.sourceNodeId, targetParentId, body.expectedLeafId, ids, body.expectedLineFingerprint);
         }
       );
     }

@@ -46,6 +46,21 @@ function open(payload: StoryPayload, focused: string | null, apiOptions: Paramet
 
 type Harness = ReturnType<typeof open>;
 
+test("an immediate paste uses the last of two copies on the same line", async () => {
+  const copied: string[] = [];
+  const { actions } = open(THREE, "a1", { methods: {
+    pasteStoryLine: async (_id: string, _target: string, body: { sourceNodeId: string }) => {
+      copied.push(body.sourceNodeId);
+      return THREE;
+    }
+  } });
+  actions.part.run("copy-line", "a1");
+  actions.part.run("copy-line", "b1");
+  actions.part.run("paste-line", "a1");
+  await waitFor(() => copied.length > 0);
+  assert.deepEqual(copied, ["b1"]);
+});
+
 function focusedPart(h: Harness): string | null {
   const story = h.store.get().story;
   return story.kind === "loaded" ? story.focusedPartId : null;
@@ -195,7 +210,7 @@ test("Retake goes through the dispatcher: the part's own direction, focus first"
   await waitFor(() => h.fake.continueCalls.length === 1);
 
   assert.equal(h.fake.continueCalls[0]!.instruction, "Go left.");
-  assert.deepEqual(h.fake.continueCalls[0]!.target, { parentId: "a1" });
+  assert.deepEqual(h.fake.continueCalls[0]!.target, { parentId: "a1", retakeId: "b1" });
   assert.equal(focusedPart(h), "b1");
 });
 

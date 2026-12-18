@@ -230,7 +230,7 @@ describe("palette async settlement", () => {
     expect(state.commands?.selectedId).toBe("retake");
     await press(key("return", { sequence: "\r" }));
 
-    expect(retakeTarget).toEqual({ parentId: displayed.node.parentId });
+    expect(retakeTarget).toEqual({ parentId: displayed.node.parentId, retakeId: displayed.node.id });
     expect(state.mode).toBe("NAV");
     expect(state.probs).toBeNull();
   });
@@ -271,7 +271,7 @@ describe("palette async settlement", () => {
     expect(state.commands?.selectedId).toBe("retake");
     await press(key("return", { sequence: "\r" }));
 
-    expect(retakeTarget).toEqual({ parentId: displayed.node.parentId });
+    expect(retakeTarget).toEqual({ parentId: displayed.node.parentId, retakeId: displayed.node.id });
     expect(state.mode).toBe("NAV");
     expect(state.record).toBeNull();
     expect(state.map).toBeNull();
@@ -401,7 +401,7 @@ describe("palette async settlement", () => {
     await pending;
 
     const targetParentId = source.payload.nodes.find(({ id }) => id === "p5-alt")?.parentId;
-    expect(targets).toEqual([{ parentId: targetParentId }]);
+    expect(targets).toEqual([{ parentId: targetParentId, retakeId: "p5-alt" }]);
     expect(state.mode).toBe("NAV");
     expect(state.map).toBeNull();
   });

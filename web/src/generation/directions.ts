@@ -167,7 +167,7 @@ export function createDirectionActions(
         store.set((state) => ({ ...state, directions: null,
           directionDrafts: { ...state.directionDrafts, [route.id]: batch } }));
         const result = await generation.continue({
-          instruction, deferFactReview: true, ...(previous ? { retakeOf: previous.id } : { parentId })
+          instruction, deferFactReview: true, ...(previous ? { siblingOf: previous.id } : { parentId })
         });
         const current = store.get();
         if (result.kind === "failed" && current.story.kind === "loaded"

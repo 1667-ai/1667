@@ -51,7 +51,6 @@ export const PART_WRITING_TOAST = "This part is still being written.";
 export const SUMMARY_RETAKE_TOAST = "Summaries are rewritten, not retaken.";
 export const EDITOR_OPEN_TOAST = "Finish or cancel the open editor first.";
 export const LINE_GONE_TOAST = "That line is no longer there. The story was reloaded.";
-export const SUMMARY_LINE_TOAST = "A summary cannot be copied or pasted onto.";
 
 /** Shown when a retake's part left the line (or became a summary) between
  * the writer opening the retake and sending it. */
@@ -97,7 +96,7 @@ export function editorBlocksChange(state: AppState, partId: string): boolean {
  */
 export function generationEditorRefusal(
   state: AppState,
-  plan: { readonly focusedPartId: string | null; readonly instruction: string; readonly retakeOf?: string }
+  plan: { readonly focusedPartId: string | null; readonly instruction: string; readonly retakeOf?: string; readonly forceTake?: boolean }
 ): string | null {
   const editor = state.editor;
   const story = state.story;
@@ -112,7 +111,7 @@ export function generationEditorRefusal(
     const retakeIndex = path.findIndex((node) => node.id === plan.retakeOf);
     return retakeIndex >= 0 && editorIndex >= retakeIndex ? EDITOR_OPEN_TOAST : null;
   }
-  const intent = continuationIntent(story.payload, plan.focusedPartId, plan.instruction);
+  const intent = continuationIntent(story.payload, plan.focusedPartId, plan.instruction, null, undefined, plan.forceTake);
   if (intent.appendLast) return editorIndex === path.length - 1 ? EDITOR_OPEN_TOAST : null;
   if (intent.fromSeam) return editorIndex > intent.focusPathIndex ? EDITOR_OPEN_TOAST : null;
   return null;
@@ -171,7 +170,6 @@ export function partActionRefusal(state: AppState, partId: string, action: WebPa
   if (node.role === "summary" && (action === "retake" || action === "retake-with-prompt")) {
     return SUMMARY_RETAKE_TOAST;
   }
-  if (node.role === "summary" && (action === "copy-line" || action === "paste-line")) return SUMMARY_LINE_TOAST;
   const changesNow = action === "continue" || action === "retake" || action === "prune" || action === "end-chapter"
     || action === "rewrite-selection" || action === "paste-line";
   if (changesNow && state.connection.kind !== "connected") return NOT_CONNECTED_TOAST;

@@ -1,4 +1,5 @@
 import type { NodeStub, StoryPayload } from "../../shared/types.js";
+import { findingStatus, type FindingReference, type FindingStatus } from "../../shared/fact-finding-status.js";
 import {
   type FactConsistencyRun as BackendFactConsistencyRun,
   type FactConsistencyScope as BackendFactConsistencyScope
@@ -8,7 +9,7 @@ import {
   selectFactConsistencyStructure,
   type FactConsistencySelectionInput
 } from "../../shared/fact-consistency.js";
-import { pathTo } from "../../shared/story-tree.js";
+import { pathTo, takeReference } from "../../shared/story-tree.js";
 import { rowPart, type StoryViewModel } from "./model.js";
 import { factName } from "./facts-model.js";
 
@@ -36,17 +37,11 @@ export interface FactConsistencyRun {
   readonly rejectedCount: number;
 }
 
-export interface FactConsistencyFinding {
-  readonly factId: string;
+export interface FactConsistencyFinding extends FindingReference {
   readonly factName: string;
   readonly partId: string;
-  readonly takeId: string;
   readonly lineIndex: number;
-  readonly quote: string;
   readonly statement: string;
-  /** Set only for a fresh run started from an intentionally off-line take.
-   * Persisted runs omit this transient provenance and treat later switches as
-   * stale, so a writer cannot reactivate an old selection after reopening. */
   readonly offLineAtRun?: true;
 }
 
@@ -117,7 +112,7 @@ export function factConsistencyPreflightForPart(
   scope: FactConsistencyScope
 ): FactConsistencyPreflight {
   const selection = selectionForPart(payload, focusedPartId, scope);
-  const checkedParts = selection.eligibleParts.map(({ id }) => ({ partId: id, takeId: id }));
+  const checkedParts = selection.eligibleParts.map(({ id }) => takeReference(id));
   return {
     scope,
     totalPartCount: selection.totalPartCount,
@@ -154,6 +149,7 @@ export function factConsistencyRunView(
       takeId: part.takeId,
       lineIndex,
       quote: finding.quote,
+      ...(finding.evidence === undefined ? {} : { evidence: finding.evidence }),
       statement: finding.statement,
       ...(offLineAtRun
         ? { offLineAtRun: true as const }
@@ -208,7 +204,7 @@ export function factConsistencyPreflight(
   focusIndex: number
 ): FactConsistencyPreflight {
   const focusedPart = rowPart(view, focusIndex);
-  if (focusedPart === null) {
+  if (focusedPart === null || focusedPart.node.role === "summary") {
     return {
       scope,
       totalPartCount: 0,
@@ -220,7 +216,7 @@ export function factConsistencyPreflight(
     };
   }
   const selection = selectionForPart(payload, focusedPart.id, scope);
-  const checkedParts = selection.eligibleParts.map(({ id }) => ({ partId: id, takeId: id }));
+  const checkedParts = selection.eligibleParts.map(({ id }) => takeReference(id));
   return {
     scope,
     totalPartCount: selection.totalPartCount,
@@ -244,28 +240,22 @@ export function emptyFactConsistencyRun(
   };
 }
 
-export type FactConsistencyFindingStatus = "current" | "off-line" | "stale";
+export type FactConsistencyFindingStatus = FindingStatus;
 
 /** Keep an available, unselected take distinct from a deleted or edited take.
  * Payload stubs may omit off-line text, so absence of text is not evidence of
  * a rewrite; a loaded text value must fail the quote check explicitly. */
 export function factConsistencyFindingStatus(
   payload: StoryPayload,
-  finding: Pick<FactConsistencyFinding, "partId" | "takeId" | "quote" | "offLineAtRun">
+  finding: FindingReference
 ): FactConsistencyFindingStatus {
-  const take = payload.nodes.find(({ id }) => id === finding.takeId);
-  if (take === undefined || take.role === "summary") return "stale";
-  const selectedTake = payload.path.find(({ id }) => id === finding.takeId);
-  const text = selectedTake?.text ?? take.text;
-  if (text !== undefined && !text.includes(finding.quote)) return "stale";
-  if (selectedTake !== undefined) return "current";
-  return finding.offLineAtRun === true ? "off-line" : "stale";
+  return findingStatus(payload, finding);
 }
 
 /** A finding stays visible after a take switch, but the list marks it stale. */
 export function factConsistencyFindingIsStale(
   payload: StoryPayload,
-  finding: Pick<FactConsistencyFinding, "partId" | "takeId" | "quote" | "offLineAtRun">
+  finding: FindingReference
 ): boolean {
   return factConsistencyFindingStatus(payload, finding) !== "current";
 }

@@ -1,6 +1,5 @@
 import type { StoryApi } from "../../../client/api.js";
-import { canonicalFactStates, isFactEndState, type FactState } from "../../../shared/fact-state.js";
-import { firstFactText } from "../../../shared/fact-state.js";
+import { createdFact, createdFactState } from "../../../shared/created-fact.js";
 import type {
   FactInput,
   FactPatch,
@@ -10,6 +9,8 @@ import type {
   StoryPayload
 } from "../../../shared/types.js";
 import { runStoryMutation, type StoryMutationOutcome } from "../app/story-mutation.js";
+
+export { createdFact };
 
 /**
  * The fact editor's API calls, with the conflict and unknown-outcome handling
@@ -42,24 +43,6 @@ export type FactSaveRequest =
 export interface FactSaveValue {
   readonly factId: string | null;
   readonly stateId: string | null;
-}
-
-/** Whether `fact` holds a state like the one `body` describes, not among the
- * known ones. */
-function newStateOf(fact: StoryFact, body: FactStateInput, known: ReadonlySet<string>): FactState | undefined {
-  return canonicalFactStates(fact).find((state) =>
-    !known.has(state.id)
-    && (state.anchorPartId ?? null) === (body.anchorPartId ?? null)
-    && (body.ends === true ? isFactEndState(state) : !isFactEndState(state) && state.text === body.text));
-}
-
-/** The fact a create made: a new id with the same name, tag and first text. */
-export function createdFact(payload: StoryPayload, input: FactInput, known: ReadonlySet<string>): StoryFact | null {
-  return payload.facts.find((fact) =>
-    !known.has(fact.id)
-    && (fact.name ?? "") === (input.name ?? "")
-    && fact.tag === (input.tag ?? null)
-    && firstFactText(fact) === input.text) ?? null;
 }
 
 export async function runFactSave(api: StoryApi, request: FactSaveRequest): Promise<StoryMutationOutcome<FactSaveValue>> {
@@ -108,13 +91,11 @@ export async function runFactSave(api: StoryApi, request: FactSaveRequest): Prom
         storyId,
         async () => {
           const payload = await api.createFactState!(storyId, request.factId, request.body, request.reviewedVersion);
-          const fact = payload.facts.find((candidate) => candidate.id === request.factId);
-          const made = fact === undefined ? undefined : newStateOf(fact, request.body, request.knownStateIds);
+          const made = createdFactState(payload, request.factId, request.body, request.knownStateIds);
           return { payload, factId: request.factId, stateId: made?.id ?? null };
         },
         (reloaded) => {
-          const fact = reloaded.facts.find((candidate) => candidate.id === request.factId);
-          const made = fact === undefined ? undefined : newStateOf(fact, request.body, request.knownStateIds);
+          const made = createdFactState(reloaded, request.factId, request.body, request.knownStateIds);
           return made === undefined ? null : { factId: request.factId, stateId: made.id };
         }
       );

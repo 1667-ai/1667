@@ -2,8 +2,8 @@ import { countWords } from "./story-text.js";
 import { nodeStubHasInstruction, nodeStubPreviewText } from "./node-stub.js";
 import type { NodeStub, StoryNode, StoryPayload } from "./types.js";
 
-/** Mutation responses carry node stubs for off-path siblings, not a separate
- * created ID. Match the canonical wire projection without assuming reroute. */
+/** A successful write names its take even if another line is now active.
+ * Older adapters can still supply an unambiguous match. */
 export function findCreatedTake(
   payload: StoryPayload,
   knownNodeIds: ReadonlySet<string>,
@@ -11,18 +11,20 @@ export function findCreatedTake(
   instruction: string,
   text: string
 ): StoryNode | undefined {
-  const active = payload.path.find((node) =>
+  const id = payload.createdNodeId;
+  const active = payload.path.find((node) => id !== undefined ? node.id === id :
     !knownNodeIds.has(node.id)
     && node.parentId === parentId
     && node.instruction === instruction
     && node.text === text
   );
   if (active !== undefined) return active;
-  const stub = payload.nodes.filter((node) =>
+  const candidates = payload.nodes.filter((node) => id !== undefined ? node.id === id :
     !knownNodeIds.has(node.id)
     && node.parentId === parentId
     && matchesCreatedTake(node, instruction, text)
-  ).at(-1);
+  );
+  const stub = candidates.length === 1 ? candidates[0] : undefined;
   if (stub === undefined) return undefined;
   return {
     id: stub.id,

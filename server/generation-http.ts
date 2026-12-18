@@ -77,7 +77,7 @@ import {
   type PartialOutputCollector,
   type ReasoningConsumer
 } from "./generation-stream.js";
-import { activeLeaf, activePath, nodeById, pathTo } from "../shared/story-tree.js";
+import { activeLeaf, activePath, isChapterSummary, isProseTake, nodeById, pathTo } from "../shared/story-tree.js";
 import { resolveRewriteDestination, type GenerationSettings, type Story } from "../shared/types.js";
 import { HASH_PATTERN, sha256 } from "./story-format.js";
 import {
@@ -277,6 +277,13 @@ export async function continueStory(
     throw new HttpError(400, "A merge requires a sibling parent and cannot append or attach images.");
   }
   if (merge?.mode === "merge" && !requestedInstruction) throw new HttpError(400, "Enter a merge instruction.");
+  const retakeId = body.retakeId === undefined ? null : requireString(body.retakeId, "retakeId");
+  if (retakeId !== null && (!hasParentId || requestedAppendTo !== null)) {
+    throw new HttpError(400, "A Retake requires a parentId and cannot append.");
+  }
+  if (retakeId !== null && (merge || body.alternative !== undefined)) {
+    throw new HttpError(400, "A Retake cannot specify a merge or a token alternative.");
+  }
   if (hasParentId && requestedAppendTo !== null) throw new HttpError(400, "Choose parentId or appendTo, not both");
   if (requestedAppendTo !== null && requestedInstruction.length > 0) {
     throw new HttpError(400, "Appending to a node requires an empty instruction");
@@ -284,6 +291,10 @@ export async function continueStory(
   const story = await stories.loadForMutation(id);
   if (hasCommittedGeneration(story, genId)) return story;
   if (signal.aborted) return null;
+  const retake = retakeId === null ? null : activePath(story).find(node => node.id === retakeId);
+  if (retake === undefined || (retake !== null && (!isProseTake(retake) || retake.parentId !== body.parentId))) {
+    throw new HttpError(409, "The Retake source is no longer selected at this position.", "conflict");
+  }
   let parentId: string | null;
   let appendTo = requestedAppendTo;
   let expectedTextHash: string | null = null;
@@ -329,7 +340,7 @@ export async function continueStory(
     }
     parentId = hasParentId ? supplied as string | null : activeLeaf(story)?.id ?? null;
     if (parentId !== null) {
-      requireNode(story, parentId);
+      if (isChapterSummary(requireNode(story, parentId))) throw new HttpError(400, "A chapter summary is a dead end");
       await stories.hydratePath(story, parentId);
       if (signal.aborted) return null;
     }
@@ -337,14 +348,10 @@ export async function continueStory(
   }
   const sources = merge ? await loadTakePair(stories, story, merge) : null;
   if (sources && sources[0].parentId !== parentId) throw new HttpError(400, "The takes have a different parent.");
-  // Resolve before admission builds the prompt: a plain Retake reuses all of
-  // the target take's own attachments, a Retake with a prompt combines them
-  // with newly drafted images, and an append never carries either (settled
-  // decisions). Refuses image_attachment_duplicate/image_attachment_expired
-  // before any Image Object byte is read.
+  // A sibling can have the same parent. Only a Retake names its image source.
   const resolvedImages = prefill || merge
     ? { attachments: prefill?.part.imageAttachments ?? [], leaseIds: [] }
-    : await resolveContinueStoryImages(imageStore ?? null, id, story, parentId, appendTo, draftImageReferences);
+    : await resolveContinueStoryImages(imageStore ?? null, id, retake, appendTo, draftImageReferences);
   // One read, not two: `settings` and `imageInputCapability` both come out of
   // `settingsStore.loadGeneration`'s single snapshot
   // (`SettingsV2Store.loadRuntime`, server/settings-v2-store.ts). Reading
@@ -452,6 +459,7 @@ export async function continueStory(
     authorsNoteDepth: story.authorsNoteDepth ?? null,
     authorBrief: story.authorBrief ?? null,
     instruction: promptInstruction,
+    ...(retakeId === null ? {} : { retakeId }),
     appendTo,
     parentId
   });

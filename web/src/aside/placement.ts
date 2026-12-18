@@ -1,4 +1,5 @@
 import type { StoryNode, StoryPayload } from "../../../shared/types.js";
+import { findCreatedTake } from "../../../shared/created-take.js";
 
 /**
  * Where an Aside answer can go in the story ("Insert here"): above any part,
@@ -70,6 +71,7 @@ export function findCreatedNode(
   text: string
 ): StoryNode | undefined {
   const wanted = text.trim();
+  if (payload.createdNodeId !== undefined) return findCreatedTake(payload, known, parentId, FROM_ASIDE_INSTRUCTION, wanted);
   return payload.path.find((node) => !known.has(node.id) && node.parentId === parentId
     && node.instruction === FROM_ASIDE_INSTRUCTION && node.text === wanted);
 }

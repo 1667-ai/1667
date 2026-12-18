@@ -16,6 +16,7 @@ export function parseWorkerContinueTarget(
     switch (key) {
       case "merge":
       case "parentId":
+      case "retakeId":
       case "appendTo":
       case "expectedTextHash":
       case "alternative":
@@ -33,6 +34,7 @@ export function parseWorkerContinueTarget(
     ...(target.alternative === undefined ? {} : { alternative: parseTokenAlternative(target.alternative) }),
     ...(target.merge === undefined ? {} : { merge: parseTakeMerge(target.merge) }),
     ...(target.parentId === undefined ? {} : { parentId: target.parentId }),
+    ...(target.retakeId === undefined ? {} : { retakeId: targetString(target.retakeId, "target.retakeId") }),
     ...(target.appendTo === undefined
       ? {}
       : { appendTo: targetString(target.appendTo, "target.appendTo") }),

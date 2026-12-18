@@ -146,7 +146,8 @@ export async function continueDirections(
     };
     const retry = await writeDirections(choices, target.parentId, target.sibling ?? null, async (instruction, sibling) => {
       const result = await generateTake(
-        state, source, context.cache, context.repaint, instruction, sibling, null, task
+        state, source, context.cache, context.repaint, instruction,
+        sibling && { id: sibling.id, parentId: sibling.parentId, placementOnly: true }, null, task
       );
       savedElsewhere = result.kind === "inactive";
       if ("part" in result) {

@@ -1,4 +1,4 @@
-import type { TakeComparison, TakeMerge, TakePair } from "./take-merge.js";
+import type { TakeComparison, TakePair } from "./take-merge.js";
 import type { StoryDirection } from "./story-advisors.js";
 import type {
   TagStatus,
@@ -24,6 +24,7 @@ import type {
   TakeLineRead
 } from "./types.js";
 import type { ChatMessage } from "./prompt-plan.js";
+import type { ContinueTarget } from "./continuation-intent.js";
 import type { PromptTokenCount } from "./tokenize-source.js";
 import type {
   DiscardPendingSettingsCommand,
@@ -97,7 +98,8 @@ export const PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION = 15;
 /** Last worker protocol before advisor settings and suggestions. */
 export const PRE_ADVISORS_WORKER_PROTOCOL_VERSION = 16;
 export const PRE_TAKE_MERGE_WORKER_PROTOCOL_VERSION = 17;
-export const WORKER_PROTOCOL_VERSION = 18;
+export const PRE_EXPLICIT_RETAKE_WORKER_PROTOCOL_VERSION = 18;
+export const WORKER_PROTOCOL_VERSION = 19;
 /** Exact provider recovery changes the status and acknowledgement inputs. */
 export const MUTATION_INPUT_PROTOCOL_VERSION = WORKER_PROTOCOL_VERSION;
 export const WORKER_BUILD_IDENTITY = AI_1667_BUILD_IDENTITY;
@@ -144,6 +146,7 @@ export function isCurrentWorkerInputProtocolVersion(
     || value === PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION
     || value === PRE_ADVISORS_WORKER_PROTOCOL_VERSION
     || value === PRE_TAKE_MERGE_WORKER_PROTOCOL_VERSION
+    || value === PRE_EXPLICIT_RETAKE_WORKER_PROTOCOL_VERSION
     || value === WORKER_PROTOCOL_VERSION;
 }
 
@@ -361,16 +364,10 @@ export interface WorkerMethodContract {
       storyId: string;
       instruction: string;
       genId: string;
-      target: {
-        parentId?: string | null;
-        appendTo?: string;
-        expectedTextHash?: string;
-        alternative?: import("./token-continuation.js").TokenAlternative;
-        merge?: TakeMerge;
-      };
+      target: ContinueTarget;
       /** Ordered Draft Image references for the take being generated, beside
        *  `instruction` and `genId` rather than inside `target`: `target` is
-       *  a closed union about append versus parent, and images are neither.
+       *  the destination and optional Retake source.
        *  Absent or empty means no new Draft Images; a Retake's inherited
        *  attachments are never submitted here, the server derives them from
        *  the current manifest. See `shared/image-attachment.ts`. */

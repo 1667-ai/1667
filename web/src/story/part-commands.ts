@@ -2,7 +2,7 @@ import { apiErrorCode } from "../../../client/api-error.js";
 import { MERGE_RETAKE_NOTICE, needsMergeSources } from "../../../shared/take-merge.js";
 import type { StoryPayload } from "../../../shared/types.js";
 import { NO_SELECTION_MESSAGE } from "../../../shared/rewrite-target.js";
-import { continuationStats, rememberedLeafId } from "../../../shared/story-model.js";
+import { copyStoryLine, pasteRequest } from "../../../client/story-line-copy.js";
 import type { ComposeActions } from "../compose/actions.js";
 import { focusComposer } from "../compose/dom.js";
 import type { EditorActions } from "../editor/actions.js";
@@ -90,12 +90,12 @@ export function createPartCommands(store: Store<AppState>, deps: PartCommandDepe
     const target = openPart(state, partId);
     if (target === null) return;
     const payload = target.story.payload;
-    const parts = continuationStats(payload, partId).parts;
-    if (parts === 0) {
+    const lineClip = copyStoryLine(payload, partId);
+    if (lineClip === null) {
       pushToast(store, "Nothing below this part to copy.");
       return;
     }
-    const lineClip = { storyId: payload.id, sourceNodeId: partId, expectedLeafId: rememberedLeafId(payload, partId), parts };
+    const { parts } = lineClip;
     setUi((ui) => ({ ...ui, lineClip }));
     pushToast(store, `Copied story line. ${parts} ${parts === 1 ? "part" : "parts"} ready to paste.`);
   }
@@ -111,12 +111,11 @@ export function createPartCommands(store: Store<AppState>, deps: PartCommandDepe
     const api = state.connection.api;
     const storyId = clip.storyId;
     try {
-      const payload = await retryWhenBusy(() => api.pasteStoryLine(storyId, targetId, {
-        sourceNodeId: clip.sourceNodeId,
-        expectedLeafId: clip.expectedLeafId
-      }));
-      const at = payload.path.findIndex((node) => node.id === targetId);
-      const first = at >= 0 ? payload.path[at + 1] : undefined;
+      const request = await pasteRequest(clip);
+      const payload = await retryWhenBusy(() => api.pasteStoryLine(storyId, targetId, request));
+      const first = payload.path.find(node => payload.createdNodeId === undefined
+        ? node.parentId === targetId
+        : node.id === payload.createdNodeId);
       const message = `Pasted story line. ${clip.parts} ${clip.parts === 1 ? "part" : "parts"}.`;
       deps.story.adoptPayload(storyId, payload, {
         announcement: message,

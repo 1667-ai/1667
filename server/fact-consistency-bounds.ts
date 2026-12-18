@@ -4,8 +4,9 @@ import {
   type FactConsistencySelectionInput
 } from "../shared/fact-consistency.js";
 import { factConsistencyPrompt } from "../shared/fact-consistency-prompt.js";
+import { FACT_CONSISTENCY_RUN_WRITE_VERSION } from "../shared/fact-consistency-release.js";
 import { renderPromptPlan } from "../shared/prompt-plan.js";
-import { activePath } from "../shared/story-tree.js";
+import { activePath, takeReference } from "../shared/story-tree.js";
 import {
   MAX_FACT_CONSISTENCY_FINDINGS_PER_PART,
   MAX_FACT_CONSISTENCY_RUN_BYTES,
@@ -104,10 +105,10 @@ export function assertFactConsistencyRunCapacity(
   const selectedTakeIds = new Set(activePath(story).map(({ id }) => id));
   const reserved: FactConsistencyRun = {
     format: "1667-fact-consistency-run",
-    schemaVersion: 1,
+    schemaVersion: FACT_CONSISTENCY_RUN_WRITE_VERSION,
     runId,
     scope: request.scope,
-    anchor: { partId: request.focusedPartId, takeId: request.focusedPartId },
+    anchor: takeReference(request.focusedPartId),
     checkedAt: PLAN_CHECKED_AT,
     provider: {
       profile: "utility",
@@ -194,10 +195,10 @@ export function factConsistencyFindingBudgets(
   const selectedTakeIds = new Set(activePath(story).map(({ id }) => id));
   const reserved: FactConsistencyRun = {
     format: "1667-fact-consistency-run",
-    schemaVersion: 1,
+    schemaVersion: FACT_CONSISTENCY_RUN_WRITE_VERSION,
     runId,
     scope: request.scope,
-    anchor: { partId: request.focusedPartId, takeId: request.focusedPartId },
+    anchor: takeReference(request.focusedPartId),
     checkedAt: PLAN_CHECKED_AT,
     provider: {
       profile: "utility",

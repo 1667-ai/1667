@@ -79,7 +79,7 @@ test("duplicate Draft Image object ids in one request fail before any object rea
   ]));
   const story = storyOf([part("root", null)], "root");
   await assert.rejects(
-    resolveContinueStoryImages(store, story.id, story, null, null, [
+    resolveContinueStoryImages(store, story.id, null, null, [
       { leaseId: LEASE_1, objectId: OBJECT_A },
       { leaseId: LEASE_2, objectId: OBJECT_A }
     ]),
@@ -93,7 +93,7 @@ test("a Retake duplicate across inherited and drafted images also fails", async 
   const story = storyOf([root, target], root.id);
   const store = refStore(new Map([[LEASE_1, attachment(OBJECT_A)]]));
   await assert.rejects(
-    resolveContinueStoryImages(store, story.id, story, root.id, null, [
+    resolveContinueStoryImages(store, story.id, target, null, [
       { leaseId: LEASE_1, objectId: OBJECT_A }
     ]),
     (error: unknown) => (error as { code?: string }).code === "image_attachment_duplicate"
@@ -105,7 +105,7 @@ test("plain Retake reuses every one of the target take's own attachments, with n
   const root = part("root", null, { activeChildId: target.id });
   const story = storyOf([root, target], root.id);
   const store = refStore(new Map());
-  const resolved = await resolveContinueStoryImages(store, story.id, story, root.id, null, []);
+  const resolved = await resolveContinueStoryImages(store, story.id, target, null, []);
   assert.deepEqual(resolved.attachments, [attachment(OBJECT_A), attachment(OBJECT_B)]);
   assert.deepEqual(resolved.leaseIds, []);
 });
@@ -115,7 +115,7 @@ test("Retake with a prompt combines the inherited attachments first, then new Dr
   const root = part("root", null, { activeChildId: target.id });
   const story = storyOf([root, target], root.id);
   const store = refStore(new Map([[LEASE_1, attachment(OBJECT_B)]]));
-  const resolved = await resolveContinueStoryImages(store, story.id, story, root.id, null, [
+  const resolved = await resolveContinueStoryImages(store, story.id, target, null, [
     { leaseId: LEASE_1, objectId: OBJECT_B }
   ]);
   assert.deepEqual(resolved.attachments, [attachment(OBJECT_A), attachment(OBJECT_B)]);
@@ -126,7 +126,7 @@ test("a fresh child under a leaf with no existing take inherits nothing", async 
   const root = part("root", null);
   const story = storyOf([root], root.id);
   const store = refStore(new Map([[LEASE_1, attachment(OBJECT_A)]]));
-  const resolved = await resolveContinueStoryImages(store, story.id, story, root.id, null, [
+  const resolved = await resolveContinueStoryImages(store, story.id, null, null, [
     { leaseId: LEASE_1, objectId: OBJECT_A }
   ]);
   assert.deepEqual(resolved.attachments, [attachment(OBJECT_A)]);

@@ -33,6 +33,8 @@ export function factStatesTextWithinLimit(states: readonly FactState[]): boolean
  * snapshot applies from the beginning of the story. */
 export interface FactTextState {
   readonly id: string;
+  /** Current text revision on a story response with a saved Fact check. */
+  readonly revisionId?: string;
   readonly anchorPartId?: string;
   readonly text: string;
   readonly createdAt: string;

@@ -10,6 +10,7 @@ import {
   type FactStateResolution
 } from "./fact-state.js";
 import { lineName, rememberedLeafId } from "./story-model.js";
+import { pathTo } from "./story-tree.js";
 import { fuzzyFilter } from "./fuzzy.js";
 
 /** The pure Fact view helpers the TUI and the web UI share: scope, labels,
@@ -218,22 +219,25 @@ export interface FactStateDiff {
   readonly omitted: string[];
 }
 
-/** Derive the apparatus text only when the dossier asks for it. Nothing from
- * this result is persisted or sent across a request boundary. */
+/** Compare with the state in force just before this Anchor. Sibling
+ * branches and the order in which the writer added states do not matter. */
 export function factStateDiff(
   fact: StoryFact,
-  toIndex: number
+  toIndex: number,
+  payload: StoryPayload
 ): FactStateDiff | null {
   const states = canonicalFactStates(fact);
-  if (toIndex <= 0 || toIndex >= states.length) return null;
-  const from = states[toIndex - 1]!;
-  const to = states[toIndex]!;
+  const to = states[toIndex];
+  if (to?.anchorPartId === undefined || !payload.nodes.some(node => node.id === to.anchorPartId)) return null;
+  const previous = resolveFactState(fact, pathTo(payload, to.anchorPartId).slice(0, -1));
+  if (previous.kind === "off-path") return null;
+  const from = previous.state;
   const oldText = factStateDisplayText(from);
   const newText = factStateDisplayText(to);
   const oldLines = oldText.split("\n");
   const newLines = newText.split("\n");
   return {
-    fromIndex: toIndex - 1,
+    fromIndex: states.indexOf(from),
     toIndex,
     from,
     to,

@@ -6,15 +6,7 @@ import type { UnusedPrunePlan } from "./prune-unused.js";
  * open one part's `···` menu (from the `x` key), and the delete
  * confirmation. See `story/part-commands.ts`.
  */
-export interface LineClip {
-  readonly storyId: string;
-  /** The part the line was copied below, and the last part of that line when
-   * it was copied. The prose is never held: the paste asks the server to read
-   * the live line again. */
-  readonly sourceNodeId: string;
-  readonly expectedLeafId: string;
-  readonly parts: number;
-}
+export type LineClip = import("../../../client/story-line-copy.js").StoryLineClipboard;
 
 export interface PartUiState {
   /** Raised by the `x` key; the part's menu opens when `serial` changes. */

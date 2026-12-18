@@ -9,12 +9,20 @@ read_when:
 
 # Summary takes
 
-A **summary take** is a node inside the current story with `role: "summary"`.
-It condenses the active line through a part boundary or selection.
-1667 adds it as a child of the source node. The most recent summary take starts
-the raw context for later requests. Earlier prose stays in the story tree.
+A **summary take** has `role: "summary"` and no `chapterBreakId`. It belongs
+to the story line. A new story part can follow it. A model request starts
+its raw context at the last summary take. Earlier prose stays visible in the
+story tree. A paste keeps this rule.
 For long story lines, the [Memory section](model-providers.md#recall-earlier-text)
 can include short passages from that prose.
+
+A **chapter summary** has a `chapterBreakId`. No story part can follow a
+chapter summary. The field `madeAt` records when 1667 read the chapter for
+the summary. A manual edit changes `updatedAt` and keeps `madeAt`. The
+summary can still supply context when it is stale. Refresh the summary to
+use the current chapter text.
+
+The Fact consistency check excludes both types of summary.
 
 The saved instruction tells later continuations to treat the recap as
 established context and resume from its final `BRANCH-POINT STATE`, without

@@ -11,9 +11,10 @@ import {
   type FactConsistencyScope
 } from "./fact-consistency-contract.js";
 import {
-  isChapterSummary,
+  isProseTake,
   pathTo,
   descendantLine,
+  takeReference,
   type TreeNode
 } from "./story-tree.js";
 import type { Story, StoryNode } from "./types.js";
@@ -52,13 +53,22 @@ export function factConsistencyLine<Node extends TreeNode & ChapterPartLike = St
   story: FactConsistencySelectionStory<Node>,
   focusedPartId: string
 ): readonly Node[] {
+  return selectedPath(story, focusedPartId).filter(isProseTake);
+}
+
+/** A chapter break can follow a summary take. Keep that position until
+ * the chapter and Fact State boundaries have been resolved. */
+function selectedPath<Node extends TreeNode & ChapterPartLike>(
+  story: FactConsistencySelectionStory<Node>,
+  focusedPartId: string
+): readonly Node[] {
   const focus = story.nodes.find((node) => node.id === focusedPartId);
-  if (focus === undefined || isChapterSummary(focus)) {
+  if (focus === undefined || !isProseTake(focus)) {
     throw new Error(`Unknown prose part: ${focusedPartId}`);
   }
   return dedupeNodes([
-    ...pathTo(story, focusedPartId).filter((node) => !isChapterSummary(node)),
-    ...descendantLine(story, focusedPartId).filter((node) => !isChapterSummary(node))
+    ...pathTo(story, focusedPartId),
+    ...descendantLine(story, focusedPartId)
   ]);
 }
 
@@ -68,10 +78,10 @@ export function selectFactConsistencyStructure<Node extends TreeNode & ChapterPa
   input: FactConsistencySelectionInput<Node>
 ): FactConsistencyStructuralSelection<Node> {
   const { story, focusedPartId, scope } = input;
-  const line = factConsistencyLine(story, focusedPartId);
-  const parts = scope === "chapter"
+  const line = selectedPath(story, focusedPartId);
+  const parts = (scope === "chapter"
     ? chapterParts(story, line, focusedPartId)
-    : line;
+    : line).filter(isProseTake);
   const pathPositions = new Map(line.map((node, index) => [node.id, index] as const));
   const eligibleParts = parts.filter((node) => {
     const position = pathPositions.get(node.id);
@@ -124,8 +134,7 @@ export function selectFactConsistencyParts(
     const facts = applicableFactStates(story.facts, selection.pathPositions, position);
     if (facts.length === 0) return [];
     return [{
-      partId: node.id,
-      takeId: node.id,
+      ...takeReference(node.id),
       text: node.text,
       facts
     }];

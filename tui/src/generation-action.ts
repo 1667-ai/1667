@@ -1,10 +1,10 @@
 import type { TakeMerge } from "../../shared/take-merge.js";
 import { createStoryIndex, pathLength } from "../../shared/story-model.js";
-import type { CreateNodeRequest, StoryNode, StoryPayload } from "../../shared/types.js";
+import type { CreateNodeRequest, StoryPayload } from "../../shared/types.js";
 import type { TokenRetakeTarget } from "../../client/api.js";
 import { tokenRecordMatches } from "../../shared/token-continuation.js";
 import { generationOutcomeUncertain } from "../../client/api-error.js";
-import { continuationIntent, INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../shared/continuation-intent.js";
+import { continuationIntent, INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult, type TakePosition } from "../../shared/continuation-intent.js";
 import {
   stoppedGenerationSaveBody,
   stoppedTextDisposition,
@@ -155,7 +155,7 @@ export async function generateTake(
   cache: WrapCache<ProseStyle>,
   repaint: () => void,
   instruction: string,
-  regenerateNode: Pick<StoryNode, "id" | "parentId"> | null,
+  regenerateNode: TakePosition | null,
   pendingDraft: PendingGenerationDraft | null,
   task: ActionTask,
   backend?: ActionRunner,
@@ -193,7 +193,8 @@ export async function generateTake(
     focusPart?.id ?? null,
     instruction,
     regenerateNode,
-    state.activeWriting.defaultContinueDirection
+    state.activeWriting.defaultContinueDirection,
+    (pendingDraft?.images?.length ?? 0) > 0
   );
   const leaf = intent.leaf;
   const fromSeam = intent.fromSeam;
@@ -285,7 +286,8 @@ export async function generateTake(
   try {
     const apiTarget = append
       ? { appendTo: leaf!.id, expectedTextHash: appendBaseHash! }
-      : { parentId, ...retake?.target };
+      : retake ? { parentId, ...retake.target }
+      : { parentId, ...(intent.retakeId === undefined ? {} : { retakeId: intent.retakeId }) };
     // The ordered Draft Images this submission captured. They come from the
     // pending draft rather than from the live composer, because the composer
     // is cleared the moment the request goes out and a retry after a failure

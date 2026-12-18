@@ -285,7 +285,7 @@ describe("global command palette", () => {
       }
 
       const targetParentId = source.payload.nodes.find(({ id }) => id === target)?.parentId;
-      expect(targets).toEqual([{ parentId: targetParentId }]);
+      expect(targets).toEqual([{ parentId: targetParentId, retakeId: target }]);
     }
   });
 

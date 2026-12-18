@@ -454,6 +454,11 @@ export function revisionId(revision: TextRevisionV1): ObjectHash {
   return sha256(Buffer.from(serializeRevision(revision), "utf8"));
 }
 
+/** The same content identity as StoryObjectStore.storeText, without a write. */
+export function textRevisionId(text: string): ObjectHash {
+  return revisionId(createRevision(chunkText(text).map(chunkId), text.length));
+}
+
 /** Serialize the plain V5 manifest for a direct write to a story's
  *  `manifest.json`, with no envelope. There is no bare successor slot kind,
  *  by design: `parseStoryManifestBytes` (`server/story-v6-codec.ts`)

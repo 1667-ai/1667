@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { textRevisionId } from "./story-format.js";
 import { suggestFactStates } from "./fact-state-proposals.js";
 import type { GenerationSettings, Story, StoryPayload } from "../shared/types.js";
-import { activePath } from "../shared/story-tree.js";
+import { activePath, takeReference } from "../shared/story-tree.js";
 import {
   factConsistencyLine,
   parseFactConsistencyFindings,
@@ -19,6 +20,7 @@ import {
   type FactConsistencyScope
 } from "../shared/fact-consistency-types.js";
 import { factConsistencyPrompt } from "../shared/fact-consistency-prompt.js";
+import { FACT_CONSISTENCY_RUN_WRITE_VERSION } from "../shared/fact-consistency-release.js";
 import type { PromptCacheContext } from "../shared/prompt-cache-capabilities.js";
 import type { SettingsStore } from "./settings.js";
 import { streamCompletion, type StreamOutcome } from "./providers.js";
@@ -238,10 +240,10 @@ export class StoryServiceFactConsistency {
             const selectedTakeIds = new Set(activePath(story).map(({ id }) => id));
             const run = boundFactConsistencyRun({
               format: "1667-fact-consistency-run",
-              schemaVersion: 1,
+              schemaVersion: FACT_CONSISTENCY_RUN_WRITE_VERSION,
               runId,
               scope: request.scope,
-              anchor: { partId: request.focusedPartId, takeId: request.focusedPartId },
+              anchor: takeReference(request.focusedPartId),
               checkedAt: new Date().toISOString(),
               provider: {
                 profile: "utility",
@@ -558,6 +560,7 @@ async function checkPart(
     };
   }
   const findings = new Map<string, FactConsistencyRunPart["findings"][number]>();
+  let takeRevisionId: string | undefined;
   let droppedFindings = 0;
   let uncheckedReason: string | undefined;
   for (let index = 0; index < batches.length; index += 1) {
@@ -609,13 +612,27 @@ async function checkPart(
           droppedFindings += 1;
           continue;
         }
-        const bytes = factFindingBytes(finding)
+        let verified = finding;
+        if (FACT_CONSISTENCY_RUN_WRITE_VERSION === 2) {
+          const fact = facts.find(candidate => candidate.factId === finding.fact_id);
+          if (fact === undefined) throw new Error("Missing checked Fact State");
+          takeRevisionId ??= textRevisionId(part.text);
+          verified = {
+            ...finding,
+            evidence: {
+              stateId: fact.stateId,
+              stateRevisionId: textRevisionId(fact.text),
+              takeRevisionId
+            }
+          };
+        }
+        const bytes = factFindingBytes(verified)
           + (findings.size === 0 ? 0 : 1);
         if (budget.usedBytes + bytes > budget.maxBytes) {
           droppedFindings += 1;
           continue;
         }
-        findings.set(key, finding);
+        findings.set(key, verified);
         budget.usedBytes += bytes;
       }
     } catch (error) {

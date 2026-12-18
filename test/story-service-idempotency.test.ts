@@ -354,7 +354,7 @@ test("a Fact State create retry uses its deterministic ID after a later state ed
       expectedAggregateVersion
     );
     const { aggregateVersion: _aggregateVersion, ...currentPayload } = current;
-    assert.deepEqual(replayed, currentPayload);
+    assert.deepEqual(replayed, { ...currentPayload, createdFactStateId: createdStateId });
     assert.equal(replayed.facts.find((fact) => fact.id === factId)!.states.length, 2);
   } finally {
     await service.dispose();

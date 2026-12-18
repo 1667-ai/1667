@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { textHash } from "../client/api.js";
+import { copyStoryLine, pasteRequest } from "../client/story-line-copy.js";
 import { createApi } from "../client/http-api.js";
 import { attachHttpServer } from "../client/http-attach.js";
 import { connectedState, createActionsForStore, storeOpenOn, toasts, waitFor } from "./web-story-fixtures.js";
@@ -81,6 +82,29 @@ providerTest("compare the complete sibling takes without writing, then merge and
   part.run("retake", copy.id);
   await waitFor(() => model.requests.length === 3 && store.get().generation.kind === "idle");
   assert.match(JSON.stringify(model.requests[2]!.messages), /Describe the shore/);
+});
+
+providerTest("restoring the instruction words does not restore a copied merge", async (t) => {
+  const model = await fakeModel(t, (_, response) => stream(response, ["The keeper chose the thief."]));
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-copy-merge-");
+  const connection = await attachHttpServer(base);
+  t.after(() => connection.dispose());
+  const api = createApi(base, undefined, connection);
+  const { id } = await api.createStory("North Light");
+  const parentId = (await api.createNode(id, { parentId: null, text: "The keeper waited." })).path[0]!.id;
+  const takeA = (await api.createNode(id, { parentId, text: "A." })).path[1]!.id;
+  const second = await api.createNode(id, { parentId, text: "B." });
+  const instruction = "Use both directions.";
+  const merged = await api.continueStory(id, instruction, "merge-1",
+    { parentId, merge: { takeA, takeB: second.path[1]!.id, mode: "merge" } },
+    () => {}, new AbortController().signal, {}, [], second.aggregateVersion);
+  assert.ok(merged);
+  const clip = copyStoryLine(merged.payload, parentId);
+  assert.ok(clip);
+  const edited = await api.editNode(id, merged.payload.path[1]!, { instruction: "Describe the shore." });
+  await api.editNode(id, edited.path[1]!, { instruction });
+  const target = await api.createNode(id, { parentId: null, text: "Elsewhere." });
+  await assert.rejects(api.pasteStoryLine(id, target.path[0]!.id, await pasteRequest(clip)), /changed since it was copied/);
 });
 
 providerTest("synthesis accepts roots and refuses stale comparisons, duplicates, unrelated takes and missing directions before billing", async (t) => {

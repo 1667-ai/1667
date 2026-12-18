@@ -228,8 +228,16 @@ content-addressed object. The run records the checked story line, each checked
 story part, each selected take, the verified findings, and the number of
 rejected findings.
 
-The story payload contains only Fact consistency presence data. It does not
-contain finding text. 1667 loads a run when the writer opens its findings.
+1667 reads version 1 and version 2 runs. It writes version 1 runs so that
+1667 0.11.6 can open new findings. Existing runs keep their original format.
+No data migration is necessary.
+
+Version 1 findings have no text revision IDs. Each version 2 finding
+identifies the checked take, the applicable Fact State, and both text revisions.
+A story with a saved run supplies the current text revision IDs in its payload.
+The payload omits finding text. 1667 loads a run when the writer opens its findings.
+1667 0.11.6 cannot open findings from a version 2 run.
+
 Fact consistency runs stay separate from Aside documents. Fact consistency
 findings never enter Write prompts.
 
@@ -237,6 +245,19 @@ A new run replaces the story pointer to the previous run. A receipt that can
 replay the previous run keeps that run live. Object cleanup can remove the run
 after its receipt is no longer retained. A run does not contain raw provider
 output or a model Thought.
+
+### Write results
+
+The Client and the backend use HTTP protocol 35 or Worker protocol 19.
+A Retake request identifies the selected take in `retakeId`. It also
+identifies the parent in `parentId`. A root take has a null parent.
+
+The response to a creation request includes the IDs that the write assigned.
+`createNode` and `takeFromCut` return `createdNodeId` for a new take.
+`pasteStoryLine` returns the ID of the first copy in `createdNodeId`.
+`createFact` returns `createdFactIds` in request order. `createFactState` returns
+`createdFactStateId`. A retry can return a newer story with the original
+IDs. A story read omits these fields.
 
 ## Project lock
 

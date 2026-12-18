@@ -149,6 +149,9 @@ async function landedIdOf(
   if (request.kind === "in-place") return request.base.id;
   // A summary is not on the line: there is no part to focus.
   if (request.kind === "summary") return null;
+  if (payload.createdNodeId !== undefined) {
+    return payload.nodes.some(node => node.id === payload.createdNodeId) ? payload.createdNodeId : null;
+  }
   const found = await findExactNewTake(api, request, payload);
   return found.kind === "found" ? found.id : null;
 }

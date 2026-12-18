@@ -244,7 +244,7 @@ export async function factConsistencyOverlayAction(
       const finding = overlay.surface.phase === "results"
         ? overlay.surface.run.findings[overlay.surface.cursor]
         : undefined;
-      await focusFactConsistencyPart(state, source, context, overlay, action.partId, finding);
+      await focusFactConsistencyPart(state, source, context, overlay, finding?.takeId ?? action.partId, finding);
       return true;
   }
 }
@@ -359,14 +359,14 @@ export async function loadLatestFactConsistencyRun(
   // Keep the original scope counts while the anchor exists. If the anchor was
   // deleted or pruned, the persisted run still has enough data for results.
   const anchorExists = state.payload.nodes.some(({ id, role }) =>
-    id === run.anchor.partId && role !== "summary"
+    id === run.anchor.takeId && role !== "summary"
   );
   const preflight = anchorExists
-    ? factConsistencyPreflightForPart(state.payload, run.anchor.partId, localScope)
+    ? factConsistencyPreflightForPart(state.payload, run.anchor.takeId, localScope)
     : factConsistencyPreflightFromRun(run);
   const input: FactConsistencyInput = {
     storyId: state.payload.id,
-    focusedPartId: run.anchor.partId,
+    focusedPartId: run.anchor.takeId,
     scope: run.scope
   };
   state.factConsistency = {
