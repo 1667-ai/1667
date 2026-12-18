@@ -12,15 +12,17 @@ import test from "node:test";
 import {
   NpmRegistryPendingError
 } from "../scripts/release-npm-provenance.js";
-import { npmDistTagForVersion } from "../scripts/release-npm-registry.js";
 import {
+  npmDistTagForVersion,
   NpmReleaseRegistry
 } from "../scripts/release-npm-registry.js";
 import {
   NpmPublicationAlreadyExistsError,
+  NpmPublicationPendingTimeoutError,
+  publishNpmRelease,
   type NpmPublicationPackage
 } from "../scripts/release-npm-publisher.js";
-import { RELEASE_LAUNCHER_PACKAGE } from "../shared/release-targets.js";
+import { PUBLISHED_RELEASE_TARGETS, RELEASE_LAUNCHER_PACKAGE } from "../shared/release-targets.js";
 import { testNodeExecutable } from "./test-node-executable.js";
 
 const VERSION = "1.2.3";
@@ -157,6 +159,79 @@ test("npm's immutable-version refusal becomes a recoverable publication result",
     registry.publish(publicationPackage()),
     NpmPublicationAlreadyExistsError
   );
+});
+
+test("a staged npm version must pass verification before the next package", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "1667-npm-staged-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const npmCli = path.join(root, "npm.cjs");
+  const attempts = path.join(root, "writes");
+  await writeFile(npmCli, [
+    'const fs = require("node:fs");',
+    'if (process.argv[2] === "publish") {',
+    `  fs.appendFileSync(${JSON.stringify(attempts)}, process.argv[3] + "\\n");`,
+    '  console.error("npm error code E409");',
+    `  console.error('npm error 409 Conflict - Cannot publish over previously staged version "${VERSION}".');`,
+    "  process.exitCode = 1;",
+    "}"
+  ].join("\n"));
+  const platforms = PUBLISHED_RELEASE_TARGETS.map(({ artifactTarget, packageName }) => ({
+    ...publicationPackage(),
+    artifactTarget,
+    name: packageName,
+    tarballPath: path.join(root, `${artifactTarget}.tgz`)
+  }));
+  const first = platforms[0]!;
+  let now = 0;
+  const registry = new NpmReleaseRegistry({
+    npm: { nodeExecutable: testNodeExecutable(), npmCli },
+    sourceCommit: COMMIT,
+    sourceRef: SOURCE_REF,
+    now: () => now,
+    sleep: async (ms) => { now += ms; },
+    pollIntervalMs: 60_000,
+    fetch: async () => {
+      if (now < 35 * 60_000) return new Response(null, { status: 404 });
+      return Response.json({ name: first.name, version: VERSION, dist: { integrity: "sha512-wrong" } });
+    }
+  });
+  const guard = { async assertWritable() {} };
+  await assert.rejects(publishNpmRelease([publicationPackage(), ...platforms], registry, {
+    ...guard,
+    async status() { return "fresh"; },
+    async recordAttempt() { return "created"; }
+  }, guard), /different registry digest/u);
+  assert.equal(readFileSync(attempts, "utf8"), first.tarballPath + "\n");
+});
+
+test("an unrelated npm conflict still stops publication", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "1667-npm-conflict-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const npmCli = path.join(root, "npm.cjs");
+  await writeFile(npmCli, [
+    'console.error("npm error code E409");',
+    'console.error("npm error 409 Conflict");',
+    "process.exitCode = 1;"
+  ].join("\n"));
+  await assert.rejects(registryFor(npmCli, async () => {}).publish(publicationPackage()), /E409/u);
+});
+
+test("a validation timeout identifies the package and the last registry result", async () => {
+  let now = 0;
+  const registry = new NpmReleaseRegistry({
+    npm: { nodeExecutable: testNodeExecutable(), npmCli: testNodeExecutable() },
+    sourceCommit: COMMIT,
+    sourceRef: SOURCE_REF,
+    now: () => now,
+    sleep: async (ms) => { now += ms; },
+    pollIntervalMs: 60_000,
+    fetch: async () => new Response(null, { status: 404 })
+  });
+  await assert.rejects(registry.waitUntilVerified([publicationPackage()]), (error) => {
+    assert.ok(error instanceof NpmPublicationPendingTimeoutError);
+    assert.match(error.message, /@1667-ai\/cli@1\.2\.3 is not visible/u);
+    return true;
+  });
 });
 
 function registryFor(
