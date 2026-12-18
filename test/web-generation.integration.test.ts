@@ -3,7 +3,7 @@ import test from "node:test";
 import { textHash } from "../client/api.js";
 import { ApiFailureError } from "../client/api-error.js";
 import type { ContinueTarget, StoryApi, StreamCallbacks } from "../client/api.js";
-import { WebBridgeTransportError, type WebBridgeTransport } from "../client/web-bridge-transport.js";
+import { WebBridgeTransportError } from "../client/web-bridge-transport.js";
 import { DEFAULT_INSTRUCTION } from "../shared/continuation-plan.js";
 import type { CreateNodeRequest, NodeStub, StoryPathNode, StoryPayload } from "../shared/types.js";
 import { createGenerationActions, type GenerationActions } from "../web/src/generation/actions.js";
@@ -121,7 +121,7 @@ function connectedState(api: Partial<StoryApi>): ConnectionState {
     kind: "connected",
     status: { project: "test", version: "0.0.0" },
     api: api as unknown as StoryApi,
-    transport: {} as unknown as WebBridgeTransport,
+    dismissArchivedMutation: async () => undefined,
     readingPositions
   };
 }

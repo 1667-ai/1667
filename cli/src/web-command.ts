@@ -7,10 +7,16 @@ import {
   readReadingPositionsWithPending,
   readingPositionStoreFile
 } from "../../host/reading-position-store.js";
-import { startWebServer, type ReadingPositionsService, type WebServer } from "../../host/web-server.js";
+import {
+  startWebServer,
+  type ReadingPositionsService,
+  type WebServer,
+  type WebServerOptions
+} from "../../host/web-server.js";
 import { startWebBridgeServer, type WebBridgeHub } from "../../host/web-bridge-server.js";
 import { formatBuildVersion } from "../../shared/build-identity.js";
 import { terminalLineText } from "../../shared/terminal-text.js";
+import { NO_UPDATE_NOTICE } from "../../shared/update-notice.js";
 import { embeddedVaultOptions, openProject } from "./embedded-project.js";
 import { errorMessage, openInBrowser } from "./open-browser.js";
 import { inlineValue, separatedValue } from "./project-command.js";
@@ -27,6 +33,7 @@ export interface WebCommand {
   readonly global: boolean;
   readonly port: number;
   readonly open: boolean;
+  readonly demo: boolean;
 }
 
 export function parseWebCommand(argv: readonly string[]): WebCommand {
@@ -35,10 +42,12 @@ export function parseWebCommand(argv: readonly string[]): WebCommand {
   let global = false;
   let port = DEFAULT_PORT;
   let open = true;
+  let demo = false;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index]!;
     if (argument === "--global") global = true;
     else if (argument === "--no-open") open = false;
+    else if (argument === "--demo") demo = true;
     else if (argument === "--data") {
       data = separatedValue(argv, ++index, argument);
       explicitData = true;
@@ -55,7 +64,11 @@ export function parseWebCommand(argv: readonly string[]): WebCommand {
   if (global && explicitData) {
     throw new Error("--global and --data select different projects");
   }
-  return { data, global, port, open };
+  // Like the TUI's --demo: the demo opens no project, so a project option
+  // with it is a mistake, not something to ignore.
+  if (demo && explicitData) throw new Error("--data cannot be used with --demo");
+  if (demo && global) throw new Error("--global cannot be used with --demo");
+  return { data, global, port, open, demo };
 }
 
 function webPort(value: string): number {
@@ -73,6 +86,10 @@ function webPort(value: string): number {
  */
 export async function runWebCommand(argv: readonly string[]): Promise<void> {
   const command = parseWebCommand(argv);
+  if (command.demo) {
+    await runWebDemo(command);
+    return;
+  }
   const opened = await openProject({ data: command.data, global: command.global });
   if (opened === null) return;
 
@@ -124,23 +141,13 @@ export async function runWebCommand(argv: readonly string[]): Promise<void> {
     // it; `/api/status` reads its result and the page shows a toast.
     const updateNotice = createWebUpdateNotice();
     const assets = await loadWebAssets();
-    let server: WebServer;
-    try {
-      server = await startWebServer({
-        port: command.port,
-        assets,
-        projectLabel: opened.project.root,
-        factProposalProject: await localFactProposalProject(opened.project.directory),
-        version: formatBuildVersion(),
-        readingPositions,
-        updateNotice
-      });
-    } catch (error) {
-      throw new Error(
-        `could not start 1667 web on 127.0.0.1:${command.port}: ${errorMessage(error)}. `
-          + "Try a different --port."
-      );
-    }
+    const server = await startServer(command.port, {
+      assets,
+      projectLabel: opened.project.root,
+      factProposalProject: await localFactProposalProject(opened.project.directory),
+      readingPositions,
+      updateNotice
+    });
     const stopUpdateCheck = updateNotice.start();
     try {
       hub = startWebBridgeServer({ webServer: server, host });
@@ -148,16 +155,7 @@ export async function runWebCommand(argv: readonly string[]): Promise<void> {
         `1667 web: serving ${terminalLineText(opened.project.root)} at ${server.url}\n`
       );
       process.stdout.write("Press Ctrl+C to stop.\n");
-      if (command.open) {
-        try {
-          await openInBrowser(server.url);
-        } catch (error) {
-          process.stderr.write(
-            `1667 web: could not open a browser automatically (${errorMessage(error)}). `
-              + "Open the address above yourself.\n"
-          );
-        }
-      }
+      if (command.open) await openPage(server.url);
       // A worker failure is not swallowed here: it propagates like any other
       // error, all the way to `runCli`, which already gives a
       // `BackendRestartRequiredError` its own exit path — the same one the
@@ -185,6 +183,59 @@ export async function runWebCommand(argv: readonly string[]): Promise<void> {
     // that propagate from a `finally` — rather than catching it — is what
     // gets it to `runCli`'s handler.
     await host.dispose();
+  }
+}
+
+/**
+ * `1667 web --demo`: serve the same app with no project and no worker. The
+ * page finds `?demo` in its address and runs the TUI's demo fixture in the
+ * tab (`web/src/app/demo-connection.ts`), so this server only serves assets:
+ * no bridge, no lock, nothing written, and no update check.
+ */
+async function runWebDemo(command: WebCommand): Promise<void> {
+  const server = await startServer(command.port, {
+    assets: await loadWebAssets(),
+    projectLabel: "demo",
+    readingPositions: { load: async () => ({}), set: () => undefined },
+    updateNotice: { read: () => NO_UPDATE_NOTICE }
+  });
+  try {
+    // The per-run token in the fragment opens nothing here; leave it out.
+    const url = `${new URL(server.url).origin}/?demo`;
+    process.stdout.write(`1667 web: serving the demo at ${url}\n`);
+    process.stdout.write("Press Ctrl+C to stop.\n");
+    if (command.open) await openPage(url);
+    await new Promise<void>((resolve) => {
+      process.once("SIGINT", resolve);
+      process.once("SIGTERM", resolve);
+    });
+  } finally {
+    await server.close();
+  }
+}
+
+async function startServer(
+  port: number,
+  options: Omit<WebServerOptions, "port" | "version">
+): Promise<WebServer> {
+  try {
+    return await startWebServer({ ...options, port, version: formatBuildVersion() });
+  } catch (error) {
+    throw new Error(
+      `could not start 1667 web on 127.0.0.1:${port}: ${errorMessage(error)}. `
+        + "Try a different --port."
+    );
+  }
+}
+
+async function openPage(url: string): Promise<void> {
+  try {
+    await openInBrowser(url);
+  } catch (error) {
+    process.stderr.write(
+      `1667 web: could not open a browser automatically (${errorMessage(error)}). `
+        + "Open the address above yourself.\n"
+    );
   }
 }
 

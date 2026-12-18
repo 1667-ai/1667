@@ -17,7 +17,7 @@ model when you want generated prose, or write every take yourself.
 This repository contains the terminal user interface (TUI), the web UI, and
 the backend. Run `1667 web` to write in a browser. See [Web UI](docs/web.md).
 
-[![1667 in a terminal: a direction is composed, the model streams the next part, two sibling takes are compared, and the path map opens](https://1667.ai/demo-4.gif)](https://1667.ai)
+[![1667 in a terminal, then in the web UI: a direction is composed, the model streams the next part, two sibling takes are compared, and the path map opens; then the same story opens in a browser, a direction streams a new part, and the map shows its tree](https://1667.ai/demo-5.gif)](https://1667.ai)
 
 ## Install
 

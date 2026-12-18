@@ -44,7 +44,7 @@ test("the demo tape writes both artifacts the render script derives from", () =>
 
   const script = readFileSync(join(root, "scripts/render-demo.sh"), "utf8");
   assert.match(script, /vhs scripts\/demo\.tape/);
-  assert.match(script, /-t 20/, "the README GIF is cut to twenty seconds");
+  assert.match(script, /bun scripts\/record-web-demo\.ts/, "the README GIF has a web half");
   assert.match(script, /scale=800:-1/, "the README GIF is 800px wide");
   assert.match(
     script,

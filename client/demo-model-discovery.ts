@@ -1,6 +1,3 @@
-import { ANTHROPIC_MODELS as PI_ANTHROPIC_MODELS } from "@earendil-works/pi-ai/providers/anthropic.models";
-import { OPENAI_CODEX_MODELS as PI_OPENAI_CODEX_MODELS } from "@earendil-works/pi-ai/providers/openai-codex.models";
-
 import {
   discoverBundledModels,
   type BundledCatalogModel
@@ -23,9 +20,10 @@ export type DemoSubscriptionCatalogs = Readonly<
   Record<SubscriptionProtocolV2, readonly BundledCatalogModel[]>
 >;
 
-const SUBSCRIPTION_CATALOGS: DemoSubscriptionCatalogs = {
-  "openai-codex-responses": Object.values(PI_OPENAI_CODEX_MODELS),
-  "anthropic-subscription-messages": Object.values(PI_ANTHROPIC_MODELS)
+/** A demo host that bundles no plan catalog (the web UI) lists no plan models. */
+export const NO_DEMO_PLAN_CATALOGS: DemoSubscriptionCatalogs = {
+  "openai-codex-responses": [],
+  "anthropic-subscription-messages": []
 };
 
 const OPENAI_MODELS = [
@@ -58,10 +56,10 @@ const ANTHROPIC_MODELS = [
   }
 ] satisfies readonly Omit<DiscoveredModelV2, "source">[];
 
-/** Return API fixtures or the bundled plan catalog for the demo API. */
+/** Return API fixtures or the host's plan catalog for the demo API. */
 export function discoverDemoModels(
   target: ProviderProbeTarget,
-  subscriptionCatalogs: DemoSubscriptionCatalogs = SUBSCRIPTION_CATALOGS
+  subscriptionCatalogs: DemoSubscriptionCatalogs
 ): ModelDiscoveryResultV2 {
   let settings;
   let protocol;
