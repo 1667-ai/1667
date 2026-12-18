@@ -1,5 +1,6 @@
 import type { GenerationSettings } from "./types.js";
 import { supportsAssistantPrefill } from "./continuation-plan.js";
+import type { ImageTokenStrategy } from "./image-input-capabilities.js";
 import type { ContinuationPromptLayout } from "./continuation-prompt-optimization.js";
 import type { ReasoningDisplayV2, SettingsView } from "./settings-v2-types.js";
 import { writingPromptSettingsFromAuthorBrief, type WritingPromptSettings } from "./settings-v5-writing.js";
@@ -14,6 +15,7 @@ export interface GenerationRuntimeState {
   assistantPrefill: boolean;
   reasoning: ReasoningDisplayV2;
   continuationPromptLayout: ContinuationPromptLayout;
+  imageTokenStrategy?: ImageTokenStrategy | null;
   activeWriting: WritingPromptSettings;
 }
 
@@ -37,16 +39,13 @@ export function deriveGenerationRuntime(
   };
 }
 
-/** The server resolves the active prose route for the next-request meter.
- * This must not read the editable document, which can be a pending candidate
- * — `effectiveProse`, `effectiveProseReasoning`, and
- * `effectiveProseContinuationPromptLayout` are already resolved server-side
- * against the active (never pending) document, the same way `model` is. */
+/** Project the active prose route, never a pending activation candidate. */
 export function deriveContinuationRuntime(
   view: SettingsView,
   demo: boolean
 ): GenerationRuntimeState {
   const continuationPromptLayout = view.effectiveProseContinuationPromptLayout ?? "compatibility";
+  const ceiling = !demo && view.dataFormat === 2 ? view.effectiveProseImageTokenCeiling : undefined;
   return {
     ...deriveGenerationRuntime(
       view.effectiveProse,
@@ -54,7 +53,8 @@ export function deriveContinuationRuntime(
       view.effectiveProseReasoning ?? "marker",
       continuationPromptLayout
     ),
-    activeWriting: view.activeWriting
+    activeWriting: view.activeWriting,
+    imageTokenStrategy: ceiling === undefined || ceiling === null ? ceiling : { kind: "explicit-ceiling", ceiling }
   };
 }
 

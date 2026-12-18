@@ -39,6 +39,7 @@ const HTTP_OPERATION_LIFETIME_BY_METHOD = {
   setAuthorBrief: "local",
   setStoryAdvisors: "local",
   suggestDirections: "generation",
+  compareTakes: "generation",
   setFactsBudget: "local",
   setPhraseBias: "local",
   setBannedStrings: "local",
@@ -241,6 +242,7 @@ function httpWorkerMethod(httpMethod: string, path: string): WorkerMethod {
   if (sub === "authors-note" && parts.length === 5
     && httpMethod === "PUT") return "setAuthorsNote";
   if (sub === "advisors" && parts.length === 5 && httpMethod === "PUT") return "setStoryAdvisors";
+  if (sub === "compare-takes" && parts.length === 5 && httpMethod === "POST") return "compareTakes";
   if (sub === "directions" && parts.length === 5 && httpMethod === "POST") return "suggestDirections";
   if (sub === "author-brief" && parts.length === 5
     && httpMethod === "PUT") return "setAuthorBrief";
@@ -252,7 +254,7 @@ function httpWorkerMethod(httpMethod: string, path: string): WorkerMethod {
     && httpMethod === "PUT") return "setBannedStrings";
   if (sub === "switch" && parts.length === 5
     && httpMethod === "POST") return "switchLine";
-  if (sub === "continue" && parts.length === 5
+  if ((sub === "continue" || sub === "continue-from-token") && parts.length === 5
     && httpMethod === "POST") return "continueStory";
   if (sub === "summary-take" && parts.length === 5
     && httpMethod === "POST") return "createSummaryTake";

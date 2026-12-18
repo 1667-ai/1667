@@ -30,7 +30,9 @@ export function chapterRequestNote(
 ): { readonly text: string; readonly tone: "" | "stale" | "saves" } | null {
   if (projection === undefined) return null;
   if (!projection.included) return { text: "Not in the next request", tone: "" };
+  if (projection.memoryOnly) return { text: "Memory only", tone: "" };
   const size = formatTokensEstimate(projection.tokens);
+  if (projection.partial) return { text: `Sent in part · ${size}`, tone: "" };
   if (projection.summarized) {
     return projection.stale
       ? { text: `Sent as a stale summary · ${size}`, tone: "stale" }

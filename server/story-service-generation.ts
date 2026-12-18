@@ -1,3 +1,4 @@
+import { compareTakes } from "./take-comparison.js";
 import { suggestDirections } from "./story-directions.js";
 import { resolveRewriteDestination, type StoryPayload } from "../shared/types.js";
 import type { AsideAnchor } from "../shared/aside-session.js";
@@ -77,6 +78,11 @@ export class StoryServiceGeneration {
     private readonly dependencies: StoryServiceGenerationDependencies
   ) {
     this.aside = new StoryServiceAside(dependencies);
+  }
+
+  async compareTakes(id: string, pair: unknown, reviewedVersion: unknown, signal: AbortSignal) {
+    return await this.dependencies.cancellable(signal, (active) =>
+      compareTakes(this.dependencies, id, pair, reviewedVersion, active));
   }
 
   async suggestDirections(id: string, parentId: string | null, reviewedVersion: unknown, signal: AbortSignal) {
@@ -198,6 +204,7 @@ export class StoryServiceGeneration {
                     // has no filesystem access of its own, so image
                     // resolution goes through the full `StoryStore` instead.
                     imageStore: this.dependencies.stories,
+                    tokenReader: this.dependencies.stories,
                     providerStarted: async () => {
                       await providerStarted();
                       await hooks.providerStarted?.();
@@ -222,7 +229,7 @@ export class StoryServiceGeneration {
           this.dependencies.generationAdmission,
           onDelta,
           active,
-          { ...hooks, onFactsDropped, imageStore: this.dependencies.stories }
+          { ...hooks, onFactsDropped, imageStore: this.dependencies.stories, tokenReader: this.dependencies.stories }
         );
         return story === null ? null : { payload: buildStoryPayload(story), droppedFacts };
       })

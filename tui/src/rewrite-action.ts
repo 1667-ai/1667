@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+import { requestFactSuggestions } from "./fact-suggestions.js";
 import type { RewriteDestination, StoryPayload } from "../../shared/types.js";
 import {
   NO_SELECTION_MESSAGE,
@@ -147,6 +149,7 @@ async function runSelectionRewrite(
   destination?: RewriteDestination
 ): Promise<void> {
   const node = target.node;
+  const reviewedFacts = state.payload.facts;
   const controller = new AbortController();
   // Unlike generate(), this never re-checks state.abort: ActionRuntime.run
   // refuses a second task while state.backendTask is set, and this task
@@ -291,6 +294,15 @@ async function runSelectionRewrite(
       rememberFocus(state, source);
     }
     clearPendingGenerationDraft(state, pendingDraft);
+    if (destination === "take" && !active.explicitStop) {
+      const take = payload.path.find((part) => part.id === takeId);
+      // Rewrite returns an ID and never edits Facts. Discard a reload with
+      // changed Facts or a subsequent edit or continuation of the sibling.
+      if (take && take.genId === undefined && take.updatedAt === undefined
+        && isDeepStrictEqual(reviewedFacts, payload.facts)) {
+        requestFactSuggestions(state, source, payload, take, context.backend, context.repaint);
+      }
+    }
     // Mirrors the manual-edit pair's "edited take created" / "take updated in
     // place" (editor-action.ts): the writer needs to know which one just
     // happened, not just that a rewrite did.

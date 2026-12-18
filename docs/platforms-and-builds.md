@@ -18,8 +18,13 @@ read_when:
 - Linux x64
 - Windows x64
 
-The release publishes packages for all five targets. CI builds and tests each
-native package. Windows CI also tests the PowerShell Installer.
+The release publishes packages for four targets. It does not publish a macOS
+x64 package, and CI does not build or test macOS x64. Version 0.11.6 is the
+last stable release that has a macOS x64 package. To use a newer version on an
+Intel Mac, build the standalone executable from source.
+
+CI builds and tests each published native package. Windows CI also tests the
+PowerShell Installer.
 
 Linux HTTP server mode requires Linux kernel 6.8 or newer. The data file system
 must support durable Linux file handles. Linux releases require glibc 2.17 or

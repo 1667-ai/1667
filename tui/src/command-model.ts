@@ -12,11 +12,11 @@ import {
 
 export type CommandSectionId = "suggested" | "story" | "take" | "view" | "system" | "settings";
 export type CommandId =
-  | "suggest-directions" | "story-advisors"
+  | "merge-takes" | "suggest-directions" | "story-advisors"
   | "export" | "summary" | "tag-line"
   | "switch-story" | "rename-story" | "folder" | "autoname" | "import-card" | "import-archive"
   | "authors-note" | "author-brief" | "facts" | "new-fact" | "new-fact-from-here"
-  | "check-chapter-against-facts" | "check-story-line-against-facts" | "show-fact-findings"
+  | "check-chapter-against-facts" | "check-story-line-against-facts" | "show-fact-findings" | "fact-state-suggestions"
   | "new-fact-from-selection" | "edit-fact" | "new-fact-state" | "end-fact-here"
   | "facts-open-selected" | "facts-filter" | "facts-cycle-tag" | "facts-clear-filter"
   | "facts-cycle-scope" | "facts-delete"
@@ -101,6 +101,8 @@ export interface CommandPaletteContext {
   hasStoryPart?: boolean;
   /** The story has at least one Fact that a check can resolve. */
   hasFacts?: boolean;
+  /** Absent when the backend cannot request or save proposals. */
+  factSuggestionCount?: number;
   /** This story advertises one latest persisted Fact consistency run. */
   hasFactConsistencyRun?: boolean;
   /** A story selection captured at palette open time can seed a new Fact. */
@@ -179,6 +181,7 @@ const COMMANDS: readonly PaletteCommand[] = [
   { id: "import-card", section: "story", name: "import character card", description: "add a card's fields as Facts", mutating: true },
   { id: "authors-note", section: "story", name: "author's note", description: "steer the next passage with style, tone, or current truth", shortcut: "n", mutating: true },
   { id: "author-brief", section: "story", name: "author brief", description: "override the machine-wide author brief for this story", mutating: true },
+  { id: "merge-takes", section: "take", name: "merge takes", description: "compare two sibling takes, merge them or synthesize a new take", mutating: true },
   { id: "suggest-directions", section: "take", name: "ask advisors", description: "choose and edit a suggested direction for each sibling take", shortcut: "A", mutating: true },
   { id: "story-advisors", section: "story", name: "story advisors", description: "override the three default advisors for this story", mutating: true },
   ...FACT_COMMAND_DEFINITIONS,
@@ -248,6 +251,7 @@ export function commandContext(
     asideEntryPointsOpen?: boolean;
     hasStoryPart?: boolean;
     hasFacts?: boolean;
+    factSuggestionCount?: number;
     hasFactConsistencyRun?: boolean;
     hasStorySelection?: boolean;
     factEditor?: boolean;
@@ -277,6 +281,7 @@ export function commandContext(
     asideEntryPointsOpen: context.asideEntryPointsOpen,
     hasStoryPart: context.hasStoryPart ?? payload.path.length > 0,
     hasFacts: context.hasFacts ?? payload.facts.length > 0,
+    factSuggestionCount: context.factSuggestionCount,
     hasFactConsistencyRun: context.hasFactConsistencyRun ?? payload.hasFactConsistencyRun === true,
     hasStorySelection: context.hasStorySelection ?? false,
     factEditor: context.factEditor ?? false,
@@ -416,6 +421,7 @@ function suggestedCommands(context: CommandPaletteContext): CommandId[] {
   if (context.requestActive) return ["export"];
   if (context.connectionDown) return ["reconnect", "export"];
   return [
+    ...((context.factSuggestionCount ?? 0) > 0 ? ["fact-state-suggestions" as const] : []),
     ...(context.hasFactConsistencyRun
       ? ["show-fact-findings" as const]
       : context.hasStoryPart && context.hasFacts

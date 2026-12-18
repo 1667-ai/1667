@@ -51,6 +51,7 @@ export function testHttpMetadata(
       ...range
     }),
     dataDirectoryClaimId: TEST_HTTP_DATA_DIRECTORY_CLAIM_ID,
+    dataDirectoryPreferenceId: "fa".repeat(32),
     dataDirectoryId: TEST_HTTP_DATA_DIRECTORY_ID,
     serverInstanceId,
     recoveryWarnings: []

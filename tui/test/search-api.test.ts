@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { createTestApi as createApi } from "./http-api-fixture.js";
-import { AI_1667_BUILD_IDENTITY } from "../../shared/build-identity.js";
+import { createTestApi as createApi, testHttpMetadata } from "./http-api-fixture.js";
 import type { SearchHit, SearchRequest } from "../../shared/story-search.js";
 
 const BASE = "http://127.0.0.1:7373";
@@ -47,13 +46,7 @@ function stubServer(response: unknown, seen?: Array<{ path: string; body: unknow
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.endsWith("/api/health")) {
-      return Response.json({
-        buildIdentity: AI_1667_BUILD_IDENTITY,
-        dataDirectoryClaimId: "ca".repeat(32),
-        dataDirectoryId: "aa".repeat(32),
-        serverInstanceId: "11111111-1111-4111-8111-111111111111",
-        recoveryWarnings: []
-      });
+      return Response.json(testHttpMetadata());
     }
     seen?.push({
       path: new URL(url).pathname,

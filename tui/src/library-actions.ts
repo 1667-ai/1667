@@ -279,6 +279,7 @@ async function deleteStory(
     // Keep an in-flight provider request fenced until it settles, but make
     // sure its late failure cannot be retained for the deleted story.
     retireFactConsistencyRunsForDeletedStory(state, target.id);
+    state.factSuggestions?.delete(target.id);
     if (!task.owns()) return;
     forgetFactConsistencyFailure(state, target.id);
     if (state.factConsistency?.input.storyId === target.id) {

@@ -6,7 +6,10 @@ Markdown file has no CSS, so the bar has to be pixels, and this draws them.
 
 Run it through scripts/render-demo.sh rather than directly.
 
-    python3 scripts/demo-chrome.py <font.ttf> <out.png>
+    python3 scripts/demo-chrome.py <font.ttf> <out.png> <title>
+
+The README GIF has a terminal half and a web half. Each is drawn with its own
+title in the same frame.
 
 It prints the offset the video is composited at, which render-demo.sh reads.
 """
@@ -40,11 +43,10 @@ PAD_X = round(14 * SCALE)
 TEXT_GAP = round(12 * SCALE)
 FONT_SIZE = round(10.5 * SCALE)
 
-TITLE_TEXT = "1667 · demo"
 STATUS_TEXT = "the lantern keeper"
 
 
-def main(font_path: str, out_path: str) -> None:
+def main(font_path: str, out_path: str, title_text: str) -> None:
     font = ImageFont.truetype(font_path, FONT_SIZE)
 
     width = VIDEO[0] + BORDER * 2
@@ -69,7 +71,7 @@ def main(font_path: str, out_path: str) -> None:
 
     draw.text(
         (x - DOT_GAP + TEXT_GAP, centre),
-        TITLE_TEXT,
+        title_text,
         font=font,
         fill=TITLE,
         anchor="lm",
@@ -83,6 +85,6 @@ def main(font_path: str, out_path: str) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        raise SystemExit("usage: demo-chrome.py <font.ttf> <out.png>")
-    main(sys.argv[1], sys.argv[2])
+    if len(sys.argv) != 4:
+        raise SystemExit("usage: demo-chrome.py <font.ttf> <out.png> <title>")
+    main(sys.argv[1], sys.argv[2], sys.argv[3])

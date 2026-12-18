@@ -75,16 +75,9 @@ export interface StoryActions {
    * switch survive the swap. */
   titleChanged(updated: StoryPayload): void;
   /**
-   * Lands a generation's payload (`generation/actions.ts`, #409 step 5) —
-   * the one path a landed take reaches `state.story` through other than
-   * `load()`/take-switch. Version-guarded and route-gated exactly like every
-   * other adoption in this file: applies only when `storyId` is the exact
-   * story currently open (a background generation's own story is never
-   * cached here just to receive this update — decision: adopted only if
-   * that story is still open) and `payload` is not known to predate what is
-   * already showing. Always refreshes the Library row regardless, since a
-   * landed generation changes that row's preview/updated time the same way
-   * a take switch does.
+   * Apply a current payload to the open story and refresh its Library row.
+   * A save from Settings can also update the story below that page. Back
+   * shows the retained payload before the background reload completes.
    *
    * `focus` says where focus goes on landing: `new-leaf-if` moves it onto
    * the new leaf only if the reader's focus still equals `partId` (the part
@@ -96,16 +89,17 @@ export interface StoryActions {
    * takes effect together with an applied adoption, so it never fires for a
    * story the reader has left.
    *
-   * Returns whether `storyId` was in fact the open story (and so whether
-   * the update actually applied) — `generation/actions.ts` uses this to
-   * decide between updating the on-screen announcement (applied) and
-   * pushing a toast naming the story by title (not applied: the reader is
-   * elsewhere).
+   * Return true only if the visible story received the update. A save
+   * under Settings leaves focus and announcements alone and returns false.
    */
   adoptPayload(
     storyId: string,
     payload: StoryPayload,
-    options?: { readonly focus?: AdoptFocus | null; readonly announcement?: string }
+    options?: {
+      readonly focus?: AdoptFocus | null;
+      readonly announcement?: string;
+      readonly fromSettings?: boolean;
+    }
   ): boolean;
   focusPart(partId: string): void;
   moveFocus(direction: -1 | 1): void;
@@ -380,9 +374,12 @@ export function createStoryActions(
       let applied = false;
       let moveFocusTo: string | null = null;
       store.set((state) => {
-        if (state.route.kind !== "story" || state.route.id !== storyId) return state;
         if (state.story.kind !== "loaded" || state.story.payload.id !== storyId) return state;
         if (!isAtLeastVersion(payload, state.story.payload)) return state;
+        if (state.route.kind === "settings" && options?.fromSettings) {
+          return { ...state, story: { ...state.story, payload } };
+        }
+        if (state.route.kind !== "story" || state.route.id !== storyId) return state;
         applied = true;
         const focus = options?.focus ?? null;
         const newLeafId = payload.path.at(-1)?.id ?? null;

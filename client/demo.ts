@@ -37,6 +37,7 @@ import type {
   SettingsView
 } from "../shared/settings-v2-types.js";
 import type { SettingsDocumentV5 } from "../shared/settings-v5-types.js";
+import { SAMPLE_COMPARISON } from "../shared/take-merge.js";
 import { resolveAdvisors, SAMPLE_DIRECTIONS } from "../shared/story-advisors.js";
 import { writingPromptSettingsFromAuthorBrief } from "../shared/settings-v5-writing.js";
 import { legacyGenerationReasoningV5 } from "../shared/settings-v5-reasoning.js";
@@ -56,7 +57,11 @@ import {
 } from "../shared/story-search.js";
 import type { RemovedChapterBreak, StoryApi } from "./api.js";
 import { demoResolveSamplingBias } from "./demo-token-ids.js";
-import { discoverDemoModels } from "./demo-model-discovery.js";
+import {
+  discoverDemoModels,
+  NO_DEMO_PLAN_CATALOGS,
+  type DemoSubscriptionCatalogs
+} from "./demo-model-discovery.js";
 import { streamFake } from "./fake-stream.js";
 import { createDemoFactConsistencyStore } from "./demo-fact-consistency.js";
 import {
@@ -96,7 +101,8 @@ export interface DemoController {
     instruction: string,
     text: string,
     human?: boolean,
-    genId?: string
+    genId?: string,
+    mergeInstruction?: true
   ): StoryPayload;
   createEditedTake(sourceNodeId: string, instruction: string, text: string): StoryPayload;
   addSummaryTake(text: string): StoryPayload;
@@ -210,8 +216,8 @@ export function createDemoController(dense = false): DemoController {
       }
       return payloadFrom(story);
     },
-    createChild(parentId, instruction, text, human = false, genId) {
-      createDemoTake(story, parentId, instruction, text, human, { genId });
+    createChild(parentId, instruction, text, human = false, genId, mergeInstruction) {
+      createDemoTake(story, parentId, instruction, text, human, { genId, mergeInstruction });
       return payloadFrom(story);
     },
     createEditedTake(sourceNodeId, instruction, text) {
@@ -232,7 +238,10 @@ export function createDemoController(dense = false): DemoController {
     editNode(nodeId, patch) {
       const node = story.nodes.find((candidate) => candidate.id === nodeId);
       if (node === undefined) throw new Error(`Unknown demo node: ${nodeId}`);
-      if (patch.instruction !== undefined) node.instruction = patch.instruction;
+      if (patch.instruction !== undefined && patch.instruction !== node.instruction) {
+        node.instruction = patch.instruction;
+        delete node.mergeInstruction;
+      }
       if (patch.text !== undefined) {
         node.attribution = attributionAfterHumanEdit(node.attribution, node.text, patch.text);
         node.text = patch.text;
@@ -755,7 +764,10 @@ export const DEMO_SETTINGS_VIEW: SettingsView = {
 /** The demo fixture behind the same StoryApi the live server speaks — the app
  *  never branches on which backend it has. Aside keeps answer text that
  *  streamed before a user Stop. Other aborted streams do not commit. */
-export function demoStoryApi(demo: DemoController): StoryApi {
+export function demoStoryApi(
+  demo: DemoController,
+  planCatalogs: DemoSubscriptionCatalogs = NO_DEMO_PLAN_CATALOGS
+): StoryApi {
   const unavailable = (feature: string) => { throw new Error(`${feature} is not available in the demo fixture`); };
   let settingsView = structuredClone(DEMO_SETTINGS_VIEW);
   const asideDocuments = new Map<string, DemoAsideDocument>();
@@ -772,6 +784,7 @@ export function demoStoryApi(demo: DemoController): StoryApi {
     renameStory: async (_id, title) => demo.renameStory(title),
     setAuthorsNote: async (_storyId, authorsNote, depth) => demo.setAuthorsNote(authorsNote, depth),
     setStoryAdvisors: async (_storyId, descriptions) => demo.setStoryAdvisors(descriptions),
+    compareTakes: async () => SAMPLE_COMPARISON,
     suggestDirections: async () => resolveAdvisors(
       demo.payload().advisorDescriptions, settingsView.activeWriting.advisorDescriptions
     ).map((advisor, index) => ({ advisor, direction: SAMPLE_DIRECTIONS[index]! })),
@@ -837,7 +850,8 @@ export function demoStoryApi(demo: DemoController): StoryApi {
         body.instruction ?? "",
         body.text,
         body.genId === undefined,
-        body.genId
+        body.genId,
+        body.mergeInstruction
       );
     },
     editNode: async (_storyId, node, patch) => demo.editNode(node.id, patch),
@@ -902,7 +916,7 @@ export function demoStoryApi(demo: DemoController): StoryApi {
     // The demo has no provider behind it, so there is never a tokenize source.
     countPromptTokens: async () => ({ kind: "estimate", reason: "no-source" }),
     discoverModels: async (target): Promise<ModelDiscoveryResultV2> =>
-      discoverDemoModels(target),
+      discoverDemoModels(target, planCatalogs),
     importSillyTavern: async () => unavailable("SillyTavern import"),
     importMarkdown: async () => unavailable("Markdown import"),
     importNovelAI: async () => unavailable("NovelAI import"),
@@ -939,7 +953,7 @@ export function demoStoryApi(demo: DemoController): StoryApi {
       // sheds a Fact — droppedFacts is honestly empty rather than simulated.
       const payload = target.appendTo !== undefined
         ? demo.appendGenerated(instruction, landed, true, genId)
-        : demo.createChild(target.parentId ?? null, instruction, landed, false, genId);
+        : demo.createChild(target.parentId ?? null, instruction, landed, false, genId, target.merge ? true : undefined);
       return { payload, droppedFacts: [] };
     },
     rewriteNode: async (_storyId, nodeId, body, onDelta, signal, onCommitted) => {

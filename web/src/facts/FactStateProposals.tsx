@@ -3,7 +3,7 @@ import type { StoryPayload } from "../../../shared/types.js";
 import { useAppContext } from "../app/context.js";
 import { useStore } from "../app/store.js";
 import { errorMessage, pushToast } from "../app/toasts.js";
-import { proposalTarget } from "./proposals.js";
+import { proposalTarget } from "../../../client/fact-state-review.js";
 
 export function FactStateProposals({ payload }: { readonly payload: StoryPayload }) {
   const { store, actions } = useAppContext();
@@ -48,16 +48,17 @@ export function FactStateProposals({ payload }: { readonly payload: StoryPayload
         Suggest Fact State changes
         <span aria-hidden="true">{enabled === null ? "…" : enabled ? "On" : "Off"}</span>
       </button>
-      <p className="facts-note" id="proposal-cost">One utility request per model take in this story.</p>
+      <p className="facts-note" id="proposal-cost">Up to one utility request per model take in this story.</p>
       {checking && <p className="facts-note" role="status">Reading the new take…</p>}
       {changes.length > 0 && (
         <ol className="panel-list" aria-label="Proposed changes">
           {changes.map((change) => {
             const target = proposalTarget(payload, change);
             return (
-              <li key={JSON.stringify([change.genId, change.factId])} className="fact-proposal">
+              <li key={JSON.stringify([change.genId ?? change.partId, change.factId])} className="fact-proposal">
                 <div className="facts-summary">
                   <strong>{change.name}</strong>
+                  {change.sourceTag && <span className="label-chip">{change.sourceTag}</span>}
                   {target !== null
                     ? <button type="button" className="chip-btn" title="Go to the quoted take"
                         onClick={() => actions.story.focusPart(change.partId)}>Part {target.partNumber}</button>

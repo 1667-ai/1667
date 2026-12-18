@@ -1,4 +1,5 @@
 import type { TokenProbabilityRecord } from "../../shared/token-probabilities.js";
+import { tokenDisplayGlyph } from "../../shared/token-probabilities-model.js";
 import { type StyleRun, type WrappedLine, wrapText } from "./wrap.js";
 
 // The model of the token probability viewer lives in `shared/` (the web page
@@ -25,7 +26,13 @@ export function tokenProbabilityExcerpt(
   const runs: StyleRun<"selected">[] = highlight.end > highlight.start
     ? [{ start: highlight.start, end: highlight.end, style: "selected" }]
     : [];
-  const wrapped = wrapText(text, runs, Math.max(1, measure));
+  // Render whitespace before wrapping so a line break or a space at the
+  // margin has a cell for the highlight and keeps the excerpt in place.
+  const selected = text.slice(highlight.start, highlight.end);
+  const visible = selected && !selected.trim()
+    ? text.slice(0, highlight.start) + tokenDisplayGlyph(selected) + text.slice(highlight.end)
+    : text;
+  const wrapped = wrapText(visible, runs, Math.max(1, measure));
   const centerIndex = Math.max(0, wrapped.findIndex((line) =>
     line.start < highlight.end && line.end > highlight.start
   ));

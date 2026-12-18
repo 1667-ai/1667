@@ -191,6 +191,8 @@ export interface StoryNode {
   rewrittenSpans?: TextRange[];
   /** This take began when the user typed at a seam (or composer Write). */
   human?: true;
+  /** Reusing this instruction requires the two source takes. */
+  mergeInstruction?: true;
   genId?: string;
   role?: "summary";
   chapterBreakId?: string;
@@ -576,6 +578,7 @@ function assertStoryNodeShape(node: Record<string, unknown>, label: string): voi
     optionalString(node, field, label);
   }
   optionalLiteral(node, "human", true, label);
+  optionalLiteral(node, "mergeInstruction", true, label);
   optionalLiteral(node, "editedByUser", true, label);
   optionalLiteral(node, "tokenProbabilities", true, label);
   optionalLiteral(node, "reasoning", true, label);
@@ -945,6 +948,10 @@ interface CreateNodeRequestBase {
 
 export interface CreateChildNodeRequest extends CreateNodeRequestBase {
   parentId: string | null;
+  /** Saving a stopped token continuation requires its server handoff. */
+  prefilled?: true;
+  /** A stopped merge requires the captured source revisions. */
+  mergeInstruction?: true;
   appendTo?: never;
   sourceNodeId?: never;
   genId?: string;

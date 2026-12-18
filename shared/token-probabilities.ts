@@ -78,6 +78,8 @@ export interface CapturedTokenProbabilities {
   readonly requested: number;
   readonly steps: readonly TokenProbabilityStep[];
   readonly truncated: boolean;
+  /** Streamed whitespace before the first prose character. Used only for alignment. */
+  readonly leadingWhitespace?: string;
 }
 
 export interface TokenProbabilityRecord {
@@ -137,15 +139,24 @@ export interface AlignedTokenProbabilities {
 export function alignTokenProbabilities(
   steps: readonly TokenProbabilityStep[],
   storedSegment: string,
-  segmentStart: number
+  segmentStart: number,
+  leadingWhitespace = ""
 ): AlignedTokenProbabilities | null {
   const recorded = steps.map((step) => step.token).join("");
   if (recorded.length === 0 || storedSegment.length === 0) return null;
 
+  // A stop can cut the final token short while a new take trims its
+  // beginning. Only trim whitespace present at the start of the stream.
+  // After missing byte fragments the first recorded space can be mid-take.
+  const prefix = segmentStart === 0 ? recorded.trimStart() : recorded;
+  const trimmedPrefix = prefix.length > 0 && prefix.length < recorded.length
+    && leadingWhitespace.endsWith(recorded.slice(0, recorded.length - prefix.length))
+    && storedSegment.startsWith(prefix);
+
   // The recording covers part of the segment: truncation. Every step stays;
   // only the base offset shifts to where it actually sits.
   const truncationIndex = storedSegment.indexOf(recorded);
-  if (truncationIndex !== -1) {
+  if (!trimmedPrefix && truncationIndex !== -1) {
     return { steps, textOffset: segmentStart + truncationIndex };
   }
 
@@ -154,9 +165,9 @@ export function alignTokenProbabilities(
   // boundary lands inside a token instead of between two, narrow that token
   // to its included part if the excluded slice is whitespace-only; refuse
   // only when it is not.
-  const matchStart = recorded.indexOf(storedSegment);
+  const matchStart = trimmedPrefix ? recorded.length - prefix.length : recorded.indexOf(storedSegment);
   if (matchStart === -1) return null;
-  const matchEnd = matchStart + storedSegment.length;
+  const matchEnd = trimmedPrefix ? recorded.length : matchStart + storedSegment.length;
 
   const kept: TokenProbabilityStep[] = [];
   let cursor = 0;

@@ -11,6 +11,11 @@ export interface ReleaseNote {
  *  a release, and is not included. */
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.11.7-beta.4",
+    date: "2026-12-18",
+    body: "- **You can compare and merge two sibling takes.** Select **merge takes** in\n  the command palette. Compare events, tone, and Facts. Tell the model what\n  to keep from each take. You can also let the model write a new passage\n  from both takes. 1667 keeps the two source takes and saves a new sibling\n  take. Its Generation Record identifies both sources.\n\n- **1667 does not publish a package for Intel Macs.** This version has no\n  `@1667-ai/darwin-x64` package, and CI does not build or test that target. On\n  an Intel Mac, the launcher stops and tells you to install version 0.11.6.\n  Version 0.11.6 is the last stable version that has this package. You can also\n  build 1667 from source on an Intel Mac."
+  },
+  {
     version: "0.11.7-beta.2",
     date: "2026-12-17",
     body: "- **A change to a long story is faster.** Before this version, each change to\n  a story read the full story file and the text of each story part on the\n  story line from the disk again. Now 1667 keeps the text that it read and\n  examined for the next change. It also keeps the story file that it wrote\n  last, and it does not examine an unchanged file again. On a test story with\n  16,834 story parts, a change to a Fact took approximately 1.8 seconds. Now\n  it takes approximately 0.6 seconds."

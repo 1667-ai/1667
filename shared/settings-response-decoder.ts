@@ -14,7 +14,7 @@ import {
   type SubscriptionProtocolV2
 } from "./settings-v2-types.js";
 import { CONTINUATION_PROMPT_LAYOUTS } from "./continuation-prompt-optimization.js";
-import { MAX_DISCOVERED_MODELS } from "./settings-scalar-policy.js";
+import { MAX_DISCOVERED_MODELS, MAX_SETTINGS_TOKEN_COUNT } from "./settings-scalar-policy.js";
 import type { GenerationSettings, Provider } from "./types.js";
 import type { WritingPromptSettings } from "./settings-v5-writing.js";
 import { parseWritingPromptSettings } from "./settings-v5-writing-validation.js";
@@ -62,12 +62,19 @@ export function decodeSettingsViewResponse(
     "pendingRevision", "document", "effective", "effectiveProse", "activeWriting",
     "lastActivationOutcome"
   ], [
-    "effectiveProseReasoning", "effectiveProseContinuationPromptLayout",
+    "effectiveProseReasoning", "effectiveProseContinuationPromptLayout", "effectiveProseTokenRefusal",
+    "effectiveProseImageTokenCeiling",
     "subscriptionAuth", "subscriptionAutoSelectEligible", "readOnlyReason"
   ]);
   const activeWriting = decodeActiveWriting(response.activeWriting);
   const effective = decodeGenerationSettingsResponse(response.effective);
   const effectiveProse = decodeGenerationSettingsResponse(response.effectiveProse);
+  const ceiling = Object.hasOwn(response, "effectiveProseImageTokenCeiling")
+    ? nullablePositiveSafeInteger(response.effectiveProseImageTokenCeiling, "settings view.effectiveProseImageTokenCeiling")
+    : undefined;
+  if (ceiling !== undefined && (response.dataFormat !== 2 || (ceiling !== null && ceiling > MAX_SETTINGS_TOKEN_COUNT))) {
+    invalid("settings view.effectiveProseImageTokenCeiling");
+  }
   const effectiveProseReasoning = Object.hasOwn(response, "effectiveProseReasoning")
     ? reasoningDisplayValue(response.effectiveProseReasoning, "settings view.effectiveProseReasoning")
     : undefined;
@@ -140,6 +147,10 @@ export function decodeSettingsViewResponse(
     document: decodeDocument(response.document),
     effective,
     effectiveProse,
+    ...(ceiling === undefined ? {} : { effectiveProseImageTokenCeiling: ceiling }),
+    ...(Object.hasOwn(response, "effectiveProseTokenRefusal")
+      ? { effectiveProseTokenRefusal: nullableString(response.effectiveProseTokenRefusal, "settings view.effectiveProseTokenRefusal") }
+      : {}),
     effectiveProseReasoning,
     effectiveProseContinuationPromptLayout,
     ...(subscriptionAuth === undefined ? {} : { subscriptionAuth }),

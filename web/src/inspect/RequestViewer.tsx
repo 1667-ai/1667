@@ -18,6 +18,7 @@ import type { StoryPayload } from "../../../shared/types.js";
 import { useAppContext } from "../app/context.js";
 import { useStore } from "../app/store.js";
 import { currentCount } from "../context/state.js";
+import { MemorySources } from "../context/MemorySources.js";
 import { InspectChrome } from "./InspectPage.js";
 import { useInspectKeys } from "./keys.js";
 import { RequestDocument, type DocMessage, type DocSection } from "./RequestDocument.js";
@@ -69,6 +70,7 @@ export function RequestViewer(
         label: `${entry.category} · ${requestEntrySource(entry)}`,
         figure: formatTokensGraded(resolved.perMessage[index]!, resolved.perMessageGrade),
         extra: images.lines,
+        links: entry.category === "memory" ? <MemorySources sources={entry.sources} onClose={onClose} /> : null,
         content: message.content
       };
     });
@@ -82,6 +84,7 @@ export function RequestViewer(
     const parts = [
       `voice ${formatTokensGraded(breakdown.voice, resolved.perMessageGrade)}`,
       `facts ${formatTokensGraded(breakdown.facts, resolved.perMessageGrade)}`,
+      ...(breakdown.memory > 0 ? [`memory ${formatTokensGraded(breakdown.memory, resolved.perMessageGrade)}`] : []),
       `note ${formatTokensGraded(breakdown.note, resolved.perMessageGrade)}`,
       `story ${formatTokensGraded(breakdown.recent, resolved.perMessageGrade)}`,
       `summaries ${formatTokensGraded(breakdown.summary, resolved.perMessageGrade)}`,
@@ -94,7 +97,7 @@ export function RequestViewer(
       route: `operation ${projection.operation} · model ${projection.model} · context window ${projection.contextWindow === null ? "unknown" : formatTokensScaled(projection.contextWindow)} · ${tokenSourceLabel(withVisual.totalGrade)} · ${boundary}`,
       breakdown: parts.join(" · ")
     };
-  }, [projection, count]);
+  }, [projection, count, onClose]);
 
   return (
     <InspectChrome

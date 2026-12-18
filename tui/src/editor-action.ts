@@ -1,3 +1,4 @@
+import { takeMergeAction } from "./take-merge.js";
 import { continueDirections, toggleDirection } from "./story-directions.js";
 import { countWords } from "../../shared/story-text.js";
 import {
@@ -87,6 +88,8 @@ export async function inlineEditorAction(
   const host = state.mode === "EDITOR" ? state.editor : null;
   if (host === null) return;
   const editor = host;
+  if (editor.kind === "document" && editor.target.kind === "take-merge"
+    && await takeMergeAction(resolved, state, source, context, editor, editor.target, () => closeInlineEditor(state, editor))) return;
   const wheelScroll = resolved.action === "scroll-line-up"
     || resolved.action === "scroll-line-down";
   if (!wheelScroll) state.editorScrollDetached = false;
@@ -186,14 +189,14 @@ export async function inlineEditorAction(
     return;
   }
   const motion = composerMotion(
-    state.config.wordWrap === "on",
+    state.config.wordWrap === "on" || editor.kind === "document" && editor.target.kind === "take-merge" && editor.target.step !== "merge",
     () => Math.max(1, (context.renderer?.width ?? 80) - 4)
   );
   // Wheel input uses the scroll-line vocabulary shared by document viewers.
   // Keep it on the Fact body composer so the fixed header rows never receive
   // focus while the existing composer viewport follows the caret.
-  if (editor.kind === "fact"
-    && wheelScroll) {
+  if (wheelScroll && (editor.kind === "fact" || (editor.kind === "document"
+    && editor.target.kind === "take-merge" && editor.target.step === "select"))) {
     state.editorScrollTop = Math.max(
       0,
       state.editorScrollTop + (resolved.action === "scroll-line-up" ? -1 : 1)
@@ -286,6 +289,7 @@ async function saveInlineEditor(
     return;
   }
   const target = editor.target;
+  if (target.kind === "take-merge") return;
   if (target.kind === "directions") {
     if (partSave === "inplace") return toggleDirection(editor.composer);
     return await continueDirections(state, source, context, target, editor.composer.text,
@@ -865,6 +869,10 @@ function confirmOverwrite(
   editor: DocumentEditorSession
 ): boolean {
   const conflict = editor.conflict;
+  if (conflict?.resolution === "copy") {
+    state.toast = conflict.message;
+    return false;
+  }
   if (conflict === null || conflict.armed) return true;
   conflict.armed = true;
   const resolution = conflict.resolution === "create" ? "creates a new fact" : "overwrites";

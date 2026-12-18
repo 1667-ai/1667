@@ -1,6 +1,8 @@
-import { resolveFactState } from "../../../shared/fact-state.js";
-import type { FactStateProposal, FactStateProposalRequest } from "../../../shared/fact-state-proposals.js";
-import { factName } from "../../../shared/fact-view.js";
+import { textHash } from "../../../client/api.js";
+import { apiErrorCode } from "../../../client/api-error.js";
+import {
+  proposalTarget, proposalVersion, reviewFactStateProposals, type ProposedChange
+} from "../../../client/fact-state-review.js";
 import type { StoryPayload } from "../../../shared/types.js";
 import { isStoryPage } from "../app/router.js";
 import type { AppState } from "../app/state.js";
@@ -12,30 +14,10 @@ import type { FactEditorActionDependencies } from "./actions.js";
 import { runFactSave } from "./save.js";
 import { STATES_UNAVAILABLE_TOAST, type FactsState } from "./state.js";
 
-export interface ProposedChange extends FactStateProposal, FactStateProposalRequest {
-  readonly name: string;
-  readonly source: string;
-}
-
 export interface ProposalActions {
   suggest(payload: StoryPayload, genId: string): Promise<void>;
   accept(proposal: ProposedChange): Promise<void>;
   reject(proposal: ProposedChange): void;
-}
-
-/** Check the originating part, even after the writer moves on. An edit,
- * a different take or a new intervening Anchor can invalidate the review. */
-export function proposalTarget(payload: StoryPayload, proposal: ProposedChange) {
-  if (payload.id !== proposal.storyId) return null;
-  const index = payload.path.findIndex((part) => part.id === proposal.partId);
-  const take = payload.path[index];
-  if (!take || take.genId !== proposal.genId || take.text !== proposal.source) return null;
-  const fact = payload.facts.find((entry) => entry.id === proposal.factId);
-  if (!fact) return null;
-  const current = resolveFactState(fact, payload.path.slice(0, index + 1));
-  if (current.kind !== "active" || current.state.id !== proposal.stateId
-    || current.state.text !== proposal.currentText || current.state.anchorPartId === take.id) return null;
-  return { fact, partNumber: index + 1 };
 }
 
 export function createProposalActions(store: Store<AppState>, deps: FactEditorActionDependencies): ProposalActions {
@@ -49,28 +31,36 @@ export function createProposalActions(store: Store<AppState>, deps: FactEditorAc
   async function suggest(payload: StoryPayload, genId: string): Promise<void> {
     const { connection } = store.get();
     const take = payload.path.find((part) => part.genId === genId);
-    if (!take || take.role === "summary" || !payload.facts.length || connection.kind !== "connected"
+    const expectedAggregateVersion = proposalVersion(payload);
+    if (!take || take.role === "summary" || !payload.facts.length || !expectedAggregateVersion
+      || connection.kind !== "connected"
       || !connection.factProposalPreference || !connection.api.suggestFactStates) return;
     const storyId = payload.id;
     const request = { storyId, genId, partId: take.id };
     try {
       if (!await connection.factProposalPreference(storyId) || store.get().connection !== connection) return;
-      update((facts) => ({ ...facts, checking: [...facts.checking, request] }));
-      const proposals = await connection.api.suggestFactStates(request);
+      const expectedTextHash = await textHash(take.text);
       if (store.get().connection !== connection) return;
-      const pathIds = payload.path.map((part) => part.id);
-      const changes = proposals.flatMap((proposal) => {
-        const fact = payload.facts.find((entry) => entry.id === proposal.factId);
-        if (!fact || !take.text.includes(proposal.quote)) return [];
-        const change = { ...proposal, ...request, name: factName(fact, pathIds), source: take.text };
-        return proposalTarget(payload, change) === null ? [] : [change];
-      });
+      update((facts) => ({ ...facts, checking: [...facts.checking, request] }));
+      const proposals = await connection.api.suggestFactStates({ ...request, expectedTextHash, expectedAggregateVersion });
+      if (store.get().connection !== connection) return;
+      const changes = reviewFactStateProposals(payload, request, proposals);
       if (!changes.length) return;
       update((facts) => ({ ...facts, proposals: [...changes, ...facts.proposals] }));
       const { route } = store.get();
       const where = isStoryPage(route) && route.id === storyId ? "Facts (f)" : `Facts for ${payload.title}`;
       pushToast(store, `Review ${changes.length} Fact State ${changes.length === 1 ? "change" : "changes"} in ${where}.`);
     } catch (error) {
+      const current = store.get();
+      if (current.connection !== connection) return;
+      if (apiErrorCode(error) === "revision_conflict" && isStoryPage(current.route) && current.route.id === storyId
+        && current.story.kind === "loaded" && current.story.payload.id === storyId) {
+        // adoptPayload checks that the reload still belongs to the open story
+        // and cannot replace a newer revision. Never retry a paid request.
+        const fresh = await connection.api.loadStory(storyId).catch(() => null);
+        if (store.get().connection !== connection) return;
+        if (fresh) deps.story.adoptPayload(storyId, fresh);
+      }
       pushToast(store, `Could not suggest Fact State changes for ${payload.title}. ${errorMessage(error)}`);
     } finally {
       if (store.get().facts.checking.includes(request)) {
@@ -94,6 +84,7 @@ export function createProposalActions(store: Store<AppState>, deps: FactEditorAc
     update((facts) => ({ ...facts, busy: true }));
     const result = await runFactSave(state.connection.api, {
       kind: "state-create", storyId, factId, body: { text, anchorPartId: partId },
+      reviewedVersion: target.reviewedVersion,
       knownStateIds: new Set(target.fact.states.map((item) => item.id))
     });
     update((facts) => ({ ...facts, busy: false }));

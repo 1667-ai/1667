@@ -5,6 +5,20 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.11.7-beta.4 - 2026-12-18
+
+- **You can compare and merge two sibling takes.** Select **merge takes** in
+  the command palette. Compare events, tone, and Facts. Tell the model what
+  to keep from each take. You can also let the model write a new passage
+  from both takes. 1667 keeps the two source takes and saves a new sibling
+  take. Its Generation Record identifies both sources.
+
+- **1667 does not publish a package for Intel Macs.** This version has no
+  `@1667-ai/darwin-x64` package, and CI does not build or test that target. On
+  an Intel Mac, the launcher stops and tells you to install version 0.11.6.
+  Version 0.11.6 is the last stable version that has this package. You can also
+  build 1667 from source on an Intel Mac.
+
 ## 0.11.7-beta.2 - 2026-12-17
 
 - **A change to a long story is faster.** Before this version, each change to

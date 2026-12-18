@@ -96,7 +96,7 @@ function Shell() {
             warnings={recoveryWarnings}
             onDismiss={(mutationId) => {
               if (connection.kind === "connected") {
-                void connection.transport.dismissArchivedMutation(mutationId);
+                void connection.dismissArchivedMutation(mutationId);
               }
             }}
           />

@@ -56,7 +56,7 @@ export const NODE = closedShape([
 ], [
   "preview", "words", "tokens", "updatedAt", "genId", "rewriteId", "role", "chapterBreakId",
   "coveredExtent", "madeAt", "editedByUser", "human", "syntheticEmpty", "tokenProbabilityId",
-  "generationRecordIds", "reasoningId", "attribution", "rewrittenSpans"
+  "generationRecordIds", "reasoningId", "attribution", "rewrittenSpans", "mergeInstruction"
 ]);
 const EXTENT = closedShape(["fromPartId", "toPartId"]);
 const ATTRIBUTION = closedShape(["source", "ranges"], ["deletedCharacters"]);
@@ -183,7 +183,7 @@ export function assertNodeCommonFields(node: Record<string, unknown>, label: str
   optionalIdentifier(node.chapterBreakId, `${label}.chapterBreakId`);
   if (node.coveredExtent !== undefined) assertExtent(node.coveredExtent, `${label}.coveredExtent`);
   optionalTimestamp(node.madeAt, `${label}.madeAt`);
-  for (const field of ["editedByUser", "human", "syntheticEmpty"] as const) {
+  for (const field of ["editedByUser", "human", "syntheticEmpty", "mergeInstruction"] as const) {
     if (node[field] !== undefined) literal(node[field], true, `${label}.${field}`);
   }
   assertHash(node.revisionId, `${label}.revisionId`);

@@ -32,10 +32,13 @@
 .cat-facts { background: var(--canon); }
 .cat-recent { background: var(--dim); }
 .cat-summary { background: var(--summary); }
+.cat-memory { background: var(--ink); }
 .cat-note { background: var(--stale-amber); }
 .cat-visual { background: var(--faint); }
 .context-legend { display: flex; flex-direction: column; gap: var(--s-1); list-style: none; margin: 0; padding: 0; }
-.context-legend-row { align-items: center; display: flex; font-size: var(--fs-small); gap: var(--s-2); }
+.context-legend-row { align-items: center; display: flex; flex-wrap: wrap; font-size: var(--fs-small); gap: var(--s-2); }
+.memory-sources { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: var(--s-1); }
+.memory-sources .btn { color: var(--accent); font: var(--font-meta); text-decoration: underline; text-underline-offset: 3px; }
 .context-swatch { border-radius: var(--r-xs); display: inline-block; flex: none; height: var(--s-2); width: var(--s-2); }
 .context-legend-label { color: var(--dim); flex: 1; }
 .context-legend-count { color: var(--ink); font: var(--font-meta); }

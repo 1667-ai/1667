@@ -134,7 +134,7 @@ test("Windows x64 has a published native archive", () => {
     RELEASE_TARGETS
       .filter((descriptor) => descriptor.heldFromPublication !== null)
       .map((descriptor) => descriptor.artifactTarget),
-    []
+    ["darwin-x64"]
   );
   assert.ok(BUILT_ARTIFACT_TARGETS.includes("windows-x64"));
   assert.ok((PUBLISHED_ARTIFACT_TARGETS as readonly string[]).includes("windows-x64"));
@@ -172,7 +172,6 @@ test("the published set is the built set minus the holds, in matrix order", () =
   );
   assert.deepEqual([...PUBLISHED_ARTIFACT_TARGETS], [
     "darwin-arm64",
-    "darwin-x64",
     "linux-arm64",
     "linux-x64",
     "windows-x64"

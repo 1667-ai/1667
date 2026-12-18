@@ -51,7 +51,8 @@ export async function fakeModel(
   reply: (
     body: Record<string, unknown>,
     response: ServerResponse
-  ) => void | Promise<void>
+  ) => void | Promise<void>,
+  renderTemplate?: (body: Record<string, unknown>) => string
 ): Promise<{ baseUrl: string; requests: Record<string, unknown>[] }> {
   const requests: Record<string, unknown>[] = [];
   const handlerErrors: unknown[] = [];
@@ -65,6 +66,11 @@ export async function fakeModel(
       const body = JSON.parse(
         await requestText(request)
       ) as Record<string, unknown>;
+      if (renderTemplate && request.url === "/apply-template") {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ prompt: renderTemplate(body) }));
+        return;
+      }
       requests.push(body);
       await reply(body, response);
     } catch (error) {

@@ -18,7 +18,7 @@ export interface ContinuationAssemblyInput {
   readonly settings: GenerationSettings;
   readonly contextParts: readonly StoryNode[];
   readonly instruction: string;
-  readonly appendLast: boolean;
+  readonly appendLast: boolean | "token";
   readonly images: readonly StoryImageAttachment[];
 }
 

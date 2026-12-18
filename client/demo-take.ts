@@ -12,6 +12,7 @@ export interface CreateDemoTakeOptions {
   readonly source?: StoryNode | null;
   /** Provider commits pass this; human and edit-as-sibling takes omit it. */
   readonly genId?: string;
+  readonly mergeInstruction?: true;
   /** Replaces the default human-edit attribution derivation when given — the
    *  rewrite path needs the model-replacement shape
    *  `attributionAfterReplacement` computes, never the human-edit one. */
@@ -56,6 +57,7 @@ export function createDemoTake(
   });
   if (human) node.human = true;
   if (genId !== undefined) node.genId = genId;
+  if (options.mergeInstruction || (source?.mergeInstruction && source.instruction === instruction)) node.mergeInstruction = true;
   story.nodes.push(node);
   if (endpointTag !== undefined) endpointTag.nodeId = id;
   switchToNode(story, id, { stopAtNode: true });

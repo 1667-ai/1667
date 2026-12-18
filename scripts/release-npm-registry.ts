@@ -27,7 +27,8 @@ import {
 
 const execFileAsync = promisify(execFile);
 const MAX_NPM_OUTPUT_BYTES = 8 * 1024 * 1024;
-const DEFAULT_VISIBILITY_TIMEOUT_MS = 10 * 60_000;
+// npm can return 404 during automated review even after it accepted the upload.
+const DEFAULT_VISIBILITY_TIMEOUT_MS = 60 * 60_000;
 const DEFAULT_POLL_INTERVAL_MS = 10_000;
 const COMMIT = /^[0-9a-f]{40}$/;
 const NPM_CREDENTIAL_VARIABLE = /^(?:NODE_AUTH_TOKEN|NPM_TOKEN|NPM_AUTH_TOKEN)$/iu;
@@ -120,7 +121,7 @@ export class NpmReleaseRegistry implements NpmPublicationRegistry {
           ...commonArguments
         ], cwd, environment);
       } catch (error) {
-        if (!npmVersionAlreadyExists(error)) throw error;
+        if (!npmVersionAlreadyExists(error, packageToPublish.version)) throw error;
         throw new NpmPublicationAlreadyExistsError(
           `${packageToPublish.name}@${packageToPublish.version} already exists`,
           { cause: error }
@@ -131,7 +132,7 @@ export class NpmReleaseRegistry implements NpmPublicationRegistry {
 
   async waitUntilVerified(packages: readonly NpmPublicationPackage[]): Promise<void> {
     const deadline = this.#now() + this.#visibilityTimeoutMs;
-    let lastError: unknown = new Error("npm package is not visible");
+    let lastError = new Error("npm package is not visible");
     while (this.#now() < deadline) {
       try {
         for (const packageToVerify of packages) {
@@ -151,9 +152,8 @@ export class NpmReleaseRegistry implements NpmPublicationRegistry {
       }
     }
     throw new NpmPublicationPendingTimeoutError(
-      "npm package visibility or provenance did not settle in time", {
-      cause: lastError
-      }
+      `npm package visibility or provenance did not settle in time. ${lastError.message}`,
+      { cause: lastError }
     );
   }
 
@@ -409,11 +409,14 @@ export function npmDistTagForVersion(version: string): "beta" | "latest" {
   return distTagForChannel(isPrereleaseVersion(version) ? "beta" : "stable");
 }
 
-function npmVersionAlreadyExists(error: unknown): boolean {
+function npmVersionAlreadyExists(error: unknown, version: string): boolean {
   if (!(error instanceof Error)) return false;
   const stderr = (error as Error & { readonly stderr?: unknown }).stderr;
   if (typeof stderr !== "string") return false;
-  return /\bEPUBLISHCONFLICT\b/u.test(stderr)
+  // A staged version still needs the same integrity, tag, and provenance checks.
+  return (/\bE409\b/u.test(stderr)
+      && stderr.includes(`Cannot publish over previously staged version "${version}"`))
+    || /\bEPUBLISHCONFLICT\b/u.test(stderr)
     || /cannot publish over (?:the )?previously published versions?/iu.test(stderr);
 }
 

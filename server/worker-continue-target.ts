@@ -1,6 +1,7 @@
 import type { WorkerInput } from "../shared/worker-protocol.js";
 import { isDraftImageLeaseId, MAX_ACTIVE_PROMPT_IMAGES, type DraftImageReference } from "../shared/image-attachment.js";
 import { ServiceError } from "./errors.js";
+import { parseTakeMerge } from "./take-merge.js";
 import { HASH_PATTERN } from "./story-format.js";
 import { requireRecord } from "./validation.js";
 
@@ -13,9 +14,11 @@ export function parseWorkerContinueTarget(
   for (const [key, child] of Object.entries(target)) {
     if (child === undefined) continue;
     switch (key) {
+      case "merge":
       case "parentId":
       case "appendTo":
       case "expectedTextHash":
+      case "alternative":
         break;
       default:
         throw badTarget(`target.${key} is not supported`);
@@ -27,6 +30,8 @@ export function parseWorkerContinueTarget(
     throw badTarget("target.parentId must be a string or null");
   }
   return {
+    ...(target.alternative === undefined ? {} : { alternative: parseTokenAlternative(target.alternative) }),
+    ...(target.merge === undefined ? {} : { merge: parseTakeMerge(target.merge) }),
     ...(target.parentId === undefined ? {} : { parentId: target.parentId }),
     ...(target.appendTo === undefined
       ? {}
@@ -34,6 +39,18 @@ export function parseWorkerContinueTarget(
     ...(target.expectedTextHash === undefined
       ? {}
       : { expectedTextHash: targetString(target.expectedTextHash, "target.expectedTextHash") })
+  };
+}
+
+export function parseTokenAlternative(value: unknown) {
+  const { sourceId, tokenIndex, alternativeIndex, token } = requireRecord(value, "alternative");
+  if (typeof tokenIndex !== "number" || !Number.isSafeInteger(tokenIndex) || tokenIndex < 0
+    || typeof alternativeIndex !== "number" || !Number.isSafeInteger(alternativeIndex) || alternativeIndex < 0) {
+    throw badTarget("Invalid token or alternative index.");
+  }
+  return {
+    sourceId: targetString(sourceId, "sourceId"), tokenIndex, alternativeIndex,
+    token: targetString(token, "token")
   };
 }
 

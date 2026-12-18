@@ -10,10 +10,11 @@ read_when:
 # Summary takes
 
 A **summary take** is a node inside the current story with `role: "summary"`.
-It condenses the active line through an exact part boundary or selection and is
-created as a child of that source node. Later generation starts its context at
-the most recent summary node, so all earlier prose remains visible in the story
-tree without being sent to the model again.
+It condenses the active line through a part boundary or selection.
+1667 adds it as a child of the source node. The most recent summary take starts
+the raw context for later requests. Earlier prose stays in the story tree.
+For long story lines, the [Memory section](model-providers.md#recall-earlier-text)
+can include short passages from that prose.
 
 The saved instruction tells later continuations to treat the recap as
 established context and resume from its final `BRANCH-POINT STATE`, without

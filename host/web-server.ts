@@ -92,6 +92,7 @@ export interface WebServerOptions {
   readonly assets: ReadonlyMap<string, WebAsset>;
   /** The project root, shown once `/api/status` is authorized. */
   readonly projectLabel: string;
+  readonly factProposalProject?: string;
   /** The running build's version, shown once `/api/status` is authorized. */
   readonly version: string;
   readonly readingPositions: ReadingPositionsService;
@@ -138,6 +139,7 @@ export async function startWebServer(options: WebServerOptions): Promise<WebServ
     tokenBuffer: Buffer.from(token, "hex"),
     assets: options.assets,
     projectLabel: options.projectLabel,
+    factProposalProject: options.factProposalProject ?? options.projectLabel,
     version: options.version,
     readingPositions: options.readingPositions,
     updateNotice: options.updateNotice
@@ -183,6 +185,7 @@ export interface RequestContext {
   readonly tokenBuffer: Buffer;
   readonly assets: ReadonlyMap<string, WebAsset>;
   readonly projectLabel: string;
+  readonly factProposalProject: string;
   readonly version: string;
   readonly readingPositions: ReadingPositionsService;
   readonly updateNotice: UpdateNoticeService;

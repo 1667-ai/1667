@@ -207,6 +207,7 @@ function takeProjection(payload: StoryPayload, stream: StreamView, text: string)
   const pending = projectPendingTake(payload, {
     targetId: stream.targetId,
     parentId: stream.parentId,
+    allowDetached: stream.merge !== undefined,
     instruction: stream.instruction,
     startedAt: stream.startedAt,
     ...(stream.genId === undefined ? {} : { genId: stream.genId }),

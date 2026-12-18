@@ -2,17 +2,20 @@ import { applicableFactStates } from "../shared/fact-consistency.js";
 import type { FactConsistencyApplicableFact } from "../shared/fact-consistency-contract.js";
 import { MAX_FACT_CONSISTENCY_RUN_BYTES } from "../shared/fact-consistency-contract.js";
 import { factConsistencyFactStateText } from "../shared/fact-consistency-prompt.js";
-import { factStatesTextLength } from "../shared/fact-state.js";
+import { factStateProposalCapacity } from "../shared/fact-state.js";
 import type { FactStateProposal } from "../shared/fact-state-proposals.js";
 import { renderPromptPlan, type PromptPlan } from "../shared/prompt-plan.js";
+import { parseStoryAggregateVersion } from "../shared/story-aggregate-version.js";
 import { activePath } from "../shared/story-tree.js";
 import { estimateTokens } from "../shared/tokens.js";
-import { MAX_FACT_STATES, MAX_FACT_TEXT_CHARS, type Story } from "../shared/types.js";
 import { hasUnpairedSurrogate, unicodeScalarLength } from "../shared/unicode.js";
 import { ServiceError } from "./errors.js";
 import { factConsistencySettings, publicProviderFailure } from "./fact-consistency-prompts.js";
 import { createPromptCacheRequest } from "./provider-cache-policy.js";
 import { streamCompletion } from "./providers.js";
+import { sameStoryAggregateVersion } from "./story-aggregate-state.js";
+import { HASH_PATTERN, sha256 } from "./story-format.js";
+import { nodeRewriteId } from "./story-node-text.js";
 import type { FactConsistencyServiceDependencies } from "./story-service-fact-consistency.js";
 import { requireRecord, requireString } from "./validation.js";
 
@@ -48,8 +51,7 @@ function parseProposals(
   raw: string,
   source: string,
   facts: readonly FactConsistencyApplicableFact[],
-  story: Story,
-  partId: string
+  capacity: ReadonlyMap<string, number>
 ): FactStateProposal[] {
   const body = raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/iu, "$1");
   let items: unknown;
@@ -70,9 +72,7 @@ function parseProposals(
     if (typeof item.text !== "string" || hasUnpairedSurrogate(item.text)) continue;
     const text = item.text.trim().normalize("NFC");
     if (text === "" || text === fact.text.trim()) continue;
-    const states = story.facts.find((entry) => entry.id === fact.factId)!.states;
-    if (states.some((state) => state.anchorPartId === partId) || states.length >= MAX_FACT_STATES
-      || factStatesTextLength(states) + unicodeScalarLength(text) > MAX_FACT_TEXT_CHARS) continue;
+    if (unicodeScalarLength(text) > (capacity.get(fact.factId) ?? 0)) continue;
     proposals.set(fact.factId, {
       factId: fact.factId, stateId: fact.stateId, currentText: fact.text, text, quote
     });
@@ -90,17 +90,37 @@ export async function suggestFactStates(
   const input = requireRecord(value);
   const storyId = requireString(input.storyId, "storyId");
   const partId = requireString(input.partId, "partId");
-  const genId = requireString(input.genId, "genId");
-  const story = await dependencies.stories.load(storyId);
+  const genId = input.genId === null ? null : requireString(input.genId, "genId");
+  const expectedTextHash = requireString(input.expectedTextHash, "expectedTextHash");
+  if (!HASH_PATTERN.test(expectedTextHash)) throw new ServiceError(400, "Invalid expectedTextHash");
+  let expectedVersion;
+  try {
+    expectedVersion = parseStoryAggregateVersion(input.expectedAggregateVersion);
+  } catch {
+    throw new ServiceError(400, "Invalid expectedAggregateVersion");
+  }
+  const { story, aggregateVersion } = await dependencies.stories.loadVersioned(storyId);
+  if (!aggregateVersion || !sameStoryAggregateVersion(aggregateVersion, expectedVersion)) {
+    throw new ServiceError(409, "The story changed before review.", "revision_conflict");
+  }
   const path = activePath(story);
   const position = path.findIndex((part) => part.id === partId);
   const take = path[position];
-  if (take === undefined || take.role === "summary" || take.genId !== genId) {
+  // Only an untouched sibling rewrite has a unique part id in place of a
+  // generation id. Every in-place edit or rewrite sets updatedAt.
+  if (take === undefined || take.role === "summary" || (take.genId ?? null) !== genId
+    || (genId === null && (take.updatedAt !== undefined || nodeRewriteId(take) === undefined))) {
     throw new ServiceError(409, "The generated take is no longer on the selected story line.", "conflict");
+  }
+  if (sha256(take.text) !== expectedTextHash) {
+    throw new ServiceError(409, "The generated take changed before review.", "conflict");
   }
   const positions = new Map(path.map((part, index) => [part.id, index]));
   const facts = applicableFactStates(story.facts, positions, position);
   if (facts.length === 0 || !take.text.trim()) return [];
+  // Keep all applicable states in the prompt when at least one Fact can change.
+  const capacity = new Map(story.facts.map((fact) => [fact.id, factStateProposalCapacity(fact.states, partId)]));
+  if (!facts.some((fact) => (capacity.get(fact.factId) ?? 0) > 0)) return [];
   const loaded = await dependencies.settings.loadGeneration("utility");
   const settings = factConsistencySettings(loaded.settings);
   const prompt = proposalPrompt(take.text, facts);
@@ -124,5 +144,5 @@ export async function suggestFactStates(
     throw publicProviderFailure(error);
   }
   signal.throwIfAborted();
-  return parseProposals(raw, take.text, facts, story, partId);
+  return parseProposals(raw, take.text, facts, capacity);
 }

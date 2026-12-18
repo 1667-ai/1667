@@ -8,12 +8,14 @@ import {
   isSemVer
 } from "../shared/semver.js";
 import {
+  BUILT_ARTIFACT_TARGETS,
   PUBLISHED_ARTIFACT_TARGETS
 } from "../shared/release-targets.js";
 
 const COMMIT = /^[0-9a-f]{40}$/;
 const COMPLETION_PREFIX = "refs/tags/released/v";
 const DIGEST = /^[0-9a-f]{64}$/u;
+const HISTORICAL_TARGETS = new Set(["launcher", ...BUILT_ARTIFACT_TARGETS]);
 const PUBLICATION_TARGETS = new Set(["launcher", ...PUBLISHED_ARTIFACT_TARGETS]);
 
 export interface ReleaseCompletionRef {
@@ -88,7 +90,7 @@ function completedReleases(
     }
     const suffix = entry.ref.slice(COMPLETION_PREFIX.length);
     const targetName = resolvedCommit(entry);
-    const marker = publicationMarker(suffix);
+    const marker = publicationMarker(suffix, version);
     if (marker !== null) {
       if (marker.version === version && targetName !== sourceCommit) {
         throw new Error(`Release ${version} publication marker targets a different commit`);
@@ -124,7 +126,8 @@ function resolvedCommit(entry: ReleaseCompletionRef): string {
 }
 
 function publicationMarker(
-  suffix: string
+  suffix: string,
+  candidateVersion: string
 ): { readonly kind: "attempted" | "quarantined"; readonly version: string } | null {
   if (suffix.endsWith("_quarantined")) {
     const version = suffix.slice(0, -"_quarantined".length);
@@ -138,9 +141,15 @@ function publicationMarker(
   const digestSeparator = attempt.lastIndexOf("_");
   const target = attempt.slice(0, digestSeparator);
   const digest = attempt.slice(digestSeparator + 1);
-  if (!isSemVer(version) || digestSeparator <= 0
-    || !PUBLICATION_TARGETS.has(target) || !DIGEST.test(digest)) {
+  if (!isSemVer(version) || digestSeparator <= 0 || !DIGEST.test(digest)) {
     throw new Error("Malformed release publication attempt ref");
+  }
+  // An earlier release can have published a target that is now on hold.
+  const targets = compareSemVer(version, candidateVersion) < 0
+    ? HISTORICAL_TARGETS
+    : PUBLICATION_TARGETS;
+  if (!targets.has(target)) {
+    throw new Error(`Malformed release publication attempt ref for ${version}: ${target}`);
   }
   return Object.freeze({ kind: "attempted", version });
 }
