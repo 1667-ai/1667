@@ -1,9 +1,10 @@
-import { apiErrorCode } from "../../../client/api-error.js";
+import { ApiFailureError, apiErrorCode } from "../../../client/api-error.js";
 import { selectedAdvisorTake } from "../../../client/fact-state-review.js";
 import { sameAdvisorLine, writeDirections, type DirectionChoice } from "../../../shared/story-advisors.js";
 import { DEFAULT_INSTRUCTION } from "../../../shared/continuation-plan.js";
 import { storyAggregateVersionIsAtLeast } from "../../../shared/story-aggregate-version.js";
 import type { StoryPayload } from "../../../shared/types.js";
+import { recordNotice } from "../app/notices.js";
 import { isStoryPage } from "../app/router.js";
 import { runBusyToast } from "../app/run-lock.js";
 import type { AppState } from "../app/state.js";
@@ -29,6 +30,23 @@ export interface DirectionDraft {
 
 export interface DirectionSession extends DirectionDraft {
   readonly payload: StoryPayload;
+  readonly error?: string;
+}
+
+function suggestionError(error: unknown): string {
+  if (!(error instanceof ApiFailureError)) return errorMessage(error);
+  switch (error.timeout) {
+    case "provider-response-header":
+      return "The model server did not respond in time. Wait for it to be ready, or increase Header timeout in Advanced settings.";
+    case "provider-idle":
+      return "The model stopped responding. Check the server or increase Idle timeout in Advanced settings.";
+    // provider-sse.ts uses the total deadline while waiting for the first token.
+    case "provider-total":
+    case "provider-first-token":
+      return "The model ran out of time. To allow more time, increase Total timeout in Advanced settings.";
+    default:
+      return error.message;
+  }
 }
 
 function sameSnapshot(before: DirectionDraft, after: StoryPayload): boolean {
@@ -65,8 +83,8 @@ export function createDirectionActions(
         return;
       }
     }
+    if (directions?.choices === null && (!isStoryPage(route) || route.id !== directions.payload.id)) return close();
     if (directions && !onStory(directions.payload.id)) {
-      if (!directions.choices) return close();
       const { payload, ...draft } = directions;
       store.set((state) => ({ ...state, directions: null, directionDrafts: { ...directionDrafts, [payload.id]: draft } }));
       return;
@@ -86,15 +104,18 @@ export function createDirectionActions(
   }
 
   async function suggest(): Promise<void> {
-    const { story, route, connection } = store.get();
+    const state = store.get();
+    const { story, route, connection, directions } = state;
     if (!isStoryPage(route) || story.kind !== "loaded" || story.payload.id !== route.id
       || connection.kind !== "connected") return;
-    const busy = runBusyToast(store.get(), route.id);
+    // Retry owns this dialog. Keep every other run lock in force.
+    const retry = directions?.error ? directions : null;
+    const busy = runBusyToast(retry ? { ...state, directions: null } : state, route.id);
     if (busy !== null) {
       pushToast(store, busy);
       return;
     }
-    const parentId = effectiveFocusedPartId(story);
+    const parentId = retry ? retry.parentId : effectiveFocusedPartId(story);
     // A direction is always a new take, even at the end of the line.
     const refusal = generationEditorRefusal(store.get(), { focusedPartId: parentId, instruction: DEFAULT_INSTRUCTION });
     if (refusal) {
@@ -103,7 +124,8 @@ export function createDirectionActions(
     }
     const controller = new AbortController();
     pending = controller;
-    const session = { parentId, payload: story.payload, reviewedVersion: story.payload.aggregateVersion, choices: null, initial: [] };
+    const payload = retry?.payload ?? story.payload;
+    const session = { parentId, payload, reviewedVersion: payload.aggregateVersion, choices: null, initial: [] };
     store.set((state) => ({ ...state, directions: session }));
     try {
       const results = await connection.api.suggestDirections(route.id, parentId, controller.signal, session.reviewedVersion);
@@ -113,10 +135,17 @@ export function createDirectionActions(
       const initial = choices.map((item) => item.direction);
       store.set((state) => ({ ...state, directions: { ...session, choices, initial } }));
     } catch (error) {
-      if (pending !== controller) return;
-      close();
-      if (apiErrorCode(error) === "revision_conflict") await reload(route.id);
-      pushToast(store, errorMessage(error));
+      if (pending !== controller || store.get().directions !== session) return;
+      pending = null;
+      if (apiErrorCode(error) === "revision_conflict") {
+        close();
+        await reload(route.id);
+        pushToast(store, errorMessage(error));
+        return;
+      }
+      const message = suggestionError(error);
+      store.set((state) => ({ ...state, directions: { ...session, error: message } }));
+      recordNotice(store, "toast", errorMessage(error));
     }
   }
 

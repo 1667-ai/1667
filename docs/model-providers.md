@@ -487,6 +487,20 @@ The default advisors are a plot editor, a genre reader, and a contrarian.
 directions. Each advisor suggests one sentence. You can still use Continue
 without an advisor request.
 
+The advisors request one output budget for all three directions. Some models
+include the thought in this budget. If the context window is small, 1667
+can decrease the budget to keep recent story text.
+
+If the model reaches its output limit, the error shows the budget that the
+advisors requested. A subscription provider can adjust this value or add
+tokens for the thought. Check **max tokens** for the Utility Generation
+Profile. Also check the model's output limit.
+
+By default, the **llama.cpp** chat preset asks the model to skip the thought
+for advisor requests. The model template must support `enable_thinking`.
+If you set a different reasoning effort or thinking mode, 1667 uses your
+setting. This option does not change Continue.
+
 1. Select the story part where you want to continue.
 2. Press `Shift+A` to ask the advisors. You can also select **ask advisors**
    in the command palette.

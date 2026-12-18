@@ -1,5 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import type { Browser, Locator, Page } from "playwright-core";
+import { createDurableMutationId } from "../../shared/durable-mutation-id.js";
+import { applyBasicSettingsDraft } from "../../shared/settings-basic-draft.js";
 import { cleanupWebProcesses, scratchProject, spawnWeb, type ReadyWeb } from "../test/web-e2e-fixture.js";
 import {
   afterAllHook,
@@ -128,6 +132,69 @@ test("Shift+A asks advisors and writes the selected takes as siblings at the foc
   const saved = await api.loadStory(storyId);
   expect(saved.nodes.filter((part) => part.parentId === parent.id).length).toBe(3);
   expect(saved.path.at(-1)?.instruction).toBe(edit);
+});
+
+test("advisors keep a timeout visible and retry a local model that thinks before answering", async () => {
+  let attempts = 0;
+  const model = createServer(async (request, response) => {
+    if (request.method !== "POST") return response.writeHead(404).end();
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    if (++attempts === 1) return; // Hold the headers until the client cancels.
+    const { max_tokens } = JSON.parse(body) as { max_tokens: number };
+    const thought = { delta: { reasoning_content: " draft" } };
+    const answer = max_tokens > 300
+      ? { delta: { content: "Hide the key.\nLight the lamp.\nOpen the gate." }, finish_reason: "stop" }
+      : { delta: {}, finish_reason: "length" };
+    const events = [...Array(Math.min(300, max_tokens)).fill(thought), answer];
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.end(events.map((choice) => `data: ${JSON.stringify({ choices: [choice] })}\n\n`).join("")
+      + "data: [DONE]\n\n");
+  });
+  await new Promise<void>((resolve) => model.listen(0, "127.0.0.1", resolve));
+  try {
+    const web = await spawnPaletteWeb();
+    const api = await openInspectionApi(web);
+    const view = await api.getSettings();
+    if (!view.editable) throw new Error("Expected editable settings.");
+    const draft = applyBasicSettingsDraft(view.document, {
+      ...view.effective, provider: "openai-compatible", baseUrl: `http://127.0.0.1:${(model.address() as AddressInfo).port}/v1`,
+      model: "local", apiKeyEnv: null, allowInsecureHttp: true, maxTokens: 1024
+    });
+    const profile = draft.profiles[draft.routing.default]!;
+    const id = draft.models[profile.modelId]!.connectionId;
+    const connection = draft.connections[id]!;
+    const mutationId = createDurableMutationId();
+    await api.saveSettings({
+      mutationId, transportOperationId: `advisor-test:${mutationId}`, expectedStateGeneration: view.stateGeneration,
+      document: { ...draft, connections: { ...draft.connections,
+        [id]: { ...connection, timeouts: { ...connection.timeouts, responseHeaderMs: 500 } } } }
+    });
+    const { page, storyId } = await openSeededStory(web, "The Signal");
+    const before = await api.loadStory(storyId);
+    await page.getByText(before.path[0]!.text).click();
+    await page.keyboard.press("Shift+A");
+    const dialog = page.getByRole("dialog", { name: "Suggested directions" });
+    await dialog.getByRole("alert").filter({ hasText: "Header timeout" }).waitFor({ timeout: 5000 });
+    expect(attempts).toBe(1);
+    await screenshot(page, "advisor-timeout");
+    const retry = dialog.getByRole("button", { name: "Try again" });
+    await retry.focus();
+    await page.keyboard.press("Enter");
+    await retry.waitFor({ state: "detached" });
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBeTrue();
+    await page.keyboard.press("m");
+    await dialog.getByRole("checkbox").first().waitFor({ timeout: 5000 });
+    expect(new URL(page.url()).hash).toBe(`#/story/${storyId}`);
+    expect(await dialog.getByRole("textbox").allTextContents()).toEqual(["Hide the key.", "Light the lamp.", "Open the gate."]);
+    expect(attempts).toBe(2);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    expect((await api.loadStory(storyId)).aggregateVersion).toEqual(before.aggregateVersion);
+  } finally {
+    model.closeAllConnections();
+    model.close();
+  }
 });
 
 test("ask advisors uses the story descriptions and falls back to the saved defaults", async () => {
