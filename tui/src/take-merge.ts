@@ -25,6 +25,7 @@ export interface TakeMergeTarget {
   comparison?: TakeComparison;
   comparing?: AbortController;
   pendingGenId?: string;
+  unavailable?: boolean;
 }
 
 function display(state: RuntimeState, target: TakeMergeTarget) {
@@ -45,19 +46,23 @@ function display(state: RuntimeState, target: TakeMergeTarget) {
     }
   }
   const editing = step === "merge";
-  const initial = editing ? "" : selection.join("\n\n");
+  const initial = target.unavailable
+    ? [NEED_SIBLINGS, target.draft].filter(Boolean).join("\n\n")
+    : editing ? "" : selection.join("\n\n");
   const composer = createComposer(editing ? target.draft : initial);
   if (!editing) moveComposerTo(composer, 0);
-  const title = step === "select" ? "merge takes" : step === "merge" ? "merge instruction" : "synthesize";
+  const heading = step === "select" ? "merge takes" : step === "merge" ? "merge instruction" : "synthesize";
+  const title = target.unavailable ? "story changed" : heading + " · A " + takes[a]!.number + " · B " + takes[b]!.number;
   // A palette can suspend this editor while the comparison is running.
   // Refresh its document in place without taking focus from the palette.
   if (state.editor?.kind === "document" && state.editor.target === target && state.mode !== "EDITOR") {
     state.editor.composer = composer;
     state.editor.initial = initial;
+    state.editor.title = title;
     return;
   }
   openInlineEditor(state, {
-    target, composer, initial, title: title + " · A " + takes[a]!.number + " · B " + takes[b]!.number,
+    target, composer, initial, title,
     placeholder: "Keep the dialogue from A and the ending from B.", returnMode: "NAV", conflict: null
   });
 }
@@ -73,6 +78,27 @@ export function openTakeMerge(state: RuntimeState, focusedId: string | null) {
     return;
   }
   display(state, { kind: "take-merge", payload, takes, a, b: a === 0 ? 1 : 0, step: "select", draft: "" });
+}
+
+function refreshChoices(state: RuntimeState, target: TakeMergeTarget) {
+  const previousA = target.takes[target.a]!;
+  const previousB = target.takes[target.b]!;
+  const sibling = state.payload.nodes.find((part) => part.parentId === previousA.parentId);
+  const takes = siblingTakes(state.payload, sibling?.id ?? null);
+  target.comparison = undefined;
+  target.step = "select";
+  if (takes.length < 2) {
+    target.unavailable = true;
+    state.toast = target.draft ? "Copy your instruction before closing." : NEED_SIBLINGS;
+  } else {
+    target.payload = state.payload;
+    target.takes = takes;
+    target.a = Math.max(0, takes.findIndex((take) => take.id === previousA.id));
+    const b = takes.findIndex((take) => take.id === previousB.id);
+    target.b = b >= 0 && b !== target.a ? b : target.a === 0 ? 1 : 0;
+    state.toast = "Story changed. Check A and B before continuing.";
+  }
+  display(state, target);
 }
 
 async function compare(state: RuntimeState, source: AppSource, context: ActionContext, target: TakeMergeTarget) {
@@ -98,7 +124,7 @@ async function compare(state: RuntimeState, source: AppSource, context: ActionCo
           if (sameTakeReview(target.payload, state.payload)) {
             target.payload = state.payload;
             state.toast = "Story refreshed. Press c to compare again.";
-          } else state.toast = "Story changed. Select the takes again.";
+          } else return refreshChoices(state, target);
           display(state, target);
         }
       }
@@ -129,6 +155,7 @@ export async function takeMergeAction(
     }
     return true;
   }
+  if (target.unavailable) return !action.startsWith("cursor-") && action !== "copy-selection" && action !== "select-all";
   if (target.step === "select" && action === "input" && (text === "a" || text === "b")) {
     const other = text === "a" ? "b" : "a";
     const previous = target[text];
@@ -158,7 +185,8 @@ export async function takeMergeAction(
     return true;
   }
   if (!sameTakeReview(target.payload, state.payload)) {
-    state.toast = "Story changed. Copy your instruction and select the takes again.";
+    if (target.step === "merge") target.draft = editor.composer.text;
+    refreshChoices(state, target);
     return true;
   }
   if (state.connection.down || state.abort || state.stream) {
@@ -185,6 +213,12 @@ export async function takeMergeAction(
       }
     );
     if (!task.storyCurrent()) return;
+    if (result.kind === "uncertain" && state.stream?.genId === result.genId) {
+      // The visible prose and its save error own the recovery surface.
+      target.pendingGenId = result.genId;
+      state.pendingDirections = editor;
+      return;
+    }
     if (result.kind === "failed" || result.kind === "uncertain") {
       // Reload the receipt revision and check for a committed generation.
       try {

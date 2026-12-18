@@ -355,6 +355,16 @@ export function createGenerationActions(
   function applyOutcome(run: ActiveRun, outcome: StopSaveOutcome, failureMessage: string | null): void {
     if (!isCurrentRun(run)) return;
     if (outcome.kind === "saved") {
+      // A retry can save to a line outside the returned path. The commit
+      // acknowledgment still resolves the matching draft, even if parked.
+      if (run.target.mode === "take" && run.target.mergeInstruction) {
+        store.set((state) => {
+          if (state.takeMerge?.pendingGenId === run.genId) return { ...state, takeMerge: null };
+          if (state.mergeDrafts[run.storyId]?.pendingGenId !== run.genId) return state;
+          const { [run.storyId]: saved, ...mergeDrafts } = state.mergeDrafts;
+          return { ...state, mergeDrafts };
+        });
+      }
       const location = adoptContinuation(run, outcome.payload, `Stopped. Part ${outcome.payload.path.length} kept.`);
       endRun(run, "landed");
       if (run.draft.handle?.restoreImages !== undefined) {
@@ -581,12 +591,12 @@ export function createGenerationActions(
    * connection that changed, a second start, or an editor opened in between is
    * still respected.
    */
-  async function admit(request: GenerationContinueRequest, draft: DraftSlot): Promise<Admission | null> {
+  async function admit(request: GenerationContinueRequest, draft: DraftSlot): Promise<Admission | Extract<ContinueResult, { kind: "failed" }>> {
     const instruction = request.instruction ?? "";
-    const refuse = (toast?: string, keptNote = true): null => {
+    const refuse = (toast?: string, keptNote = true) => {
       settleDraft(draft, "restore");
       if (toast !== undefined) pushToast(store, draft.handle !== null && keptNote ? `${toast} Draft kept.` : toast);
-      return null;
+      return { kind: "failed" as const, ...(request.merge && toast ? { message: toast } : {}) };
     };
     /** `refused` is a toast to show; `silent` means there is nothing to say
      * (not connected, no open story) and the draft just comes back. */
@@ -670,7 +680,7 @@ export function createGenerationActions(
     continue: async (request = {}) => {
       const draft: DraftSlot = { handle: request.draft ?? null, restored: false, applied: false, cleared: false };
       const admission = await admit(request, draft);
-      if (admission === null) return { kind: "failed" };
+      if ("kind" in admission) return admission;
       const { connection, storyId, storyTitle, focusedPartId, plan } = admission;
       const requestedInstruction = request.instruction ?? "";
 
@@ -765,7 +775,7 @@ export function createGenerationActions(
         if (controller.signal.aborted) return stopped(outcome);
         if (outcome?.kind === "saved") return savedContinuation(outcome.payload, genId, true);
         if (run.phase === "unsaved" || generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
-        return { kind: "failed" };
+        return { kind: "failed", ...(request.merge ? { message: errorMessage(error) } : {}) };
       }
     },
 

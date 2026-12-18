@@ -113,7 +113,44 @@ test("a stopped merge on another branch keeps unsaved prose visible if the save 
   await writing;
   expect(streaming).toContain("She found the silver key.");
   expect(screen()).toContain("She found the silver key.");
+  expect(state.toast).toContain("Cannot save the partial take.");
+  expect(state.toast).toContain("Copy");
   expect(state.payload.path.at(-1)?.id).toBe("p8-alt-1");
+});
+
+test("a confirmed result on another line after Stop does not reopen the merge editor", async () => {
+  const { state, source, press } = await openMerge();
+  const started = deferred<void>();
+  const payload = await source.api.switchLine(state.payload.id, "p8-alt-1");
+  source.api.continueStory = async (_id, _text, _gen, _target, _delta, signal) => {
+    started.resolve();
+    return new Promise((resolve) => signal.addEventListener("abort", () => resolve({ payload, droppedFacts: [] })));
+  };
+  await press(key("s"));
+  const writing = press(key("s", { ctrl: true }));
+  await started.promise;
+  requestGenerationStop(state, () => {});
+  await writing;
+  expect(state.editor).toBeNull();
+  expect(state.toast).toContain("another line");
+});
+
+test("a comparison conflict replaces obsolete choices and keeps the instruction", async () => {
+  const { state, source, press, screen } = await openMerge();
+  await press(key("m"));
+  for (const char of "keep both") await press(key(char));
+  await press(key("escape"));
+  await source.api.deleteNode(state.payload.id, "p12-t1", 1);
+  const original = source.api.compareTakes;
+  source.api.compareTakes = async () => {
+    throw new ApiFailureError({ kind: "plain", code: "revision_conflict", status: 409, message: "Story changed." });
+  };
+  await press(key("c"));
+  source.api.compareTakes = original;
+  await press(key("c"));
+  expect(screen()).toContain("Sample comparison");
+  await press(key("m"));
+  expect(state.editor?.composer.text).toBe("keep both");
 });
 
 test("a lost terminal response after Stop prevents a second submission", async () => {

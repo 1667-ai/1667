@@ -146,7 +146,8 @@ export function createTakeMergeActions(
       // Stop can settle while a different story is on screen.
       const stoppedPayload = result.kind === "stopped" ? result.payload : undefined;
       const latest = current.kind === "loaded" && current.payload.id === payload.id ? current.payload : stoppedPayload ?? payload;
-      update(sameTakeReview(payload, latest) ? { payload: latest, pending: undefined } : STALE_REVIEW);
+      const error = result.kind === "failed" ? result.message : undefined;
+      update(sameTakeReview(payload, latest) ? { payload: latest, pending: undefined, error } : STALE_REVIEW);
     } else close();
   }
 

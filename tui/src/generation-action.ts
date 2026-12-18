@@ -270,7 +270,7 @@ export async function generateTake(
   const previousFocus = state.focusIndex;
   let adopted = false;
   let uncertain = false;
-  let committedOnStop = false;
+  let confirmed = false;
   let preserveStoppedStream = false;
   const streamingView = createStoryViewModel(state.payload, stream);
   const targetRow = rowIndexForNode(streamingView, targetId);
@@ -365,6 +365,7 @@ export async function generateTake(
         recordNotice(state.notices, "toast", INACTIVE_TAKE_NOTICE);
       }
       adopted = true;
+      confirmed = true;
       clearPendingGenerationDraft(state, pendingDraft, stream);
       if (backend && !signal.aborted) {
         const take = updated.path.find((part) => part.genId === genId);
@@ -416,7 +417,7 @@ export async function generateTake(
         cache
       );
       adopted = settlement.adopted;
-      committedOnStop = settlement.committed;
+      confirmed = settlement.committed;
       preserveStoppedStream = settlement.preserveStream;
       // This block must never overwrite settle's own toast — it is the one
       // actionable message the writer needs.
@@ -464,7 +465,7 @@ export async function generateTake(
   }
   if (!storyCurrent()) return { kind: "stopped" };
   if (signal.aborted && stream.merge) {
-    if (committedOnStop || state.payload.path.some((part) => part.genId === genId)) {
+    if (confirmed || state.payload.path.some((part) => part.genId === genId)) {
       return savedContinuation(state.payload, genId, true);
     }
     if (uncertain || preserveStoppedStream) return { kind: "uncertain", genId };
@@ -743,7 +744,9 @@ async function settleStoppedGeneration(
       pendingDraft,
       settlementMayOwnFocus()
     );
-    const message = error instanceof Error ? error.message : String(error);
+    const reason = error instanceof Error ? error.message : String(error);
+    const message = stream.merge && substantive && !reason.includes("Copy the text")
+      ? reason + " Copy the text before you discard it." : reason;
     // Set the toast or record the notice directly, never both: a shown
     // toast is already swept into the C-37 log by the app's own repaint
     // (recordSessionNotices, app.ts), so recording it here too would be a

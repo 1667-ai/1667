@@ -9,7 +9,7 @@ export type ContinueResult =
   | { readonly kind: "inactive" }
   | { readonly kind: "uncertain"; readonly genId: string }
   | { readonly kind: "stopped"; readonly payload?: StoryPayload }
-  | { readonly kind: "failed" };
+  | { readonly kind: "failed"; readonly message?: string };
 
 /** Another window can switch lines while a take is written. Only our own
  * active take can anchor a follow-up request. */
