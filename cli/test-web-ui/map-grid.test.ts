@@ -332,7 +332,7 @@ test("case 3: a large story opens at the overview, the DOM stays small, keys wor
   expect(await search.inputValue()).toBe("Large");
   await search.fill("");
   await page.getByText("Overview", { exact: true }).waitFor();
-  expect(await tiles(page).count()).toBeLessThanOrEqual(1);
+  expect(await tiles(page).count()).toBeLessThan(2);
   await shot(page, "overview");
   const longTasks = await page.evaluate(() => (window as unknown as { __longTasks: number[] }).__longTasks);
   expect(Math.max(0, ...longTasks)).toBeLessThan(500);
@@ -346,7 +346,7 @@ test("case 3: a large story opens at the overview, the DOM stays small, keys wor
 
   await page.setViewportSize({ width: 420, height: 800 });
   await page.waitForTimeout(300);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThan(1);
   await shot(page, "narrow");
 }, 240_000);
 
