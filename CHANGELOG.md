@@ -5,6 +5,20 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.11.7-beta.5 - 2026-12-18
+
+- **Advisors can use more than 256 tokens for the three directions.** In
+  beta.4, Gemma could use all 256 tokens for its thought and give no
+  directions. The advisors now use the output limit of the Utility Generation
+  Profile when the context window has sufficient space. By default, the
+  **llama.cpp** chat preset asks the model to skip the thought for advisor
+  requests. This change does not affect Continue.
+
+- **You can try an advisor request again in the web UI.** The **Suggested
+  directions** dialog shows the elapsed time. If the request fails, the
+  dialog stays open and shows the error. Select **Try again** to ask the
+  advisors for directions at the same story part.
+
 ## 0.11.7-beta.4 - 2026-12-18
 
 - **You can compare and merge two sibling takes.** Select **merge takes** in
