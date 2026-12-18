@@ -276,6 +276,10 @@ test("merge takes compares a chosen pair and creates a sibling with both sources
   await page.keyboard.type("merge takes");
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Merge takes" });
+  const merge = dialog.getByRole("radio", { name: "Merge", exact: true });
+  const synthesize = dialog.getByRole("radio", { name: "Synthesize", exact: true });
+  await dialog.getByText(/You tell the model what to keep/).waitFor();
+  await dialog.getByText(/The model chooses ideas from both takes/).waitFor();
   const a = dialog.getByRole("combobox", { name: "Take A" });
   const b = dialog.getByRole("combobox", { name: "Take B" });
   expect(await a.inputValue()).toBe(takes[2]!.id);
@@ -293,9 +297,11 @@ test("merge takes compares a chosen pair and creates a sibling with both sources
   await screenshot(page, "merge-takes");
   await b.selectOption(takes[2]!.id);
   expect(await dialog.getByText("Tone", { exact: true }).count()).toBe(0);
-  await dialog.getByRole("radio", { name: "Synthesize" }).check();
+  await synthesize.check();
   await dialog.getByText(/strong model/).waitFor();
-  await dialog.getByRole("radio", { name: "Merge" }).check();
+  expect(await dialog.getByRole("textbox").count()).toBe(0);
+  await merge.check();
+  expect(await dialog.getByRole("textbox").inputValue()).toBe(instruction);
   await write.click();
   await dialog.waitFor({ state: "detached" });
   expect(await poll(async () => (await api.loadStory(id)).nodes.length === 4)).toBeTrue();

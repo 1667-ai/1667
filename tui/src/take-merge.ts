@@ -1,5 +1,6 @@
 import {
-  NEED_SIBLINGS, sameTakeReview, siblingTakes, SYNTHESIS_DIRECTION, SYNTHESIS_HINT, takeLabel, type TakeComparison
+  MERGE_DESCRIPTION, NEED_SIBLINGS, sameTakeReview, siblingTakes, SYNTHESIS_DESCRIPTION, SYNTHESIS_DIRECTION,
+  SYNTHESIS_HINT, takeLabel, type TakeComparison
 } from "../../shared/take-merge.js";
 import type { NodeStub, StoryNode, StoryPayload } from "../../shared/types.js";
 import type { ActionContext } from "./action-context.js";
@@ -33,9 +34,10 @@ function display(state: RuntimeState, target: TakeMergeTarget) {
     "Take B   " + takeLabel(takes[b]!, b)
   ];
   if (step === "synthesize") {
-    selection.push("Write a new passage inspired by both takes.", SYNTHESIS_HINT);
+    selection.push(SYNTHESIS_DESCRIPTION, SYNTHESIS_HINT);
   } else {
     selection.push("Both originals stay. The new take will be their sibling.");
+    selection.push("m  Merge        " + MERGE_DESCRIPTION + "\ns  Synthesize   " + SYNTHESIS_DESCRIPTION);
     if (comparison) {
       selection.push("Events\n" + comparison.events, "Tone\n" + comparison.tone, "Facts\n" + comparison.facts);
     } else {

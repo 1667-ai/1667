@@ -1,4 +1,6 @@
-import { siblingTakes, SYNTHESIS_HINT, takeLabel } from "../../../shared/take-merge.js";
+import {
+  MERGE_DESCRIPTION, siblingTakes, SYNTHESIS_DESCRIPTION, SYNTHESIS_HINT, takeLabel
+} from "../../../shared/take-merge.js";
 import { useAppContext } from "../app/context.js";
 import { Modal } from "../ui/Modal.js";
 import type { TakeMergeSession } from "./take-merge.js";
@@ -38,8 +40,12 @@ export function TakeMergeDialog({ session }: { readonly session: TakeMergeSessio
       <div className="merge-mode" role="radiogroup" aria-label="Writing mode">
         {(["merge", "synthesize"] as const).map((choice) => (
           <label key={choice}>
-            <input type="radio" name="mode" checked={mode === choice} onChange={() => takeMerge.change({ mode: choice })} />
-            {choice === "merge" ? "Merge" : "Synthesize"}
+            <input type="radio" name="mode" checked={mode === choice} onChange={() => takeMerge.change({ mode: choice })}
+              aria-labelledby={choice + "-label"} aria-describedby={choice + "-description"} />
+            <span id={choice + "-label"}>{choice === "merge" ? "Merge" : "Synthesize"}</span>
+            <span id={choice + "-description"} className="modal-status">
+              {choice === "merge" ? MERGE_DESCRIPTION : SYNTHESIS_DESCRIPTION}
+            </span>
           </label>
         ))}
       </div>
@@ -48,7 +54,7 @@ export function TakeMergeDialog({ session }: { readonly session: TakeMergeSessio
           <textarea rows={3} value={instruction} placeholder="Keep the dialogue from A and the ending from B."
             onChange={(event) => takeMerge.change({ instruction: event.currentTarget.value })} />
         </label>
-        : <p className="modal-status">Write a new passage inspired by both takes. {SYNTHESIS_HINT}</p>}
+        : <p className="modal-status">{SYNTHESIS_HINT}</p>}
       <div className="modal-actions">
         <button type="button" className="btn btn-ghost" onClick={takeMerge.close}>Cancel</button>
         <button type="button" className="btn btn-primary" disabled={!!pending || (writing && !instruction.trim())}

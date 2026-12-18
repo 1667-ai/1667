@@ -17,6 +17,8 @@ export interface TakeComparison {
 }
 
 export const SYNTHESIS_DIRECTION = "Synthesize a new take from A and B.";
+export const MERGE_DESCRIPTION = "You tell the model what to keep from each take.";
+export const SYNTHESIS_DESCRIPTION = "The model chooses ideas from both takes and writes a new version.";
 export const SYNTHESIS_HINT = "Synthesis works best with a strong model.";
 export const NEED_SIBLINGS = "Select a part with at least two prose takes.";
 

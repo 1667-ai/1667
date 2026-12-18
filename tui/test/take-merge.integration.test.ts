@@ -22,6 +22,8 @@ async function openMerge() {
   const screen = () => frameText(renderStoryScreen(state, { width: 100, height: 29, wrapCache: cache }).lines);
   expect(screen()).toContain("Take A");
   expect(screen()).toContain("Take B");
+  expect(screen()).toContain("You tell the model what to keep");
+  expect(screen()).toContain("The model chooses ideas from both takes");
   return { ...harness, targets, screen };
 }
 
