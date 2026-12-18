@@ -3,11 +3,11 @@ import { isFactStateful } from "../../../shared/fact-state.js";
 import { factName } from "../../../shared/fact-view.js";
 import { laneFollowIndex } from "../../../shared/lane-layout.js";
 import { factLensAnchorForRows, factLensNode, factLensStateAtNode, type FactLensNode } from "../../../shared/map-fact-lens.js";
-import { massSortTitle, nextMassSort, type MapMassSort } from "../../../shared/map-model.js";
+import { isMapSketch, massSortTitle, nextMassSort, type MapMassSort } from "../../../shared/map-model.js";
 import { REFERENCE_BINDINGS } from "../../../shared/reference-bindings.js";
 import { createStoryIndex, rememberedLeafId } from "../../../shared/story-model.js";
 import { useAppContext } from "../app/context.js";
-import { activatesOnEnterOrSpace, resolveMapBinding } from "../app/keymap-dom.js";
+import { activatesOnEnterOrSpace, resolveGridBinding, resolveMapBinding } from "../app/keymap-dom.js";
 import { pushKeyLayer } from "../app/keymap.js";
 import { closeMap, openStoryPage } from "../app/router.js";
 import { pushToast } from "../app/toasts.js";
@@ -21,6 +21,9 @@ import { TagPopover } from "../tags/TagPopover.js";
 import { Icon, ICONS } from "../ui/icons.js";
 import { SidebarToggle } from "../ui/SidebarToggle.js";
 import { usePopover } from "../ui/usePopover.js";
+import { resolveGridCursor } from "./grid/grid-cursor.js";
+import { GridView } from "./grid/GridView.js";
+import type { GridDirection } from "./grid/grid-geometry.js";
 import { MapFooter, type FooterAction } from "./MapFooter.js";
 import { MapList } from "./MapList.js";
 import { MassRow } from "./MassRow.js";
@@ -45,8 +48,8 @@ function plural(count: number, one: string, many: string): string {
   return `${count.toLocaleString()} ${count === 1 ? one : many}`;
 }
 
-const VIEW_ORDER: readonly MapViewKind[] = ["path", "tree", "mass"];
-const VIEW_LABEL: Readonly<Record<MapViewKind, string>> = { path: "Path", tree: "Tree", mass: "Mass" };
+const VIEW_ORDER: readonly MapViewKind[] = ["path", "tree", "mass", "grid"];
+const VIEW_LABEL: Readonly<Record<MapViewKind, string>> = { path: "Path", tree: "Tree", mass: "Mass", grid: "Grid" };
 
 const NO_FACTS_TOAST = "No Facts to lens.";
 const NO_ANCHOR_TOAST = "This Fact has no visible anchor.";
@@ -139,6 +142,7 @@ export function StoryMap({ storyId, onOpenSidebar }: { readonly storyId: string;
   if (payload !== null && tree !== null) cursorId = resolveTreeCursor(payload, tree, wanted, leafId);
   else if (payload !== null && mass !== null) cursorId = resolveMassCursor(payload, mass, wanted, leafId);
   else if (path !== null && leafId !== null) cursorId = resolvePathCursor(path, wanted, leafId);
+  else if (payload !== null && view === "grid") cursorId = resolveGridCursor(payload, wanted, leafId);
 
   const treeCursorRow = tree !== null && cursorId !== null ? tree.rows[tree.indexById.get(cursorId) ?? -1] : undefined;
   const coldLines = treeCursorRow?.kind === "cold" ? treeCursorRow.lineCount : null;
@@ -172,6 +176,9 @@ export function StoryMap({ storyId, onOpenSidebar }: { readonly storyId: string;
   latest.current = { view, payload, tree, path, mass, cursorId, showSketches, lensFact };
 
   const close = useCallback(() => closeMap(storyId), [storyId]);
+  // The grid view fills this with its arrow-key move.
+  const gridMove = useRef<((direction: GridDirection) => void) | null>(null);
+  const moveInGrid = useCallback((direction: GridDirection) => gridMove.current?.(direction), []);
 
   const act = useCallback((nodeId?: string) => {
     const current = latest.current;
@@ -277,6 +284,10 @@ export function StoryMap({ storyId, onOpenSidebar }: { readonly storyId: string;
     } else if (current.view === "mass" && current.mass !== null) {
       const item = current.mass.items[current.mass.indexById.get(current.cursorId) ?? -1];
       if (item?.kind === "row") openInPath(item.row.id, item.row.kind === "sketch");
+    } else if (current.view === "grid" && current.payload !== null) {
+      const index = createStoryIndex(current.payload);
+      const node = index.tree.nodesById.get(current.cursorId);
+      if (node !== undefined) openInPath(node.id, isMapSketch(node, index));
     }
   }, [act, openInPath]);
 
@@ -357,7 +368,8 @@ export function StoryMap({ storyId, onOpenSidebar }: { readonly storyId: string;
       if (latest.current.lensFact !== null && event.key === "e" && !event.ctrlKey && !event.metaKey && !event.altKey) {
         return REFERENCE_BINDINGS.navEdit;
       }
-      return resolveMapBinding(event, latest.current.view);
+      const { view: current } = latest.current;
+      return current === "grid" ? resolveGridBinding(event) : resolveMapBinding(event, current);
     },
     claimsEscape: true,
     handle: (binding) => {
@@ -370,12 +382,13 @@ export function StoryMap({ storyId, onOpenSidebar }: { readonly storyId: string;
         lensActive: current.lensFact !== null,
         cursorId: current.cursorId, showSketches: current.showSketches,
         setCursor, toggleView, toggleSketches, act: () => act(), close,
-        hideLanes, follow, cycleSort, openLens, closeLens, cycleLens, openLensAnchor, editLensState, askDelete, tagLine, openRecords
+        hideLanes, follow, cycleSort, openLens, closeLens, cycleLens, openLensAnchor, editLensState, askDelete, tagLine, openRecords,
+        moveInGrid
       };
       return handleMapKey(binding, context);
     }
   }), [act, close, toggleSketches, toggleView, hideLanes, follow, cycleSort, openLens, closeLens, cycleLens,
-    openLensAnchor, editLensState, askDelete, tagLine, openRecords]);
+    openLensAnchor, editLensState, askDelete, tagLine, openRecords, moveInGrid]);
 
   // A switch from the map lands (or fails) asynchronously: the map closes
   // once the line runs through the node, and stays put on a failure.
@@ -462,6 +475,8 @@ export function StoryMap({ storyId, onOpenSidebar }: { readonly storyId: string;
         { label: "Open in path", title: "Open in the path view (Tab)", onClick: hideLanes },
         { label: "Follow", title: "Follow the line (l)", onClick: follow }
       );
+    } else if (view === "grid") {
+      footerExtras.push({ label: "Open in path", title: "Open in the path view (l)", onClick: follow });
     } else {
       footerExtras.push({ label: "Open line", title: "Open the line in the path view (l)", onClick: follow });
     }
@@ -508,15 +523,17 @@ export function StoryMap({ storyId, onOpenSidebar }: { readonly storyId: string;
               Lens
             </button>
           )}
-          <button
-            type="button"
-            className="btn btn-ghost btn-small"
-            aria-pressed={showSketches}
-            title="Sketches (a)"
-            onClick={toggleSketches}
-          >
-            Sketches
-          </button>
+          {view !== "grid" && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              aria-pressed={showSketches}
+              title="Sketches (a)"
+              onClick={toggleSketches}
+            >
+              Sketches
+            </button>
+          )}
           <button type="button" className="icon-btn" title="Close map (Esc)" aria-label="Close map (Esc)" onClick={close}>
             <Icon path={ICONS.x} />
           </button>
@@ -652,7 +669,23 @@ export function StoryMap({ storyId, onOpenSidebar }: { readonly storyId: string;
                 }}
               />
             )}
-            <MapFooter detail={detail} busy={loaded?.switching != null || pendingCursor} onAct={() => act()} extras={footerExtras} />
+            {view === "grid" && payload !== null
+              ? (
+                <GridView
+                  key={storyId}
+                  storyId={storyId}
+                  payload={payload}
+                  cursorId={cursorId}
+                  focusToken={focusToken}
+                  detail={detail}
+                  busy={loaded?.switching != null}
+                  extras={footerExtras}
+                  moveRef={gridMove}
+                  onSelect={setCursor}
+                  onAct={act}
+                />
+              )
+              : <MapFooter detail={detail} busy={loaded?.switching != null || pendingCursor} onAct={() => act()} extras={footerExtras} />}
           </>
         )}
       <GenerationBar />

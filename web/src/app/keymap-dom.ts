@@ -11,6 +11,7 @@
 import type { MapView } from "../../../shared/map-model.js";
 import { IS_MAC } from "./platform.js";
 import {
+  REFERENCE_BINDINGS,
   resolveReferenceBinding,
   type ReferenceBinding,
   type ReferenceBindingLane,
@@ -126,6 +127,19 @@ export function resolveMapBinding(event: KeyboardEvent, view: MapView): Referenc
     const binding = resolveReferenceBinding(lane, key, "MAP", view);
     if (binding !== null) return binding;
   }
+  return null;
+}
+
+/** The grid view's keys. The shared table has no grid view, and the terminal
+ * reads it, so it is not widened: the grid takes the mass view's keys (the
+ * caller ignores the sort and sketch actions) and reads ← and → as the path
+ * view's take keys, which the grid turns into a move to the nearest tile. */
+export function resolveGridBinding(event: KeyboardEvent): ReferenceBinding | null {
+  const binding = resolveMapBinding(event, "mass");
+  if (binding !== null) return binding;
+  if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return null;
+  if (event.key === "ArrowLeft") return REFERENCE_BINDINGS.mapPathTakePrevious;
+  if (event.key === "ArrowRight") return REFERENCE_BINDINGS.mapPathTakeNext;
   return null;
 }
 
