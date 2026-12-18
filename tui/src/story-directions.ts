@@ -1,3 +1,4 @@
+import { selectedAdvisorTake } from "../../client/fact-state-review.js";
 import { sameAdvisorLine, writeDirections, type DirectionChoice } from "../../shared/story-advisors.js";
 import { storyAggregateVersionIsAtLeast } from "../../shared/story-aggregate-version.js";
 import type { ActionContext } from "./action-context.js";
@@ -9,6 +10,7 @@ import {
 import { openInlineEditor } from "./editor-open.js";
 import { blockFactConsistencyCheck } from "./fact-consistency-guard.js";
 import { paletteOpeningPartId } from "./facts-command-context.js";
+import { requestFactSuggestions } from "./fact-suggestions.js";
 import { generateTake } from "./generation-action.js";
 import { isPlainNavigation } from "./keys.js";
 import { createStoryViewModel, rowIndexForNode } from "./model.js";
@@ -30,7 +32,7 @@ function directionEditor(target: DirectionTarget, choices: readonly DirectionCho
 
 export function resumeDirections(state: RuntimeState): boolean {
   const pending = state.pendingDirections;
-  if (!pending || pending.target.kind !== "directions") return false;
+  if (!pending || (pending.target.kind !== "directions" && pending.target.kind !== "take-merge")) return false;
   if (pending.target.payload.id !== state.payload.id) {
     state.pendingDirections = undefined;
     return false;
@@ -136,22 +138,33 @@ export async function continueDirections(
     }
     let reviewed = state.payload;
     let savedElsewhere = false;
+    let completed: typeof reviewed | undefined;
+    const reviewSelectedTake = () => {
+      if (!task.storyCurrent()) return;
+      const take = selectedAdvisorTake(completed, state.payload);
+      if (take) requestFactSuggestions(state, source, state.payload, take, context.backend, context.repaint);
+    };
     const retry = await writeDirections(choices, target.parentId, target.sibling ?? null, async (instruction, sibling) => {
-      const result = await generateTake(state, source, context.cache, context.repaint, instruction, sibling, null, task);
+      const result = await generateTake(
+        state, source, context.cache, context.repaint, instruction, sibling, null, task
+      );
       savedElsewhere = result.kind === "inactive";
       if ("part" in result) {
         if (!sameAdvisorLine(reviewed, state.payload, target.parentId)) return { kind: "inactive" };
         reviewed = state.payload;
+        completed = result.kind === "written" ? result.payload : undefined;
       }
       return result;
     });
-    if (!retry || !task.storyCurrent()) return;
+    if (!retry) return reviewSelectedTake();
+    if (!task.storyCurrent()) return;
     // A provider refusal advances the persisted revision even without a new
     // part. Refresh the worker client's held version before the next submit.
     try {
       const current = await source.api.loadStory(task.storyId);
       if (!task.storyCurrent()) return;
       adoptSameStoryPayload(state, current, context.cache);
+      reviewSelectedTake();
     } catch (error) {
       if (!task.storyCurrent()) return;
       state.toast = error instanceof Error ? error.message : String(error);

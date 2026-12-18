@@ -57,7 +57,7 @@ export function continuationPlan(
   authorsNote: AuthorsNotePlacement | null,
   parts: readonly StoryNode[],
   instruction: string,
-  appendLast: boolean,
+  appendLast: boolean | "token",
   assistantPrefill: boolean,
   tag: string | null,
   chapterBreaks: readonly ChapterBreak[],
@@ -81,11 +81,12 @@ export function continuationPlan(
   const note = authorsNote === null ? null : normalizeAuthorsNote(authorsNote.text);
   const sourceContext = assembleChapterContext(parts, chapterBreaks, nodes);
   const contextPartIds = sourceContext.map((part) => part.id);
-  const continuePassage = appendLast
-    && newImages.length === 0
-    && (sourceContext.at(-1)?.text.trim().length ?? 0) > 0;
-  // Migrated empty endpoints are structural line endings, not provider messages.
-  const context = sourceContext.filter((part) => part.text.trim().length > 0);
+  // A selected first token can be a space or a line break. Other blank
+  // parts are migrated line endings and stay out of provider messages.
+  const last = sourceContext.at(-1);
+  const context = sourceContext.filter((part) =>
+    appendLast === "token" && part === last ? part.text.length > 0 : part.text.trim().length > 0);
+  const continuePassage = appendLast !== false && newImages.length === 0 && last !== undefined && context.at(-1) === last;
   const prelude: ContinuationPromptEntry[] = [
     ...(systemPrompt.trim().length === 0 ? [] : [{
       category: "voice" as const,

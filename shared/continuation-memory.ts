@@ -21,7 +21,14 @@ function entryImageTokens(entry: ContinuationPromptEntry, strategy: ImageTokenSt
 
 /** Fact admission reserves only the new request and the mandatory last pair.
  * The plan already excludes attachments replaced by summaries. */
-export function continuationReservation(plan: ContinuationPlan, strategy: ImageTokenStrategy | null): ContinuationReservation {
+export function continuationReservation(
+  plan: ContinuationPlan, strategy: ImageTokenStrategy | null, includeSources = false
+): ContinuationReservation {
+  // A merge admits all source text as fixed input, including both drafts.
+  if (includeSources) {
+    const imageTokens = plan.entries.reduce((sum, entry) => sum + entryImageTokens(entry, strategy), 0);
+    return { imageTokens, lastPartTokens: 0 };
+  }
   const last = plan.entries.findLast((entry) => entry.partId !== undefined)?.partId;
   let imageTokens = 0;
   let lastPartTokens = 0;

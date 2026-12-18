@@ -1,3 +1,5 @@
+export const BTRFS_SUPER_MAGIC = 0x9123_683en;
+
 export interface BtrfsIdentity {
   readonly fileSystemId: string;
   readonly rootId: string;

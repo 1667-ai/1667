@@ -1,4 +1,5 @@
 import { apiErrorCode } from "../../../client/api-error.js";
+import { selectedAdvisorTake } from "../../../client/fact-state-review.js";
 import { sameAdvisorLine, writeDirections, type DirectionChoice } from "../../../shared/story-advisors.js";
 import { DEFAULT_INSTRUCTION } from "../../../shared/continuation-plan.js";
 import { storyAggregateVersionIsAtLeast } from "../../../shared/story-aggregate-version.js";
@@ -39,7 +40,8 @@ function sameSnapshot(before: DirectionDraft, after: StoryPayload): boolean {
 }
 
 export function createDirectionActions(
-  store: Store<AppState>, generation: GenerationActions, reload: (id: string) => Promise<void>
+  store: Store<AppState>, generation: GenerationActions, reload: (id: string) => Promise<void>,
+  suggestFacts: (payload: StoryPayload, genId: string) => Promise<void>
 ) {
   let pending: AbortController | null = null;
   let submitting = false;
@@ -151,6 +153,7 @@ export function createDirectionActions(
     }
     const { parentId } = directions;
     let reviewed = story.payload;
+    let completed: StoryPayload | undefined;
     let initial = directions.initial;
     let reviewedVersion = reviewed.aggregateVersion;
     let recover: DirectionDraft | null = null;
@@ -163,8 +166,9 @@ export function createDirectionActions(
           choices: choices.map((item, i) => i <= index ? { ...item, selected: false } : item) };
         store.set((state) => ({ ...state, directions: null,
           directionDrafts: { ...state.directionDrafts, [route.id]: batch } }));
-        const result = await generation.continue(previous
-          ? { instruction, retakeOf: previous.id } : { instruction, parentId });
+        const result = await generation.continue({
+          instruction, deferFactReview: true, ...(previous ? { retakeOf: previous.id } : { parentId })
+        });
         const current = store.get();
         if (result.kind === "failed" && current.story.kind === "loaded"
           && current.story.payload.id === route.id && !sameAdvisorLine(reviewed, current.story.payload)) {
@@ -178,6 +182,7 @@ export function createDirectionActions(
         // The story may be off screen. Validate the returned context before
         // using its revision to resume the remaining directions.
         if (!sameAdvisorLine(reviewed, result.payload, parentId)) return { kind: "inactive" };
+        completed = result.kind === "written" ? result.payload : undefined;
         reviewedVersion = result.payload.aggregateVersion;
         if (current.connection !== connection || !onStory(route.id)
           || current.story.kind !== "loaded" || current.story.payload.id !== route.id
@@ -200,6 +205,18 @@ export function createDirectionActions(
           ...(retry.sibling && { retakeOf: retry.sibling.id }),
           ...(retry.pendingGenId && { interrupted: true, pendingGenId: retry.pendingGenId,
             pendingIndex: retry.pendingIndex }) };
+      }
+      const current = store.get();
+      // The generation's recovery reload only updates the visible story.
+      // A refused sibling can also advance the revision in the background.
+      const selectedStory = onStory(route.id) && current.story.kind === "loaded" && current.story.payload.id === route.id
+        ? current.story.payload
+        : completed && retry && current.connection === connection
+          ? await connection.api.loadStory(route.id).catch(() => undefined)
+          : completed;
+      if (store.get().connection === connection && selectedStory) {
+        const take = selectedAdvisorTake(completed, selectedStory);
+        if (take?.genId) void suggestFacts(selectedStory, take.genId);
       }
     } finally {
       submitting = false;

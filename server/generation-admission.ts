@@ -63,7 +63,9 @@ export function assertFixedContextFits(
   fixedImageTokens = 0,
   lastPartTokens = 0
 ): FixedContextSelection {
-  const selection = selectFactsForFixedContext(settings, candidateFacts, authorsNote, otherFixed, fixedImageTokens, lastPartTokens);
+  const selection = selectFactsForFixedContext(
+    settings, candidateFacts, authorsNote, otherFixed, fixedImageTokens, undefined, lastPartTokens
+  );
   if (selection.fits) return selection;
   const usable = selection.usableTokens ?? 0;
   const fixed = selection.fixedTokens;
@@ -113,7 +115,8 @@ export function admitFactsIntoPrompt<P extends { prompt: PromptPlan }>(
   candidateFacts: readonly FactSelectionCandidate[],
   authorsNote: string | null,
   build: (factsMessage: string | null) => P,
-  reserve?: (plan: P) => ContinuationReservation
+  reserve?: (plan: P) => ContinuationReservation,
+  includeSources = false
 ): { plan: P; admission: FixedContextAdmission } {
   return admitFactsWith(
     (facts, note, otherFixed, cost) => assertFixedContextFits(
@@ -122,7 +125,8 @@ export function admitFactsIntoPrompt<P extends { prompt: PromptPlan }>(
     candidateFacts,
     authorsNote,
     build,
-    reserve
+    reserve,
+    includeSources
   );
 }
 

@@ -1,3 +1,4 @@
+import type { TakeMergeSession } from "../generation/take-merge.js";
 import type { DirectionDraft, DirectionSession } from "../generation/directions.js";
 import type { BridgeRecoveryWarning } from "../../../shared/web-bridge-protocol.js";
 import { initialAsideState, type AsideState } from "../aside/state.js";
@@ -61,6 +62,8 @@ export interface AppState {
    * top level, not inside `story`, because it outlives the reader leaving
    * the story it targets. See `generation/state.ts`. */
   readonly generation: GenerationState;
+  readonly takeMerge: TakeMergeSession | null;
+  readonly mergeDrafts: Readonly<Record<string, TakeMergeSession>>;
   readonly directions: DirectionSession | null;
   readonly directionDrafts: Readonly<Record<string, DirectionDraft>>;
   /** The composer's drafts and history (#409 step 6). See `compose/state.ts`. */
@@ -119,6 +122,8 @@ export function initialAppState(
     library: initialLibraryState(),
     story: initialStoryState(),
     generation: initialGenerationState(),
+    takeMerge: null,
+    mergeDrafts: {},
     directions: null,
     directionDrafts: {},
     compose: initialComposeState(),

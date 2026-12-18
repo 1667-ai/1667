@@ -58,6 +58,7 @@ const APP_MODES = Object.keys({
   RECORD: true,
   ASIDE: true,
   PLACE: true,
+  "FACT-SUGGESTIONS": true,
   "FACT-CONSISTENCY": true
 } satisfies Record<AppMode, true>) as AppMode[];
 
@@ -95,6 +96,7 @@ describe("global command palette", () => {
         if (mode === "PROBS") {
           state.probs = {
             nodeId: displayed.id,
+            prefillRefusal: null,
             tokenIndex: 0,
             altIndex: 0,
             expanded: false,

@@ -7,12 +7,10 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { PublicRuntimeError } from "./errors.js";
-import { readBtrfsIdentity } from "./http-btrfs-identity.js";
+import { BTRFS_SUPER_MAGIC, readBtrfsIdentity } from "./http-btrfs-identity.js";
 import {
   retainedDirectoryOpenFlags
 } from "./retained-directory-authority.js";
-
-const BTRFS_SUPER_MAGIC = 0x9123_683en;
 
 export function assertMachineTierPathOutsideDirectory(
   directoryInput: string,

@@ -285,6 +285,7 @@ function nodeSchema(extraProperties: Record<string, Schema> = {}): Schema {
     id: ref("Identifier"),
     parentId: nullable(ref("Identifier")),
     instruction: boundedString(MAX_STORY_INSTRUCTION_CHARS),
+    mergeInstruction: { const: true },
     model: boundedString(MAX_STORY_MODEL_CHARS),
     createdAt: ref("V5Timestamp"),
     preview: boundedString(100),

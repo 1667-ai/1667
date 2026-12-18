@@ -456,6 +456,7 @@ describe("presented mouse reconciliation", () => {
       if (owner === "PROBS") {
         state.probs = {
           nodeId: displayed.id,
+          prefillRefusal: null,
           tokenIndex: 0,
           altIndex: 0,
           expanded: false,

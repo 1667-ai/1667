@@ -125,6 +125,7 @@ export function selectFactsForFixedContext<Fact extends FactSelectionCandidate>(
   /** See `fixedContextTokens`. Defaults to 0, so a caller that never passes
    *  images gets the exact same selection as before image support existed. */
   fixedImageTokens = 0,
+  render: (facts: readonly Fact[]) => string | null = formatFactsMessage,
   lastPartTokens = 0
 ): FixedContextSelection<Fact> {
   const notePresent = authorsNote !== null && authorsNote.trim().length > 0;
@@ -132,7 +133,7 @@ export function selectFactsForFixedContext<Fact extends FactSelectionCandidate>(
   // window pressure — already exact, since shared/fact-budget.ts judges it by
   // the same canonical estimator every other surface uses for budgetTokens.
   const { kept: ownCapSurvivors, dropped: ownCapDrops } = selectFactsWithinBudget(candidateFacts, null);
-  const initialMessage = formatFactsMessage(ownCapSurvivors);
+  const initialMessage = render(ownCapSurvivors);
   // Computed once for the whole selection — used below both to report
   // droppableCount from the early-return branches and, if window pressure
   // forces a shed, as the actual shedding order. A second call here used to
@@ -166,7 +167,7 @@ export function selectFactsForFixedContext<Fact extends FactSelectionCandidate>(
     };
   }
 
-  // The fixed prompt still does not fit. formatFactsMessage is the single
+  // The fixed prompt still does not fit. The supplied renderer is the single
   // authority on what a Fact block actually costs — its per-fact delimiters,
   // id-json, and length line are not modeled here a second time. Instead,
   // shed the lowest-value Facts and render the real message again, until the
@@ -174,7 +175,7 @@ export function selectFactsForFixedContext<Fact extends FactSelectionCandidate>(
   // never drift from what the request actually sends, because it never
   // estimates that cost — it always measures it.
   const fits = (facts: readonly Fact[]): boolean =>
-    fixedContextTokens(formatFactsMessage(facts), authorsNote, otherFixed, fixedImageTokens) <= target;
+    fixedContextTokens(render(facts), authorsNote, otherFixed, fixedImageTokens) <= target;
   const keptAfterShedding = (shedCount: number): readonly Fact[] => {
     const shedIds = new Set(sheddable.slice(0, shedCount).map((fact) => fact.id));
     return ownCapSurvivors.filter((candidate) => !shedIds.has(candidate.id));
@@ -198,7 +199,7 @@ export function selectFactsForFixedContext<Fact extends FactSelectionCandidate>(
   const spaceDrops: FactBudgetDrop[] = sheddable
     .slice(0, shedCount)
     .map((fact) => ({ factId: fact.id, reason: "priority" }));
-  const factsMessage = formatFactsMessage(kept);
+  const factsMessage = render(kept);
   const fixed = fixedContextTokens(factsMessage, authorsNote, otherFixed, fixedImageTokens);
   // Shedding can land exactly on a fit, not just short of one — reaching
   // this branch does not by itself mean "still over budget". Gate on the
@@ -248,11 +249,12 @@ export function admitFactsWith<Fact extends FactSelectionCandidate, P extends { 
   candidateFacts: readonly Fact[],
   authorsNote: string | null,
   build: (factsMessage: string | null) => P,
-  reserve?: (plan: P) => ContinuationReservation
+  reserve?: (plan: P) => ContinuationReservation,
+  includeSources = false
 ): { plan: P; admission: FixedContextAdmission<Fact> } {
   const initialFactsMessage = formatFactsMessage(candidateFacts);
   const initial = build(initialFactsMessage);
-  const admission = select(candidateFacts, authorsNote, fixedPromptTexts(initial.prompt), reserve?.(initial));
+  const admission = select(candidateFacts, authorsNote, fixedPromptTexts(initial.prompt, includeSources), reserve?.(initial));
   const plan = sameFactSequence(admission.facts, candidateFacts) ? initial : build(admission.factsMessage);
   return { plan, admission };
 }
@@ -281,7 +283,7 @@ export function previewFixedContextAdmission<Fact extends FactSelectionCandidate
 ): { plan: P; admission: FixedContextAdmission<Fact> } {
   return admitFactsWith(
     (facts, note, otherFixed, cost) => selectFactsForFixedContext(
-      settings, facts, note, otherFixed, cost?.imageTokens, cost?.lastPartTokens
+      settings, facts, note, otherFixed, cost?.imageTokens, undefined, cost?.lastPartTokens
     ),
     candidateFacts,
     authorsNote,

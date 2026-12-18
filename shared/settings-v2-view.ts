@@ -74,6 +74,8 @@ export type SettingsView =
       /** Explicit visual tokens per image. Absent selects the model formula.
        * Null means the active prose route cannot accept images. */
       readonly effectiveProseImageTokenCeiling?: number | null;
+      /** Null permits token continuation. Older servers omit this field. */
+      readonly effectiveProseTokenRefusal?: string | null;
       /** See the format-1 variant's own doc — same field, same resolution. */
       readonly effectiveProseReasoning?: ReasoningDisplayV2;
       /** The active prose route's resolved continuation layout. */

@@ -25,6 +25,7 @@ import { decodeSettingsViewResponse } from "../shared/settings-response-decoder.
 import { deriveContinuationRuntime } from "../shared/runtime-settings.js";
 import { nextRequestEstimate } from "../shared/request-projection.js";
 import { linearPayload } from "./web-story-fixtures.js";
+import { tokenRouteRefusal } from "../shared/token-continuation.js";
 import { EMPTY_SAMPLING_V2 } from "../shared/settings-v2-types.js";
 import type { PromptPlan } from "../shared/prompt-plan.js";
 import type { SettingsDocumentV4 } from "../shared/settings-v4-types.js";
@@ -436,6 +437,24 @@ test("schema 4 route fallback and explicit purpose keep runtime, cache, image, a
   const small = estimate(4_096);
   assert.equal(small.breakdown.visual, 0);
   assert.ok(small.messages.some(({ content }) => content.startsWith("Memory") && content.includes("reef")));
+});
+
+test("the viewer uses the active provider while a new prose route is pending", async (t) => {
+  const dataDir = await initializedFormat2Directory(t, "1667-settings-v4-token-");
+  const active = reasoningDocument();
+  const pending = parseSettingsDocumentV4({
+    ...active,
+    connections: {
+      ...active.connections,
+      fixture: { ...active.connections.fixture!, preset: "llama-cpp", baseUrl: "http://127.0.0.1:8080/v1" }
+    }
+  });
+  await writeFile(statePath(dataDir), formatSettingsStateV4(promotedState(active, pending)), { mode: 0o600 });
+  const store = new SettingsV2Store(dataDir, { now: () => FIXED_TIME });
+  await store.init();
+  const view = decodeSettingsViewResponse(JSON.parse(JSON.stringify(await store.loadView())), parseSettingsDocumentV5);
+  assert.equal(view.document?.connections.fixture!.preset, "llama-cpp");
+  assert.match(tokenRouteRefusal(view) ?? "", /OpenAI/u);
 });
 
 test("a promoted schema 4 state uses one effective revision for runtime and image authorization", async (t) => {

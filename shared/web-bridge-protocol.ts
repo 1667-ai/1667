@@ -29,8 +29,9 @@ import {
 
 /** WebSocket subprotocol the browser and `host/web-bridge-server.ts` both
  * advertise. The server never echoes any other offered protocol, including
- * the token below, back to the client. */
-export const WEB_BRIDGE_SUBPROTOCOL = "1667.bridge.1";
+ * the token below, back to the client. Version 2 requires the host to
+ * verify both the take text and the story version before inference. */
+export const WEB_BRIDGE_SUBPROTOCOL = "1667.bridge.2";
 
 /** Prefix on the second `Sec-WebSocket-Protocol` offer that carries the
  * per-run token, the same one `/api/status` requires as a bearer credential. */

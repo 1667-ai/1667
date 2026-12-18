@@ -37,6 +37,7 @@ export {
 export interface HttpApiMetadata {
   buildIdentity: BuildIdentity;
   dataDirectoryClaimId: string;
+  dataDirectoryPreferenceId: string;
   dataDirectoryId: string;
   serverInstanceId: string;
   recoveryWarnings: HttpRecoveryWarning[];

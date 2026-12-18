@@ -1,4 +1,8 @@
+import type { TakeMerge } from "../../shared/take-merge.js";
+import { createStoryIndex, pathLength } from "../../shared/story-model.js";
 import type { CreateNodeRequest, StoryNode, StoryPayload } from "../../shared/types.js";
+import type { TokenRetakeTarget } from "../../client/api.js";
+import { tokenRecordMatches } from "../../shared/token-continuation.js";
 import { generationOutcomeUncertain } from "../../client/api-error.js";
 import { continuationIntent, INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../shared/continuation-intent.js";
 import {
@@ -6,7 +10,8 @@ import {
   stoppedTextDisposition,
   type GenerationTarget
 } from "../../shared/stopped-generation.js";
-import type { ActionTask } from "./action-runtime.js";
+import { requestFactSuggestions } from "./fact-suggestions.js";
+import type { ActionRunner, ActionTask } from "./action-runtime.js";
 import { blockUncertainRootCreation } from "./first-take-guard.js";
 import { ApiFailureError } from "./api-error.js";
 import { textHash } from "./api.js";
@@ -90,7 +95,10 @@ export function requestGenerationStop(state: RuntimeState, repaint: () => void):
   if (active === null && state.stream === null) return;
   const stream = state.stream;
   const focus = captureStoryFocus(state);
+  // The transport can deliver buffered prose during cancellation. Restore
+  // a token selection only after settlement confirms that nothing landed.
   const restoredDraft = stream !== null
+    && stream.tokenViewer === undefined
     && !streamHasSubstantiveText(stream)
     && restoreStoppedGenerationDraft(state, stream, true);
   if (active !== null) {
@@ -147,9 +155,12 @@ export async function generateTake(
   cache: WrapCache<ProseStyle>,
   repaint: () => void,
   instruction: string,
-  regenerateNode: StoryNode | null,
+  regenerateNode: Pick<StoryNode, "id" | "parentId"> | null,
   pendingDraft: PendingGenerationDraft | null,
-  task: ActionTask
+  task: ActionTask,
+  backend?: ActionRunner,
+  retake?: { target: TokenRetakeTarget; viewer: NonNullable<RuntimeState["probs"]> }
+    | { target: { merge: TakeMerge }; reviewedVersion: StoryPayload["aggregateVersion"]; viewer?: never }
 ): Promise<ContinueResult> {
   if (regenerateNode === null && blockUncertainRootCreation(state)) {
     restorePendingGenerationDraft(state, pendingDraft);
@@ -184,7 +195,6 @@ export async function generateTake(
     regenerateNode,
     state.activeWriting.defaultContinueDirection
   );
-  const path = state.payload.path;
   const leaf = intent.leaf;
   const fromSeam = intent.fromSeam;
   // A chapter boundary turns an empty Continue into a new child. Mirror that
@@ -235,12 +245,13 @@ export async function generateTake(
   }
   const parentId = intent.parentId;
   const virtualNumber = regenerateNode !== null
-    ? path.findIndex((node) => node.id === regenerateNode.id) + 1
+    ? pathLength(createStoryIndex(state.payload), regenerateNode.id)
     : fromSeam ? intent.focusPathIndex + 2 : undefined;
   const stream: StreamView = {
     targetId,
     parentId,
     append,
+    ...(retake?.viewer ? { tokenViewer: retake.viewer } : retake?.target),
     startedAt: new Date().toISOString(),
     composerClaimEpoch,
     instruction: append ? instruction : intent.instruction,
@@ -259,6 +270,7 @@ export async function generateTake(
   const previousFocus = state.focusIndex;
   let adopted = false;
   let uncertain = false;
+  let confirmed = false;
   let preserveStoppedStream = false;
   const streamingView = createStoryViewModel(state.payload, stream);
   const targetRow = rowIndexForNode(streamingView, targetId);
@@ -273,7 +285,7 @@ export async function generateTake(
   try {
     const apiTarget = append
       ? { appendTo: leaf!.id, expectedTextHash: appendBaseHash! }
-      : { parentId };
+      : { parentId, ...retake?.target };
     // The ordered Draft Images this submission captured. They come from the
     // pending draft rather than from the live composer, because the composer
     // is cleared the moment the request goes out and a retry after a failure
@@ -334,7 +346,8 @@ export async function generateTake(
           appendStreamReasoning(stream, tail, stream.reasoning?.tokenCount ?? 0);
         }
       },
-      imageReferences
+      imageReferences,
+      retake && "reviewedVersion" in retake ? retake.reviewedVersion : undefined
     );
     if (result !== null && storyCurrent()) {
       await drainStreamPresentation(stream);
@@ -352,7 +365,12 @@ export async function generateTake(
         recordNotice(state.notices, "toast", INACTIVE_TAKE_NOTICE);
       }
       adopted = true;
+      confirmed = true;
       clearPendingGenerationDraft(state, pendingDraft, stream);
+      if (backend && !signal.aborted) {
+        const take = updated.path.find((part) => part.genId === genId);
+        requestFactSuggestions(state, source, updated, take, backend, repaint);
+      }
       // Admission's real, post-shedding drop set — not the pre-flight guess
       // the context meter shows before the request is sent (see issue #281
       // review finding C). A toast is the one honest way to say what this
@@ -361,6 +379,7 @@ export async function generateTake(
       if (notice !== null) state.toast = state.toast === INACTIVE_TAKE_NOTICE ? `${INACTIVE_TAKE_NOTICE} · ${notice}` : notice;
     }
   } catch (error) {
+    if (signal.aborted && stream.merge) uncertain = generationOutcomeUncertain(error);
     if (!signal.aborted && storyCurrent()) {
       const message = error instanceof Error ? error.message : String(error);
       // A rejection this late that isTimeoutClassApiFailure positively
@@ -398,6 +417,7 @@ export async function generateTake(
         cache
       );
       adopted = settlement.adopted;
+      confirmed = settlement.committed;
       preserveStoppedStream = settlement.preserveStream;
       // This block must never overwrite settle's own toast — it is the one
       // actionable message the writer needs.
@@ -443,7 +463,14 @@ export async function generateTake(
     }
     repaint();
   }
-  if (!storyCurrent() || signal.aborted) return { kind: "stopped" };
+  if (!storyCurrent()) return { kind: "stopped" };
+  if (signal.aborted && stream.merge) {
+    if (confirmed || state.payload.path.some((part) => part.genId === genId)) {
+      return savedContinuation(state.payload, genId, true);
+    }
+    if (uncertain || preserveStoppedStream) return { kind: "uncertain", genId };
+  }
+  if (signal.aborted) return { kind: "stopped" };
   if (uncertain || preserveStoppedStream) return { kind: "uncertain", genId };
   return adopted ? savedContinuation(state.payload, genId, failedWithText !== null) : { kind: "failed" };
 }
@@ -547,7 +574,18 @@ export function restoreStoppedGenerationDraft(
 ): boolean {
   // An abort in generate's pre-stream await has no StreamView yet; generate's
   // finally block still holds and restores that request's exact draft object.
-  if (stream === null) return false;
+  if (stream === null || stream.merge) return false;
+  if (stream.tokenViewer) {
+    if (!revealIfUnclaimed || !isPlainNavigation(state) || stream.composerClaimEpoch !== state.composerClaimEpoch) {
+      return false;
+    }
+    const { nodeId, record } = stream.tokenViewer;
+    const part = state.payload.path.find((node) => node.id === nodeId);
+    if (!part || !record || !tokenRecordMatches(record, part.text)) return false;
+    state.probs = stream.tokenViewer;
+    state.mode = "PROBS";
+    return true;
+  }
   if (stream.pendingDraft !== undefined) {
     return restorePendingGenerationDraft(state, stream.pendingDraft, revealIfUnclaimed);
   }
@@ -598,7 +636,7 @@ async function settleStoppedGeneration(
   readonly committed: boolean;
 }> {
   const substantive = streamHasSubstantiveText(stream);
-  const text = stream.append ? stream.text : streamTrimmedText(stream);
+  const text = stream.append || stream.tokenViewer ? stream.text : streamTrimmedText(stream);
   // A story-mutation gate rejects every other mutating call while a
   // recovery warning is outstanding (tui/src/worker-transport.ts's
   // `beginCall`) — including this one, if a deadline (or any other stopped
@@ -650,7 +688,10 @@ async function settleStoppedGeneration(
         if (expectedTextHash === undefined) throw new Error("Stopped append lost its source hash");
         target = { mode: "append", appendTo: stream.targetId, expectedTextHash };
       } else {
-        target = { mode: "take", parentId: stream.parentId };
+        target = {
+          mode: "take", parentId: stream.parentId, prefilled: stream.tokenViewer !== undefined,
+          mergeInstruction: stream.merge !== undefined
+        };
       }
       // Shared with the web's own `settle.ts` (#409 step 5 review item 7) —
       // both surfaces build the exact same `createNode` body from a stopped
@@ -703,7 +744,9 @@ async function settleStoppedGeneration(
       pendingDraft,
       settlementMayOwnFocus()
     );
-    const message = error instanceof Error ? error.message : String(error);
+    const reason = error instanceof Error ? error.message : String(error);
+    const message = stream.merge && substantive && !reason.includes("Copy the text")
+      ? reason + " Copy the text before you discard it." : reason;
     // Set the toast or record the notice directly, never both: a shown
     // toast is already swept into the C-37 log by the app's own repaint
     // (recordSessionNotices, app.ts), so recording it here too would be a

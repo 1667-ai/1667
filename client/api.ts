@@ -1,3 +1,5 @@
+import type { TakeComparison, TakeMerge, TakePair } from "../shared/take-merge.js";
+import { ApiError, markExplicitMutationUnsent } from "./api-error.js";
 import type { StoryDirection } from "../shared/story-advisors.js";
 import type { ReasoningDelta } from "./reasoning.js";
 import type { RemovedChapterBreak } from "./api-response-decoders.js";
@@ -77,9 +79,28 @@ export {
 } from "./api-error.js";
 
 export interface ContinueTarget {
+  merge?: TakeMerge;
   parentId?: string | null;
   appendTo?: string;
   expectedTextHash?: string;
+  alternative?: import("../shared/token-continuation.js").TokenAlternative;
+}
+
+/** A later read can update the transport cache without updating the take picker. */
+export function requireTakeRevision(version: StoryPayload["aggregateVersion"]) {
+  if (!version) throw markExplicitMutationUnsent(new ApiError("Missing story revision. Select the takes again."));
+  return version;
+}
+
+export type TokenRetakeTarget = Required<Pick<ContinueTarget, "alternative" | "expectedTextHash">>;
+
+export async function tokenRetakeTarget(
+  part: { id: string; text: string }, tokenIndex: number, row: { index: number; token: string }
+): Promise<TokenRetakeTarget> {
+  return {
+    alternative: { sourceId: part.id, tokenIndex, alternativeIndex: row.index, token: row.token },
+    expectedTextHash: await textHash(part.text)
+  };
 }
 
 /** The shape every import that carries a Fidelity Report returns: NovelAI,
@@ -157,6 +178,9 @@ export interface StoryApi {
   setAuthorsNote(storyId: string, note: string, depth?: number): Promise<StoryPayload>;
   setAuthorBrief(storyId: string, brief: string): Promise<StoryPayload>;
   setStoryAdvisors(storyId: string, descriptions: string): Promise<StoryPayload>;
+  compareTakes(
+    storyId: string, pair: TakePair, signal: AbortSignal, reviewedVersion: StoryPayload["aggregateVersion"]
+  ): Promise<TakeComparison>;
   suggestDirections(
     storyId: string, parentId: string | null, signal: AbortSignal, reviewedVersion?: StoryPayload["aggregateVersion"]
   ): Promise<readonly StoryDirection[]>;
@@ -241,7 +265,9 @@ export interface StoryApi {
   patchFact(storyId: string, factId: string, body: FactPatch): Promise<StoryPayload>;
   deleteFact(storyId: string, factId: string): Promise<StoryPayload>;
   /** Branch-scoped Fact State mutations. Optional for v1 embedders. */
-  createFactState?(storyId: string, factId: string, body: FactStateInput): Promise<StoryPayload>;
+  createFactState?(
+    storyId: string, factId: string, body: FactStateInput, reviewedVersion?: StoryPayload["aggregateVersion"]
+  ): Promise<StoryPayload>;
   patchFactState?(storyId: string, factId: string, stateId: string, body: FactStatePatch): Promise<StoryPayload>;
   deleteFactState?(storyId: string, factId: string, stateId: string): Promise<StoryPayload>;
   /** Move a Fact to a new position among the story's Facts — array order is
@@ -319,7 +345,9 @@ export interface StoryApi {
      *  `target` is a closed union about append versus parent. A Retake's
      *  inherited attachments are never sent: the server derives those from the
      *  current manifest. */
-    images?: readonly DraftImageReference[]
+    images?: readonly DraftImageReference[],
+    /** A merge must use the exact story revision selected by the writer. */
+    reviewedVersion?: StoryPayload["aggregateVersion"]
   ): Promise<{ payload: StoryPayload; droppedFacts: readonly FactBudgetDrop[] } | null>;
   rewriteNode(
     storyId: string,

@@ -65,7 +65,7 @@ export function attachTakeTokenProbabilities(
   storedSegment: string,
   segmentStart: number
 ): void {
-  const aligned = alignTokenProbabilities(captured.steps, storedSegment, segmentStart);
+  const aligned = alignTokenProbabilities(captured.steps, storedSegment, segmentStart, captured.leadingWhitespace);
   if (aligned === null) return;
   let record: TokenProbabilityRecord;
   try {

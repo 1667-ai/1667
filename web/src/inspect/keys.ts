@@ -5,7 +5,7 @@ import { pushKeyLayer } from "../app/keymap.js";
 /** What the inspector pages' keys mean. They are the TUI viewers' own keys
  * (`REQUEST`, `RECORD` and `PROBS` modes), which have no rows in the shared
  * reference table. */
-export type InspectAction = "up" | "down" | "left" | "right" | "next" | "top" | "end" | "cancel";
+export type InspectAction = "up" | "down" | "left" | "right" | "next" | "top" | "end" | "cancel" | "apply";
 
 const BY_KEY: Readonly<Record<string, InspectAction>> = {
   ArrowUp: "up",
@@ -13,6 +13,7 @@ const BY_KEY: Readonly<Record<string, InspectAction>> = {
   ArrowLeft: "left",
   ArrowRight: "right",
   Tab: "next",
+  Enter: "apply",
   g: "top",
   G: "end",
   Escape: "cancel"
@@ -30,6 +31,7 @@ function resolveInspectKey(event: KeyboardEvent): ReferenceBinding | null {
   const action = BY_KEY[event.key];
   if (action === undefined) return null;
   if (action === "next" && (event.shiftKey || !nothingFocused())) return null;
+  if (action === "apply" && (event.repeat || event.shiftKey || !nothingFocused())) return null;
   // The binding shape is the key layers' own; these actions are local to the inspector pages.
   return { display: event.key, lane: "nav", name: event.key, mode: "NAV", action } as unknown as ReferenceBinding;
 }

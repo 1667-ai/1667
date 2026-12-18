@@ -2,6 +2,7 @@ import { httpCapabilityScopeForApiPath } from "../shared/http-capability-scope.j
 import { parseCanonicalLoopbackOrigin } from "../shared/http-loopback-origin.js";
 import type { HttpFetch } from "./direct-loopback-http.js";
 import type { ReasoningDelta } from "./reasoning.js";
+import { decodeTakeComparison } from "../shared/take-merge.js";
 import { decodeStoryDirections } from "../shared/story-advisors.js";
 import {
   readSseEvents,
@@ -169,7 +170,7 @@ import type {
   StreamCallbacks,
   SummaryStreamCallbacks
 } from "./api.js";
-import { textHash } from "./api.js";
+import { requireTakeRevision, textHash } from "./api.js";
 
 export interface HttpApiAccess {
   readonly authority: HttpListenerAuthority;
@@ -368,15 +369,13 @@ export function createApi(
     payload: unknown,
     onDelta: (text: string) => void,
     signal: AbortSignal,
-    callbacks: StreamCallbacks = {}
+    callbacks: StreamCallbacks = {},
+    reviewedVersion?: StoryAggregateVersion
   ) => {
     if (signal.aborted) return null;
     try {
       return await runProviderMutation(storyId, async () => {
-        const expectedAggregateVersion = await expectedVersion(
-          storyId,
-          signal
-        );
+        const expectedAggregateVersion = reviewedVersion ?? await expectedVersion(storyId, signal);
         return await compatible(
           async (binding) => {
             const entryRecoveryEpoch = connection.recoveryEpoch;
@@ -427,14 +426,15 @@ export function createApi(
     path: string,
     body?: unknown,
     timeoutMs = HTTP_REQUEST_TIMEOUT_MS,
-    callerSignal?: AbortSignal
+    callerSignal?: AbortSignal,
+    reviewedVersion?: StoryAggregateVersion
   ): Promise<StoryPayload> => versions.rememberPayload(await request(
     method,
     path,
     decodeStoryResponse,
     body,
     timeoutMs,
-    await expectedVersion(storyId, callerSignal),
+    reviewedVersion ?? await expectedVersion(storyId, callerSignal),
     callerSignal
   ));
 
@@ -709,12 +709,17 @@ export function createApi(
       `/api/stories/${storyId}/nodes/${nodeId}/line`,
       decodeTakeLineResponse
     ),
-    suggestFactStates: ({ storyId, partId, genId }) => request(
+    suggestFactStates: ({ storyId, partId, genId, expectedTextHash, expectedAggregateVersion }) => request(
       "POST",
       `/api/stories/${storyId}/fact-state-proposals`,
       decodeFactStateProposals,
-      { partId, genId },
+      { partId, genId, expectedTextHash, expectedAggregateVersion },
       HTTP_GENERATION_REQUEST_TIMEOUT_MS
+    ),
+    compareTakes: async (storyId, pair, signal, reviewedVersion) => request(
+      "POST", `/api/stories/${storyId}/compare-takes`, decodeTakeComparison,
+      { pair, reviewedVersion: requireTakeRevision(reviewedVersion) },
+      HTTP_GENERATION_REQUEST_TIMEOUT_MS, undefined, signal
     ),
     suggestDirections: async (storyId, parentId, signal, reviewedVersion) => request(
       "POST", `/api/stories/${storyId}/directions`, decodeStoryDirections,
@@ -1036,11 +1041,11 @@ export function createApi(
       "DELETE",
       `/api/stories/${storyId}/facts/${factId}`
     ),
-    createFactState: (storyId, factId, body) => mutateStoryPayload(
+    createFactState: (storyId, factId, body, reviewedVersion) => mutateStoryPayload(
       storyId,
       "POST",
       `/api/stories/${storyId}/facts/${factId}/states`,
-      body
+      body, HTTP_REQUEST_TIMEOUT_MS, undefined, reviewedVersion
     ),
     patchFactState: (storyId, factId, stateId, body) => mutateStoryPayload(
       storyId,
@@ -1137,7 +1142,9 @@ export function createApi(
       "/api/settings",
       (value) => decodeSettingsViewResponse(value, {
         environmentCaseInsensitive: process.platform === "win32"
-      })
+      }),
+      undefined, HTTP_REQUEST_TIMEOUT_MS, undefined, undefined, undefined, undefined,
+      "/api/settings?tokenContinuation=1"
     ),
     saveSettings: (command) => request(
       "PUT",
@@ -1163,10 +1170,12 @@ export function createApi(
     ...providerMethods({ request }),
     ...importMethods({ runAbsentImportMutation, request, versions, expectedVersion }),
     ...imageMethods({ request }),
-    continueStory: async (storyId, instruction, genId, target, onDelta, signal, callbacks, images) => {
+    continueStory: async (storyId, instruction, genId, target, onDelta, signal, callbacks, images, reviewedVersion) => {
       const done = await stream(
         storyId,
-        `/api/stories/${storyId}/continue`,
+        // An older HTTP server ignores unknown fields on /continue. Use a
+        // distinct path so it cannot silently charge for an ordinary Retake.
+        `/api/stories/${storyId}/${target.alternative ? "continue-from-token" : "continue"}`,
         {
           instruction,
           genId,
@@ -1177,7 +1186,8 @@ export function createApi(
         },
         onDelta,
         signal,
-        callbacks
+        callbacks,
+        target.merge ? requireTakeRevision(reviewedVersion) : reviewedVersion
       );
       if (done === null) return null;
       const result = decodeContinueStoryResponse(done);

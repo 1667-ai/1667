@@ -543,6 +543,7 @@ async function applyContinuation(
         commit.model,
         {
           ...(commit.nodeId === undefined ? {} : { id: commit.nodeId }),
+          ...(commit.mergeInstruction && { mergeInstruction: true }),
           ...(commit.genId === null
             ? { human: true as const }
             : { genId: commit.genId })
@@ -551,9 +552,11 @@ async function applyContinuation(
       if (commit.committedAt !== undefined) {
         added.createdAt = commit.committedAt;
       }
+      if (commit.prefillEdits) Object.assign(added, commit.prefillEdits);
       createTake(story, added, { activate: false });
       if (commit.tokenProbabilities !== undefined && commit.tokenProbabilities !== null) {
-        attachTakeTokenProbabilities(added, commit.tokenProbabilities, commit.text, 0);
+        const offset = commit.tokenProbabilityOffset ?? 0;
+        attachTakeTokenProbabilities(added, commit.tokenProbabilities, commit.text.slice(offset), offset);
       }
       appendPendingGenerationRecord(added, commit.generationRecord);
       attachTakeReasoning(added, commit.reasoning);
@@ -640,6 +643,7 @@ async function applyRewrite(
   // descendants deliberately do not. `createTake` applies the retarget rule,
   // tag movement, and active-path switching unchanged.
   const node = newNode(target.parentId, target.instruction, effect.text, target.model, {
+    ...(target.mergeInstruction && { mergeInstruction: true }),
     ...(effect.takeId === undefined ? {} : { id: effect.takeId }),
     ...(target.human === true ? { human: true as const } : {}),
     ...(target.role === "summary" ? { role: target.role } : {}),

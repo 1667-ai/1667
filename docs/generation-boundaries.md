@@ -26,6 +26,58 @@ a short exact right anchor followed by a request-specific terminator. Streaming
 withholds that suffix. A missing required anchor rejects the generation and keeps
 the original passage unchanged.
 
+## Continue from an alternative token
+
+The HTTP route is `POST /api/stories/:id/continue-from-token`. The worker
+uses `continueStory` with an `alternative` in the target. The server checks
+the source take, its text hash, and the alternative in the stored token
+probabilities before it sends a model request.
+
+The viewer uses the active prose model. A pending settings revision does
+not change the command. For format 2, `GET /api/settings?tokenContinuation=1`
+includes `effectiveProseTokenRefusal`. A null value permits the operation.
+A string gives the reason that the command is unavailable.
+
+1667 uses the text before the selected token and the alternative token as
+the assistant prefill. The request uses the source direction and the story
+line up to the parent. It excludes the rest of the original take. The
+llama.cpp model continues from the last character of the assistant prefill.
+Before a token continuation on the llama.cpp chat endpoint, 1667 sends
+a short sample to `POST /apply-template`. The template must keep the last
+assistant message open. For this check and the chat request, 1667 sends
+`continue_final_message: true` and `add_generation_prompt: false` to the
+llama.cpp server. These parameters permit a continuation when the server
+uses `--no-prefill-assistant`.
+
+1667 saves the assistant prefill and the new prose together as a sibling
+take. New token probabilities start after the assistant prefill. If the
+model returns no prose, 1667 does not make a take. Stop keeps the spaces
+at the start of the selected token.
+
+A stopped token continuation uses `createNode` with `prefilled: true`.
+The server checks the parent and the prefix before it saves the take.
+If the server restarts before the save, it cannot verify the prefix.
+The web UI keeps the unsaved text available for you to copy.
+
+## Merge and synthesis
+
+For comparison, merge, and synthesis, the client sends the story revision
+that the writer reviewed. The server refuses a request for an old revision.
+The merge or synthesis request includes the common story context and both source takes.
+1667 checks that these texts fit in the model's context window.
+It also checks that the prompt fits in a Generation Record.
+The instruction and both takes share the space for the Fact scan.
+This limit does not shorten the source takes in the request.
+
+The instruction on the new take needs both sources. A token continuation
+cannot supply them. Select **merge takes** to use both sources again.
+
+A stopped merge or synthesis uses `createNode` with `mergeInstruction: true`.
+The server must have the Generation Record data for that request.
+The new take must have the same parent as both source takes.
+The saved text must match the text that the server sent.
+If the server loses this data before the save, copy the unsaved text.
+
 ## HTTP stream liveness
 
 An HTTP generation sends one heartbeat comment each second while its SSE stream
@@ -340,19 +392,33 @@ run. Only the Fact consistency result reader can load its findings.
 
 ## Fact State proposals
 
-The web UI can request Fact State proposals after Continue, Direct, or
-Retake. The request starts after 1667 saves the complete take. A stopped
-request or a manual edit does not start this operation.
+The TUI and the web UI can request Fact State proposals after Continue,
+Direct, or Retake. The TUI also requests proposals when you save a Rewrite
+as a new take. The request starts after 1667 saves the complete take.
+A stopped request, a manual edit, or a Rewrite in place does not start this
+operation. The TUI also skips this request when you use `--render-once`.
+If the saved take has no story version, both clients skip the request.
+If you select more than one direction, 1667 checks the last complete
+take on the selected story line. If the provider refuses a later direction,
+1667 first checks that the take and its Facts did not change.
 
-The HTTP route is `POST /api/stories/:id/fact-state-proposals`. The request
-body identifies the part with `partId` and the generation with `genId`.
-The operation does not change the story.
+The HTTP route is `POST /api/stories/:id/fact-state-proposals`. The client
+and server must use HTTP API protocol 32. The request body identifies the
+part with `partId` and the generation with `genId`.
+The `expectedTextHash` field contains the SHA-256 hash of the saved text.
+The `expectedAggregateVersion` field identifies the story version that
+contains the take and its Facts. The web UI uses `1667.bridge.2` for the
+same checks. If the story version or text changes, 1667 stops before it
+sends the request to the model.
+For a Rewrite that creates a new take, `genId` is `null`. The new part has
+a unique `partId`. The operation does not change the story.
 
 The `utility` Generation Profile receives the take and all Fact States that
 apply at its position on the selected story line. The request excludes the
 Author Brief, the Author's Note, Side Notes, phrase bias, and banned strings.
-If no Fact State applies, 1667 sends no request to the model. If the input
-exceeds the context window, 1667 reports the problem.
+If no applicable Fact can receive a new Fact State at this part, 1667
+sends no request to the model. If the input exceeds the context window,
+1667 reports the problem.
 
 1667 checks each quote against the exact text of the take. It discards a
 proposal if the quote is empty or does not match. A proposal cannot enter

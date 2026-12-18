@@ -1,3 +1,4 @@
+import type { TakeComparison, TakeMerge, TakePair } from "./take-merge.js";
 import type { StoryDirection } from "./story-advisors.js";
 import type {
   TagStatus,
@@ -95,7 +96,8 @@ export const PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION = 14;
 export const PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION = 15;
 /** Last worker protocol before advisor settings and suggestions. */
 export const PRE_ADVISORS_WORKER_PROTOCOL_VERSION = 16;
-export const WORKER_PROTOCOL_VERSION = 17;
+export const PRE_TAKE_MERGE_WORKER_PROTOCOL_VERSION = 17;
+export const WORKER_PROTOCOL_VERSION = 18;
 /** Exact provider recovery changes the status and acknowledgement inputs. */
 export const MUTATION_INPUT_PROTOCOL_VERSION = WORKER_PROTOCOL_VERSION;
 export const WORKER_BUILD_IDENTITY = AI_1667_BUILD_IDENTITY;
@@ -141,6 +143,7 @@ export function isCurrentWorkerInputProtocolVersion(
     || value === PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION
     || value === PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION
     || value === PRE_ADVISORS_WORKER_PROTOCOL_VERSION
+    || value === PRE_TAKE_MERGE_WORKER_PROTOCOL_VERSION
     || value === WORKER_PROTOCOL_VERSION;
 }
 
@@ -202,6 +205,10 @@ export interface WorkerMethodContract {
   setAuthorsNote: { input: { storyId: string; note: string; depth?: number }; output: StoryPayload };
   setAuthorBrief: { input: { storyId: string; brief: string }; output: StoryPayload };
   setStoryAdvisors: { input: { storyId: string; descriptions: string }; output: StoryPayload };
+  compareTakes: {
+    input: { storyId: string; pair: TakePair; reviewedVersion: StoryAggregateVersion };
+    output: TakeComparison;
+  };
   suggestDirections: {
     input: { storyId: string; parentId: string | null; reviewedVersion: StoryAggregateVersion };
     output: readonly StoryDirection[];
@@ -354,7 +361,13 @@ export interface WorkerMethodContract {
       storyId: string;
       instruction: string;
       genId: string;
-      target: { parentId?: string | null; appendTo?: string; expectedTextHash?: string };
+      target: {
+        parentId?: string | null;
+        appendTo?: string;
+        expectedTextHash?: string;
+        alternative?: import("./token-continuation.js").TokenAlternative;
+        merge?: TakeMerge;
+      };
       /** Ordered Draft Image references for the take being generated, beside
        *  `instruction` and `genId` rather than inside `target`: `target` is
        *  a closed union about append versus parent, and images are neither.
@@ -467,6 +480,7 @@ export const STREAM_METHODS: ReadonlySet<WorkerMethod> = new Set([
 export const GENERATION_METHODS: ReadonlySet<WorkerMethod> = new Set([
   ...STREAM_METHODS,
   "suggestDirections",
+  "compareTakes",
   "summarizeChapter",
   "suggestFactStates",
   "checkFactConsistency"
@@ -740,6 +754,7 @@ const METHODS: ReadonlySet<string> = new Set<WorkerMethod>([
   "listStories", "listStoriesPage", "searchStories", "createStory", "loadStory",
   "planFactConsistency", "checkFactConsistency", "getFactConsistencyRun", "suggestFactStates",
   "suggestDirections",
+  "compareTakes",
   "getUnknownOutcomeStatus", "previewChapterBreakRemoval",
   "renameStory", "setAuthorsNote", "setAuthorBrief", "setStoryAdvisors", "setFactsBudget", "setPhraseBias", "setBannedStrings", "autonameStory",
   "acknowledgeUnknownOutcomes", "deleteStory",

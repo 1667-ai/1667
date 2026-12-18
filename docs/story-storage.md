@@ -203,6 +203,10 @@ when you open it. A Generation Record never contains a credential, a custom
 header value, a base URL, or provider response text. See [Generation
 Record](model-providers.md#generation-record).
 
+The `mergeInstruction` field identifies an instruction that needs two source
+takes. A copy of the take keeps this field. A change to the instruction
+removes the field. Earlier versions of 1667 cannot read stories with this field.
+
 A story can hold one legacy Aside document and multiple Aside sessions. Each
 Aside session has a stable ID. Its content stays in a bounded,
 content-addressed object. An anchored Aside session stores the IDs of its story

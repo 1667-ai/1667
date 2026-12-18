@@ -93,6 +93,7 @@ import {
   generationRecordAction,
   openGenerationRecordViewer
 } from "./generation-record-actions.js";
+import { factSuggestionAction, openFactSuggestions } from "./fact-suggestions.js";
 import { factConsistencyOverlayAction } from "./fact-consistency-runtime.js";
 import { factConsistencyRunAvailable } from "./fact-consistency-guard.js";
 import type { FactsOverlayState, RuntimeState } from "./state.js";
@@ -229,6 +230,10 @@ export async function handleOverlayAction(
     return true;
   }
   if (resolved.action === "open-library") { await openLibrary(state, source, context); return true; }
+  if (resolved.action === "open-fact-suggestions" && state.mode === "NAV") {
+    await openFactSuggestions(state, source);
+    return true;
+  }
   if (resolved.action === "open-facts") {
     const factConsistencyReturn = state.mode === "FACT-CONSISTENCY"
       && state.factConsistency?.surface.phase === "results"
@@ -259,6 +264,10 @@ export async function handleOverlayAction(
       state.facts.cursor = cursor;
     }
     state.mode = "FACTS";
+    return true;
+  }
+  if (state.mode === "FACT-SUGGESTIONS") {
+    await factSuggestionAction(resolved, state, source, context);
     return true;
   }
   if (state.mode === "FACT-CONSISTENCY" && state.factConsistency !== null

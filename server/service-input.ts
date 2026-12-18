@@ -41,11 +41,22 @@ export function parseCreateNode(value: unknown): CreateNodeRequest {
   }
   const common = { text, ...(instruction === undefined ? {} : { instruction }) };
   const genId = body.genId === undefined ? null : requireString(body.genId, "genId");
+  if (body.prefilled !== undefined && (body.prefilled !== true || !hasParentId || genId === null)) {
+    throw new ServiceError(400, "A stopped prefill requires a generation ID and a parent.");
+  }
+  if (body.mergeInstruction !== undefined
+    && (body.mergeInstruction !== true || !hasParentId || genId === null || body.prefilled)) {
+    throw new ServiceError(400, "A stopped merge requires a generation ID and a parent without a prefill.");
+  }
   if (hasParentId) {
     if (body.parentId !== null && typeof body.parentId !== "string") {
       throw new ServiceError(400, "parentId must be a string or null");
     }
-    return { ...common, parentId: body.parentId, ...(genId === null ? {} : { genId }) };
+    return {
+      ...common, parentId: body.parentId, ...(genId === null ? {} : { genId }),
+      ...(body.prefilled === true ? { prefilled: true as const } : {}),
+      ...(body.mergeInstruction === true ? { mergeInstruction: true as const } : {})
+    };
   }
   const expectedTextHash = requireString(body.expectedTextHash, "expectedTextHash");
   if (appendTo !== null) {

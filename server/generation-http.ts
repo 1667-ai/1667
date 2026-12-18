@@ -60,8 +60,14 @@ import {
   resolveContinueStoryImages,
   type ImageAttachmentStore
 } from "./generation-image-attachments.js";
+import { SYNTHESIS_DIRECTION } from "../shared/take-merge.js";
+import { mergeFactScanText } from "../shared/fact-scan.js";
+import { addMergeSources, loadTakePair, mergeDirection, mergeRecordEntries, parseTakeMerge } from "./take-merge.js";
 import { parseWorkerContinueImages } from "./worker-continue-target.js";
-import { providerRuntimeFor } from "./provider-runtime.js";
+import { inlinePrefill, prepareTokenContinuation, type TokenRecordReader } from "./token-continuation.js";
+import { tokenPrefillRefusal } from "../shared/token-continuation.js";
+import { newTakeText } from "../shared/stopped-generation.js";
+import { hasProviderRuntime, providerRuntimeFor } from "./provider-runtime.js";
 import { imageInputEntryPointsOpen } from "../shared/image-input-release.js";
 import { activeBudgetedFacts, activeBudgetedFactsForRewrite } from "../shared/fact-selection.js";
 import { formatFactsMessage } from "../shared/story-facts.js";
@@ -104,6 +110,7 @@ export interface GenerationStreamHooks {
 /** `continueStory`'s own hooks bag: everything `GenerationStreamHooks` has,
  *  plus the one callback that is specific to a continuation. */
 export interface ContinueStoryHooks extends GenerationStreamHooks {
+  tokenReader?: TokenRecordReader;
   /** Fired once, synchronously, with whatever admission actually shed to fit
    *  the fixed prompt — the only place this real, post-shedding drop set
    *  exists. A caller that wants to tell the writer what happened (rather
@@ -261,6 +268,15 @@ export async function continueStory(
   const genId = requireString(body.genId, "genId");
   const hasParentId = hasDefinedProperty(body, "parentId");
   const requestedAppendTo = optionalString(body.appendTo);
+  if (body.alternative !== undefined && (!hasParentId || requestedAppendTo !== null || draftImageReferences.length > 0)) {
+    throw new HttpError(400, "A token alternative requires a sibling take without new images.");
+  }
+  const merge = body.merge === undefined ? null : parseTakeMerge(body.merge);
+  if (merge && body.alternative !== undefined) throw new HttpError(400, "Choose a merge or a token alternative.");
+  if (merge && (!hasParentId || requestedAppendTo !== null || draftImageReferences.length)) {
+    throw new HttpError(400, "A merge requires a sibling parent and cannot append or attach images.");
+  }
+  if (merge?.mode === "merge" && !requestedInstruction) throw new HttpError(400, "Enter a merge instruction.");
   if (hasParentId && requestedAppendTo !== null) throw new HttpError(400, "Choose parentId or appendTo, not both");
   if (requestedAppendTo !== null && requestedInstruction.length > 0) {
     throw new HttpError(400, "Appending to a node requires an empty instruction");
@@ -276,7 +292,11 @@ export async function continueStory(
   // affected range a Generation Record needs is the tail this request adds,
   // which only the pre-append length can place.
   let appendSegmentStart: number | null = null;
-  if (appendTo !== null) {
+  const prefill = body.alternative === undefined ? null : await prepareTokenContinuation(story, body, hooks.tokenReader);
+  if (prefill !== null) {
+    parentId = prefill.part.parentId;
+    contextParts = prefill.contextParts;
+  } else if (appendTo !== null) {
     const target = requireNode(story, appendTo);
     if (activeLeaf(story)?.id !== target.id) throw new HttpError(409, "The node being continued is no longer the active leaf.");
     if (target.role === "summary") throw new HttpError(400, "Cannot write inside a summary — continue with a new node.");
@@ -315,19 +335,16 @@ export async function continueStory(
     }
     contextParts = parentId === null ? [] : pathTo(story, parentId);
   }
+  const sources = merge ? await loadTakePair(stories, story, merge) : null;
+  if (sources && sources[0].parentId !== parentId) throw new HttpError(400, "The takes have a different parent.");
   // Resolve before admission builds the prompt: a plain Retake reuses all of
   // the target take's own attachments, a Retake with a prompt combines them
   // with newly drafted images, and an append never carries either (settled
   // decisions). Refuses image_attachment_duplicate/image_attachment_expired
   // before any Image Object byte is read.
-  const resolvedImages = await resolveContinueStoryImages(
-    imageStore ?? null,
-    id,
-    story,
-    parentId,
-    appendTo,
-    draftImageReferences
-  );
+  const resolvedImages = prefill || merge
+    ? { attachments: prefill?.part.imageAttachments ?? [], leaseIds: [] }
+    : await resolveContinueStoryImages(imageStore ?? null, id, story, parentId, appendTo, draftImageReferences);
   // One read, not two: `settings` and `imageInputCapability` both come out of
   // `settingsStore.loadGeneration`'s single snapshot
   // (`SettingsV2Store.loadRuntime`, server/settings-v2-store.ts). Reading
@@ -345,8 +362,13 @@ export async function continueStory(
   const { settings, promptCache, imageInputCapability, writing } = await settingsStore.loadGeneration("prose");
   if (signal.aborted) return null;
   const genuineAppend = appendTo !== null;
-  const instruction = resolveContinueRequestDirection(
-    requestedInstruction,
+  if (prefill !== null) {
+    if (!hasProviderRuntime(settings)) throw new HttpError(400, "Select a llama.cpp preset to continue from a token.");
+    const refusal = tokenPrefillRefusal(providerRuntimeFor(settings).preset, supportsAssistantPrefill(settings));
+    if (refusal !== null) throw new HttpError(400, refusal);
+  }
+  const instruction = prefill?.part.instruction ?? resolveContinueRequestDirection(
+    merge?.mode === "synthesize" ? SYNTHESIS_DIRECTION : requestedInstruction,
     writing ?? DEFAULT_WRITING_PROMPT_SETTINGS,
     genuineAppend
   );
@@ -354,7 +376,7 @@ export async function continueStory(
     contextParts,
     chapterBreaks: story.chapterBreaks,
     nodes: story.nodes,
-    instruction
+    ...(sources ? { selectedText: mergeFactScanText(instruction, sources.map((part) => part.text)) } : { instruction })
   });
   const model = settings.provider === "dry-run" ? "dry-run" : settings.model;
   // Record it now: a Stop that saves the partial must credit this model, even if
@@ -363,9 +385,11 @@ export async function continueStory(
   // The stored override rides in ahead of built-in model knowledge, exactly
   // the explicit-override-first order `resolveImageInputCapability`
   // (shared/image-input-capabilities.ts) already documents.
+  // The virtual part already carries its inherited images in context.
+  const newImages = prefill === null ? resolvedImages.attachments : [];
   const imageCapability = continuationImageCapability(
     contextParts,
-    resolvedImages.attachments,
+    newImages,
     {
       protocol: providerRuntimeFor(settings).protocol ?? "dry-run",
       remoteModelId: model,
@@ -376,28 +400,38 @@ export async function continueStory(
   const imageStrategy = imageCapability?.support === "supported" ? imageCapability.strategy : null;
   // Compatible endpoints get SillyTavern-style assistant prefill. Providers that
   // reject prefill must first echo a short exact boundary which we strip below.
+  const promptInstruction = merge ? mergeDirection(merge.mode, instruction) : instruction;
   const continuationAssembly = assembleContinuation({
     story,
     settings,
     contextParts,
-    instruction,
-    appendLast: appendTo !== null,
-    images: resolvedImages.attachments
+    instruction: promptInstruction,
+    appendLast: prefill === null ? genuineAppend : "token",
+    images: newImages
   });
   const { plan: fullPlan, admission } = admitFactsIntoPrompt(
     settings,
     budgetedFacts.kept,
     continuationAssembly.authorsNote,
-    continuationAssembly.plan,
-    (plan) => continuationReservation(plan, imageStrategy)
+    sources ? (facts) => addMergeSources(continuationAssembly.plan(facts), sources) : continuationAssembly.plan,
+    (plan) => continuationReservation(plan, imageStrategy, sources !== null),
+    sources !== null
   );
-  const continuation = fitContinuationHistory(
+  // A merge requires both sibling drafts. Only single-line continuations
+  // may shorten history and recall passages.
+  const continuation = sources ? fullPlan : fitContinuationHistory(
     fullPlan, story, contextParts, instruction, admission, settings, imageStrategy
   );
   if (continuation === null) {
     throw new HttpError(400, "The last story part and images exceed the context window. Shorten the part or increase the context window.");
   }
   assertImageContextAdmitted(continuation.prompt, imageCapability);
+  // Use the provider's Author's Note fold for both completed and stopped records.
+  const recordEntries = providerFoldsAuthorsNote(settings)
+    ? foldContinuationAuthorsNote(continuation.entries)
+    : continuation.entries;
+  const continuationRecordSourceEntries = prefill === null ? recordEntries : inlinePrefill(recordEntries, prefill.part.id);
+  const mergeEntries = merge ? mergeRecordEntries(story, recordEntries, settings.provider, model) : undefined;
   // `admission.dropped` alone misses whatever the story's own Facts budget or
   // a Fact's own budgetTokens cap already removed from `budgetedFacts.kept`
   // before admission ever saw it — combine both so a Fact that never reached
@@ -408,7 +442,8 @@ export async function continueStory(
   await bindIntent?.(settings, {
     kind: "continue",
     story: { title: story.title, nodes: story.nodes, chapterBreaks: story.chapterBreaks },
-    contextPartIds: contextParts.map((part) => part.id),
+    contextPartIds: [...contextParts, ...(sources ?? [])].map((part) => part.id),
+    ...(prefill === null ? {} : { prefill: prefill.part.text }),
     // Preserve existing recovery identities for unchanged requests. If
     // history was fitted, bind the exact selection and recalled passages.
     ...(continuation === fullPlan ? {} : { fittedPromptHash: sha256(JSON.stringify(continuation.prompt)) }),
@@ -416,17 +451,11 @@ export async function continueStory(
     authorsNote: continuationAssembly.authorsNote,
     authorsNoteDepth: story.authorsNoteDepth ?? null,
     authorBrief: story.authorBrief ?? null,
-    instruction,
+    instruction: promptInstruction,
     appendTo,
     parentId
   });
-  // Folded once, decided the same way the provider request itself decides it
-  // (`providerFoldsAuthorsNote`), and reused for whichever Generation Record
-  // path this attempt ends up taking below — a stop-save handoff or a direct
-  // commit — so both always cite the exact pipeline the provider received.
-  const continuationRecordSourceEntries = providerFoldsAuthorsNote(settings)
-    ? foldContinuationAuthorsNote(continuation.entries)
-    : continuation.entries;
+  const prefix = prefill?.part.text ?? "";
   const continuationOutput = continuation.requiresEcho
     ? new AnchoredOutputFilter(continuation.leftAnchor, "", "", true)
     : undefined;
@@ -447,14 +476,19 @@ export async function continueStory(
   // alongside the committed prose so a thought split across the reasoning
   // and prose channels can be caught jointly (`reasoningSafeToStore`).
   const providerSecrets: ProviderSecretsCollector = { secrets: [] };
+  const reasoningForTake = (generated: string, prose: string) => {
+    // The prefill separates the thought from the first generated bytes.
+    // Check their original boundary as well as the text the writer sees.
+    const captured = prefill === null ? reasoning.collector.record
+      : reasoningSafeToStore(reasoning.collector.record, generated, providerSecrets.secrets);
+    return reasoningSafeToStore(captured, prose, providerSecrets.secrets);
+  };
   const rememberStoppedGenerationHandoff = () => {
     if (partialOutput.text.trim().length === 0) return;
-    const reasoningSafeWithRawProse = reasoningSafeToStore(
-      reasoning.collector.record,
-      partialOutput.text,
-      providerSecrets.secrets
-    );
+    const emittedText = prefix + partialOutput.text;
+    const reasoningSafeWithRawProse = reasoningForTake(partialOutput.text, emittedText);
     const handoff = captureGenerationRecordHandoff({
+      mergeParentId: sources?.[0].parentId,
       provider: settings.provider,
       model,
       operation: continuation.prompt.operation,
@@ -462,13 +496,22 @@ export async function continueStory(
       collector: generationRecordCollector,
       story,
       entries: continuationRecordSourceEntries,
-      emittedText: partialOutput.text,
+      emittedText,
+      prefill: prefill === null ? undefined : {
+        parentId: prefill.part.parentId,
+        length: prefix.length,
+        digest: sha256(prefix),
+        metadata: {
+          prefillEdits: prefill.edits,
+          imageAttachments: prefill.part.imageAttachments
+        }
+      },
       // A chapter break can change an append into a trimmed new take before
       // the client saves it. Check both possible saved forms now, while the
       // provider credentials are still available.
       reasoning: reasoningSafeToStore(
         reasoningSafeWithRawProse,
-        partialOutput.text.trim(),
+        newTakeText(emittedText, prefill !== null),
         providerSecrets.secrets
       )
     });
@@ -497,7 +540,19 @@ export async function continueStory(
   );
   let raw: string | null;
   try {
-    raw = await streamModel(settings, continuation.prompt, signal, onDelta, {
+    // A Stop during leading whitespace must not save a prefix-only take.
+    let pendingPrefix = prefix;
+    const emit: DeltaConsumer = prefill === null ? onDelta : (delta) => {
+      if (pendingPrefix && !delta.trim()) {
+        pendingPrefix += delta;
+        return;
+      }
+      const text = pendingPrefix + delta;
+      pendingPrefix = "";
+      return onDelta(text);
+    };
+    raw = await streamModel(settings, continuation.prompt, signal, emit, {
+      tokenPrefill: prefill?.part.text,
       output: continuationOutput,
       providerStarted,
       promptCache: createPromptCacheRequest(
@@ -552,7 +607,7 @@ export async function continueStory(
   // Stop by generation ID.
   try {
     const parent = parentId === null ? null : nodeById(story, parentId);
-    const committedText = appendTo === null ? raw.trim() : raw;
+    const committedText = appendTo === null ? newTakeText(prefix + raw, prefill !== null) : raw;
     const generationRecord = finalizeRequiredGenerationRecord({
       kind: appendTo === null ? "continue" : "append",
       createdAt: new Date().toISOString(),
@@ -562,7 +617,7 @@ export async function continueStory(
       provider: settings.provider,
       model,
       operation: continuation.prompt.operation,
-      entries: () => continuationRecordEntries(story, continuationRecordSourceEntries),
+      entries: () => mergeEntries ?? continuationRecordEntries(story, continuationRecordSourceEntries),
       collector: generationRecordCollector
     });
     const committed = await stories.commitProviderEffect(id, {
@@ -571,6 +626,7 @@ export async function continueStory(
       appendTo,
       expectedTextHash,
       instruction,
+      mergeInstruction: merge ? true : undefined,
       text: committedText,
       model,
       genId,
@@ -582,8 +638,9 @@ export async function continueStory(
       expectedActiveLeafId: activePath(story).at(-1)?.id ?? null,
       expectedLineFingerprint: appendTo === null ? activeProseFingerprint(story) : undefined,
       tokenProbabilities: tokenProbabilities.record,
+      ...(prefill === null ? {} : { tokenProbabilityOffset: prefix.length, prefillEdits: prefill.edits }),
       generationRecord,
-      reasoning: reasoningSafeToStore(reasoning.collector.record, committedText, providerSecrets.secrets),
+      reasoning: reasoningForTake(raw, committedText),
       imageAttachments: resolvedImages.attachments.length === 0 ? undefined : resolvedImages.attachments,
       cancelled: signal
     });
@@ -599,6 +656,9 @@ export async function continueStory(
     generationAdmission.discardSupersededGenerationRecordHandoff(id, genId);
     return committed;
   } catch (error) {
+    // Stop can arrive during token lookup, after the provider terminal.
+    // The later save needs the same metadata as a stop during streaming.
+    if (error instanceof GenerationStoppedError) rememberStoppedGenerationHandoff();
     if (error instanceof HttpError
       && error.code === "story_manifest_requires_successor") {
       throw error;

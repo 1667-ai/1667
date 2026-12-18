@@ -508,9 +508,20 @@ function reconcileStoryBoundIntent(
       || (target.kind === "chapter-summary"
         && state.payload.nodes.some(({ id }) => id === target.summaryId))
       || target.kind === "directions"
+      || target.kind === "take-merge"
       || target.kind === "authors-note"
       || target.kind === "story-scalar";
     if (!targetExists) {
+      if (editor.kind === "document" && editor.composer.text !== editor.initial
+        && (target.kind === "part" || target.kind === "human-take" || target.kind === "new-part"
+          || target.kind === "chapter-summary")) {
+        editor.conflict = {
+          message: (target.kind === "chapter-summary" ? "Summary" : "Part") + " deleted · copy your draft before closing the editor",
+          resolution: "copy", armed: false
+        };
+        state.toast = editor.conflict.message;
+        return;
+      }
       state.textActions = null;
       state.editor = null;
       state.editorScrollTop = 0;
