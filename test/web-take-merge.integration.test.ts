@@ -120,6 +120,64 @@ for (const mode of ["merge", "synthesize"] as const) {
   });
 }
 
+test("retrying a failed reload after an empty Stop reopens the instruction for editing", async () => {
+  const initial = siblings("one");
+  let reloads = 0;
+  const { api, continueCalls } = fakeApi({
+    continueStory: async (_id, _text, _gen, _target, _delta, signal) =>
+      new Promise((resolve) => signal.addEventListener("abort", () => resolve(null))),
+    loadStory: async () => {
+      if (++reloads === 1) throw new Error("Offline");
+      return initial;
+    }
+  });
+  const store = storeOpenOn(initial, "first");
+  store.set((state) => ({ ...state, connection: connectedState(api) }));
+  const { actions: { takeMerge, generation } } = createActionsForStore(store);
+  takeMerge.open();
+  takeMerge.change({ instruction: "Keep both departures." });
+  const write = takeMerge.run("write");
+  await waitFor(() => continueCalls.length === 1);
+  generation.stop();
+  await write;
+  assert.equal(store.get().generation.kind, "unsaved");
+  await generation.retrySave();
+  assert.equal(store.get().generation.kind, "idle");
+  assert.equal(store.get().takeMerge?.instruction, "Keep both departures.");
+  assert.equal(store.get().takeMerge?.pendingGenId, undefined);
+  takeMerge.select("takeA", "second");
+  assert.equal(store.get().takeMerge?.takeA, "second");
+  assert.equal(continueCalls.length, 1);
+});
+
+test("a restored comparison waits for another model request and uses the refreshed revision", async () => {
+  const initial = { ...siblings("one"), aggregateVersion: { kind: "v6" as const, revision: "00000000000000000001" } };
+  const latest = { ...initial, aggregateVersion: { kind: "v6" as const, revision: "00000000000000000002" } };
+  const versions: string[] = [];
+  const { api } = fakeApi({ methods: {
+    compareTakes: async (_id: string, _pair: unknown, _signal: AbortSignal, version: { revision: string }) => {
+      versions.push(version.revision);
+      return { events: "New event", tone: "Light", facts: "None" };
+    }
+  } });
+  const store = storeOpenOn(initial, "first");
+  store.set((state) => ({ ...state, connection: connectedState(api) }));
+  const { actions: { takeMerge } } = createActionsForStore(store);
+  takeMerge.open();
+  takeMerge.change({ instruction: "Keep both departures." });
+  const other = storeOpenOn(siblings("two"), "first").get();
+  const back = storeOpenOn(latest, "first").get();
+  store.set((state) => ({ ...state, route: other.route, story: other.story }));
+  store.set((state) => ({ ...state, route: back.route, story: back.story,
+    notes: { ...state.notes, naming: { storyId: "two", storyTitle: "North Light" } } }));
+  await takeMerge.run("compare");
+  assert.equal(versions.length, 0);
+  assert.match(store.get().takeMerge?.error ?? "", /naming/i);
+  store.set((state) => ({ ...state, notes: { ...state.notes, naming: null } }));
+  await takeMerge.run("compare");
+  assert.deepEqual(versions, [latest.aggregateVersion.revision]);
+});
+
 test("the restored merge dialog explains a refused request", async () => {
   const initial = siblings("one");
   const { api } = fakeApi({

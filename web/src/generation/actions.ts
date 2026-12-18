@@ -27,6 +27,7 @@ import {
 } from "./stream-buffer.js";
 import { rewriteStreamDigest } from "./rewrite-digest.js";
 import { saveStopped, type StopSaveOutcome, type StopSaveRequest } from "./settle.js";
+import { settleMergeRetry } from "./take-merge.js";
 
 /** What a composer submit hands back to the writer's draft once a run ends.
  * `restore` puts the submitted text back where it was typed (only if the
@@ -355,16 +356,6 @@ export function createGenerationActions(
   function applyOutcome(run: ActiveRun, outcome: StopSaveOutcome, failureMessage: string | null): void {
     if (!isCurrentRun(run)) return;
     if (outcome.kind === "saved") {
-      // A retry can save to a line outside the returned path. The commit
-      // acknowledgment still resolves the matching draft, even if parked.
-      if (run.target.mode === "take" && run.target.mergeInstruction) {
-        store.set((state) => {
-          if (state.takeMerge?.pendingGenId === run.genId) return { ...state, takeMerge: null };
-          if (state.mergeDrafts[run.storyId]?.pendingGenId !== run.genId) return state;
-          const { [run.storyId]: saved, ...mergeDrafts } = state.mergeDrafts;
-          return { ...state, mergeDrafts };
-        });
-      }
       const location = adoptContinuation(run, outcome.payload, `Stopped. Part ${outcome.payload.path.length} kept.`);
       endRun(run, "landed");
       if (run.draft.handle?.restoreImages !== undefined) {
@@ -892,6 +883,9 @@ export function createGenerationActions(
       publish(run);
       if (run.target.mode === "rewrite") return;
       const outcome = await saveStopped(api, saveRequestOf(run, run.target));
+      if (run.target.mode === "take" && run.target.mergeInstruction && outcome.kind !== "failed") {
+        store.set((state) => settleMergeRetry(state, run.genId, outcome.payload, outcome.kind === "saved"));
+      }
       applyOutcome(run, outcome, null);
     },
 

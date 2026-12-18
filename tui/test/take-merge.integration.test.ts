@@ -294,6 +294,13 @@ test("the terminal keeps a refused instruction while the writer looks at the map
   refuse.resolve();
   await writing;
   expect(state.mode).toBe("MAP");
+  state.map!.pathCursorId = "p12";
+  state.map!.treeCursorId = "p12";
+  await press(key("p", { ctrl: true }));
+  for (const char of "merge takes") await press(key(char));
+  await press(key("return"));
+  expect(state.mode).toBe("MAP");
+  expect(state.toast).toContain("draft");
   await press(key("escape"));
   expect(state.editor?.composer.text).toBe("keep both");
   source.api.continueStory = original;

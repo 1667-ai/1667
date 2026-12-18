@@ -68,6 +68,10 @@ function display(state: RuntimeState, target: TakeMergeTarget) {
 }
 
 export function openTakeMerge(state: RuntimeState, focusedId: string | null) {
+  if (state.pendingDirections) {
+    if (!resumeDirections(state)) state.toast = "Return to the story to finish your pending draft.";
+    return;
+  }
   // The server loads both full revisions. Keep the current line until a
   // new sibling is saved, even when both choices are on another branch.
   const payload = state.payload;

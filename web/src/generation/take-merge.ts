@@ -29,6 +29,21 @@ export interface TakeMergeSession extends TakeMerge {
   readonly error?: string;
 }
 
+/** A confirmed retry may land on an inactive line. An empty Stop can only
+ * retry its reload, so retain the draft unless the generation is present. */
+export function settleMergeRetry(state: AppState, genId: string, payload: StoryPayload, saved: boolean): AppState {
+  const active = state.takeMerge?.pendingGenId === genId;
+  const draft = active ? state.takeMerge : state.mergeDrafts[payload.id];
+  if (!draft || draft.pendingGenId !== genId || draft.payload.id !== payload.id) return state;
+  const confirmed = saved || payload.path.some((part) => part.genId === genId);
+  const next = confirmed ? null : sameTakeReview(draft.payload, payload)
+    ? { ...draft, payload, pendingGenId: undefined, error: undefined }
+    : { ...draft, ...STALE_REVIEW, pendingGenId: undefined };
+  if (active) return { ...state, takeMerge: next };
+  const { [payload.id]: previous, ...rest } = state.mergeDrafts;
+  return { ...state, mergeDrafts: next ? { ...rest, [payload.id]: next } : rest };
+}
+
 export function createTakeMergeActions(
   store: Store<AppState>, generation: GenerationActions, reload: (id: string) => Promise<void>
 ) {
@@ -48,7 +63,8 @@ export function createTakeMergeActions(
     if (!storyId || story.kind !== "loaded" || story.payload.id !== storyId) return;
     if (!takeMerge && Object.hasOwn(mergeDrafts, storyId)) {
       const { [storyId]: draft, ...rest } = mergeDrafts;
-      store.set((state) => ({ ...state, takeMerge: draft!, mergeDrafts: rest }));
+      const restored = sameTakeReview(draft!.payload, story.payload) ? { ...draft!, payload: story.payload } : draft!;
+      store.set((state) => ({ ...state, takeMerge: restored, mergeDrafts: rest }));
     } else if (takeMerge?.pendingGenId && story.payload.path.some((part) => part.genId === takeMerge.pendingGenId)) {
       close();
     } else if (takeMerge && !takeMerge.stale && takeMerge.pending !== "write"
@@ -106,6 +122,8 @@ export function createTakeMergeActions(
       return update(STALE_REVIEW);
     }
     const { takeA, takeB, mode, payload, focusedId } = session;
+    const busy = runBusyToast(store.get(), payload.id);
+    if (busy) return update({ error: busy });
     if (action === "compare") {
       const controller = new AbortController();
       pending = controller;
