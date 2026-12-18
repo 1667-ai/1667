@@ -18,43 +18,14 @@ export interface TileSize {
   readonly height: number;
 }
 
-/** Every number comes from the `--grid-*` tokens in `map-grid.css`, read once
- * from the stage, so CSS stays the one place the sizes live. */
-export interface GridMetrics {
-  readonly tiles: readonly [TileSize, TileSize, TileSize];
-  readonly gap: number;
-  readonly padding: number;
-  readonly cellMin: number;
-  readonly cellMax: number;
-}
-
-export const DEFAULT_GRID_METRICS: GridMetrics = {
-  tiles: [{ width: 112, height: 64 }, { width: 160, height: 104 }, { width: 232, height: 172 }],
-  gap: 6,
-  padding: 16,
-  cellMin: 5,
-  cellMax: 28
-};
-
-function token(style: CSSStyleDeclaration, name: string, fallback: number): number {
-  const value = Number.parseFloat(style.getPropertyValue(name));
-  return Number.isFinite(value) && value > 0 ? value : fallback;
-}
-
-export function readGridMetrics(element: Element): GridMetrics {
-  const style = getComputedStyle(element);
-  const tile = (level: 1 | 2 | 3): TileSize => ({
-    width: token(style, `--grid-tile-${level}-width`, DEFAULT_GRID_METRICS.tiles[level - 1]!.width),
-    height: token(style, `--grid-tile-${level}-height`, DEFAULT_GRID_METRICS.tiles[level - 1]!.height)
-  });
-  return {
-    tiles: [tile(1), tile(2), tile(3)],
-    gap: token(style, "--grid-gap", DEFAULT_GRID_METRICS.gap),
-    padding: token(style, "--grid-padding", DEFAULT_GRID_METRICS.padding),
-    cellMin: token(style, "--grid-cell-min", DEFAULT_GRID_METRICS.cellMin),
-    cellMax: token(style, "--grid-cell-max", DEFAULT_GRID_METRICS.cellMax)
-  };
-}
+/** The tiles of zoom 1 to 3. */
+const TILES: readonly [TileSize, TileSize, TileSize] = [
+  { width: 112, height: 64 }, { width: 160, height: 104 }, { width: 232, height: 172 }
+];
+const GAP = 6;
+const PADDING = 16;
+const CELL_MIN = 5;
+const CELL_MAX = 28;
 
 /** Where the cells are drawn: `cell` is the pitch (tile plus gap), `size` the
  * tile itself. The overview has no gap beyond one pixel. */
@@ -68,38 +39,37 @@ export interface GridPlan {
   readonly padding: number;
 }
 
-/** The overview's cell edge: the largest that fits the stage, 5 to 28 px. */
-export function overviewCell(metrics: GridMetrics, columns: number, rows: number, stage: { width: number; height: number }): number {
-  const fit = Math.floor(Math.min(
-    (stage.width - 2 * metrics.padding) / columns,
-    (stage.height - 2 * metrics.padding) / rows
-  ));
-  return Math.max(metrics.cellMin, Math.min(metrics.cellMax, fit));
-}
-
 export function planGrid(
-  metrics: GridMetrics,
   zoom: GridZoom,
   columns: number,
   rows: number,
   stage: { width: number; height: number }
 ): GridPlan {
-  const { padding } = metrics;
   if (zoom === 0) {
-    const cell = overviewCell(metrics, columns, rows, stage);
+    // The largest cell that fits the stage, between the two limits.
+    const fit = Math.floor(Math.min((stage.width - 2 * PADDING) / columns, (stage.height - 2 * PADDING) / rows));
+    const cell = Math.max(CELL_MIN, Math.min(CELL_MAX, fit));
     return {
       zoom, pitchX: cell, pitchY: cell, tile: { width: cell, height: cell },
-      width: columns * cell + 2 * padding, height: rows * cell + 2 * padding, padding
+      width: columns * cell + 2 * PADDING, height: rows * cell + 2 * PADDING, padding: PADDING
     };
   }
-  const tile = metrics.tiles[zoom - 1]!;
-  const pitchX = tile.width + metrics.gap;
-  const pitchY = tile.height + metrics.gap;
+  const tile = TILES[zoom - 1]!;
+  const pitchX = tile.width + GAP;
+  const pitchY = tile.height + GAP;
   return {
     zoom, pitchX, pitchY, tile,
-    width: columns * pitchX - metrics.gap + 2 * padding,
-    height: rows * pitchY - metrics.gap + 2 * padding,
-    padding
+    width: columns * pitchX - GAP + 2 * PADDING,
+    height: rows * pitchY - GAP + 2 * PADDING,
+    padding: PADDING
+  };
+}
+
+/** The top left corner of a cell on the surface, in pixels. */
+export function cellOrigin(plan: GridPlan, columns: number, cell: number): { left: number; top: number } {
+  return {
+    left: plan.padding + (cell % columns) * plan.pitchX,
+    top: plan.padding + Math.floor(cell / columns) * plan.pitchY
   };
 }
 

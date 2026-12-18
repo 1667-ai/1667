@@ -70,10 +70,7 @@ export function handleMapKey(binding: ReferenceBinding, ctx: MapKeyContext): boo
       else ctx.hideLanes();
       return true;
     case "map-follow": ctx.follow(); return true;
-    case "map-cycle-sort":
-      // The grid reads the mass view's keys, whose `s` sorts: nothing to sort here.
-      if (ctx.view !== "grid") ctx.cycleSort();
-      return true;
+    case "map-cycle-sort": ctx.cycleSort(); return true;
     // `f` again, with the lens open, goes on to the next Fact.
     case "open-fact-lens":
       if (ctx.lensActive) ctx.cycleLens();
@@ -91,10 +88,7 @@ export function handleMapKey(binding: ReferenceBinding, ctx: MapKeyContext): boo
       ctx.editLensState();
       return true;
     case "toggle-sketches":
-    case "toggle-path-takes":
-      // Likewise `a`: the grid always shows every part.
-      if (ctx.view !== "grid") ctx.toggleSketches();
-      return true;
+    case "toggle-path-takes": ctx.toggleSketches(); return true;
     case "apply":
       if (ctx.lensActive) ctx.openLensAnchor();
       else ctx.act();

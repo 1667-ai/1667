@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import type { Browser, Locator, Page } from "playwright-core";
 import type { StoryApi } from "../../client/api.js";
-import { cleanupWebProcesses, scratchProject, spawnWeb, type ReadyWeb } from "../test/web-e2e-fixture.js";
+import { cleanupWebProcesses, retryOnBusy, scratchProject, spawnWeb, type ReadyWeb } from "../test/web-e2e-fixture.js";
 import {
   afterAllHook,
   cleanupWebUiPages,
@@ -122,7 +122,7 @@ async function seedTopicStory(api: StoryApi): Promise<TopicStory> {
   const storyId = created.id;
   const ids = new Map<string, string>();
   const add = async (parentId: string | null, text: string): Promise<string> => {
-    const payload = await api.createNode(storyId, { text, parentId });
+    const payload = await retryOnBusy(() => api.createNode(storyId, { text, parentId }));
     const mark = text.slice(0, 3);
     const id = payload.nodes.find((node) => node.parentId === parentId && node.preview.startsWith(mark))!.id;
     ids.set(mark, id);
@@ -239,7 +239,7 @@ async function tilePlaces(page: Page): Promise<Map<string, { left: number; top: 
   return new Map(places.map(([text, left, top]) => [text, { left, top }] as const));
 }
 
-test("case 2: a new take does not reshuffle the grid", async () => {
+test("case 2: a new take does not reshuffle the grid, and a rewritten part joins its new group", async () => {
   const project = await scratchProject();
   const web = await spawnWeb(["--data", project.dataDir, "--port", "0", "--no-open"], project.env);
   const api = await openInspectionApi(web);
@@ -253,7 +253,9 @@ test("case 2: a new take does not reshuffle the grid", async () => {
 
   await page.keyboard.press("Escape");
   await waitForHash(page, new RegExp(`/story/${seeded.storyId}$`));
-  await api.createNode(seeded.storyId, { text: "h07 The harbour and the ship moored beside the dock and the mast again.", parentId: seeded.ids.get("h06")! });
+  await retryOnBusy(() => api.createNode(seeded.storyId, {
+    text: "h07 The harbour and the ship moored beside the dock and the mast again.", parentId: seeded.ids.get("h06")!
+  }));
   await page.getByRole("button", { name: "Map (m)" }).click();
   await page.getByRole("listbox", { name: "Story map" }).waitFor();
   for (let step = 0; step < 3; step += 1) await page.keyboard.press("m");
@@ -270,6 +272,18 @@ test("case 2: a new take does not reshuffle the grid", async () => {
     if (moved !== undefined && Math.abs(moved.left - place.left) <= pitch && Math.abs(moved.top - place.top) <= pitch) kept += 1;
   }
   expect(kept / before.size).toBeGreaterThanOrEqual(0.85);
+
+  // A part rewritten on another topic moves to that topic's group.
+  const rewritten = tiles(page).filter({ hasText: "h02" }).first();
+  expect(await rewritten.getAttribute("aria-label")).toContain("Harbour");
+  await page.keyboard.press("Escape");
+  await waitForHash(page, new RegExp(`/story/${seeded.storyId}$`));
+  const part = (await api.loadStory(seeded.storyId)).path.find((node) => node.id === seeded.ids.get("h02"))!;
+  await retryOnBusy(() => api.editNode(seeded.storyId, part, { text: "h02 The orchard and the apple ripened beside the cider and the bough." }));
+  await page.getByRole("button", { name: "Map (m)" }).click();
+  await page.getByRole("listbox", { name: "Story map" }).waitFor();
+  for (let step = 0; step < 3; step += 1) await page.keyboard.press("m");
+  expect(await poll(async () => /^[^,]*, [^.]*Orchard/.test((await rewritten.getAttribute("aria-label")) ?? ""))).toBeTrue();
 }, 120_000);
 
 test("case 3: a large story opens at the overview, the DOM stays small, keys work while "

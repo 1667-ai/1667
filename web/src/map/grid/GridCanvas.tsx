@@ -1,7 +1,7 @@
 import { useEffect, useRef, type MouseEvent } from "react";
 import type { SemanticGridLayout } from "../../../../shared/semantic-grid.js";
 import { GROUP_COLOR_COUNT, type GridPalette } from "./grid-colors.js";
-import type { GridPlan } from "./grid-geometry.js";
+import { cellOrigin, type GridPlan } from "./grid-geometry.js";
 
 export interface GridCanvasProps {
   readonly layout: SemanticGridLayout;
@@ -44,9 +44,7 @@ export function GridCanvas(props: GridCanvasProps) {
     const mark = Math.max(2, Math.round(cell * 0.36));
     const { columns, cells, groupOf } = layout;
     for (let index = 0; index < cells.length; index += 1) {
-      const at = cells[index]!;
-      const x = plan.padding + (at % columns) * cell;
-      const y = plan.padding + Math.floor(at / columns) * cell;
+      const { left: x, top: y } = cellOrigin(plan, columns, cells[index]!);
       const lit = allowed === null || allowed[index] === 1;
       context.globalAlpha = lit ? 1 : DIM_ALPHA;
       context.fillStyle = palette.groups[groupOf[index]! % GROUP_COLOR_COUNT]!;
@@ -66,9 +64,9 @@ export function GridCanvas(props: GridCanvasProps) {
       context.lineJoin = "round";
       context.beginPath();
       drawnLine.forEach((index, step) => {
-        const at = cells[index]!;
-        const x = plan.padding + (at % columns + 0.5) * cell - gap / 2;
-        const y = plan.padding + (Math.floor(at / columns) + 0.5) * cell - gap / 2;
+        const { left, top } = cellOrigin(plan, columns, cells[index]!);
+        const x = left + (cell - gap) / 2;
+        const y = top + (cell - gap) / 2;
         if (step === 0) context.moveTo(x, y);
         else context.lineTo(x, y);
       });

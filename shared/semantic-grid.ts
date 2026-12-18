@@ -15,11 +15,12 @@ export interface SemanticGridLayout {
   readonly groups: readonly SemanticGridGroup[];
   /** A short title (one or two words) for each tile. */
   readonly titles: readonly string[];
-  /** Planar positions before the snap: the input of the next warm start. */
-  readonly x: Float32Array;
-  readonly y: Float32Array;
+  /** Hash of each part's text: a part whose text changed is placed and titled again. */
+  readonly textHashes: Uint32Array;
   /** Hash of the Facts that the names and titles come from. */
   readonly factsHash: number;
+  /** Parts in the last layout that was not a warm start. */
+  readonly freshCount: number;
 }
 
 export interface SemanticGridInput {
@@ -56,17 +57,15 @@ export function createSemanticGrid(input: SemanticGridInput): SemanticGridLayout
   const ids = input.parts.map((part) => part.id);
   const factsHash = hashGridText(JSON.stringify(input.facts.map((fact) => [fact.name, fact.keys])));
   if (count === 0) {
-    return { ids, columns: 1, rows: 1, cells: new Int32Array(0), groupOf: new Uint8Array(0), groups: [], titles: [], x: new Float32Array(0), y: new Float32Array(0), factsHash };
+    return { ids, columns: 1, rows: 1, cells: new Int32Array(0), groupOf: new Uint8Array(0), groups: [], titles: [], textHashes: new Uint32Array(0), factsHash, freshCount: 0 };
   }
   const texts = input.parts.map((part) => part.text);
+  const textHashes = Uint32Array.from(texts, hashGridText);
   const model = buildGridTextModel(texts);
   const neighbours = findGridNeighbours(model);
   const hits = scanGridFactHits(texts, input.facts);
-  const edges = buildGridEdges(neighbours, count);
-  const warm = input.previous === null ? null : placeWarmGrid(input.previous, ids, neighbours, edges, SEED);
+  const warm = input.previous === null ? null : placeWarmGrid(input.previous, ids, textHashes, neighbours);
 
-  let x: Float32Array;
-  let y: Float32Array;
   let cells: Int32Array;
   let columns: number;
   let rows: number;
@@ -77,9 +76,9 @@ export function createSemanticGrid(input: SemanticGridInput): SemanticGridLayout
   if (warm === null) {
     groupCount = chooseGridGroupCount(count, MAX_GRID_GROUPS);
     ({ labels, scores } = clusterGridParts(model, neighbours, groupCount, null));
-    fillOrphanLabels(labels, model.indptr, groupCount);
-    ({ x, y } = initialPositions(labels, ids, groupCount));
-    optimizeGridPositions(x, y, edges, { epochs: epochsFor(count), startRate: 1, movable: null, seed: SEED });
+    fillOrphanLabels(labels, null);
+    const { x, y } = initialPositions(labels, ids, groupCount);
+    optimizeGridPositions(x, y, buildGridEdges(neighbours, count), { epochs: epochsFor(count), seed: SEED });
     const shape = chooseGridShape(count);
     ({ columns, rows } = shape);
     cells = bisectGridCells(x, y, shape);
@@ -87,12 +86,12 @@ export function createSemanticGrid(input: SemanticGridInput): SemanticGridLayout
     const adjacency = buildNeighbourAdjacency(neighbours, count);
     refineGridCells(cells, tx, ty, shape, { home: null, leavePenalty: 0, graph: { adjacency, pull: GRAPH_PULL } });
   } else {
-    ({ x, y, cells, columns, rows } = warm);
+    ({ cells, columns, rows } = warm);
     const previous = input.previous!;
     groupCount = previous.groups.length;
     seedGroups = previous.groups;
     ({ labels, scores } = clusterGridParts(model, neighbours, groupCount, warm.seedLabels));
-    fillOrphanLabels(labels, model.indptr, groupCount, warm.seedLabels);
+    fillOrphanLabels(labels, warm.seedLabels);
   }
   smoothGroupsOnGrid(labels, scores, groupCount, cells, columns, rows);
 
@@ -113,29 +112,23 @@ export function createSemanticGrid(input: SemanticGridInput): SemanticGridLayout
 
   const titles: string[] = new Array<string>(count).fill("");
   const known = keepNames ? warm!.titles : null;
-  const only: number[] = [];
+  const untitled: number[] = [];
   for (let part = 0; part < count; part += 1) {
     const reused = known?.get(ids[part]!);
     if (reused !== undefined) titles[part] = reused;
-    else only.push(part);
+    else untitled.push(part);
   }
-  titleGridParts({ texts, labels: Int32Array.from(groupOf), groupCount: groups.length, model, neighbours, hits, only }, titles);
-  return { ids, columns, rows, cells, groupOf, groups, titles, x, y, factsHash };
+  titleGridParts({ texts, labels: Int32Array.from(groupOf), groupCount: groups.length, model, neighbours, hits, untitled }, titles);
+  return { ids, columns, rows, cells, groupOf, groups, titles, textHashes, factsHash, freshCount: warm === null ? count : input.previous!.freshCount };
 }
 
-/** Parts without a word of their own join the group of the nearest earlier part that has one. */
-function fillOrphanLabels(labels: Int32Array, indptr: Int32Array, groupCount: number, seed: Int32Array | null = null): void {
-  let last = -1;
+/** A part without a word of its own keeps its previous group, else it joins the group of the part before it. */
+function fillOrphanLabels(labels: Int32Array, previous: Int32Array | null): void {
+  let last = Math.max(0, labels.find((label) => label >= 0) ?? 0);
   for (let part = 0; part < labels.length; part += 1) {
-    if (labels[part]! >= 0 && indptr[part + 1]! > indptr[part]!) { last = labels[part]!; continue; }
-    if (seed !== null && seed[part]! >= 0) { labels[part] = seed[part]!; last = labels[part]!; continue; }
-    labels[part] = last >= 0 ? last : 0;
+    if (labels[part]! < 0) labels[part] = previous !== null && previous[part]! >= 0 ? previous[part]! : last;
+    last = labels[part]!;
   }
-  // An orphan before the first part with a word takes the group of the first one.
-  let first = -1;
-  for (let part = 0; part < labels.length; part += 1) if (indptr[part + 1]! > indptr[part]!) { first = labels[part]!; break; }
-  if (first >= 0) for (let part = 0; part < labels.length && !(indptr[part + 1]! > indptr[part]!); part += 1) labels[part] = first;
-  for (let part = 0; part < labels.length; part += 1) if (labels[part]! >= groupCount) labels[part] = 0;
 }
 
 /** Group centres on a circle give the plane a global order; the layout then

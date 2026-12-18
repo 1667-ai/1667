@@ -8,7 +8,6 @@ const ARABIC = /^[\p{Script=Arabic}\p{M}]+$/u;
 const NUMERIC = /^[\p{N}\p{P}\p{S}_]+$/u;
 const MAX_TEXT_UNITS = 400;
 const MAX_DOCUMENT_FREQUENCY_SHARE = 0.5;
-const TOKEN_CACHE_LIMIT = 40_000;
 const CUT_PREVIEW_UNITS = 99;
 const CJK_ONLY = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u;
 const SENTENCE_END = /[.!?…:;"“”«»‘'(\[—–-]$/u;
@@ -43,7 +42,7 @@ const STOP_WORDS = new Set(
   ).split(" ")
 );
 
-export interface CachedTokens {
+export interface GridTokens {
   /** Folded key of each word, in order. */
   readonly keys: readonly string[];
   /** Surface form (original case) of each word, aligned with `keys`. */
@@ -51,8 +50,6 @@ export interface CachedTokens {
   /** 1 when the word is capitalized inside a sentence: a name. */
   readonly proper: readonly number[];
 }
-
-const tokenCache = new Map<string, CachedTokens>();
 
 function foldWord(word: string): string | null {
   let key = word.normalize("NFC").toLowerCase();
@@ -74,9 +71,7 @@ function foldWord(word: string): string | null {
   return key.length === 0 || STOP_WORDS.has(key) ? null : key;
 }
 
-export function tokenizeGridText(text: string): CachedTokens {
-  const cached = tokenCache.get(text);
-  if (cached !== undefined) return cached;
+function tokenizeGridText(text: string): GridTokens {
   const source = text.length > MAX_TEXT_UNITS ? text.slice(0, MAX_TEXT_UNITS) : text;
   // A preview cuts at 100 units, often inside a word: that last word is not a word.
   const cut = text.length >= CUT_PREVIEW_UNITS;
@@ -92,14 +87,11 @@ export function tokenizeGridText(text: string): CachedTokens {
     surfaces.push(segment.segment.normalize("NFC").replace(/['’]s$/u, ""));
     proper.push(isInnerCapital(source, segment.index, segment.segment) ? 1 : 0);
   }
-  const tokens = { keys, surfaces, proper };
-  if (tokenCache.size >= TOKEN_CACHE_LIMIT) tokenCache.clear();
-  tokenCache.set(text, tokens);
-  return tokens;
+  return { keys, surfaces, proper };
 }
 
 /** Words, then pairs of neighbouring words: a shared phrase says more than a shared word, so near-copies stand out. */
-function termsOfTokens(tokens: CachedTokens): CachedTokens {
+function termsOfTokens(tokens: GridTokens): GridTokens {
   const { keys, surfaces } = tokens;
   if (keys.length < 2) return tokens;
   return {
@@ -107,10 +99,6 @@ function termsOfTokens(tokens: CachedTokens): CachedTokens {
     surfaces: [...surfaces, ...surfaces.slice(1).map((surface, at) => `${surfaces[at]}${CJK_ONLY.test(surface) ? "" : " "}${surface}`)],
     proper: tokens.proper
   };
-}
-
-export function isFillerGridWord(word: string): boolean {
-  return foldWord(word) === null;
 }
 
 /** Sparse unit-length tf-idf vectors in compressed row form. */
@@ -131,7 +119,7 @@ export interface GridTextModel {
   /** Parts that hold a word, for every word including the ones the vectors drop. */
   readonly frequencyOfKey: ReadonlyMap<string, number>;
   /** Word keys of each part, in order, before the document-frequency limits. */
-  readonly tokens: readonly CachedTokens[];
+  readonly tokens: readonly GridTokens[];
 }
 
 export function buildGridTextModel(texts: readonly string[]): GridTextModel {

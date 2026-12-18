@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MIN_GRID_PARTS, type SemanticGridLayout } from "../../../../shared/semantic-grid.js";
+import { MIN_GRID_PARTS, type SemanticGridInput, type SemanticGridLayout } from "../../../../shared/semantic-grid.js";
 import type { StoryPayload } from "../../../../shared/types.js";
-import { buildGridInput, type GridInput } from "./grid-input.js";
-import type { GridWorkerReply, GridWorkerRequest } from "./grid-worker.js";
+import { buildGridInput } from "./grid-input.js";
 
 export type SemanticGridState =
   | { readonly kind: "small"; readonly parts: number }
@@ -10,75 +9,63 @@ export type SemanticGridState =
   | { readonly kind: "ready"; readonly layout: SemanticGridLayout }
   | { readonly kind: "failed"; readonly retry: () => void };
 
-/** The last layout of the last story, for this tab only: reopening the map is
- * instant, and a new take starts from it. Nothing is stored on disk. */
-let remembered: { readonly storyId: string; readonly signature: string; readonly layout: SemanticGridLayout } | null = null;
-
-function rememberedFor(storyId: string): SemanticGridLayout | null {
-  return remembered !== null && remembered.storyId === storyId ? remembered.layout : null;
+interface MadeLayout {
+  readonly storyId: string;
+  readonly signature: string;
+  readonly layout: SemanticGridLayout;
 }
 
-type Outcome =
-  | { readonly key: string; readonly layout: SemanticGridLayout }
-  | { readonly key: string; readonly failed: true };
+/** The last layout of the last story, for this tab only: reopening the map is
+ * instant, and a new take starts from it. Nothing is stored on disk. */
+let remembered: MadeLayout | null = null;
 
-function startWorker(input: GridInput, previous: SemanticGridLayout | null, done: (reply: GridWorkerReply | null) => void): () => void {
+/** Makes one layout in a worker; `null` when it failed. Returns the stop. */
+function makeLayout(input: SemanticGridInput, done: (layout: SemanticGridLayout | null) => void): () => void {
   const worker = new Worker(new URL("./grid-worker.ts", import.meta.url), { type: "module" });
-  worker.onmessage = (event: MessageEvent<GridWorkerReply>) => done(event.data);
+  worker.onmessage = (event: MessageEvent<SemanticGridLayout>) => done(event.data);
   worker.onerror = () => done(null);
-  worker.onmessageerror = () => done(null);
-  const request: GridWorkerRequest = {
-    requestId: 1,
-    input: { parts: input.parts, facts: input.facts, previous }
+  worker.postMessage(input);
+  return () => {
+    worker.onmessage = null;
+    worker.onerror = null;
+    worker.terminate();
   };
-  worker.postMessage(request);
-  return () => worker.terminate();
 }
 
 /**
- * The semantic grid of a story. The work starts only when a part's id or
- * text, or a Fact's name or keys, changes: a cursor move, a generation frame
- * or a line switch builds the same input and starts nothing. While a new
- * layout is made, `previous` is the one to keep drawing.
+ * The semantic grid of one story (`GridView` is keyed by the story). The work
+ * starts only when a part's id or text, or a Fact's name or keys, changes: a
+ * cursor move or a line switch starts nothing. While a new layout is made,
+ * `previous` is the one to keep drawing.
  */
 export function useSemanticGrid(storyId: string, payload: StoryPayload): SemanticGridState {
   const input = useMemo(() => buildGridInput(payload), [payload]);
-  const [attempt, setAttempt] = useState(0);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const key = `${storyId}|${input.signature}|${attempt}`;
+  const { signature } = input;
+  const [made, setMade] = useState<MadeLayout | null>(() => (remembered?.storyId === storyId ? remembered : null));
+  const [failed, setFailed] = useState<string | null>(null);
   const small = input.parts.length < MIN_GRID_PARTS;
-  const cached = remembered !== null && remembered.storyId === storyId && remembered.signature === input.signature
-    ? remembered.layout
-    : null;
+  const idle = small || made?.signature === signature || failed === signature;
 
   // Read once when the work starts. A ref, so a payload with the same parts
   // (a line switch) does not stop and start the work again.
-  const latest = useRef(input);
-  latest.current = input;
+  const latest = useRef({ input, made });
+  latest.current = { input, made };
   useEffect(() => {
-    if (small || cached !== null) return undefined;
-    let current = true;
-    const started = latest.current;
-    const stop = startWorker(started, rememberedFor(storyId), (reply) => {
-      if (!current) return;
-      if (reply === null || "error" in reply) {
-        setOutcome({ key, failed: true });
+    if (idle) return undefined;
+    const { input: { parts, facts }, made: last } = latest.current;
+    return makeLayout({ parts, facts, previous: last?.layout ?? null }, (layout) => {
+      if (layout === null) {
+        setFailed(signature);
         return;
       }
-      remembered = { storyId, signature: started.signature, layout: reply.layout };
-      setOutcome({ key, layout: reply.layout });
+      remembered = { storyId, signature, layout };
+      setMade(remembered);
     });
-    return () => {
-      current = false;
-      stop();
-    };
-  }, [key, small, cached, storyId]);
+  }, [idle, signature, storyId]);
 
-  const retry = useCallback(() => setAttempt((value) => value + 1), []);
+  const retry = useCallback(() => setFailed(null), []);
   if (small) return { kind: "small", parts: input.parts.length };
-  if (cached !== null) return { kind: "ready", layout: cached };
-  if (outcome !== null && outcome.key === key) {
-    return "failed" in outcome ? { kind: "failed", retry } : { kind: "ready", layout: outcome.layout };
-  }
-  return { kind: "working", previous: rememberedFor(storyId), parts: input.parts.length };
+  if (made !== null && made.signature === signature) return { kind: "ready", layout: made.layout };
+  if (failed === signature) return { kind: "failed", retry };
+  return { kind: "working", previous: made?.layout ?? null, parts: input.parts.length };
 }

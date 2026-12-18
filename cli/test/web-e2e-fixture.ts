@@ -148,3 +148,21 @@ export async function killChild(child: WebChildProcess): Promise<void> {
     });
   });
 }
+
+/** A cancelled mutation keeps its story's mutation-coordinator scope claimed
+ * until server-side cancellation fully settles (`server/mutation-coordinator.ts`),
+ * which is not instant. A connection that closed mid-mutation therefore does
+ * not guarantee the *next* mutation on that same story admits immediately —
+ * only that it eventually does, once that scope releases. */
+export async function retryOnBusy<T>(run: () => Promise<T>, timeoutMs = 10_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      return await run();
+    } catch (error) {
+      const busy = error instanceof Error && error.message.includes("Mutation capacity is busy");
+      if (!busy || Date.now() >= deadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+}

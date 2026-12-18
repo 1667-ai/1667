@@ -86,21 +86,13 @@ test("semantic grid: a story of 755 parts reads as one map", () => {
   assert.deepEqual([...again.cells], [...layout.cells], "the layout repeats");
 });
 
-test("semantic grid: one new take leaves the other tiles in place", () => {
-  const before = createSemanticGrid({ parts: parts.slice(0, -1), facts, previous: null });
-  const after = createSemanticGrid({ parts, facts, previous: before });
+test("semantic grid: a story that grows a lot gets the groups it now needs", () => {
+  let layout = createSemanticGrid({ parts: parts.slice(0, 30), facts, previous: null });
+  for (let size = 40; size < parts.length; size = Math.ceil(size * 1.3)) layout = createSemanticGrid({ parts: parts.slice(0, size), facts, previous: layout });
+  layout = createSemanticGrid({ parts, facts, previous: layout });
 
-  let near = 0;
-  for (let index = 0; index < before.ids.length; index += 1) {
-    const from = before.cells[index]!;
-    const to = after.cells[index]!;
-    const moved = Math.max(Math.abs((from % before.columns) - (to % after.columns)), Math.abs(Math.floor(from / before.columns) - Math.floor(to / after.columns)));
-    if (moved <= 1) near += 1;
-  }
-  assert.ok(near / before.ids.length >= 0.85, `${near} of ${before.ids.length} tiles stayed`);
-  assert.equal(new Set(after.cells).size, parts.length);
-  assert.deepEqual(after.groups.map((group) => group.name), before.groups.map((group) => group.name), "group names stay");
-  assert.equal(after.titles[0], before.titles[0], "a known tile keeps its title");
+  assert.ok(layout.groups.length >= 5, `groups: ${layout.groups.map((group) => group.name).join(", ")}`);
+  assert.equal(new Set(layout.cells).size, parts.length);
 });
 
 test("semantic grid: a new Fact names its group and leaves the tiles in place", () => {
@@ -141,7 +133,6 @@ test("semantic grid: odd input gives a valid layout", () => {
     assert.equal(layout.groups.reduce((sum, group) => sum + group.size, 0), input.length, label);
     for (const group of layout.groupOf) assert.ok(group < layout.groups.length, label);
     assert.equal(new Set(layout.groups.map((group) => group.name)).size, layout.groups.length, label);
-    for (const value of [...layout.x, ...layout.y]) assert.ok(Number.isFinite(value), label);
     structuredClone(layout);
   }
 

@@ -8,7 +8,6 @@ const NEIGHBOUR_SHARE = 0.45;
 const MIN_GROUP_PARTS = 5;
 const MIN_GROUP_SHARE = 0.02;
 const SMOOTHING_ROUNDS = 8;
-const TEXT_WEIGHT = 1;
 
 /** Group count grows with the part count: 3 to maxGroups. */
 export function chooseGridGroupCount(partCount: number, maxGroups: number): number {
@@ -60,7 +59,7 @@ export function clusterGridParts(
   const seeded = seedLabels !== null && seedLabels.some((label) => label >= 0);
   if (seeded) {
     for (let doc = 0; doc < count; doc += 1) if (seedLabels[doc]! >= 0 && hasTerms(model, doc)) scatter(doc, seedLabels[doc]!);
-    for (let group = 0; group < groupCount; group += 1) if (!normalizeCentroid(group)) reseed(group, -1);
+    for (let group = 0; group < groupCount; group += 1) if (!normalizeCentroid(group)) reseed(group);
   } else {
     // k-means++ on cosine distance.
     const nearest = new Float32Array(count).fill(1);
@@ -81,12 +80,12 @@ export function clusterGridParts(
     }
   }
 
-  function reseed(group: number, avoid: number): void {
+  function reseed(group: number): void {
     // An empty group takes the part that fits its group least.
     let pick = -1;
     let worst = Infinity;
     for (let doc = 0; doc < count; doc += 1) {
-      if (!hasTerms(model, doc) || doc === avoid) continue;
+      if (!hasTerms(model, doc)) continue;
       const fit = labels[doc]! >= 0 ? scores[doc * groupCount + labels[doc]!]! : 0;
       if (fit < worst) { worst = fit; pick = doc; }
     }
@@ -127,7 +126,7 @@ export function clusterGridParts(
     }
     centroids.fill(0);
     for (let doc = 0; doc < count; doc += 1) if (labels[doc]! >= 0) scatter(doc, labels[doc]!);
-    for (let group = 0; group < groupCount; group += 1) if (!normalizeCentroid(group)) reseed(group, -1);
+    for (let group = 0; group < groupCount; group += 1) if (!normalizeCentroid(group)) reseed(group);
     if (changed === 0 && iteration > 0) break;
   }
   return { labels, scores };
@@ -196,7 +195,7 @@ export function smoothGroupsOnGrid(
         let bestValue = -Infinity;
         for (let group = 0; group < groupCount; group += 1) {
           const own = best[part]! > 0 ? scores[part * groupCount + group]! / best[part]! : 0;
-          const value = TEXT_WEIGHT * own + votes[group]! / neighbourCount;
+          const value = own + votes[group]! / neighbourCount;
           if (value > bestValue) { bestValue = value; pick = group; }
         }
       }
@@ -214,92 +213,67 @@ export function smoothGroupsOnGrid(
     }
     if (changed === 0) break;
   }
-  joinStrayPieces(labels, groupCount, cells, columns, rows, owner);
-  absorbSmallGroups(labels, groupCount, cells, columns, rows, owner);
+  const around = (part: number): number[] => partsAround(part, cells, columns, rows, owner);
+  joinStrayPieces(labels, groupCount, around);
+  absorbSmallGroups(labels, groupCount, around);
+}
+
+/** The parts in the eight cells around a part. */
+function partsAround(part: number, cells: Int32Array, columns: number, rows: number, owner: Int32Array): number[] {
+  const column = cells[part]! % columns;
+  const row = Math.floor(cells[part]! / columns);
+  const around: number[] = [];
+  for (let y = Math.max(0, row - 1); y <= Math.min(rows - 1, row + 1); y += 1) {
+    for (let x = Math.max(0, column - 1); x <= Math.min(columns - 1, column + 1); x += 1) {
+      const other = owner[y * columns + x]!;
+      if (other >= 0 && other !== part) around.push(other);
+    }
+  }
+  return around;
+}
+
+/** Moves `members`, all of one group, to the other group they border most. Returns that group, or -1 when they border none. */
+function joinBorderingGroup(members: readonly number[], labels: Int32Array, groupCount: number, around: (part: number) => number[]): number {
+  const from = labels[members[0]!]!;
+  const contact = new Int32Array(groupCount);
+  for (const part of members) for (const other of around(part)) if (labels[other] !== from) contact[labels[other]!]! += 1;
+  const most = Math.max(...contact);
+  if (most === 0) return -1;
+  const target = contact.indexOf(most);
+  for (const part of members) labels[part] = target;
+  return target;
 }
 
 /** A piece of a group that touches none of its largest piece joins the neighbouring group it borders most. */
-function joinStrayPieces(labels: Int32Array, groupCount: number, cells: Int32Array, columns: number, rows: number, owner: Int32Array): void {
-  const count = labels.length;
+function joinStrayPieces(labels: Int32Array, groupCount: number, around: (part: number) => number[]): void {
   for (let round = 0; round < 6; round += 1) {
-    const piece = new Int32Array(count).fill(-1);
-    const pieces: { group: number; members: number[] }[] = [];
-    for (let part = 0; part < count; part += 1) {
-      if (piece[part]! >= 0) continue;
-      const members: number[] = [];
-      const stack = [part];
-      piece[part] = pieces.length;
-      while (stack.length > 0) {
-        const current = stack.pop()!;
-        members.push(current);
-        const column = cells[current]! % columns;
-        const row = Math.floor(cells[current]! / columns);
-        for (let dy = -1; dy <= 1; dy += 1) {
-          for (let dx = -1; dx <= 1; dx += 1) {
-            const x = column + dx;
-            const y = row + dy;
-            if (x < 0 || y < 0 || x >= columns || y >= rows) continue;
-            const other = owner[y * columns + x]!;
-            if (other >= 0 && piece[other] === -1 && labels[other] === labels[current]) { piece[other] = pieces.length; stack.push(other); }
-          }
-        }
+    const seen = new Uint8Array(labels.length);
+    const pieces: number[][] = [];
+    for (let part = 0; part < labels.length; part += 1) {
+      if (seen[part] === 1) continue;
+      seen[part] = 1;
+      const members = [part];
+      for (let at = 0; at < members.length; at += 1) {
+        for (const other of around(members[at]!)) if (seen[other] === 0 && labels[other] === labels[part]) { seen[other] = 1; members.push(other); }
       }
-      pieces.push({ group: labels[part]!, members });
+      pieces.push(members);
     }
-    const largest = new Int32Array(groupCount).fill(-1);
-    pieces.forEach((entry, index) => { if (largest[entry.group]! < 0 || entry.members.length > pieces[largest[entry.group]!]!.members.length) largest[entry.group] = index; });
-    let moved = 0;
-    pieces.forEach((entry, index) => {
-      if (largest[entry.group] === index) return;
-      const contact = new Float32Array(groupCount);
-      for (const part of entry.members) {
-        const column = cells[part]! % columns;
-        const row = Math.floor(cells[part]! / columns);
-        for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
-          const x = column + dx;
-          const y = row + dy;
-          if (x < 0 || y < 0 || x >= columns || y >= rows) continue;
-          const other = owner[y * columns + x]!;
-          if (other >= 0 && labels[other] !== entry.group) contact[labels[other]!]! += 1;
-        }
-      }
-      let target = -1;
-      for (let group = 0; group < groupCount; group += 1) if (contact[group]! > 0 && (target < 0 || contact[group]! > contact[target]!)) target = group;
-      if (target < 0) return;
-      for (const part of entry.members) labels[part] = target;
-      moved += entry.members.length;
-    });
-    if (moved === 0) break;
+    const largest = new Map<number, number[]>();
+    for (const piece of pieces) if (piece.length > (largest.get(labels[piece[0]!]!)?.length ?? 0)) largest.set(labels[piece[0]!]!, piece);
+    const strays = pieces.filter((piece) => largest.get(labels[piece[0]!]!) !== piece);
+    if (strays.filter((piece) => joinBorderingGroup(piece, labels, groupCount, around) >= 0).length === 0) break;
   }
 }
 
 /** A group of only a few tiles is clutter: it joins the group it borders most. */
-function absorbSmallGroups(labels: Int32Array, groupCount: number, cells: Int32Array, columns: number, rows: number, owner: Int32Array): void {
-  const count = labels.length;
-  const minimum = Math.max(MIN_GROUP_PARTS, Math.floor(count * MIN_GROUP_SHARE));
-  const size = new Int32Array(groupCount);
-  for (let part = 0; part < count; part += 1) size[labels[part]!]! += 1;
-  const order = Array.from({ length: groupCount }, (_, group) => group).sort((a, b) => size[a]! - size[b]!);
+function absorbSmallGroups(labels: Int32Array, groupCount: number, around: (part: number) => number[]): void {
+  const minimum = Math.max(MIN_GROUP_PARTS, Math.floor(labels.length * MIN_GROUP_SHARE));
+  const members: number[][] = Array.from({ length: groupCount }, () => []);
+  labels.forEach((group, part) => members[group]!.push(part));
+  const order = members.map((_, group) => group).sort((a, b) => members[a]!.length - members[b]!.length);
   for (const group of order) {
-    if (size[group]! === 0 || size[group]! >= minimum || size.filter((value) => value > 0).length <= 1) continue;
-    const contact = new Float32Array(groupCount);
-    for (let part = 0; part < count; part += 1) {
-      if (labels[part] !== group) continue;
-      const column = cells[part]! % columns;
-      const row = Math.floor(cells[part]! / columns);
-      for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
-        const x = column + dx;
-        const y = row + dy;
-        if (x < 0 || y < 0 || x >= columns || y >= rows) continue;
-        const other = owner[y * columns + x]!;
-        if (other >= 0 && labels[other] !== group) contact[labels[other]!]! += 1;
-      }
-    }
-    let target = -1;
-    for (let other = 0; other < groupCount; other += 1) if (contact[other]! > 0 && (target < 0 || contact[other]! > contact[target]!)) target = other;
-    if (target < 0) continue;
-    for (let part = 0; part < count; part += 1) if (labels[part] === group) labels[part] = target;
-    size[target]! += size[group]!;
-    size[group] = 0;
+    if (members[group]!.length === 0 || members[group]!.length >= minimum) continue;
+    const target = joinBorderingGroup(members[group]!, labels, groupCount, around);
+    if (target >= 0) { members[target]!.push(...members[group]!); members[group] = []; }
   }
 }

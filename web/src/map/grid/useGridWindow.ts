@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useScrollUpdate } from "../useScrollUpdate.js";
 import type { GridPlan } from "./grid-geometry.js";
 
 /** Cells past the viewport that are drawn anyway, so a fast scroll never
@@ -52,26 +53,7 @@ export function useGridWindow(
 
   useLayoutEffect(update, [update, plan, columns, rows, enabled]);
 
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (stage === null) return undefined;
-    let frame = 0;
-    const onScroll = (): void => {
-      if (frame !== 0) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        update();
-      });
-    };
-    stage.addEventListener("scroll", onScroll, { passive: true });
-    const observer = new ResizeObserver(update);
-    observer.observe(stage);
-    return () => {
-      stage.removeEventListener("scroll", onScroll);
-      observer.disconnect();
-      if (frame !== 0) cancelAnimationFrame(frame);
-    };
-  }, [stageRef, update]);
+  useScrollUpdate(stageRef, update);
 
   return range;
 }

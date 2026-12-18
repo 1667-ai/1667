@@ -4,7 +4,7 @@ import { GridCanvas } from "./GridCanvas.js";
 import { GridProbes } from "./GridProbes.js";
 import { GridTile } from "./GridTile.js";
 import { useGridPalette, useThemeVersion } from "./grid-colors.js";
-import { DEFAULT_GRID_METRICS, cellIndexes, planGrid, readGridMetrics, type GridMetrics, type GridZoom } from "./grid-geometry.js";
+import { cellIndexes, cellOrigin, planGrid, type GridZoom } from "./grid-geometry.js";
 import { useGridWindow } from "./useGridWindow.js";
 
 export interface GridStageProps {
@@ -31,22 +31,20 @@ export interface GridStageProps {
  */
 export function GridStage(props: GridStageProps) {
   const { stageRef, layout, texts, zoom, allowed, cursorIndex } = props;
-  const [metrics, setMetrics] = useState<GridMetrics>(DEFAULT_GRID_METRICS);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const probesRef = useRef<HTMLDivElement>(null);
   const themeVersion = useThemeVersion();
   const palette = useGridPalette(probesRef, themeVersion);
   const indexAtCell = useMemo(() => cellIndexes(layout), [layout]);
   const plan = useMemo(
-    () => planGrid(metrics, zoom, layout.columns, layout.rows, size),
-    [metrics, zoom, layout.columns, layout.rows, size]
+    () => planGrid(zoom, layout.columns, layout.rows, size),
+    [zoom, layout.columns, layout.rows, size]
   );
   const visible = useGridWindow(stageRef, plan, layout.columns, layout.rows, zoom > 0);
 
   useLayoutEffect(() => {
     const stage = stageRef.current;
     if (stage === null) return undefined;
-    setMetrics(readGridMetrics(stage));
     const measure = (): void => {
       setSize((previous) => (
         previous.width === stage.clientWidth && previous.height === stage.clientHeight
@@ -65,9 +63,7 @@ export function GridStage(props: GridStageProps) {
   useLayoutEffect(() => {
     const stage = stageRef.current;
     if (stage === null || cursorIndex < 0) return;
-    const cell = layout.cells[cursorIndex]!;
-    const left = plan.padding + (cell % layout.columns) * plan.pitchX;
-    const top = plan.padding + Math.floor(cell / layout.columns) * plan.pitchY;
+    const { left, top } = cellOrigin(plan, layout.columns, layout.cells[cursorIndex]!);
     const marginX = plan.pitchX;
     const marginY = plan.pitchY;
     if (left - marginX < stage.scrollLeft) stage.scrollLeft = Math.max(0, left - marginX);
@@ -90,7 +86,7 @@ export function GridStage(props: GridStageProps) {
 
   let content: ReactNode;
   if (zoom === 0) {
-    const cursorCell = cursorIndex < 0 ? null : layout.cells[cursorIndex]!;
+    const cursorAt = cursorIndex < 0 ? null : cellOrigin(plan, layout.columns, layout.cells[cursorIndex]!);
     content = (
       <>
         <GridCanvas
@@ -104,7 +100,7 @@ export function GridStage(props: GridStageProps) {
           onSelect={props.onSelect}
           onAct={props.onAct}
         />
-        {cursorCell !== null && (
+        {cursorAt !== null && (
           <div
             id={domId(cursorIndex)}
             className="grid-cursor"
@@ -114,8 +110,8 @@ export function GridStage(props: GridStageProps) {
             aria-setsize={total}
             aria-posinset={cursorIndex + 1}
             style={{
-              left: plan.padding + (cursorCell % layout.columns) * plan.pitchX - 1,
-              top: plan.padding + Math.floor(cursorCell / layout.columns) * plan.pitchY - 1,
+              left: cursorAt.left - 1,
+              top: cursorAt.top - 1,
               width: plan.tile.width + 2,
               height: plan.tile.height + 2
             }}
@@ -126,13 +122,13 @@ export function GridStage(props: GridStageProps) {
   } else {
     const tiles: ReactNode[] = [];
     const push = (index: number): void => {
-      const cell = layout.cells[index]!;
+      const { left, top } = cellOrigin(plan, layout.columns, layout.cells[index]!);
       tiles.push(
         <GridTile
           key={layout.ids[index]!}
           id={layout.ids[index]!}
-          left={plan.padding + (cell % layout.columns) * plan.pitchX}
-          top={plan.padding + Math.floor(cell / layout.columns) * plan.pitchY}
+          left={left}
+          top={top}
           width={plan.tile.width}
           height={plan.tile.height}
           zoom={zoom}
@@ -169,10 +165,8 @@ export function GridStage(props: GridStageProps) {
           <svg className="grid-line" width={plan.width} height={plan.height} aria-hidden="true">
             <polyline
               points={props.drawnLine.map((index) => {
-                const cell = layout.cells[index]!;
-                const x = plan.padding + (cell % layout.columns) * plan.pitchX + plan.tile.width / 2;
-                const y = plan.padding + Math.floor(cell / layout.columns) * plan.pitchY + plan.tile.height / 2;
-                return `${Math.round(x)},${Math.round(y)}`;
+                const { left, top } = cellOrigin(plan, layout.columns, layout.cells[index]!);
+                return `${left + plan.tile.width / 2},${top + plan.tile.height / 2}`;
               }).join(" ")}
             />
           </svg>

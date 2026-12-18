@@ -1,6 +1,6 @@
 import type { GridFactHits } from "./semantic-grid-facts.js";
 import type { GridNeighbours } from "./semantic-grid-neighbours.js";
-import { isFillerGridWord, type GridTextModel } from "./semantic-grid-text.js";
+import type { GridTextModel } from "./semantic-grid-text.js";
 
 const MAX_TITLE_CHARACTERS = 24;
 const NAME_SEPARATOR = " · ";
@@ -132,31 +132,6 @@ export function nameGridGroups(
   return names.map((name) => limitCharacters(name, 60));
 }
 
-const SENTENCE_END = /[.!?…:;"“”«»‘(\[—–-]$/u;
-const CAPITALIZED = /\p{Lu}[\p{Script=Latin}'’-]*/gu;
-
-/** The first capitalized Latin word (or pair) that does not start a sentence. */
-function firstProperNoun(text: string, rarity: (word: string) => boolean): string | null {
-  CAPITALIZED.lastIndex = 0;
-  const matches = [...text.matchAll(CAPITALIZED)];
-  for (let at = 0; at < matches.length; at += 1) {
-    const match = matches[at]!;
-    // A preview cuts at 100 units: a word at the very end may be only a piece.
-    if (text.length >= 99 && match.index! + match[0].length >= text.length) continue;
-    const before = text.slice(0, match.index).trimEnd();
-    if (before === "" || SENTENCE_END.test(before)) continue;
-    let word = match[0].replace(/['’]s$/u, "").replace(/-+$/u, "");
-    if (word.length < 2 || isFillerGridWord(word) || !rarity(word)) continue;
-    const next = matches[at + 1];
-    if (next !== undefined && next.index === match.index! + match[0].length + 1 && text[match.index! + match[0].length] === " ") {
-      const second = next[0].replace(/['’]s$/u, "");
-      if (second.length > 1 && !isFillerGridWord(second)) word = `${word} ${second}`;
-    }
-    return word;
-  }
-  return null;
-}
-
 export interface GridTitleInput {
   readonly texts: readonly string[];
   readonly labels: Int32Array;
@@ -164,12 +139,12 @@ export interface GridTitleInput {
   readonly model: GridTextModel;
   readonly neighbours: GridNeighbours;
   readonly hits: GridFactHits;
-  /** Parts to title; null for all. */
-  readonly only: readonly number[] | null;
+  /** The parts to title. */
+  readonly untitled: readonly number[];
 }
 
 /** Short tile titles: a Fact name the part mentions that is not in most of its
- *  group, else its first proper noun, else its most distinctive word that its
+ *  group, else its first name, else its most distinctive word that its
  *  neighbours share, else its first words. */
 export function titleGridParts(input: GridTitleInput, titles: string[]): void {
   const { texts, labels, groupCount, model, neighbours, hits } = input;
@@ -183,13 +158,8 @@ export function titleGridParts(input: GridTitleInput, titles: string[]): void {
   }
   const commonLimit = Math.max(3, Math.floor(count * 0.08));
   const properNounLimit = Math.max(3, Math.floor(count * 0.04));
-  const rarity = (word: string): boolean => {
-    const df = model.frequencyOfKey.get(word.normalize("NFC").toLowerCase().replace(/s$/u, ""));
-    return df === undefined || df <= properNounLimit;
-  };
   const dense = new Float32Array(model.documentFrequency.length);
-  const targets = input.only ?? Array.from({ length: count }, (_, part) => part);
-  for (const part of targets) {
+  for (const part of input.untitled) {
     titles[part] = limitCharacters(pickTitle(part), MAX_TITLE_CHARACTERS);
   }
 
@@ -206,9 +176,13 @@ export function titleGridParts(input: GridTitleInput, titles: string[]): void {
       if (bestFact < 0 || hits.total[fact]! < hits.total[bestFact]!) bestFact = fact;
     }
     if (bestFact >= 0) return hits.facts[bestFact]!.name.trim();
-    // 2. The first proper noun.
-    const noun = firstProperNoun(text, rarity);
-    if (noun !== null) return noun;
+    // 2. The first name inside a sentence that is not all over the story.
+    const { keys, surfaces, proper } = model.tokens[part]!;
+    const name = keys.findIndex((key, at) => proper[at] === 1 && model.frequencyOfKey.get(key)! <= properNounLimit);
+    if (name >= 0) {
+      const pair = `${surfaces[name]} ${surfaces[name + 1]}`;
+      return proper[name + 1] === 1 && text.includes(pair) ? pair : surfaces[name]!;
+    }
     // 3. The most distinctive word that the nearest neighbours share.
     const base = model.indptr[part]!;
     const end = model.indptr[part + 1]!;

@@ -2,10 +2,11 @@ import { afterEach, expect, test } from "bun:test";
 import {
   BunWebSocket,
   cleanupWebProcesses,
+  type ReadyWeb,
+  retryOnBusy,
   scratchProject,
   spawnWeb,
-  spawnWebRaw,
-  type ReadyWeb
+  spawnWebRaw
 } from "./web-e2e-fixture.js";
 import {
   openWebBridgeTransport,
@@ -70,24 +71,6 @@ async function failure(run: () => Promise<unknown>): Promise<string> {
     return "the call resolved instead of failing";
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
-  }
-}
-
-/** A cancelled mutation keeps its story's mutation-coordinator scope claimed
- * until server-side cancellation fully settles (`server/mutation-coordinator.ts`),
- * which is not instant. A connection that closed mid-mutation therefore does
- * not guarantee the *next* mutation on that same story admits immediately —
- * only that it eventually does, once that scope releases. */
-async function retryOnBusy<T>(run: () => Promise<T>, timeoutMs = 10_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    try {
-      return await run();
-    } catch (error) {
-      const busy = error instanceof Error && error.message.includes("Mutation capacity is busy");
-      if (!busy || Date.now() >= deadline) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
   }
 }
 

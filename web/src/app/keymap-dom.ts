@@ -131,12 +131,12 @@ export function resolveMapBinding(event: KeyboardEvent, view: MapView): Referenc
 }
 
 /** The grid view's keys. The shared table has no grid view, and the terminal
- * reads it, so it is not widened: the grid takes the mass view's keys (the
- * caller ignores the sort and sketch actions) and reads ← and → as the path
- * view's take keys, which the grid turns into a move to the nearest tile. */
+ * reads it, so it is not widened: the grid takes the mass view's keys, less the
+ * sort and the sketches (it always shows every part), and reads ← and → as the
+ * path view's take keys, which the grid turns into a move to the nearest tile. */
 export function resolveGridBinding(event: KeyboardEvent): ReferenceBinding | null {
   const binding = resolveMapBinding(event, "mass");
-  if (binding !== null) return binding;
+  if (binding !== null) return binding.action === "map-cycle-sort" || binding.action === "toggle-sketches" ? null : binding;
   if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return null;
   if (event.key === "ArrowLeft") return REFERENCE_BINDINGS.mapPathTakePrevious;
   if (event.key === "ArrowRight") return REFERENCE_BINDINGS.mapPathTakeNext;

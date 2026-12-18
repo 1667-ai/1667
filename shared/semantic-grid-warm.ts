@@ -1,39 +1,36 @@
 import type { GridNeighbours } from "./semantic-grid-neighbours.js";
 import { createGridRandom, hashGridText } from "./semantic-grid-random.js";
 import { GRID_FREE_SHARE, GridWindowSolver, type GridShape } from "./semantic-grid-snap.js";
-import { optimizeGridPositions, type GridEdges } from "./semantic-grid-projection.js";
 import type { SemanticGridLayout } from "./semantic-grid.js";
 
 const MIN_KNOWN_SHARE = 0.5;
+/** A story that has grown this much since its last fresh layout gets a new one, with as many groups as it now needs. */
+const MAX_GROWTH = 1.5;
 /** Below this share of filled cells (a large deletion) the old grid is mostly holes. */
 const MIN_FILLED_SHARE = 0.5;
-const WARM_EPOCHS = 40;
-const WARM_RATE = 0.2;
 const WINDOW_RADIUS = 4;
 const LEAVE_PENALTY = 0.6;
 const NEAR_CELLS = 6;
 
 export interface WarmGridPlacement {
-  readonly x: Float32Array;
-  readonly y: Float32Array;
   readonly cells: Int32Array;
   readonly columns: number;
   readonly rows: number;
-  /** Group of each part in the previous layout, -1 for a new part. */
+  /** Group of each known part in the previous layout, -1 for a new part. */
   readonly seedLabels: Int32Array;
-  /** Titles of the parts that the previous layout already has. */
+  /** Titles of the known parts. */
   readonly titles: ReadonlyMap<string, string>;
 }
 
 /** A warm start: known parts keep their cell; each new part goes to a free
- *  cell near its neighbours. Returns null when too few parts are known, or
- *  when they would leave the old grid mostly empty. */
+ *  cell near its neighbours. A part is known when the previous layout has it
+ *  with the same text. Returns null when the story changed too much for the
+ *  old grid. */
 export function placeWarmGrid(
   previous: SemanticGridLayout,
   ids: readonly string[],
-  neighbours: GridNeighbours,
-  edges: GridEdges,
-  seed: number
+  textHashes: Uint32Array,
+  neighbours: GridNeighbours
 ): WarmGridPlacement | null {
   const count = ids.length;
   const capacity = previous.columns * previous.rows;
@@ -44,28 +41,24 @@ export function placeWarmGrid(
   const taken = new Set<number>();
   for (let part = 0; part < count; part += 1) {
     const index = previousIndex.get(ids[part]!);
-    if (index === undefined || previous.cells[index]! >= capacity || taken.has(previous.cells[index]!)) continue;
+    if (index === undefined || previous.textHashes[index] !== textHashes[part]) continue;
+    if (previous.cells[index]! >= capacity || taken.has(previous.cells[index]!)) continue;
     taken.add(previous.cells[index]!);
     known[part] = index;
     knownCount += 1;
   }
   if (knownCount === 0 || knownCount < count * MIN_KNOWN_SHARE || previous.groups.length === 0) return null;
-  if (count < capacity * MIN_FILLED_SHARE) return null;
+  if (count < capacity * MIN_FILLED_SHARE || count > previous.freshCount * MAX_GROWTH) return null;
 
   const columns = previous.columns;
   const rows = count > capacity ? Math.ceil((count * (1 + GRID_FREE_SHARE)) / columns) : previous.rows;
   const shape: GridShape = { columns, rows };
-  const x = new Float32Array(count);
-  const y = new Float32Array(count);
   const cells = new Int32Array(count).fill(-1);
   const seedLabels = new Int32Array(count).fill(-1);
   const titles = new Map<string, string>();
-  const movable = new Uint8Array(count);
   for (let part = 0; part < count; part += 1) {
     const index = known[part]!;
-    if (index < 0) { movable[part] = 1; continue; }
-    x[part] = previous.x[index]!;
-    y[part] = previous.y[index]!;
+    if (index < 0) continue;
     cells[part] = previous.cells[index]!;
     seedLabels[part] = previous.groupOf[index]!;
     titles.set(ids[part]!, previous.titles[index]!);
@@ -95,15 +88,11 @@ export function placeWarmGrid(
       // No word in common with a known part: sit next to the previous part in order.
       const fallback = lastKnown >= 0 ? lastKnown : cells.findIndex((cell) => cell >= 0);
       const random = createGridRandom(hashGridText(ids[part]!));
-      x[part] = x[fallback]! + (random() - 0.5);
-      y[part] = y[fallback]! + (random() - 0.5);
       tx[part] = (cells[fallback]! % columns) + (random() - 0.5) * 2;
       ty[part] = Math.floor(cells[fallback]! / columns) + (random() - 0.5) * 2;
       continue;
     }
     let weight = 0;
-    let sumX = 0;
-    let sumY = 0;
     let sumColumn = 0;
     let sumRow = 0;
     const anchorColumn = cells[anchor]! % columns;
@@ -116,25 +105,10 @@ export function placeWarmGrid(
       const row = Math.floor(cells[other]! / columns);
       if (Math.max(Math.abs(column - anchorColumn), Math.abs(row - anchorRow)) > NEAR_CELLS) continue;
       const w = neighbours.similarity[part * k + slot]!;
-      weight += w; sumX += w * x[other]!; sumY += w * y[other]!; sumColumn += w * column; sumRow += w * row;
+      weight += w; sumColumn += w * column; sumRow += w * row;
     }
-    x[part] = sumX / weight; y[part] = sumY / weight;
     tx[part] = sumColumn / weight; ty[part] = sumRow / weight;
   }
-
-  // A few gentle epochs let the new parts find their place among fixed ones.
-  const head: number[] = [];
-  const tail: number[] = [];
-  const weight: number[] = [];
-  for (let e = 0; e < edges.head.length; e += 1) {
-    const a = edges.head[e]!;
-    const b = edges.tail[e]!;
-    if (movable[a] === 0 && movable[b] === 0) continue;
-    head.push(movable[a] === 1 ? a : b);
-    tail.push(movable[a] === 1 ? b : a);
-    weight.push(edges.weight[e]!);
-  }
-  optimizeGridPositions(x, y, { head: Int32Array.from(head), tail: Int32Array.from(tail), weight: Float32Array.from(weight) }, { epochs: WARM_EPOCHS, startRate: WARM_RATE, movable, seed });
 
   // Each new part takes the free cell nearest to its target.
   const occupied = new Uint8Array(columns * rows);
@@ -158,7 +132,7 @@ export function placeWarmGrid(
     for (let j = top; j < Math.min(rows, top + 2 * WINDOW_RADIUS); j += 1) for (let i = left; i < Math.min(columns, left + 2 * WINDOW_RADIUS); i += 1) windows.addCell(i, j);
     windows.solveWindow();
   }
-  return { x, y, cells, columns, rows, seedLabels, titles };
+  return { cells, columns, rows, seedLabels, titles };
 }
 
 function nearestFreeCell(occupied: Uint8Array, columns: number, rows: number, column: number, row: number): number {

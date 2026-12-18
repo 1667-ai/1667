@@ -1,8 +1,8 @@
 /**
  * The map's grid view (`map/grid/`): a toolbar (group chips, filter, reading
  * line, zoom), one scrolling listbox that holds either a canvas (overview) or
- * windowed tiles, and the map's own footer. The tile sizes are tokens here;
- * `map/grid/grid-geometry.ts` reads them, so CSS stays the one place they live.
+ * windowed tiles, and the map's own footer. `map/grid/grid-geometry.ts` sets the
+ * size and the place of each tile.
  */
 
 /* Eight group colors, one per group, mid-tones that read on both themes. A
@@ -55,12 +55,7 @@
 .grid-zoom { align-items: center; display: inline-flex; }
 .grid-zoom-label { min-width: 9ch; text-align: center; }
 
-.grid-stage { flex: 1 1 0; min-height: 0; outline: none; overflow: auto; position: relative;
-  --grid-tile-1-width: 112px; --grid-tile-1-height: 64px;
-  --grid-tile-2-width: 160px; --grid-tile-2-height: 104px;
-  --grid-tile-3-width: 232px; --grid-tile-3-height: 172px;
-  --grid-gap: 6px; --grid-padding: 16px; --grid-cell-min: 5px; --grid-cell-max: 28px;
-}
+.grid-stage { flex: 1 1 0; min-height: 0; outline: none; overflow: auto; position: relative; }
 .grid-surface { margin-inline: auto; position: relative; }
 .grid-canvas { cursor: pointer; display: block; }
 /* Ink between two rings of the page color, so it shows on every group color. */

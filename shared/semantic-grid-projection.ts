@@ -64,9 +64,6 @@ export function buildGridEdges(neighbours: GridNeighbours, count: number): GridE
 
 export interface GridProjectionOptions {
   readonly epochs: number;
-  readonly startRate: number;
-  /** Parts that may move; null moves all. */
-  readonly movable: Uint8Array | null;
   readonly seed: number;
 }
 
@@ -76,19 +73,15 @@ export function optimizeGridPositions(x: Float32Array, y: Float32Array, edges: G
   if (count < 2 || edges.head.length === 0) return;
   const random = createGridRandom(options.seed);
   const { head, tail, weight } = edges;
-  const { movable } = options;
   let maxWeight = 0;
   for (let e = 0; e < weight.length; e += 1) if (weight[e]! > maxWeight) maxWeight = weight[e]!;
   const clip = (value: number): number => (value > CLIP ? CLIP : value < -CLIP ? -CLIP : value);
   for (let epoch = 0; epoch < options.epochs; epoch += 1) {
-    const rate = options.startRate * (1 - epoch / options.epochs);
+    const rate = 1 - epoch / options.epochs;
     for (let e = 0; e < head.length; e += 1) {
       if (random() * maxWeight > weight[e]!) continue;
       const i = head[e]!;
       const j = tail[e]!;
-      const moveI = movable === null || movable[i] === 1;
-      const moveJ = movable === null || movable[j] === 1;
-      if (!moveI && !moveJ) continue;
       const dx = x[i]! - x[j]!;
       const dy = y[i]! - y[j]!;
       const d2 = dx * dx + dy * dy;
@@ -97,8 +90,8 @@ export function optimizeGridPositions(x: Float32Array, y: Float32Array, edges: G
         const coefficient = (-2 * KERNEL_A * KERNEL_B * pow) / (1 + KERNEL_A * pow * d2);
         const gx = clip(coefficient * dx) * rate;
         const gy = clip(coefficient * dy) * rate;
-        if (moveI) { x[i]! += gx; y[i]! += gy; }
-        if (moveJ) { x[j]! -= gx; y[j]! -= gy; }
+        x[i]! += gx; y[i]! += gy;
+        x[j]! -= gx; y[j]! -= gy;
       }
       for (let sample = 0; sample < NEGATIVE_SAMPLES; sample += 1) {
         const other = Math.floor(random() * count);
@@ -107,7 +100,7 @@ export function optimizeGridPositions(x: Float32Array, y: Float32Array, edges: G
         const ry = y[i]! - y[other]!;
         const r2 = rx * rx + ry * ry;
         const push = r2 > 0 ? (2 * KERNEL_B) / ((0.001 + r2) * (1 + KERNEL_A * Math.pow(r2, KERNEL_B))) : 4;
-        if (moveI) { x[i]! += clip(push * rx) * rate; y[i]! += clip(push * ry) * rate; }
+        x[i]! += clip(push * rx) * rate; y[i]! += clip(push * ry) * rate;
       }
     }
   }
