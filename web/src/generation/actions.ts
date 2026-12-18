@@ -761,6 +761,7 @@ export function createGenerationActions(
         return result ? savedContinuation(result.payload, genId) : { kind: "failed" };
       } catch (error) {
         const outcome = await finishRun(run, null, error);
+        if (request.merge && !outcome && generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
         if (controller.signal.aborted) return stopped(outcome);
         if (outcome?.kind === "saved") return savedContinuation(outcome.payload, genId, true);
         if (run.phase === "unsaved" || generationOutcomeUncertain(error)) return { kind: "uncertain", genId };

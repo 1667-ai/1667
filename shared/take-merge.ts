@@ -1,4 +1,5 @@
 import { hasUnpairedSurrogate } from "./unicode.js";
+import { childrenOf } from "./story-tree.js";
 import type { NodeStub, StoryNode, StoryPayload } from "./types.js";
 
 export interface TakePair {
@@ -30,10 +31,14 @@ export const SYNTHESIS_DESCRIPTION = "The model chooses ideas from both takes an
 export const SYNTHESIS_HINT = "Synthesis works best with a strong model.";
 export const NEED_SIBLINGS = "Select a part with at least two prose takes.";
 
-export function siblingTakes(story: StoryPayload, focusedId: string | null): NodeStub[] {
+export type TakeChoice = Pick<NodeStub, "id" | "parentId" | "preview"> & { number: number };
+
+export function siblingTakes(story: StoryPayload, focusedId: string | null): TakeChoice[] {
   const part = story.nodes.find((node) => node.id === focusedId);
   if (!part) return [];
-  return story.nodes.filter((node) => node.parentId === part.parentId && !node.role && node.preview.trim());
+  // Use the manuscript's sibling positions before filtering ineligible takes.
+  return childrenOf(story, part.parentId).flatMap(({ id, parentId, role, preview }, index) =>
+    role || !preview.trim() ? [] : [{ id, parentId, preview, number: index + 1 }]);
 }
 
 // A failed provider attempt can advance the aggregate revision without
@@ -47,8 +52,8 @@ export function sameTakeReview(before: StoryPayload, after: StoryPayload): boole
     && before.path.every((part, index) => part.id === after.path[index]?.id && part.text === after.path[index]?.text));
 }
 
-export function takeLabel(take: NodeStub, index: number): string {
-  return (index + 1) + " · " + take.preview.replace(/\s+/gu, " ").trim();
+export function takeLabel(take: TakeChoice): string {
+  return take.number + " · " + take.preview.replace(/\s+/gu, " ").trim();
 }
 
 export function decodeTakeComparison(value: unknown): TakeComparison {

@@ -55,7 +55,7 @@ export function createTakeMergeActions(
       && !sameTakeReview(takeMerge.payload, story.payload)) {
       pending?.abort();
       pending = null;
-      update(STALE_REVIEW);
+      update(takeMerge.pendingGenId ? { ...STALE_REVIEW, error: MERGE_UNCONFIRMED } : STALE_REVIEW);
     }
   });
 

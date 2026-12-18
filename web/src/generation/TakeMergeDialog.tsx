@@ -11,7 +11,7 @@ export function TakeMergeDialog({ session }: { readonly session: TakeMergeSessio
     return (
       <Modal onCancel={takeMerge.close} ariaLabel="Merge takes" className="take-merge">
         <h2>Merge takes</h2>
-        <p role="alert">{session.instruction ? session.error : "Story changed. Select the takes again."}</p>
+        <p role="alert">{session.pendingGenId || session.instruction ? session.error : "Story changed. Select the takes again."}</p>
         {session.instruction && <label className="field">Merge instruction
           <textarea rows={3} readOnly value={session.instruction} />
         </label>}
@@ -33,7 +33,7 @@ export function TakeMergeDialog({ session }: { readonly session: TakeMergeSessio
             <span>Take {side === "takeA" ? "A" : "B"}</span>
             <select value={session[side]} disabled={locked}
               onChange={(event) => takeMerge.select(side, event.currentTarget.value)}>
-              {takes.map((take, index) => <option key={take.id} value={take.id}>{takeLabel(take, index)}</option>)}
+              {takes.map((take) => <option key={take.id} value={take.id}>{takeLabel(take)}</option>)}
             </select>
           </label>
         ))}

@@ -41,7 +41,7 @@ export function continuationIntent(
   payload: StoryPayload,
   focusedPathId: string | null,
   requestedInstruction: string,
-  regenerateNode: StoryNode | null = null,
+  regenerateNode: Pick<StoryNode, "id" | "parentId"> | null = null,
   defaultContinueDirection: string = DEFAULT_INSTRUCTION
 ): ContinuationIntent {
   const path = payload.path;

@@ -1,4 +1,5 @@
 import type { TakeMerge } from "../../shared/take-merge.js";
+import { createStoryIndex, pathLength } from "../../shared/story-model.js";
 import type { CreateNodeRequest, StoryNode, StoryPayload } from "../../shared/types.js";
 import type { TokenRetakeTarget } from "../../client/api.js";
 import { tokenRecordMatches } from "../../shared/token-continuation.js";
@@ -154,7 +155,7 @@ export async function generateTake(
   cache: WrapCache<ProseStyle>,
   repaint: () => void,
   instruction: string,
-  regenerateNode: StoryNode | null,
+  regenerateNode: Pick<StoryNode, "id" | "parentId"> | null,
   pendingDraft: PendingGenerationDraft | null,
   task: ActionTask,
   backend?: ActionRunner,
@@ -194,7 +195,6 @@ export async function generateTake(
     regenerateNode,
     state.activeWriting.defaultContinueDirection
   );
-  const path = state.payload.path;
   const leaf = intent.leaf;
   const fromSeam = intent.fromSeam;
   // A chapter boundary turns an empty Continue into a new child. Mirror that
@@ -245,7 +245,7 @@ export async function generateTake(
   }
   const parentId = intent.parentId;
   const virtualNumber = regenerateNode !== null
-    ? path.findIndex((node) => node.id === regenerateNode.id) + 1
+    ? pathLength(createStoryIndex(state.payload), regenerateNode.id)
     : fromSeam ? intent.focusPathIndex + 2 : undefined;
   const stream: StreamView = {
     targetId,
@@ -378,6 +378,7 @@ export async function generateTake(
       if (notice !== null) state.toast = state.toast === INACTIVE_TAKE_NOTICE ? `${INACTIVE_TAKE_NOTICE} · ${notice}` : notice;
     }
   } catch (error) {
+    if (signal.aborted && stream.merge) uncertain = generationOutcomeUncertain(error);
     if (!signal.aborted && storyCurrent()) {
       const message = error instanceof Error ? error.message : String(error);
       // A rejection this late that isTimeoutClassApiFailure positively
@@ -466,7 +467,7 @@ export async function generateTake(
     if (committedOnStop || state.payload.path.some((part) => part.genId === genId)) {
       return savedContinuation(state.payload, genId, true);
     }
-    if (preserveStoppedStream) return { kind: "uncertain", genId };
+    if (uncertain || preserveStoppedStream) return { kind: "uncertain", genId };
   }
   if (signal.aborted) return { kind: "stopped" };
   if (uncertain || preserveStoppedStream) return { kind: "uncertain", genId };

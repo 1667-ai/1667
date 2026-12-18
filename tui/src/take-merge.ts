@@ -1,8 +1,8 @@
 import {
   MERGE_DESCRIPTION, MERGE_UNCONFIRMED, NEED_SIBLINGS, sameTakeReview, siblingTakes, SYNTHESIS_DESCRIPTION, SYNTHESIS_DIRECTION,
-  SYNTHESIS_HINT, takeLabel, type TakeComparison
+  SYNTHESIS_HINT, takeLabel, type TakeChoice, type TakeComparison
 } from "../../shared/take-merge.js";
-import type { NodeStub, StoryNode, StoryPayload } from "../../shared/types.js";
+import type { StoryPayload } from "../../shared/types.js";
 import type { ActionContext } from "./action-context.js";
 import { apiErrorCode } from "./api-error.js";
 import { adoptSameStoryPayload } from "./story-adoption.js";
@@ -10,8 +10,6 @@ import type { AppSource } from "./app.js";
 import { createComposer, moveComposerTo } from "./composer-model.js";
 import { openInlineEditor } from "./editor-open.js";
 import { generateTake } from "./generation-action.js";
-import { landPaletteMapTarget } from "./palette-map-retake.js";
-import type { PaletteSession } from "./palette-owner.js";
 import type { ResolvedKey } from "./keys.js";
 import { resumeDirections } from "./story-directions.js";
 import type { InlineEditorSession, RuntimeState } from "./state.js";
@@ -19,8 +17,7 @@ import type { InlineEditorSession, RuntimeState } from "./state.js";
 export interface TakeMergeTarget {
   kind: "take-merge";
   payload: StoryPayload;
-  focused: StoryNode;
-  takes: NodeStub[];
+  takes: TakeChoice[];
   a: number;
   b: number;
   step: "select" | "merge" | "synthesize";
@@ -33,8 +30,8 @@ export interface TakeMergeTarget {
 function display(state: RuntimeState, target: TakeMergeTarget) {
   const { takes, a, b, step, comparison } = target;
   const selection = [
-    "Take A   " + takeLabel(takes[a]!, a),
-    "Take B   " + takeLabel(takes[b]!, b)
+    "Take A   " + takeLabel(takes[a]!),
+    "Take B   " + takeLabel(takes[b]!)
   ];
   if (step === "synthesize") {
     selection.push(SYNTHESIS_DESCRIPTION, SYNTHESIS_HINT);
@@ -60,30 +57,22 @@ function display(state: RuntimeState, target: TakeMergeTarget) {
     return;
   }
   openInlineEditor(state, {
-    target, composer, initial, title: title + " · A " + (a + 1) + " · B " + (b + 1),
+    target, composer, initial, title: title + " · A " + takes[a]!.number + " · B " + takes[b]!.number,
     placeholder: "Keep the dialogue from A and the ending from B.", returnMode: "NAV", conflict: null
   });
 }
 
-export async function openTakeMerge(
-  state: RuntimeState, focusedId: string | null, source: AppSource, context: ActionContext, palette: PaletteSession
-) {
-  // The selected stub identifies A. Its active sibling supplies the stream
-  // position, so comparing another take here does not switch the line.
-  const selected = state.payload.nodes.find((part) => part.id === focusedId);
-  if (state.mode === "MAP" && selected && !selected.role
-    && !state.payload.path.some((part) => part.parentId === selected.parentId)
-    && siblingTakes(state.payload, focusedId).length >= 2
-    && !await landPaletteMapTarget(state, source, context, selected.id, palette)) return;
+export function openTakeMerge(state: RuntimeState, focusedId: string | null) {
+  // The server loads both full revisions. Keep the current line until a
+  // new sibling is saved, even when both choices are on another branch.
   const payload = state.payload;
   const takes = siblingTakes(payload, focusedId);
-  const focused = payload.path.find((part) => part.parentId === takes[0]?.parentId);
   const a = takes.findIndex((take) => take.id === focusedId);
-  if (!focused || a < 0 || takes.length < 2) {
+  if (a < 0 || takes.length < 2) {
     state.toast = NEED_SIBLINGS;
     return;
   }
-  display(state, { kind: "take-merge", payload, focused, takes, a, b: a === 0 ? 1 : 0, step: "select", draft: "" });
+  display(state, { kind: "take-merge", payload, takes, a, b: a === 0 ? 1 : 0, step: "select", draft: "" });
 }
 
 async function compare(state: RuntimeState, source: AppSource, context: ActionContext, target: TakeMergeTarget) {
@@ -189,7 +178,7 @@ export async function takeMergeAction(
   await context.backend.run("writing sibling take", async (task) => {
     close();
     const result = await generateTake(
-      state, source, context.cache, context.repaint, instruction, target.focused, null, task, context.backend,
+      state, source, context.cache, context.repaint, instruction, target.takes[target.a]!, null, task, context.backend,
       {
         target: { merge: { takeA: target.takes[target.a]!.id, takeB: target.takes[target.b]!.id, mode } },
         reviewedVersion: target.payload.aggregateVersion

@@ -1,7 +1,10 @@
 import type { ContinuationPlan, ContinuationPromptEntry } from "../shared/continuation-plan.js";
+import { createGenerationRecord } from "../shared/generation-record.js";
 import type { TakeMerge, TakePair } from "../shared/take-merge.js";
-import type { Story, StoryNode } from "../shared/types.js";
+import type { Provider, Story, StoryNode } from "../shared/types.js";
 import { ServiceError } from "./errors.js";
+import { dryRunEffectiveParameters } from "./generation-record-capture.js";
+import { continuationRecordEntries } from "./generation-record-prompt.js";
 import { requireRecord, requireString } from "./validation.js";
 
 export function parseTakePair(value: unknown): TakePair {
@@ -67,4 +70,21 @@ export function addMergeSources(plan: ContinuationPlan, takes: readonly StoryNod
   }
   const entries = [...plan.entries.slice(0, -1), ...sources, plan.entries.at(-1)!];
   return { ...plan, entries, prompt: { ...plan.prompt, turns: entries.map(({ turn }) => turn) } };
+}
+
+/** A merge needs both revision references. Check the folded prompt with the
+ * storage codec before generation. Only the provider can supply the actual
+ * sampling parameters, so use an empty parameter set for this check. */
+export function mergeRecordEntries(
+  story: Story, entries: readonly ContinuationPromptEntry[], provider: Provider, model: string
+) {
+  try {
+    return createGenerationRecord({
+      kind: "continue", createdAt: new Date().toISOString(), provider: { provider, model },
+      effective: dryRunEffectiveParameters(),
+      prompt: { operation: "continue", entries: continuationRecordEntries(story, entries) }
+    }).prompt.entries;
+  } catch {
+    throw new ServiceError(400, "The merge prompt does not fit in a Generation Record. Shorten the instruction or story context.");
+  }
 }

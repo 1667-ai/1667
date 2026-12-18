@@ -23,23 +23,14 @@ export async function runPaletteMapRetake(
     return;
   }
 
-  if (await landPaletteMapTarget(state, source, context, target, paletteSession)) {
-    await runPartAction("retake", state, source, context, target);
-  } else if (state.mode === "MAP") {
-    state.toast ??= "select a visible story part before retaking it";
-  }
-}
-
-/** Load the selected branch when the operation needs its full story line. */
-export async function landPaletteMapTarget(
-  state: RuntimeState,
-  source: AppSource,
-  context: ActionContext,
-  target: string,
-  paletteSession: PaletteSession
-): Promise<boolean> {
+  // Map rows outside the active path expose stubs. Land the selected row
+  // first so the canonical retake reducer receives the full StoryNode.
   const map = state.map;
-  if (map === null) return false;
+  if (map === null) {
+    state.mode = "MAP";
+    state.toast = "select a visible story part before retaking it";
+    return;
+  }
 
   // Keep the exact Map/palette operation that selected this row. A reroute may
   // adopt its payload after Escape or a newer Ctrl-P has taken ownership.
@@ -71,7 +62,8 @@ export async function landPaletteMapTarget(
   }
   if (ownsLanding && state.payload.path.some(({ id }) => id === target)) {
     state.mode = "NAV";
-    return true;
+    await runPartAction("retake", state, source, context, target);
+  } else if (state.mode === "MAP") {
+    state.toast ??= "select a visible story part before retaking it";
   }
-  return false;
 }

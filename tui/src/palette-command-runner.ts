@@ -375,9 +375,7 @@ export async function runPaletteCommand(
   }
   else if (command.id === "authors-note") openAuthorsNoteEditor(state);
   else if (command.id === "story-advisors") openStoryScalarEditor(state, "story-advisors");
-  else if (command.id === "merge-takes") {
-    await openTakeMerge(state, paletteOpeningPartId(state), source, context, paletteSession);
-  }
+  else if (command.id === "merge-takes") openTakeMerge(state, paletteOpeningPartId(state));
   else if (command.id === "suggest-directions") {
     const parentId = paletteOpeningPartId(state);
     state.mode = "NAV";

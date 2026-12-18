@@ -54,9 +54,15 @@ test("terminal compares siblings, clears the comparison on selection, and writes
   expect(state.toast).toContain("Merge takes");
 }, 15000);
 
-test("the map cursor selects an inactive take for comparison without switching lines", async () => {
-  const { state, source, press } = settingsHarness();
+test("the map compares and merges siblings on another branch without switching lines before submission", async () => {
+  const { state, source, press, cache } = settingsHarness();
+  state.payload = await source.api.switchLine(state.payload.id, "p8-alt-1");
+  state.payload = {
+    ...state.payload,
+    nodes: state.payload.nodes.map((node) => node.id === "p12-t2" ? { ...node, role: "summary" as const } : node)
+  };
   const path = state.payload.path.map((part) => part.id);
+  expect(path).not.toContain("p11");
   const pairs: unknown[] = [];
   const compare = source.api.compareTakes;
   source.api.compareTakes = async (...args) => {
@@ -70,8 +76,33 @@ test("the map cursor selects an inactive take for comparison without switching l
   for (const char of "merge takes") await press(key(char));
   await press(key("return"));
   await press(key("c"));
-  expect(pairs).toEqual([{ takeA: "p12-t1", takeB: "p12-t2" }]);
+  expect(pairs).toEqual([{ takeA: "p12-t1", takeB: "p12" }]);
   expect(state.payload.path.map((part) => part.id)).toEqual(path);
+  const screen = frameText(renderStoryScreen(state, { width: 100, height: 29, wrapCache: cache }).lines);
+  expect(screen).toContain("Take B   3 ·");
+  await press(key("s"));
+  await press(key("s", { ctrl: true }));
+  expect(state.payload.path.at(-1)?.parentId).toBe("p11");
+  expect(state.payload.path.at(-1)?.mergeInstruction).toBeTrue();
+}, 15000);
+
+test("a lost terminal response after Stop prevents a second submission", async () => {
+  const { state, source, press } = await openMerge();
+  const started = deferred<void>();
+  let requests = 0;
+  source.api.continueStory = async (_id, _text, _gen, _target, _delta, signal) => {
+    requests++;
+    started.resolve();
+    return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new Error("Lost response"))));
+  };
+  await press(key("s"));
+  const writing = press(key("s", { ctrl: true }));
+  await started.promise;
+  requestGenerationStop(state, () => {});
+  await writing;
+  expect(state.toast).toContain("Check the map");
+  await press(key("s", { ctrl: true }));
+  expect(requests).toBe(1);
 });
 
 test("Stop before any prose returns to the merge instruction and retries the same pair", async () => {

@@ -60,6 +60,32 @@ test("a lost response keeps the merge draft until the saved generation appears",
   assert.equal(store.get().takeMerge, null);
 });
 
+test("a lost response after Stop blocks a duplicate even when another line becomes active", async () => {
+  const initial = siblings("one");
+  const { api, continueCalls } = fakeApi({
+    continueStory: async (_id, _text, _gen, _target, _delta, signal) =>
+      new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(lostAnswer()))),
+    loadStory: async () => initial,
+    methods: { compareTakes: async () => ({ events: "Old event", tone: "Light", facts: "None" }) }
+  });
+  const store = storeOpenOn(initial, "first");
+  store.set((state) => ({ ...state, connection: connectedState(api) }));
+  const { actions: { takeMerge, generation, story } } = createActionsForStore(store);
+  takeMerge.open();
+  takeMerge.change({ mode: "synthesize" });
+  await takeMerge.run("compare");
+  const write = takeMerge.run("write");
+  await waitFor(() => continueCalls.length === 1);
+  generation.stop();
+  await write;
+  assert.match(store.get().takeMerge?.error ?? "", /Check the map/);
+  await takeMerge.run("write");
+  assert.equal(continueCalls.length, 1);
+  story.adoptPayload("one", linearPayload(["second"], { storyId: "one" }));
+  assert.match(store.get().takeMerge?.error ?? "", /Check the map/);
+  assert.equal(store.get().takeMerge?.comparison, undefined);
+});
+
 test("stopping an empty merge from another story keeps the original story's draft", async () => {
   const initial = siblings("one");
   const { api, continueCalls } = fakeApi({

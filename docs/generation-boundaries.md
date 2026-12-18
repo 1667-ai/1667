@@ -65,6 +65,7 @@ For comparison, merge, and synthesis, the client sends the story revision
 that the writer reviewed. The server refuses a request for an old revision.
 The merge or synthesis request includes the common story context and both source takes.
 1667 checks that these texts fit in the model's context window.
+It also checks that the prompt fits in a Generation Record.
 The instruction and both takes share the space for the Fact scan.
 This limit does not shorten the source takes in the request.
 

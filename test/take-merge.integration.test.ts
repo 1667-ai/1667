@@ -196,9 +196,14 @@ providerTest("a long take cannot exclude the direction or the other take from Fa
   const draft = "Deep water. ".repeat(1800) + "The tide rose.";
   const second = await api.createNode(id, { parentId: null, text: draft });
   const takeB = second.path[0]!.id;
+  const target = { parentId: null, merge: { takeA, takeB, mode: "merge" } } as const;
+  const signal = new AbortController().signal;
+  await assert.rejects(api.continueStory(id, "a".repeat(65_500), "long-instruction", target,
+    () => {}, signal, {}, [], second.aggregateVersion), /Generation Record/);
+  assert.equal(model.requests.length, 0);
+  const refreshed = await api.loadStory(id);
   await api.continueStory(id, "Bring back the boat.", "fact-scan",
-    { parentId: null, merge: { takeA, takeB, mode: "merge" } }, () => {}, new AbortController().signal,
-    {}, [], second.aggregateVersion);
+    target, () => {}, signal, {}, [], refreshed.aggregateVersion);
   const prompt = JSON.stringify(model.requests[0]!.messages);
   assert.match(prompt, /She has the key/);
   assert.match(prompt, /The hull is red/);

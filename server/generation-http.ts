@@ -61,7 +61,7 @@ import {
 } from "./generation-image-attachments.js";
 import { SYNTHESIS_DIRECTION } from "../shared/take-merge.js";
 import { mergeFactScanText } from "../shared/fact-scan.js";
-import { addMergeSources, loadTakePair, mergeDirection, parseTakeMerge } from "./take-merge.js";
+import { addMergeSources, loadTakePair, mergeDirection, mergeRecordEntries, parseTakeMerge } from "./take-merge.js";
 import { parseWorkerContinueImages } from "./worker-continue-target.js";
 import { inlinePrefill, prepareTokenContinuation, type TokenRecordReader } from "./token-continuation.js";
 import { tokenPrefillRefusal } from "../shared/token-continuation.js";
@@ -421,6 +421,12 @@ export async function continueStory(
     sources !== null
   );
   assertImageContextAdmitted(continuation.prompt, imageCapability);
+  // Use the provider's Author's Note fold for both completed and stopped records.
+  const recordEntries = providerFoldsAuthorsNote(settings)
+    ? foldContinuationAuthorsNote(continuation.entries)
+    : continuation.entries;
+  const continuationRecordSourceEntries = prefill === null ? recordEntries : inlinePrefill(recordEntries, prefill.part.id);
+  const mergeEntries = merge ? mergeRecordEntries(story, recordEntries, settings.provider, model) : undefined;
   // `admission.dropped` alone misses whatever the story's own Facts budget or
   // a Fact's own budgetTokens cap already removed from `budgetedFacts.kept`
   // before admission ever saw it — combine both so a Fact that never reached
@@ -441,14 +447,6 @@ export async function continueStory(
     appendTo,
     parentId
   });
-  // Folded once, decided the same way the provider request itself decides it
-  // (`providerFoldsAuthorsNote`), and reused for whichever Generation Record
-  // path this attempt ends up taking below — a stop-save handoff or a direct
-  // commit — so both always cite the exact pipeline the provider received.
-  const recordEntries = providerFoldsAuthorsNote(settings)
-    ? foldContinuationAuthorsNote(continuation.entries)
-    : continuation.entries;
-  const continuationRecordSourceEntries = prefill === null ? recordEntries : inlinePrefill(recordEntries, prefill.part.id);
   const prefix = prefill?.part.text ?? "";
   const continuationOutput = continuation.requiresEcho
     ? new AnchoredOutputFilter(continuation.leftAnchor, "", "", true)
@@ -610,7 +608,7 @@ export async function continueStory(
       provider: settings.provider,
       model,
       operation: continuation.prompt.operation,
-      entries: () => continuationRecordEntries(story, continuationRecordSourceEntries),
+      entries: () => mergeEntries ?? continuationRecordEntries(story, continuationRecordSourceEntries),
       collector: generationRecordCollector
     });
     const committed = await stories.commitProviderEffect(id, {
