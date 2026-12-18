@@ -292,7 +292,7 @@ export function createFactEditorActions(store: Store<AppState>, deps: FactEditor
       }
       return;
     }
-    if (outcome.kind !== "unresolved" && outcome.payload !== null) deps.story.adoptPayload(editor.storyId, outcome.payload);
+    if (outcome.payload !== null) deps.story.adoptPayload(editor.storyId, outcome.payload);
     if (!stillOpen) return;
     if (outcome.kind === "conflict") {
       const reloaded = outcome.payload?.facts.find((fact) => fact.id === editor.factId) ?? null;

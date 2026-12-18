@@ -39,6 +39,10 @@ import { ServiceError } from "./errors.js";
 export interface GenerationRecordHandoff {
   /** null identifies sibling roots. Only a non-merge omits this field. */
   readonly mergeParentId?: string | null;
+  readonly takeImages?: {
+    readonly parentId: string | null;
+    readonly attachments: NonNullable<TakeCommit["imageAttachments"]>;
+  };
   readonly prefill?: {
     readonly parentId: string | null;
     readonly length: number;
@@ -97,6 +101,7 @@ export function generationRecordHandoffRevisionIds(
  *  attach to a later stop-save commit. */
 export function captureGenerationRecordHandoff(input: {
   readonly mergeParentId?: string | null;
+  readonly takeImages?: GenerationRecordHandoff["takeImages"];
   readonly provider: Provider;
   readonly model: string;
   readonly operation: PromptOperation;
@@ -135,6 +140,7 @@ export function captureGenerationRecordHandoff(input: {
   return {
     lineFingerprint: activeProseFingerprint(input.story),
     mergeParentId: input.mergeParentId,
+    takeImages: input.takeImages,
     provider: input.provider,
     model: input.model,
     operation: input.operation,
@@ -242,6 +248,12 @@ export function takeMetadataForHandoff(
       throw new ServiceError(409, "The stopped merge must have the same parent as both source takes.");
     }
     return { mergeInstruction: true as const };
+  }
+  if (handoff?.takeImages !== undefined) {
+    if (body.parentId !== handoff.takeImages.parentId) {
+      throw new ServiceError(409, "The stopped take must have the same parent as the original take.");
+    }
+    return { imageAttachments: handoff.takeImages.attachments };
   }
   if (!prefix) return undefined;
   if (body.parentId !== prefix.parentId) {

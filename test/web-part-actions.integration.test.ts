@@ -24,6 +24,7 @@ import {
   linearPayload,
   plainFailure,
   storeOpenOn,
+  stub,
   toasts,
   waitFor
 } from "./web-story-fixtures.js";
@@ -45,6 +46,19 @@ function open(payload: StoryPayload, focused: string | null, apiOptions: Paramet
 }
 
 type Harness = ReturnType<typeof open>;
+
+test("an Aside placement replay on another line announces the chosen part number", async (t) => {
+  Object.defineProperty(globalThis, "window", { value: { matchMedia: () => ({ matches: true }) }, configurable: true });
+  t.after(() => { Reflect.deleteProperty(globalThis, "window"); });
+  const { actions, store } = open(THREE, "b1", {
+    createNode: async () => ({
+      ...THREE, nodes: [...THREE.nodes, stub("b2", "a1", "An answer.")], createdNodeId: "b2"
+    })
+  });
+  actions.aside.startPlacement("An answer.");
+  await actions.aside.confirmPlacement();
+  assert.ok(toasts(store).includes("Placed as Part 2."));
+});
 
 test("an immediate paste uses the last of two copies on the same line", async () => {
   const copied: string[] = [];

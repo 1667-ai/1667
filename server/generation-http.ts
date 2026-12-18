@@ -501,6 +501,7 @@ export async function continueStory(
     const reasoningSafeWithRawProse = reasoningForTake(partialOutput.text, emittedText);
     const handoff = captureGenerationRecordHandoff({
       mergeParentId: sources?.[0].parentId,
+      takeImages: newImages.length === 0 ? undefined : { parentId, attachments: newImages },
       provider: settings.provider,
       model,
       operation: continuation.prompt.operation,

@@ -13,6 +13,7 @@ import { contextSlice, activePath } from "../shared/story-tree.js";
 import { pasteStoryLine } from "../server/story-nodes.js";
 import { selectFactConsistencyParts } from "../shared/fact-consistency.js";
 import { FACT_CONSISTENCY_RUN_WRITE_VERSION } from "../shared/fact-consistency-release.js";
+import { stoppedGenerationSaveBody } from "../shared/stopped-generation.js";
 import type { Story, StoryPayload } from "../shared/types.js";
 import { factConsistencyFindingStatus, factConsistencyRunView } from "../tui/src/fact-consistency-check.js";
 import { findingRows } from "../web/src/factcheck/model.js";
@@ -125,6 +126,37 @@ providerTest("only a Retake inherits images from the selected root or child", as
   assert.deepEqual(images[1], images[0]);
   assert.deepEqual(images[3], images[2]);
   assert.deepEqual(images[4], images[0]);
+});
+
+providerTest("stopping an image Retake keeps the source image on its partial sibling", async (t) => {
+  let first = true;
+  const model = await fakeModel(t, (_body, response) => {
+    if (first) {
+      first = false;
+      stream(response, ["Sunrise."]);
+      return;
+    }
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.write('data: {"choices":[{"delta":{"content":"Dawn broke."},"finish_reason":null}]}\n\n');
+  });
+  const settings = { ...modelSettings(model.baseUrl), model: "gpt-4o", contextWindow: 8192 };
+  const base = await currentDataFormatTestApp(t, settings, "1667-retake-stop-");
+  const connection = await attachHttpServer(base);
+  t.after(() => connection.dispose());
+  const api = createApi(base, undefined, connection);
+  const { id } = await api.createStory("Daybreak");
+  const image = await api.stageStoryImage(id, "image/png", await opaquePng(8, 8));
+  const initial = await api.continueStory(id, "Begin.", "initial", { parentId: null }, () => {},
+    new AbortController().signal, {}, [{ leaseId: image.leaseId, objectId: image.attachment.objectId }]);
+  const target = { parentId: null, retakeId: initial!.payload.path[0]!.id };
+  const stop = new AbortController();
+  let partial = "";
+  await api.continueStory(id, "Begin.", "retake", target, text => { partial += text; stop.abort(); }, stop.signal);
+  const body = stoppedGenerationSaveBody({ ...target, mode: "take" }, "retake", "Begin.", partial);
+  assert.ok(body && body.parentId === null);
+  const saved = await api.createNode(id, body);
+  assert.notEqual(saved.path[0]!.id, target.retakeId);
+  assert.deepEqual(saved.path[0]!.imageAttachments, [image.attachment]);
 });
 
 providerTest("paste checks the copied text even when the last take and line length stay the same", async (t) => {

@@ -125,6 +125,7 @@ for (const failedFirstLoad of [false, true]) {
     actions.facts.setField("tag", "people");
     actions.facts.setField("text", text);
     await actions.facts.save();
+    if (!failedFirstLoad) assert.deepEqual(factsOf(store).map(item => item.id), ["f1", "f2"]);
     await actions.facts.save();
     assert.equal(fake.calls.filter(name => name === "createFact").length, 1);
     assert.ok(editorOf(store)?.pending);
@@ -136,6 +137,24 @@ for (const failedFirstLoad of [false, true]) {
     assert.equal(editorOf(store), null);
   });
 }
+
+test("a lost create distinguishes matching Fact text by the submitted metadata", async () => {
+  const text = "Mara keeps the light.";
+  const { actions, fake, store } = open(withFacts([]), {
+    loadStory: async () => withFacts([fact("f1", text), fact("f2", text, { priority: "high", budgetTokens: 100 })]),
+    methods: { createFact: async () => { throw lostAnswer(); } }
+  });
+  actions.facts.openNew();
+  actions.facts.setField("name", "Mara");
+  actions.facts.setField("tag", "people");
+  actions.facts.setField("text", text);
+  actions.facts.setField("priority", "high");
+  actions.facts.setField("budget", "100");
+  await actions.facts.save();
+  assert.equal(fake.calls.filter(name => name === "createFact").length, 1);
+  assert.equal(editorOf(store), null);
+  assert.ok(toasts(store).some(message => message.startsWith("Saved.")));
+});
 
 test("a conflict keeps the draft, takes the other window's untouched fields, and the next Save sends only the typed ones", async () => {
   const original = fact("f1", "Mara keeps the light.");

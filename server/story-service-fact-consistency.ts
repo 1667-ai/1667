@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { textRevisionId } from "./story-format.js";
+import { reusableStoredRevisionId } from "./story-node-text.js";
 import { suggestFactStates } from "./fact-state-proposals.js";
 import type { GenerationSettings, Story, StoryPayload } from "../shared/types.js";
 import { activePath, takeReference } from "../shared/story-tree.js";
@@ -213,6 +214,12 @@ export class StoryServiceFactConsistency {
             if (workload.requestCount === 0) await ensureStarted();
             let completedProviderResponses = 0;
             let firstProviderError: unknown | null = null;
+            const line = factConsistencyLine(story, request.focusedPartId);
+            // Migrated takes can retain an earlier revision format. Match the
+            // revision published by buildStoryPayload for the checked snapshot.
+            const storedRevisions = FACT_CONSISTENCY_RUN_WRITE_VERSION === 2
+              ? new Map(line.map(node => [node.id, reusableStoredRevisionId(node)]))
+              : undefined;
             const checked = await mapWithConcurrency(
               parts,
               FACT_CONSISTENCY_REQUEST_CONCURRENCY,
@@ -228,7 +235,8 @@ export class StoryServiceFactConsistency {
                 ensureStarted,
                 providerSignal,
                 () => { completedProviderResponses += 1; },
-                (error) => { firstProviderError ??= error; }
+                (error) => { firstProviderError ??= error; },
+                storedRevisions?.get(part.takeId)
               )
             );
             providerSignal.throwIfAborted();
@@ -250,7 +258,7 @@ export class StoryServiceFactConsistency {
                 preset: providerRuntimeFor(settings).preset,
                 model: settings.model
               },
-              storyLineTakeIds: factConsistencyLine(story, request.focusedPartId).map((part) => part.id),
+              storyLineTakeIds: line.map((part) => part.id),
               parts: checked.map((part) => ({
                 ...part,
                 selectedAtRun: selectedTakeIds.has(part.takeId)
@@ -546,7 +554,8 @@ async function checkPart(
   providerStarted: () => Promise<void>,
   signal: AbortSignal,
   providerResponseCompleted: () => void,
-  providerError: (error: unknown) => void
+  providerError: (error: unknown) => void,
+  takeRevisionId: string | undefined
 ): Promise<FactConsistencyRunPart> {
   if (batches === null) {
     return {
@@ -560,7 +569,6 @@ async function checkPart(
     };
   }
   const findings = new Map<string, FactConsistencyRunPart["findings"][number]>();
-  let takeRevisionId: string | undefined;
   let droppedFindings = 0;
   let uncheckedReason: string | undefined;
   for (let index = 0; index < batches.length; index += 1) {

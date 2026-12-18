@@ -1,4 +1,8 @@
-import { firstFactText, isFactEndState, type FactState } from "./fact-state.js";
+import { EMPTY_FACT_DRAFT, factDraftOf, sameFactDraft } from "./fact-draft.js";
+import { factMetadataOverrides } from "./fact-metadata.js";
+import { normalizeFactName } from "./fact-name.js";
+import { isFactEndState, type FactState } from "./fact-state.js";
+import { parseFactMetadata } from "./fact-validation.js";
 import type { FactInput, FactStateInput, StoryFact, StoryPayload } from "./types.js";
 
 /** A reload after a lost response has no creation IDs. In that case accept
@@ -14,15 +18,22 @@ export function createdFact(payload: StoryPayload, input: FactInput, known: Read
 export function matchingCreatedFacts(
   payload: StoryPayload, input: FactInput, known: ReadonlySet<string>
 ): StoryFact[] {
+  const metadata = parseFactMetadata(input);
+  const submitted = {
+    ...EMPTY_FACT_DRAFT,
+    ...factMetadataOverrides(metadata),
+    activation: metadata.activation,
+    keys: metadata.keys,
+    name: normalizeFactName(input.name),
+    tag: input.tag?.trim().normalize("NFC") || null,
+    text: input.text.normalize("NFC"),
+    budgetTokens: input.budgetTokens
+  };
   return payload.facts.filter(fact =>
     !known.has(fact.id)
-    && (fact.name ?? "") === (input.name ?? "")
-    && fact.tag === (input.tag ?? null)
+    && fact.sourcePartId === input.sourcePartId
     && (fact.states[0]?.anchorPartId ?? null) === (input.anchorPartId ?? null)
-    && (input.activation === undefined || fact.activation === input.activation)
-    && (input.keys === undefined || (fact.keys.length === input.keys.length
-      && input.keys.every((key, index) => fact.keys[index] === key)))
-    && firstFactText(fact) === input.text);
+    && sameFactDraft(factDraftOf(fact), submitted));
 }
 
 export function createdFactState(
