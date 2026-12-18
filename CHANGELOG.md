@@ -5,7 +5,7 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
-## 0.11.7-beta.3 - 2026-12-18
+## 0.11.7-beta.4 - 2026-12-18
 
 - **You can compare and merge two sibling takes.** Select **merge takes** in
   the command palette. Compare events, tone, and Facts. Tell the model what
