@@ -13,12 +13,13 @@ export function findCreatedTake(
 ): StoryNode | undefined {
   const id = payload.createdNodeId;
   const active = payload.path.find(node => id !== undefined ? node.id === id : node.parentId === parentId);
-  const candidates = payload.nodes.filter((node) => id !== undefined ? node.id === id :
+  const matches = id === undefined ? createdTakeStubMatcher(instruction, text) : null;
+  const candidates = payload.nodes.filter((node) => matches === null ? node.id === id :
     !knownNodeIds.has(node.id)
     && node.parentId === parentId
     && (node.id === active?.id
       ? active.instruction === instruction && active.text === text
-      : matchesCreatedTake(node, instruction, text))
+      : matches(node))
   );
   const stub = candidates.length === 1 ? candidates[0] : undefined;
   if (stub === undefined) return undefined;
@@ -35,8 +36,10 @@ export function findCreatedTake(
   };
 }
 
-function matchesCreatedTake(stub: NodeStub, instruction: string, text: string): boolean {
-  return stub.preview === nodeStubPreviewText(text)
-    && stub.words === countWords(text)
-    && stub.hasInstruction === nodeStubHasInstruction(instruction);
+/** Rule out unrelated siblings before reading any off-line prose. */
+export function createdTakeStubMatcher(instruction: string, text: string): (stub: NodeStub) => boolean {
+  const preview = nodeStubPreviewText(text);
+  const words = countWords(text);
+  const hasInstruction = nodeStubHasInstruction(instruction);
+  return stub => stub.preview === preview && stub.words === words && stub.hasInstruction === hasInstruction;
 }

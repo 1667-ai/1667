@@ -1,5 +1,6 @@
 import { apiErrorCode } from "../../../client/api-error.js";
 import { textHash, type StoryApi } from "../../../client/api.js";
+import { createdTakeStubMatcher } from "../../../shared/created-take.js";
 import type { StoryNode, StoryPayload } from "../../../shared/types.js";
 import { retryWhenBusy } from "../app/busy-retry.js";
 import { outcomeUnknown } from "../app/story-mutation.js";
@@ -197,8 +198,10 @@ async function findExactNewTake(
   const onPath = payload.path.find((node) =>
     !request.knownNodeIds.has(node.id) && node.parentId === parentId && exact(node));
   let match = onPath?.id;
+  const plausible = createdTakeStubMatcher(request.instruction, request.text);
   const candidates = payload.nodes
     .filter((node) => !request.knownNodeIds.has(node.id) && node.parentId === parentId
+      && plausible(node)
       && !payload.path.some((onLine) => onLine.id === node.id));
   if (candidates.length > MAX_CANDIDATES) return { kind: "unresolved" };
   for (const candidate of candidates) {
