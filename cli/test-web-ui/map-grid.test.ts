@@ -300,13 +300,20 @@ test("case 3: a large story opens at the overview, the DOM stays small, keys wor
     }).observe({ entryTypes: ["longtask"] });
   });
   await openStoryPage(page, web, seeded.storyId);
+  // The layout is held back, so what the page does while it works can be seen.
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/grid-worker*", async (route) => {
+    await held;
+    await route.continue().catch(() => { /* The view closed, and its worker with it. */ });
+  });
 
   await page.getByRole("button", { name: "Map (m)" }).click();
   await page.getByRole("listbox", { name: "Story map" }).waitFor();
   await page.evaluate(() => { (window as unknown as { __longTasks: number[] }).__longTasks.length = 0; });
   for (let step = 0; step < 3; step += 1) await page.keyboard.press("m");
   await waitForView(page, "Grid");
-  // A key answers at once, whether or not the layout is done.
+  // A key answers at once while the layout is made.
   await page.keyboard.press("m");
   await waitForView(page, "Path");
   await page.keyboard.press("m");
@@ -314,7 +321,16 @@ test("case 3: a large story opens at the overview, the DOM stays small, keys wor
   for (let step = 0; step < 2; step += 1) await page.keyboard.press("m");
   await waitForView(page, "Grid");
 
+  // A layout that comes while the writer types in a field leaves focus there.
+  await page.getByText(/^Placing [\d,]+ parts…$/).waitFor();
+  const search = page.getByRole("searchbox", { name: "Search stories" }).or(page.getByRole("textbox", { name: "Search stories" }));
+  await search.click();
+  await page.keyboard.type("Lar");
+  release();
   await page.locator("canvas").waitFor();
+  await page.keyboard.type("ge");
+  expect(await search.inputValue()).toBe("Large");
+  await search.fill("");
   await page.getByText("Overview", { exact: true }).waitFor();
   expect(await tiles(page).count()).toBeLessThanOrEqual(1);
   await shot(page, "overview");

@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { MIN_GRID_PARTS } from "../../../../shared/semantic-grid.js";
 import type { StoryPayload } from "../../../../shared/types.js";
+import { fieldHasFocus } from "../../app/keymap-dom.js";
 import { MapFooter, type FooterAction } from "../MapFooter.js";
 import type { NodeDetail } from "../map-view-model.js";
 import { GridStage } from "./GridStage.js";
@@ -113,7 +114,11 @@ export function GridView(props: GridViewProps) {
   const hasLayout = layout !== null;
   useEffect(() => {
     stageRef.current?.focus({ preventScroll: true });
-  }, [props.focusToken, hasLayout]);
+  }, [props.focusToken]);
+  // A layout that comes later takes focus too, but not from a field the writer types in.
+  useEffect(() => {
+    if (!fieldHasFocus()) stageRef.current?.focus({ preventScroll: true });
+  }, [hasLayout]);
 
   const actCursor = (): void => {
     if (cursorId !== null) props.onAct(cursorId);
