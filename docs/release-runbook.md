@@ -62,7 +62,13 @@ version.
    git switch -c release-<digits> origin/main
    ```
 
-3. Set the version in `package.json`, `package-lock.json`, and
+3. Install the dependencies:
+
+   ```sh
+   npm ci
+   ```
+
+4. Set the version in `package.json`, `package-lock.json`, and
    `tui/package.json`:
 
    ```sh
@@ -70,20 +76,20 @@ version.
    npm pkg set version=<version> --prefix tui
    ```
 
-4. In `CHANGELOG.md`, add the heading `## <version> - <YYYY-MM-DD>` directly
+5. In `CHANGELOG.md`, add the heading `## <version> - <YYYY-MM-DD>` directly
    below `## Unreleased`. Use the UTC date. The entries of the release are then
    below the new heading, and `## Unreleased` has no entries.
-5. Write the release notes into the build:
+6. Write the release notes into the build:
 
    ```sh
    npm run notes:write
    npm run notes:check-version -- <version>
    ```
 
-6. Make sure that `git diff --stat` shows these five files only:
+7. Make sure that `git diff --stat` shows these five files only:
    `CHANGELOG.md`, `package-lock.json`, `package.json`,
    `shared/release-notes.ts`, and `tui/package.json`.
-7. Commit the change with the subject `chore(release): <version>`.
+8. Commit the change with the subject `chore(release): <version>`.
 
 ## 3. Merge the version change
 
@@ -193,10 +199,12 @@ Installer and PowerShell Installer.
 
 1. Follow `docs/promote-release.md` in the homepage repository.
 2. In a 1667 checkout of `v<version>`, verify the upgrade from the previous
-   stable release. This command reads the homepage Installer, so run it after
-   the deploy:
+   stable release. The last command reads the homepage Installer, so run it
+   after the deploy:
 
    ```sh
+   npm ci
+   (cd tui && bun install --frozen-lockfile)
    npm run release:verify-install-upgrade -- --from-version <previous-stable> --from-channel stable
    ```
 
