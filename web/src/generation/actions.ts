@@ -1,6 +1,7 @@
 import { apiErrorCode, generationOutcomeUncertain } from "../../../client/api-error.js";
 import type { ContinueTarget, StoryApi, TokenRetakeTarget } from "../../../client/api.js";
 import { INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../../shared/continuation-intent.js";
+import { takeGenerationId } from "../../../shared/take-merge.js";
 import type { StoryNode, StoryPayload } from "../../../shared/types.js";
 import { resolveRewriteRange } from "../../../shared/rewrite-target.js";
 import { stoppedTextDisposition, type GenerationTarget } from "../../../shared/stopped-generation.js";
@@ -183,6 +184,7 @@ interface ActiveRun {
 
 /** What a started run needs, once every check has passed. */
 interface Admission {
+  readonly genId: string;
   readonly connection: Connected;
   readonly storyId: string;
   readonly storyTitle: string;
@@ -520,8 +522,7 @@ export function createGenerationActions(
       // clean stop. A rejection that arrives after Stop is still classified
       // below: output the server refused must never be saved just because
       // the reader pressed Stop first.
-      await settleStopped(run, null);
-      return;
+      return await settleStopped(run, null);
     }
 
     const code = apiErrorCode(error);
@@ -665,17 +666,18 @@ export function createGenerationActions(
     const now = store.get().story;
     const sameStory = now.kind === "loaded" && now.payload.id === story.payload.id;
     if (second.silent || !sameStory || store.get().connection !== connection) return refuse();
-    return { connection, storyId: story.payload.id, storyTitle: story.payload.title, focusedPartId, plan };
+    const inherited = plan.target.mode === "append" ? story.payload.path.at(-1) : request.tokenTarget ? retakeNode : null;
+    const genId = takeGenerationId(!!request.merge, inherited);
+    return { connection, storyId: story.payload.id, storyTitle: story.payload.title, focusedPartId, plan, genId };
   }
   return {
     continue: async (request = {}) => {
       const draft: DraftSlot = { handle: request.draft ?? null, restored: false, applied: false, cleared: false };
       const admission = await admit(request, draft);
       if (admission === null) return { kind: "failed" };
-      const { connection, storyId, storyTitle, focusedPartId, plan } = admission;
+      const { connection, storyId, storyTitle, focusedPartId, plan, genId } = admission;
       const requestedInstruction = request.instruction ?? "";
 
-      const genId = crypto.randomUUID();
       const controller = new AbortController();
       const run: ActiveRun = {
         genId,
@@ -696,6 +698,18 @@ export function createGenerationActions(
       };
       activeRun = run;
       publish(run);
+
+      const stopped = (outcome: StopSaveOutcome | void): ContinueResult => {
+        if (request.merge) {
+          if (outcome?.kind === "saved") return savedContinuation(outcome.payload, genId, true);
+          if (outcome?.kind === "failed") return { kind: "uncertain", genId };
+          if (outcome?.kind === "not-substantive") {
+            if (outcome.payload.path.some((part) => part.genId === genId)) return savedContinuation(outcome.payload, genId);
+            return { kind: "stopped", payload: outcome.payload };
+          }
+        }
+        return { kind: "stopped" };
+      };
 
       try {
         // Idempotent by `genId`: a `resource_busy` admission refusal (another
@@ -741,14 +755,14 @@ export function createGenerationActions(
             : request.images.map((image) => ({ leaseId: image.leaseId, objectId: image.attachment.objectId })),
           request.reviewedVersion
         ));
-        await finishRun(run, result, null);
-        if (controller.signal.aborted) return { kind: "stopped" };
+        const outcome = await finishRun(run, result, null);
+        if (controller.signal.aborted) return result && request.merge ? savedContinuation(result.payload, genId) : stopped(outcome);
         if (!connectionCurrent(run)) return { kind: "uncertain", genId };
         if (result && !request.deferFactReview) deps.onTakeComplete?.(result.payload, run.genId);
         return result ? savedContinuation(result.payload, genId) : { kind: "failed" };
       } catch (error) {
         const outcome = await finishRun(run, null, error);
-        if (controller.signal.aborted) return { kind: "stopped" };
+        if (controller.signal.aborted) return stopped(outcome);
         if (outcome?.kind === "saved") return savedContinuation(outcome.payload, genId, true);
         if (run.phase === "unsaved" || generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
         return { kind: "failed" };

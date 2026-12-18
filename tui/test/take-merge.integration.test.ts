@@ -6,6 +6,8 @@ import { frameText } from "../src/screens/story/frame.js";
 import { deferred, key, settingsHarness } from "./settings-test-harness.js";
 import { ApiFailureError } from "../src/api-error.js";
 import { requestGenerationStop } from "../src/generation-action.js";
+import { dispatch } from "../src/app.js";
+import { mouseToAction } from "../src/mouse-actions.js";
 
 async function openMerge() {
   const harness = settingsHarness();
@@ -44,7 +46,7 @@ test("terminal compares siblings, clears the comparison on selection, and writes
   for (const char of "Keep A") await press(key(char, { sequence: char }));
   await press(key("s", { ctrl: true }));
   expect(targets).toEqual([{ parentId: "p11", merge: { mode: "merge", takeA: "p12", takeB: "p12-t2" } }]);
-  expect(state.payload.path.at(-1)?.instruction).toContain("Keep A");
+  expect(state.payload.path.at(-1)?.instruction).toBe("Keep A");
   expect(state.payload.nodes.length).toBe(before + 1);
   expect(state.payload.nodes.some((node) => node.id === "p12")).toBeTrue();
   await press(key("r"));
@@ -89,6 +91,21 @@ test("lost merge confirmation keeps the instruction without sending a second req
   expect(state.editor?.composer.text).toBe("keep both");
   await press(key("s", { ctrl: true }));
   expect(requests).toBe(1);
+});
+
+test("the wheel can reach the last line of a long comparison", async () => {
+  const { state, source, cache, press, screen } = await openMerge();
+  source.api.compareTakes = async () => ({ events: "An event.\n".repeat(34), tone: "Light", facts: "Only B has a ship." });
+  await press(key("c"));
+  expect(screen()).not.toContain("Only B has a ship.");
+  const wheel = mouseToAction({
+    type: "scroll", x: 12, y: 10, button: 0, modifiers: { shift: false, alt: false, ctrl: false },
+    scroll: { direction: "down", delta: 1 }
+  }, state);
+  for (let i = 0; i < 36; i++) {
+    await dispatch(wheel!, state, source, cache, () => {}, async () => {}, () => {});
+  }
+  expect(screen()).toContain("Only B has a ship.");
 });
 
 test("terminal shows the strong model advice before synthesis and permits cancel without writing", async () => {

@@ -85,7 +85,14 @@ async function compare(state: RuntimeState, source: AppSource, context: ActionCo
         state.toast = error instanceof Error ? error.message : String(error);
         if (apiErrorCode(error) === "revision_conflict") {
           const latest = await source.api.loadStory(task.storyId);
-          if (task.storyCurrent()) adoptSameStoryPayload(state, latest, context.cache);
+          if (!task.storyCurrent() || state.editor?.target !== target) return;
+          adoptSameStoryPayload(state, latest, context.cache);
+          target.comparison = undefined;
+          if (sameTakeReview(target.payload, state.payload)) {
+            target.payload = state.payload;
+            state.toast = "Story refreshed. Press c to compare again.";
+          } else state.toast = "Story changed. Select the takes again.";
+          display(state, target);
         }
       }
     } finally {
@@ -101,6 +108,7 @@ export async function takeMergeAction(
   editor: InlineEditorSession, target: TakeMergeTarget, close: () => void
 ): Promise<boolean> {
   const { action, text } = resolved;
+  if (action === "scroll-line-up" || action === "scroll-line-down") return false;
   if (target.comparing) {
     if (action === "cancel") target.comparing.abort();
     return true;

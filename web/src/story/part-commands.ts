@@ -205,7 +205,7 @@ export function createPartCommands(store: Store<AppState>, deps: PartCommandDepe
         focusComposer();
         break;
       case "retake":
-        if (needsMergeSources(target.node.instruction)) return pushToast(store, MERGE_RETAKE_NOTICE);
+        if (needsMergeSources(target.node)) return pushToast(store, MERGE_RETAKE_NOTICE);
         // Focus first: a landed take moves focus only if it still sits where
         // the run started, and that is the part being retaken.
         deps.story.focusPart(partId);

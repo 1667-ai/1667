@@ -878,6 +878,7 @@ function renderInlineEditor(
         placeholder: host.placeholder,
         footerNotice,
         scrollTop: state.editorScrollTop,
+        followCursor: !readingTakes || state.editorScrollDetached !== true,
         narrow: width < 100,
         softWrap: readingTakes || state.config.wordWrap === "on"
       });

@@ -49,7 +49,7 @@ providerTest("compare the complete sibling takes without writing, then merge and
   assert.match(JSON.stringify(model.requests[1]!.messages), /keeper found the key.*mood of A/);
   const saved = result.payload.path.at(-1)!;
   assert.equal(saved.parentId, parentId);
-  assert.equal(saved.instruction, "Merge takes A and B.\n" + instruction);
+  assert.equal(saved.instruction, instruction);
   assert.equal(saved.text, "The keeper chose the thief.");
   assert.equal(result.payload.nodes.filter((part) => part.parentId === parentId).length, 3);
   assert.equal((await api.getTakeLine(id, a.id)).parts.at(-1)?.text, a.text);

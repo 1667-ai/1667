@@ -121,7 +121,7 @@ export function createComposeActions(store: Store<AppState>, deps: ComposeAction
       if (open?.nodeId !== node.id || open.rewrite !== undefined) archiveRetake(storyId);
       writeDraft(storyId, (draft) => (
         draft.retake?.nodeId === node.id && draft.retake.rewrite === undefined ? draft
-          : { ...draft, retake: { nodeId: node.id, text: needsMergeSources(node.instruction) ? "" : node.instruction } }
+          : { ...draft, retake: { nodeId: node.id, text: needsMergeSources(node) ? "" : node.instruction } }
       ));
       deps.story.focusPart(partId);
       focusComposer();

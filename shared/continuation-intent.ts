@@ -8,7 +8,7 @@ export type ContinueResult =
   | { readonly kind: "written" | "partial"; readonly part: StoryNode; readonly payload: StoryPayload }
   | { readonly kind: "inactive" }
   | { readonly kind: "uncertain"; readonly genId: string }
-  | { readonly kind: "stopped" }
+  | { readonly kind: "stopped"; readonly payload?: StoryPayload }
   | { readonly kind: "failed" };
 
 /** Another window can switch lines while a take is written. Only our own

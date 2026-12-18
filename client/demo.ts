@@ -37,7 +37,7 @@ import type {
   SettingsView
 } from "../shared/settings-v2-types.js";
 import type { SettingsDocumentV5 } from "../shared/settings-v5-types.js";
-import { SAMPLE_COMPARISON, savedTakeInstruction } from "../shared/take-merge.js";
+import { SAMPLE_COMPARISON } from "../shared/take-merge.js";
 import { resolveAdvisors, SAMPLE_DIRECTIONS } from "../shared/story-advisors.js";
 import { writingPromptSettingsFromAuthorBrief } from "../shared/settings-v5-writing.js";
 import { legacyGenerationReasoningV5 } from "../shared/settings-v5-reasoning.js";
@@ -941,7 +941,7 @@ export function demoStoryApi(demo: DemoController): StoryApi {
       // sheds a Fact — droppedFacts is honestly empty rather than simulated.
       const payload = target.appendTo !== undefined
         ? demo.appendGenerated(instruction, landed, true, genId)
-        : demo.createChild(target.parentId ?? null, savedTakeInstruction(instruction, target.merge), landed, false, genId);
+        : demo.createChild(target.parentId ?? null, instruction, landed, false, genId);
       return { payload, droppedFacts: [] };
     },
     rewriteNode: async (_storyId, nodeId, body, onDelta, signal, onCommitted) => {

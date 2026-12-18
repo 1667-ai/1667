@@ -195,8 +195,8 @@ export async function inlineEditorAction(
   // Wheel input uses the scroll-line vocabulary shared by document viewers.
   // Keep it on the Fact body composer so the fixed header rows never receive
   // focus while the existing composer viewport follows the caret.
-  if (editor.kind === "fact"
-    && wheelScroll) {
+  if (wheelScroll && (editor.kind === "fact" || (editor.kind === "document"
+    && editor.target.kind === "take-merge" && editor.target.step === "select"))) {
     state.editorScrollTop = Math.max(
       0,
       state.editorScrollTop + (resolved.action === "scroll-line-up" ? -1 : 1)

@@ -98,13 +98,20 @@ export function createTakeMergeActions(
     if (action === "compare") {
       const controller = new AbortController();
       pending = controller;
-      const current = () => pending === controller && store.get().takeMerge?.payload === payload;
+      const current = () => pending === controller;
       update({ pending: action, error: undefined });
       try {
         const comparison = await connection.api.compareTakes(payload.id, { takeA, takeB }, controller.signal, payload.aggregateVersion);
         if (current()) update({ comparison });
       } catch (error) {
-        if (current() && apiErrorCode(error) === "revision_conflict") await reload(payload.id);
+        if (current() && apiErrorCode(error) === "revision_conflict") {
+          await reload(payload.id);
+          const latest = store.get().story;
+          if (current() && latest.kind === "loaded" && sameTakeReview(payload, latest.payload)) {
+            update({ payload: latest.payload, comparison: undefined, error: "Story refreshed. Select Compare again." });
+            return;
+          }
+        }
         if (current()) update({ error: errorMessage(error), comparison: undefined });
       } finally {
         if (current()) {
@@ -122,11 +129,13 @@ export function createTakeMergeActions(
     });
     if (store.get().takeMerge?.payload !== payload) return;
     const current = store.get().story;
-    const unchanged = current.kind === "loaded" && sameTakeReview(payload, current.payload);
     if (result.kind === "uncertain") {
       update({ pending: undefined, pendingGenId: result.genId, error: MERGE_UNCONFIRMED });
-    } else if (result.kind === "failed" || (result.kind === "stopped" && unchanged)) {
-      update({ pending: undefined, ...(unchanged ? { payload: current.payload } : {
+    } else if (result.kind === "failed" || result.kind === "stopped") {
+      // Stop can settle while a different story is on screen.
+      const latest = current.kind === "loaded" && current.payload.id === payload.id
+        ? current.payload : result.kind === "stopped" && result.payload || payload;
+      update({ pending: undefined, ...(sameTakeReview(payload, latest) ? { payload: latest } : {
         comparison: undefined, error: "Story changed. Copy your instruction and select the takes again."
       }) });
     } else close();

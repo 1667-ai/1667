@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TakeComparison } from "../shared/take-merge.js";
 import {
-  connectedState, createActionsForStore, deferred, fakeApi, linearPayload, lostAnswer, storeOpenOn, stub
+  connectedState, createActionsForStore, deferred, fakeApi, linearPayload, lostAnswer, plainFailure, storeOpenOn, stub, waitFor
 } from "./web-story-fixtures.js";
 
 function siblings(storyId: string) {
@@ -58,4 +58,61 @@ test("a lost response keeps the merge draft until the saved generation appears",
     storyId: "one", nodeOverrides: { third: { genId: continueCalls[0]!.genId } }
   }));
   assert.equal(store.get().takeMerge, null);
+});
+
+test("stopping an empty merge from another story keeps the original story's draft", async () => {
+  const initial = siblings("one");
+  const { api, continueCalls } = fakeApi({
+    continueStory: async (_id, _text, _gen, _target, _delta, signal) =>
+      new Promise((resolve) => signal.addEventListener("abort", () => resolve(null))),
+    loadStory: async () => initial
+  });
+  const store = storeOpenOn(initial, "first");
+  store.set((state) => ({ ...state, connection: connectedState(api) }));
+  const { actions: { takeMerge, generation } } = createActionsForStore(store);
+  takeMerge.open();
+  takeMerge.change({ instruction: "Keep both departures." });
+  const write = takeMerge.run("write");
+  await waitFor(() => continueCalls.length === 1);
+  const visit = (id: string) => {
+    const { route, story } = storeOpenOn(siblings(id), "first").get();
+    store.set((state) => ({ ...state, route, story }));
+  };
+  visit("two");
+  generation.stop();
+  await write;
+  assert.equal(store.get().takeMerge, null);
+  visit("one");
+  assert.equal(store.get().takeMerge?.instruction, "Keep both departures.");
+});
+
+test("a comparison can retry after a receipt advances the revision without changing the manuscript", async () => {
+  const initial = { ...siblings("one"), aggregateVersion: { kind: "v6" as const, revision: "00000000000000000001" } };
+  const latest = { ...initial, aggregateVersion: { kind: "v6" as const, revision: "00000000000000000002" } };
+  const { api } = fakeApi({
+    loadStory: async () => latest,
+    methods: { compareTakes: async (_id: string, _pair: unknown, _signal: AbortSignal, version: { revision: string }) => {
+      if (version.revision !== latest.aggregateVersion.revision) throw plainFailure("revision_conflict", "Changed");
+      return { events: "New event", tone: "Light", facts: "None" };
+    } }
+  });
+  const store = storeOpenOn(initial, "first");
+  store.set((state) => ({ ...state, connection: connectedState(api) }));
+  const { actions: { takeMerge } } = createActionsForStore(store);
+  takeMerge.open();
+  await takeMerge.run("compare");
+  await takeMerge.run("compare");
+  assert.equal(store.get().takeMerge?.comparison?.events, "New event");
+});
+
+test("a manual direction can use the same words as a synthesis request", async () => {
+  const instruction = "Synthesize a new take from A and B.";
+  const initial = linearPayload(["first"], { nodeOverrides: { first: { instruction, human: true } } });
+  const { api, continueCalls } = fakeApi({ continueStory: async () => ({ payload: initial }) });
+  const store = storeOpenOn(initial, "first");
+  store.set((state) => ({ ...state, connection: connectedState(api) }));
+  const { actions: { part } } = createActionsForStore(store);
+  part.run("retake", "first");
+  await waitFor(() => continueCalls.length === 1);
+  assert.equal(continueCalls[0]?.instruction, instruction);
 });

@@ -1,4 +1,4 @@
-import type { TakeMerge } from "../../shared/take-merge.js";
+import { takeGenerationId, type TakeMerge } from "../../shared/take-merge.js";
 import type { CreateNodeRequest, StoryNode, StoryPayload } from "../../shared/types.js";
 import type { TokenRetakeTarget } from "../../client/api.js";
 import { tokenRecordMatches } from "../../shared/token-continuation.js";
@@ -202,7 +202,7 @@ export async function generateTake(
   // divider instead of temporarily extending the closed chapter.
   const append = intent.appendLast;
   const targetId = append ? leaf!.id : `stream-${crypto.randomUUID()}`;
-  const genId = crypto.randomUUID();
+  const genId = takeGenerationId(!!retake && !retake.viewer, append ? leaf : retake?.viewer ? regenerateNode : null);
   let appendBaseHash: string | undefined;
   try {
     appendBaseHash = append ? await textHash(leaf!.text) : undefined;

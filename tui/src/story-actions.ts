@@ -394,12 +394,12 @@ export async function runPartAction(
     if (!openDirectComposer(state)) state.toast = "stream running · esc stops it first";
   }
   else if (id === "retake") {
-    if (needsMergeSources(node.instruction)) state.toast = MERGE_RETAKE_NOTICE;
+    if (needsMergeSources(node)) state.toast = MERGE_RETAKE_NOTICE;
     else await context.backend.run("retaking prose", (task) =>
       generate(state, source, context.cache, context.repaint, node.instruction, node, null, task, context.backend));
   }
   else if (id === "retake-with-prompt") {
-    openRetakeComposer(state, node.id, needsMergeSources(node.instruction) ? "" : node.instruction, { kind: "retake" });
+    openRetakeComposer(state, node.id, needsMergeSources(node) ? "" : node.instruction, { kind: "retake" });
   }
   else if (id === "write") openPartEditor(state, true);
   else if (id === "edit") openPartEditor(state, false);

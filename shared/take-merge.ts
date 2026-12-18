@@ -1,5 +1,5 @@
 import { hasUnpairedSurrogate } from "./unicode.js";
-import type { NodeStub, StoryPayload } from "./types.js";
+import type { NodeStub, StoryNode, StoryPayload } from "./types.js";
 
 export interface TakePair {
   readonly takeA: string;
@@ -17,19 +17,20 @@ export interface TakeComparison {
 }
 
 export const SYNTHESIS_DIRECTION = "Synthesize a new take from A and B.";
-const MERGE_HEADING = "Merge takes A and B.\n";
+const MERGE_GENERATION_PREFIX = "merge-takes-";
 export const MERGE_RETAKE_NOTICE = "Choose Merge takes to select the sources again. Use Shift+R for a new instruction.";
 export const MERGE_UNCONFIRMED = "Save not confirmed. Check the map before starting another merge.";
 
-// Keep the operation visible in the saved direction, including on partial
-// saves and copies. An ordinary retake has neither of the source passages.
-export function savedTakeInstruction(instruction: string, merge?: TakeMerge | null): string {
-  if (!merge) return instruction;
-  return merge.mode === "merge" ? MERGE_HEADING + instruction : SYNTHESIS_DIRECTION;
+// Generation IDs survive partial saves and reloads. Appends replace the ID
+// and token alternatives inherit the original direction, so carry its
+// provenance forward in both cases. Never infer it from the writer's words.
+export function takeGenerationId(merge: boolean, inherited?: StoryNode | null): string {
+  const prefix = merge || (inherited && needsMergeSources(inherited)) ? MERGE_GENERATION_PREFIX : "";
+  return prefix + crypto.randomUUID();
 }
 
-export function needsMergeSources(instruction: string): boolean {
-  return instruction === SYNTHESIS_DIRECTION || instruction.startsWith(MERGE_HEADING);
+export function needsMergeSources(take: StoryNode): boolean {
+  return take.genId?.startsWith(MERGE_GENERATION_PREFIX) === true;
 }
 
 export const MERGE_DESCRIPTION = "You tell the model what to keep from each take.";
