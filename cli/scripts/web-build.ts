@@ -91,6 +91,20 @@ function packageNameFromModuleId(moduleId: string): string | null {
   return first;
 }
 
+/** Vite builds a Web Worker as its own bundle and emits it as an asset, so the
+ * main bundle's chunk list never names the worker's modules. This plugin runs
+ * in that worker bundle and records which modules it holds, so the license
+ * gate sees a package the worker would pull in as well. */
+function recordWorkerModules(moduleIds: Set<string>): { name: string; renderChunk: (code: string, chunk: { moduleIds: readonly string[] }) => null } {
+  return {
+    name: "record-worker-modules",
+    renderChunk(_code, chunk) {
+      for (const moduleId of chunk.moduleIds) moduleIds.add(moduleId);
+      return null;
+    }
+  };
+}
+
 /** The mode of every build here. `bun test` sets `NODE_ENV=test`, which would
  * otherwise bundle React's slow development build into the served app. */
 export const WEB_BUILD_MODE = "production";
@@ -100,11 +114,13 @@ export async function buildWebAssetsWithVite(): Promise<WebBuildResult> {
   const previousNodeEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = WEB_BUILD_MODE;
   let result: ViteBuildOutput | readonly ViteBuildOutput[];
+  const workerModuleIds = new Set<string>();
   try {
     result = await build({
       configFile,
       mode: WEB_BUILD_MODE,
       build: { write: false },
+      worker: { plugins: () => [recordWorkerModules(workerModuleIds)] },
       logLevel: "warn"
     }) as ViteBuildOutput | readonly ViteBuildOutput[];
   } finally {
@@ -127,6 +143,10 @@ export async function buildWebAssetsWithVite(): Promise<WebBuildResult> {
         if (packageName !== null) bundledPackageNames.add(packageName);
       }
     }
+  }
+  for (const moduleId of workerModuleIds) {
+    const packageName = packageNameFromModuleId(moduleId);
+    if (packageName !== null) bundledPackageNames.add(packageName);
   }
   return { assets, bundledPackageNames };
 }

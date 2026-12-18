@@ -449,6 +449,8 @@ test("case 12: a narrow window has no horizontal overflow in either view", async
   await page.getByRole("button", { name: /^Sort:/ }).waitFor();
   expect((await overflow()) <= 0).toBeTrue();
   await screenshot(page, "narrow-mass");
+  // Past the grid (its own test file covers it) to the path view.
+  await page.keyboard.press("m");
   await page.keyboard.press("m");
   await waitForCount(options(page), 3);
   expect((await overflow()) <= 0).toBeTrue();
@@ -472,6 +474,8 @@ test("case 13: tag and chapter chips show on the rows", async () => {
   await page.emulateMedia({ colorScheme: "dark" });
   await screenshot(page, "chips-dark");
   await page.emulateMedia({ colorScheme: "light" });
+  // Tree, mass, grid, then the path view.
+  await page.keyboard.press("m");
   await page.keyboard.press("m");
   await page.keyboard.press("m");
   await waitForCount(options(page), 3);
@@ -511,13 +515,13 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 async function pressedView(page: Page): Promise<string> {
-  for (const name of ["Path", "Tree", "Mass"]) {
+  for (const name of ["Path", "Tree", "Mass", "Grid"]) {
     if ((await page.getByRole("button", { name, exact: true }).getAttribute("aria-pressed")) === "true") return name;
   }
   return "";
 }
 
-test("case 15: m cycles path, tree and mass; s changes the order and the sort label", async () => {
+test("case 15: m cycles path, tree, mass and grid; s changes the order and the sort label", async () => {
   const project = await scratchProject();
   const web = await spawnWeb(["--data", project.dataDir, "--port", "0", "--no-open"], project.env);
   const api = await openInspectionApi(web);
@@ -558,8 +562,11 @@ test("case 15: m cycles path, tree and mass; s changes the order and the sort la
   await page.keyboard.press("l");
   expect(await poll(async () => (await pressedView(page)) === "Path")).toBeTrue();
   await waitForSelected(page, "C2:");
+  // The fourth view is the grid; a short story only shows its message there.
   await page.keyboard.press("m");
   await page.keyboard.press("m");
+  await page.keyboard.press("m");
+  expect(await poll(async () => (await pressedView(page)) === "Grid")).toBeTrue();
   await page.keyboard.press("m");
   expect(await poll(async () => (await pressedView(page)) === "Path")).toBeTrue();
 }, 60_000);

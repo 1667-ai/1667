@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useScrollUpdate } from "./useScrollUpdate.js";
 
 /** Rows past the viewport that are drawn anyway, so a fast scroll never shows
  * a blank edge. */
@@ -76,26 +77,7 @@ export function useVirtualRows(count: number, thin: Uint8Array | null): VirtualR
 
   useLayoutEffect(update, [offsets, update]);
 
-  useEffect(() => {
-    const list = listRef.current;
-    if (list === null) return undefined;
-    let frame = 0;
-    const onScroll = (): void => {
-      if (frame !== 0) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        update();
-      });
-    };
-    list.addEventListener("scroll", onScroll, { passive: true });
-    const observer = new ResizeObserver(update);
-    observer.observe(list);
-    return () => {
-      list.removeEventListener("scroll", onScroll);
-      observer.disconnect();
-      if (frame !== 0) cancelAnimationFrame(frame);
-    };
-  }, [update]);
+  useScrollUpdate(listRef, update);
 
   const ensureVisible = useCallback((index: number) => {
     const list = listRef.current;

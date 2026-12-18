@@ -217,11 +217,11 @@ These palette commands change the story:
 ### Map
 
 Press `m` to open the map. The map shows all takes of the story. It has the
-path view, the tree view, and the mass view. Press `m` again to change the
-view. Press `a` to show or hide the sketches. Press Enter on a take to select
-the story line that goes through it. Press `h` to read the generation records
-of the take under the cursor. While a generation writes, the map marks the
-story part that it writes.
+path view, the tree view, the mass view, and the grid view. Press `m` again to
+change the view. Press `a` to show or hide the sketches. Press Enter on a take
+to select the story line that goes through it. Press `h` to read the generation
+records of the take under the cursor. While a generation writes, the map marks
+the story part that it writes.
 
 These keys depend on the view:
 
@@ -231,6 +231,32 @@ These keys depend on the view:
 - Mass view: Press `s` to change the sort order. Press `l` to open the story
   line in the path view.
 - Path view: Press `D` to delete a take. Press `t` to tag its story line.
+- Grid view: Press the arrow keys to go to the nearest tile. Press `l` to open
+  the take in the path view. The keys `s` and `a` do nothing in this view.
+
+The grid view shows each story part as one tile. It includes the parts of all
+story lines. It does not show chapter summaries. Parts with similar words are
+near each other. The color of a tile shows its group. The group chips and the
+footer show the name of the group. When the keys of a Fact match a group, the
+group uses the name of the Fact.
+
+The grid view has these controls:
+
+- Group chips: Select a chip to dim the tiles that are not in the group. Select
+  "All parts" to show all tiles again.
+- Filter parts: Type a word to dim the tiles that do not contain it. The field
+  shows how many parts match. Press Esc to clear the filter and go back to the
+  grid.
+- Reading line: Select this button to draw the story line that you read. The
+  grid view draws the 20 parts before the cursor and the 20 parts after it. The
+  tiles on this story line always have an accent mark.
+- Zoom buttons: The overview shows each part as a small colored cell. The other
+  levels show a title and some text. A story of more than 600 parts opens at
+  the overview.
+
+The grid view reads only the first words of each part. It sends nothing to a
+model. When you add a take, most tiles stay near their last position. The grid
+view needs at least 20 parts.
 
 The Fact lens shows one Fact against all takes of the tree. Press `f` or Tab
 to go to the next Fact. Press Enter to open the Anchor of the Fact. Press `e`

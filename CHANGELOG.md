@@ -5,6 +5,13 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+- **The web map has a grid view.** The grid view shows each story part as one
+  tile. Parts with similar words are near each other, and each color shows a
+  group. A group uses the name of a Fact when the keys of the Fact match the
+  group. You can dim tiles by group or by word. You can also draw the story
+  line near the cursor. In the map, press `m` until the grid view opens. The grid
+  view needs at least 20 parts. It sends nothing to a model.
+
 ## 0.11.7-beta.5 - 2026-12-18
 
 - **Advisors can use more than 256 tokens for the three directions.** In

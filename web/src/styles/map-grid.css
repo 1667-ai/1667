@@ -1,0 +1,112 @@
+/**
+ * The map's grid view (`map/grid/`): a toolbar (group chips, filter, reading
+ * line, zoom), one scrolling listbox that holds either a canvas (overview) or
+ * windowed tiles, and the map's own footer. `map/grid/grid-geometry.ts` sets the
+ * size and the place of each tile.
+ */
+
+/* Eight group colors, one per group, mid-tones that read on both themes. A
+   group's name is always written next to its color, so color is never alone. */
+:root {
+  --grid-g0: light-dark(#3f6fd1, #7ea6f2);
+  --grid-g1: light-dark(#c9731d, #f0a85c);
+  --grid-g2: light-dark(#2f9467, #5fcf9a);
+  --grid-g3: light-dark(#b84a86, #e585b9);
+  --grid-g4: light-dark(#7b57cc, #a78bf0);
+  --grid-g5: light-dark(#a88a14, #dcc14f);
+  --grid-g6: light-dark(#1f93a8, #55c7dc);
+  --grid-g7: light-dark(#c4503f, #ef8a7a);
+}
+.grid-g0 { --g: var(--grid-g0); }
+.grid-g1 { --g: var(--grid-g1); }
+.grid-g2 { --g: var(--grid-g2); }
+.grid-g3 { --g: var(--grid-g3); }
+.grid-g4 { --g: var(--grid-g4); }
+.grid-g5 { --g: var(--grid-g5); }
+.grid-g6 { --g: var(--grid-g6); }
+.grid-g7 { --g: var(--grid-g7); }
+
+.grid-toolbar {
+  align-items: center; border-bottom: var(--border); display: flex; flex: 0 0 auto; flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4); padding: var(--s-2) var(--s-6);
+}
+.grid-groups { display: flex; flex: 1 1 320px; flex-wrap: wrap; gap: var(--s-1); min-width: 0; }
+.grid-controls { align-items: center; display: flex; flex-wrap: wrap; gap: var(--s-2); margin-left: auto; min-width: 0; }
+
+.grid-chip { align-items: center; display: inline-flex; flex: none; gap: var(--s-1); white-space: nowrap; }
+.grid-chip-count { color: var(--dim); font: var(--font-meta); }
+.grid-dot { background: var(--g); border-radius: var(--r-round); flex: none; height: var(--dot); width: var(--dot); }
+.grid-chip[class*="grid-g"][aria-pressed="true"] {
+  background: color-mix(in srgb, var(--g) 18%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g) 55%, transparent);
+  color: var(--ink);
+}
+
+.grid-filter {
+  align-items: center; background: var(--surface); border: var(--border); border-radius: var(--r-md); color: var(--dim);
+  display: flex; gap: var(--s-2); height: var(--btn-sm); padding: 0 var(--s-2); width: 260px;
+}
+.grid-filter:focus-within { border-color: var(--accent); box-shadow: var(--focus); }
+.grid-filter svg { height: var(--icon-sm); width: var(--icon-sm); }
+.grid-filter-input {
+  background: transparent; border: 0; color: var(--ink); flex: 1; font-family: var(--ui); font-size: var(--fs-ui);
+  min-width: 0; outline: none; padding: 0;
+}
+.grid-match { flex: none; white-space: nowrap; }
+.grid-zoom { align-items: center; display: inline-flex; }
+.grid-zoom-label { min-width: 9ch; text-align: center; }
+
+.grid-stage { flex: 1 1 0; min-height: 0; outline: none; overflow: auto; position: relative; }
+.grid-surface { margin-inline: auto; position: relative; }
+.grid-canvas { cursor: pointer; display: block; }
+/* Ink between two rings of the page color, so it shows on every group color. */
+.grid-cursor {
+  border-radius: 1px; box-shadow: 0 0 0 5px var(--bg); outline: 2px solid var(--ink); outline-offset: 1px; pointer-events: none;
+  position: absolute;
+}
+.grid-line { fill: none; left: 0; pointer-events: none; position: absolute; top: 0; }
+.grid-line polyline { stroke: var(--accent); stroke-linejoin: round; stroke-opacity: 0.7; stroke-width: 1.5; }
+
+.grid-probes { height: 0; overflow: hidden; position: absolute; visibility: hidden; width: 0; }
+.grid-probe { color: var(--g); }
+.grid-probe-accent { color: var(--accent); }
+
+.grid-tile {
+  background: color-mix(in srgb, var(--g) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--g) 40%, var(--line));
+  border-radius: var(--r-sm); box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+  overflow: hidden; padding: var(--s-1) var(--s-2); position: absolute;
+  transition: left 300ms ease, top 300ms ease, opacity 150ms ease;
+}
+.grid-tile:hover { background: color-mix(in srgb, var(--g) 20%, var(--surface)); }
+.grid-tile[aria-selected="true"] { border-color: var(--accent); outline: var(--focus-outline); outline-offset: 1px; }
+.grid-tile-line { box-shadow: inset 3px 0 0 var(--accent); padding-left: calc(var(--s-2) + 2px); }
+.grid-tile-dim { opacity: 0.22; }
+.grid-tile-title {
+  color: color-mix(in srgb, var(--g) 70%, var(--ink)); flex: none; font: var(--font-meta); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.grid-tile-text {
+  -webkit-box-orient: vertical; -webkit-line-clamp: 1; color: var(--ink); display: -webkit-box; font-size: var(--fs-small);
+  line-height: 1.35; overflow: hidden; overflow-wrap: anywhere;
+}
+.grid-tile-2 .grid-tile-text { -webkit-line-clamp: 3; }
+.grid-tile-3 { padding: var(--s-2) var(--s-3); }
+.grid-tile-3 .grid-tile-text { -webkit-line-clamp: 6; font-family: var(--prose); font-size: var(--fs-body); line-height: 1.4; }
+.grid-tile-3.grid-tile-line { padding-left: calc(var(--s-3) + 2px); }
+
+.grid-message {
+  align-items: center; color: var(--dim); display: flex; flex: 1 1 0; flex-direction: column; font-family: var(--prose);
+  font-size: var(--fs-body); font-style: italic; gap: var(--s-3); justify-content: center; margin: 0; min-height: 0;
+  padding: var(--s-6); text-align: center;
+}
+.grid-message p { margin: 0; }
+.grid-message .btn { font-family: var(--ui); font-style: normal; }
+
+@media (prefers-reduced-motion: reduce) {
+  .grid-tile { transition: none; }
+}
+@media (max-width: 700px) {
+  .grid-toolbar { padding-inline: var(--s-4); }
+  .grid-groups { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--s-1); }
+  .grid-controls { margin-left: 0; width: 100%; }
+  .grid-filter { flex: 1 1 120px; width: auto; }
+}

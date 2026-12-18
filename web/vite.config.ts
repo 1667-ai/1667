@@ -70,6 +70,10 @@ export default defineConfig({
       }
     }
   },
+  // The semantic grid's Web Worker (`web/src/map/grid/grid-worker.ts`): an ES
+  // module in its own hashed file, loaded by URL, so the page's CSP
+  // (`script-src 'self'`) allows it and no `blob:` or `data:` URL is needed.
+  worker: { format: "es" },
   build: {
     // No `data:` URLs: every asset (including a woff2 font) is its own
     // hashed file, so `cli/scripts/web-build.ts` can map it to its own

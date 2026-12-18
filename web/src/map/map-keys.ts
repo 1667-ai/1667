@@ -1,5 +1,6 @@
 import type { ReferenceBinding } from "../../../shared/reference-bindings.js";
 import type { StoryPayload } from "../../../shared/types.js";
+import type { GridDirection } from "./grid/grid-geometry.js";
 import { movePathCursor } from "../../../shared/path-layout.js";
 import {
   acrossTreeCursor,
@@ -43,6 +44,8 @@ export interface MapKeyContext {
   readonly tagLine: () => void;
   /** Opens the generation records of the cursor's take. */
   readonly openRecords: () => void;
+  /** The arrow keys in the grid view: the nearest tile that way. */
+  readonly moveInGrid: (direction: GridDirection) => void;
 }
 
 /** The key actions `handleMapKey` handles; keys help lists only handled actions. */
@@ -94,7 +97,8 @@ export function handleMapKey(binding: ReferenceBinding, ctx: MapKeyContext): boo
     case "focus-previous": {
       if (ctx.cursorId === null) return true;
       const direction = binding.action === "focus-next" ? 1 : -1;
-      if (ctx.view === "tree" && ctx.tree !== null) ctx.setCursor(moveTreeCursor(ctx.tree, ctx.cursorId, direction));
+      if (ctx.view === "grid") ctx.moveInGrid(direction === 1 ? "down" : "up");
+      else if (ctx.view === "tree" && ctx.tree !== null) ctx.setCursor(moveTreeCursor(ctx.tree, ctx.cursorId, direction));
       else if (ctx.view === "mass" && ctx.mass !== null) ctx.setCursor(moveMassCursor(ctx.mass, ctx.cursorId, direction));
       else if (ctx.view === "path") ctx.setCursor(movePathCursor(ctx.payload, ctx.cursorId, direction, 0, ctx.showSketches));
       return true;
@@ -103,7 +107,8 @@ export function handleMapKey(binding: ReferenceBinding, ctx: MapKeyContext): boo
     case "take-previous": {
       if (ctx.cursorId === null) return true;
       const direction = binding.action === "take-next" ? 1 : -1;
-      if (ctx.view === "tree" && ctx.tree !== null) {
+      if (ctx.view === "grid") ctx.moveInGrid(direction === 1 ? "right" : "left");
+      else if (ctx.view === "tree" && ctx.tree !== null) {
         const across = acrossTreeCursor(ctx.tree, ctx.cursorId, direction);
         if (across !== null) ctx.setCursor(across);
       } else if (ctx.view === "path") {

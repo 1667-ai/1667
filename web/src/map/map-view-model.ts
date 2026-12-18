@@ -28,7 +28,7 @@ import { planLineSwitch } from "../story/line-switch.js";
  * state, so moving it never rebuilds a layout.
  */
 
-export type MapViewKind = "tree" | "path" | "mass";
+export type MapViewKind = "tree" | "path" | "mass" | "grid";
 
 export interface MapStats {
   readonly lines: number;
@@ -103,7 +103,7 @@ export function buildTreeModel(payload: StoryPayload, options: TreeOptions): Tre
  * its line's end, else the nearest ancestor that has a row (a middle part of
  * an off-path line has none of its own), else `fallbackId`, else `firstId`.
  * `has` says whether a node has a selectable row in the view. */
-function resolveCursorNode(
+export function resolveCursorNode(
   payload: StoryPayload,
   has: (id: string) => boolean,
   nodeId: string | null,
