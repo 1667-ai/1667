@@ -543,6 +543,7 @@ async function applyContinuation(
         commit.model,
         {
           ...(commit.nodeId === undefined ? {} : { id: commit.nodeId }),
+          ...(commit.mergeInstruction && { mergeInstruction: true }),
           ...(commit.genId === null
             ? { human: true as const }
             : { genId: commit.genId })
@@ -642,6 +643,7 @@ async function applyRewrite(
   // descendants deliberately do not. `createTake` applies the retarget rule,
   // tag movement, and active-path switching unchanged.
   const node = newNode(target.parentId, target.instruction, effect.text, target.model, {
+    ...(target.mergeInstruction && { mergeInstruction: true }),
     ...(effect.takeId === undefined ? {} : { id: effect.takeId }),
     ...(target.human === true ? { human: true as const } : {}),
     ...(target.role === "summary" ? { role: target.role } : {}),

@@ -6,6 +6,7 @@ import { createEditorActions, type EditorActions } from "../editor/actions.js";
 import { createFactActions, type FactActions } from "../facts/index.js";
 import { createImportActions, type ImportActions } from "../imports/actions.js";
 import { createFactCheckActions, type FactCheckActions } from "../factcheck/actions.js";
+import { createTakeMergeActions } from "../generation/take-merge.js";
 import { createDirectionActions } from "../generation/directions.js";
 import { createGenerationActions, type GenerationActions } from "../generation/actions.js";
 import type { FlushScheduler } from "../generation/stream-buffer.js";
@@ -51,6 +52,7 @@ export interface ContentActions {
   readonly library: LibraryActions;
   readonly story: StoryActions;
   readonly generation: GenerationActions;
+  readonly takeMerge: ReturnType<typeof createTakeMergeActions>;
   readonly directions: ReturnType<typeof createDirectionActions>;
   readonly part: PartCommands;
   readonly compose: ComposeActions;
@@ -105,6 +107,7 @@ export function createContentActions(
     ...(deps.createScheduler === undefined ? {} : { createScheduler: deps.createScheduler })
   });
   const directions = createDirectionActions(store, generation, story.load, facts.suggest);
+  const takeMerge = createTakeMergeActions(store, generation, story.load);
   const compose = createComposeActions(store, { story, generation });
   const context = createContextActions(store);
   const editor = createEditorActions(store, { story });
@@ -117,6 +120,6 @@ export function createContentActions(
   const thoughts = createThoughtActions(store);
   const part = createPartCommands(store, { story, generation, compose, editor, tags, chapters, facts, panel });
   const settings = createLazySettings(store);
-  return { library, story, generation, directions, part, compose, context, editor, tags, chapters, panel, aside, facts, factCheck, imports, notes, settings, thoughts };
+  return { library, story, generation, takeMerge, directions, part, compose, context, editor, tags, chapters, panel, aside, facts, factCheck, imports, notes, settings, thoughts };
 }
 

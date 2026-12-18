@@ -7,6 +7,7 @@ import type { SettingsState } from "../settings/state.js";
 import { STORY_LIST_LABELS, type StoryListDrafts, type StoryListField } from "../settings/story-lists.js";
 import { factEditorCopyText, factEditorDirty, type FactsState } from "../facts/state.js";
 import type { DirectionDraft, DirectionSession } from "../generation/directions.js";
+import type { TakeMergeSession } from "../generation/take-merge.js";
 
 /**
  * Writing that lives only in this page: a changed editor, a changed fact editor, changed settings, Aside questions, and any composer
@@ -29,9 +30,15 @@ export function unsavedWork(
   aside: AsideState = initialAsideState(),
   storyLists: StoryListDrafts = {},
   directions: DirectionSession | null = null,
-  directionDrafts: Readonly<Record<string, DirectionDraft>> = {}
+  directionDrafts: Readonly<Record<string, DirectionDraft>> = {},
+  merge: TakeMergeSession | null = null,
+  mergeDrafts: Readonly<Record<string, TakeMergeSession>> = {}
 ): UnsavedItem[] {
   const items: UnsavedItem[] = [];
+  const merges = merge ? { ...mergeDrafts, [merge.payload.id]: merge } : mergeDrafts;
+  for (const [storyId, draft] of Object.entries(merges)) {
+    if (draft.instruction.trim()) items.push({ id: "merge:" + storyId, label: "Merge instruction", text: draft.instruction });
+  }
   const drafts = directions ? { ...directionDrafts, [directions.payload.id]: directions } : directionDrafts;
   for (const [storyId, draft] of Object.entries(drafts)) {
     draft.choices?.forEach(({ direction }, index) => {

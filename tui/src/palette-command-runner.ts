@@ -1,4 +1,5 @@
 import { openStoryScalarEditor } from "./editor-open.js";
+import { openTakeMerge } from "./take-merge.js";
 import { openDirections } from "./story-directions.js";
 import { type CommandId, type PaletteCommand } from "./command-model.js";
 import { connectionFailed, connectionSucceeded } from "./connection.js";
@@ -121,7 +122,7 @@ const MAP_COMMAND_ACTIONS: Partial<Record<CommandId, ResolvedKey["action"]>> = {
 
 /** Commands that replace the surface which opened the global palette. */
 const PALETTE_DESTINATION_COMMANDS: ReadonlySet<CommandId> = new Set([
-  "suggest-directions", "story-advisors",
+  "merge-takes", "suggest-directions", "story-advisors",
   "facts", "new-fact", "new-fact-from-here", "new-fact-from-selection", "edit-fact",
   "new-fact-state", "end-fact-here", "token-probabilities",
   "generation-records", "tag-line", "authors-note", "author-brief", "facts-budget",
@@ -374,6 +375,7 @@ export async function runPaletteCommand(
   }
   else if (command.id === "authors-note") openAuthorsNoteEditor(state);
   else if (command.id === "story-advisors") openStoryScalarEditor(state, "story-advisors");
+  else if (command.id === "merge-takes") openTakeMerge(state, paletteOpeningPartId(state));
   else if (command.id === "suggest-directions") {
     const parentId = paletteOpeningPartId(state);
     state.mode = "NAV";

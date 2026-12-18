@@ -37,6 +37,7 @@ import type {
   SettingsView
 } from "../shared/settings-v2-types.js";
 import type { SettingsDocumentV5 } from "../shared/settings-v5-types.js";
+import { SAMPLE_COMPARISON } from "../shared/take-merge.js";
 import { resolveAdvisors, SAMPLE_DIRECTIONS } from "../shared/story-advisors.js";
 import { writingPromptSettingsFromAuthorBrief } from "../shared/settings-v5-writing.js";
 import { legacyGenerationReasoningV5 } from "../shared/settings-v5-reasoning.js";
@@ -96,7 +97,8 @@ export interface DemoController {
     instruction: string,
     text: string,
     human?: boolean,
-    genId?: string
+    genId?: string,
+    mergeInstruction?: true
   ): StoryPayload;
   createEditedTake(sourceNodeId: string, instruction: string, text: string): StoryPayload;
   addSummaryTake(text: string): StoryPayload;
@@ -210,8 +212,8 @@ export function createDemoController(dense = false): DemoController {
       }
       return payloadFrom(story);
     },
-    createChild(parentId, instruction, text, human = false, genId) {
-      createDemoTake(story, parentId, instruction, text, human, { genId });
+    createChild(parentId, instruction, text, human = false, genId, mergeInstruction) {
+      createDemoTake(story, parentId, instruction, text, human, { genId, mergeInstruction });
       return payloadFrom(story);
     },
     createEditedTake(sourceNodeId, instruction, text) {
@@ -232,7 +234,10 @@ export function createDemoController(dense = false): DemoController {
     editNode(nodeId, patch) {
       const node = story.nodes.find((candidate) => candidate.id === nodeId);
       if (node === undefined) throw new Error(`Unknown demo node: ${nodeId}`);
-      if (patch.instruction !== undefined) node.instruction = patch.instruction;
+      if (patch.instruction !== undefined && patch.instruction !== node.instruction) {
+        node.instruction = patch.instruction;
+        delete node.mergeInstruction;
+      }
       if (patch.text !== undefined) {
         node.attribution = attributionAfterHumanEdit(node.attribution, node.text, patch.text);
         node.text = patch.text;
@@ -772,6 +777,7 @@ export function demoStoryApi(demo: DemoController): StoryApi {
     renameStory: async (_id, title) => demo.renameStory(title),
     setAuthorsNote: async (_storyId, authorsNote, depth) => demo.setAuthorsNote(authorsNote, depth),
     setStoryAdvisors: async (_storyId, descriptions) => demo.setStoryAdvisors(descriptions),
+    compareTakes: async () => SAMPLE_COMPARISON,
     suggestDirections: async () => resolveAdvisors(
       demo.payload().advisorDescriptions, settingsView.activeWriting.advisorDescriptions
     ).map((advisor, index) => ({ advisor, direction: SAMPLE_DIRECTIONS[index]! })),
@@ -837,7 +843,8 @@ export function demoStoryApi(demo: DemoController): StoryApi {
         body.instruction ?? "",
         body.text,
         body.genId === undefined,
-        body.genId
+        body.genId,
+        body.mergeInstruction
       );
     },
     editNode: async (_storyId, node, patch) => demo.editNode(node.id, patch),
@@ -939,7 +946,7 @@ export function demoStoryApi(demo: DemoController): StoryApi {
       // sheds a Fact — droppedFacts is honestly empty rather than simulated.
       const payload = target.appendTo !== undefined
         ? demo.appendGenerated(instruction, landed, true, genId)
-        : demo.createChild(target.parentId ?? null, instruction, landed, false, genId);
+        : demo.createChild(target.parentId ?? null, instruction, landed, false, genId, target.merge ? true : undefined);
       return { payload, droppedFacts: [] };
     },
     rewriteNode: async (_storyId, nodeId, body, onDelta, signal, onCommitted) => {

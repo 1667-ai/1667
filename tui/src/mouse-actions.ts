@@ -328,8 +328,9 @@ export function mouseToAction(
     // The Fact editor owns several header rows above a scrollable body. Wheel
     // input must move that body one visual row at a time; routing it through
     // the overlay's focus actions would move the header selection instead.
-    if (state.mode === "EDITOR" && state.editor?.kind === "fact"
-      && state.textActions === null) {
+    if (state.mode === "EDITOR" && state.textActions === null
+      && (state.editor?.kind === "fact" || (state.editor?.kind === "document"
+        && state.editor.target.kind === "take-merge" && state.editor.target.step === "select"))) {
       return { action: down ? "scroll-line-down" : "scroll-line-up" };
     }
     if (overlayOpen(state)) return { action: down ? "focus-next" : "focus-previous" };

@@ -87,3 +87,34 @@ dialog.modal::backdrop {
   font: var(--fs-body)/1.5 var(--prose);
 }
 .direction-choice:has(:checked) textarea { border-color: var(--accent); }
+
+.take-merge {
+  width: min(660px, 100%);
+  max-height: calc(100dvh - 2 * var(--s-12));
+  overflow-y: auto;
+  font-size: var(--fs-ui);
+}
+.take-merge p { margin: 0; }
+.merge-pair { display: grid; gap: var(--s-2); }
+.merge-pair .field { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.merge-pair span, .merge-result dt { font: var(--font-meta); color: var(--dim); }
+.merge-pair select { width: 100%; text-overflow: ellipsis; color: var(--ink); }
+.merge-compare { display: flex; align-items: center; gap: var(--s-2); }
+.merge-result {
+  display: grid; grid-template-columns: auto 1fr; gap: var(--s-3);
+  align-items: baseline; margin: 0; line-height: 1.5;
+}
+.merge-result dd { margin: 0; overflow-wrap: anywhere; }
+.merge-mode { display: grid; border-top: var(--border); padding-top: var(--s-4); gap: var(--s-3); }
+.merge-mode label {
+  display: grid; grid-template-columns: auto 6em 1fr; align-items: baseline;
+  column-gap: var(--s-2); cursor: pointer;
+}
+.merge-mode label:has(:checked) > span:first-of-type { font-weight: 600; }
+@media (max-width: 600px) {
+  .merge-mode label { grid-template-columns: auto 1fr; }
+  .merge-mode .modal-status { grid-column: 2; }
+}
+.merge-mode input { accent-color: var(--accent); margin: 0; }
+.merge-mode input:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset); }
+.take-merge .field textarea { padding: var(--s-2) var(--s-3); font: var(--fs-body)/1.5 var(--prose); resize: vertical; }

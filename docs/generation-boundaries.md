@@ -59,6 +59,25 @@ The server checks the parent and the prefix before it saves the take.
 If the server restarts before the save, it cannot verify the prefix.
 The web UI keeps the unsaved text available for you to copy.
 
+## Merge and synthesis
+
+For comparison, merge, and synthesis, the client sends the story revision
+that the writer reviewed. The server refuses a request for an old revision.
+The merge or synthesis request includes the common story context and both source takes.
+1667 checks that these texts fit in the model's context window.
+It also checks that the prompt fits in a Generation Record.
+The instruction and both takes share the space for the Fact scan.
+This limit does not shorten the source takes in the request.
+
+The instruction on the new take needs both sources. A token continuation
+cannot supply them. Select **merge takes** to use both sources again.
+
+A stopped merge or synthesis uses `createNode` with `mergeInstruction: true`.
+The server must have the Generation Record data for that request.
+The new take must have the same parent as both source takes.
+The saved text must match the text that the server sent.
+If the server loses this data before the save, copy the unsaved text.
+
 ## HTTP stream liveness
 
 An HTTP generation sends one heartbeat comment each second while its SSE stream

@@ -1,5 +1,6 @@
 import type { GenerationSettings } from "../shared/types.js";
 import { sliceUnicodeScalarPrefix } from "../shared/unicode.js";
+import { SAMPLE_COMPARISON } from "../shared/take-merge.js";
 import { SAMPLE_DIRECTIONS } from "../shared/story-advisors.js";
 import {
   activeImageAttachments,
@@ -638,6 +639,10 @@ async function* streamDryRun(
   // authorizes images (shared/image-input-capabilities.ts), so any image on
   // this prompt is refused here rather than silently dropped.
   assertImageContextAdmitted(prompt);
+  if (prompt.operation === "compare-takes") {
+    yield JSON.stringify(SAMPLE_COMPARISON);
+    return;
+  }
   if (prompt.operation === "directions") {
     yield SAMPLE_DIRECTIONS.join("\n");
     return;

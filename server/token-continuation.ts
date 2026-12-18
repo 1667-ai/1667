@@ -1,6 +1,7 @@
 import type { ContinuationPromptEntry } from "../shared/continuation-plan.js";
 import { attributionAfterReplacement } from "../shared/human-edit.js";
 import { activePath } from "../shared/story-tree.js";
+import { MERGE_TOKEN_NOTICE } from "../shared/take-merge.js";
 import { alternativePrefix } from "../shared/token-continuation.js";
 import type { Story, StoryNode } from "../shared/types.js";
 import { ServiceError } from "./errors.js";
@@ -24,6 +25,7 @@ export async function prepareTokenContinuation(
     || sha256(source.text) !== body.expectedTextHash) {
     throw new ServiceError(409, "The selected take has changed. Open token probabilities again.");
   }
+  if (source.mergeInstruction) throw new ServiceError(400, MERGE_TOKEN_NOTICE);
   if (!reader) throw new ServiceError(400, "Token probabilities are unavailable.");
   const record = await reader.loadTokenProbabilities(story.id, source.id);
   const prefix = alternativePrefix(source.text, record, choice);

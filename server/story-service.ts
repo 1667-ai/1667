@@ -435,6 +435,10 @@ export class StoryService extends StoryServiceRuntime {
     return await this.storyLocal.setStoryAdvisors(id, descriptions, mutationRequest);
   }
 
+  async compareTakes(id: string, pair: unknown, reviewedVersion: unknown, signal: AbortSignal) {
+    return await this.storyGeneration.compareTakes(id, pair, reviewedVersion, signal);
+  }
+
   async suggestDirections(id: string, parentId: string | null, reviewedVersion: unknown, signal: AbortSignal) {
     return await this.storyGeneration.suggestDirections(id, parentId, reviewedVersion, signal);
   }

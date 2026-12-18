@@ -206,6 +206,7 @@ export interface StoredNodeV1 {
   id: string;
   parentId: string | null;
   instruction: string;
+  mergeInstruction?: true;
   model: string;
   createdAt: string;
   /** Optional on early V4 bundles; populated on their next save. */

@@ -27,6 +27,7 @@ import {
 } from "./stream-buffer.js";
 import { rewriteStreamDigest } from "./rewrite-digest.js";
 import { saveStopped, type StopSaveOutcome, type StopSaveRequest } from "./settle.js";
+import { settleMergeRetry } from "./take-merge.js";
 
 /** What a composer submit hands back to the writer's draft once a run ends.
  * `restore` puts the submitted text back where it was typed (only if the
@@ -58,6 +59,8 @@ export interface GenerationContinueRequest {
   readonly deferFactReview?: boolean;
   /** A reviewed direction keeps its parent even if the reader moves focus. */
   readonly parentId?: string | null;
+  readonly merge?: ContinueTarget["merge"];
+  readonly reviewedVersion?: StoryPayload["aggregateVersion"];
   readonly retakeOf?: string;
   readonly tokenTarget?: TokenRetakeTarget;
   readonly draft?: DraftHandle;
@@ -518,8 +521,7 @@ export function createGenerationActions(
       // clean stop. A rejection that arrives after Stop is still classified
       // below: output the server refused must never be saved just because
       // the reader pressed Stop first.
-      await settleStopped(run, null);
-      return;
+      return await settleStopped(run, null);
     }
 
     const code = apiErrorCode(error);
@@ -580,12 +582,12 @@ export function createGenerationActions(
    * connection that changed, a second start, or an editor opened in between is
    * still respected.
    */
-  async function admit(request: GenerationContinueRequest, draft: DraftSlot): Promise<Admission | null> {
+  async function admit(request: GenerationContinueRequest, draft: DraftSlot): Promise<Admission | Extract<ContinueResult, { kind: "failed" }>> {
     const instruction = request.instruction ?? "";
-    const refuse = (toast?: string, keptNote = true): null => {
+    const refuse = (toast?: string, keptNote = true) => {
       settleDraft(draft, "restore");
       if (toast !== undefined) pushToast(store, draft.handle !== null && keptNote ? `${toast} Draft kept.` : toast);
-      return null;
+      return { kind: "failed" as const, ...(request.merge && toast ? { message: toast } : {}) };
     };
     /** `refused` is a toast to show; `silent` means there is nothing to say
      * (not connected, no open story) and the draft just comes back. */
@@ -669,7 +671,7 @@ export function createGenerationActions(
     continue: async (request = {}) => {
       const draft: DraftSlot = { handle: request.draft ?? null, restored: false, applied: false, cleared: false };
       const admission = await admit(request, draft);
-      if (admission === null) return { kind: "failed" };
+      if ("kind" in admission) return admission;
       const { connection, storyId, storyTitle, focusedPartId, plan } = admission;
       const requestedInstruction = request.instruction ?? "";
 
@@ -679,7 +681,9 @@ export function createGenerationActions(
         genId,
         storyId,
         storyTitle,
-        target: request.tokenTarget && plan.target.mode === "take" ? { ...plan.target, prefilled: true } : plan.target,
+        target: plan.target.mode === "take" && (request.tokenTarget || request.merge)
+          ? { ...plan.target, ...(request.tokenTarget ? { prefilled: true } : { mergeInstruction: true }) }
+          : plan.target,
         seamPathIndex: plan.seamPathIndex,
         instruction: plan.instruction,
         focusAtStart: focusedPartId,
@@ -695,6 +699,18 @@ export function createGenerationActions(
       activeRun = run;
       publish(run);
 
+      const stopped = (outcome: StopSaveOutcome | void): ContinueResult => {
+        if (request.merge) {
+          if (outcome?.kind === "saved") return savedContinuation(outcome.payload, genId, true);
+          if (outcome?.kind === "failed") return { kind: "uncertain", genId };
+          if (outcome?.kind === "not-substantive") {
+            if (outcome.payload.path.some((part) => part.genId === genId)) return savedContinuation(outcome.payload, genId);
+            return { kind: "stopped", payload: outcome.payload };
+          }
+        }
+        return { kind: "stopped" };
+      };
+
       try {
         // Idempotent by `genId`: a `resource_busy` admission refusal (another
         // claim briefly held the story) is safe to retry whole, since it can
@@ -708,7 +724,7 @@ export function createGenerationActions(
           storyId,
           requestedInstruction,
           genId,
-          { ...continueTargetOf(plan.target), ...request.tokenTarget },
+          { ...continueTargetOf(plan.target), ...request.tokenTarget, ...(request.merge && { merge: request.merge }) },
           (delta) => {
             if (!isCurrentRun(run) || !connectionCurrent(run)) return;
             appendBufferText(run.buffer, delta);
@@ -736,19 +752,21 @@ export function createGenerationActions(
           },
           request.images === undefined || request.images.length === 0
             ? undefined
-            : request.images.map((image) => ({ leaseId: image.leaseId, objectId: image.attachment.objectId }))
+            : request.images.map((image) => ({ leaseId: image.leaseId, objectId: image.attachment.objectId })),
+          request.reviewedVersion
         ));
-        await finishRun(run, result, null);
-        if (controller.signal.aborted) return { kind: "stopped" };
+        const outcome = await finishRun(run, result, null);
+        if (controller.signal.aborted) return result && request.merge ? savedContinuation(result.payload, genId) : stopped(outcome);
         if (!connectionCurrent(run)) return { kind: "uncertain", genId };
         if (result && !request.deferFactReview) deps.onTakeComplete?.(result.payload, run.genId);
         return result ? savedContinuation(result.payload, genId) : { kind: "failed" };
       } catch (error) {
         const outcome = await finishRun(run, null, error);
-        if (controller.signal.aborted) return { kind: "stopped" };
+        if (request.merge && !outcome && generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
+        if (controller.signal.aborted) return stopped(outcome);
         if (outcome?.kind === "saved") return savedContinuation(outcome.payload, genId, true);
         if (run.phase === "unsaved" || generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
-        return { kind: "failed" };
+        return { kind: "failed", ...(request.merge ? { message: errorMessage(error) } : {}) };
       }
     },
 
@@ -865,6 +883,9 @@ export function createGenerationActions(
       publish(run);
       if (run.target.mode === "rewrite") return;
       const outcome = await saveStopped(api, saveRequestOf(run, run.target));
+      if (run.target.mode === "take" && run.target.mergeInstruction && outcome.kind !== "failed") {
+        store.set((state) => settleMergeRetry(state, run.genId, outcome.payload, outcome.kind === "saved"));
+      }
       applyOutcome(run, outcome, null);
     },
 

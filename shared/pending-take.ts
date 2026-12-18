@@ -17,6 +17,8 @@ export const STREAM_PREVIEW_SOURCE_UNITS = 512;
 export interface PendingTake {
   readonly targetId: string;
   readonly parentId: string | null;
+  /** Show the new passage alone when a map merge has no visible parent. */
+  readonly allowDetached?: boolean;
   readonly instruction: string;
   readonly startedAt: string;
   readonly genId?: string;
@@ -32,14 +34,14 @@ export interface PendingTakeProjection {
 
 /** The payload a take being written will leave behind, without changing the
  * authoritative one: the claimed take as the new end of the reading line, its
- * parent's counts and the tags that move with the line. Null when the parent
- * is not on the reading line. Shared by the TUI's stream projection and the
+ * parent's counts and the tags that move with the line. By default a parent
+ * outside the reading line gives null. Shared by the TUI's stream projection and the
  * web map. */
 export function projectPendingTake(payload: StoryPayload, take: PendingTake): PendingTakeProjection | null {
   const parentIndex = take.parentId === null
     ? -1
     : payload.path.findIndex((node) => node.id === take.parentId);
-  if (take.parentId !== null && parentIndex < 0) return null;
+  if (take.parentId !== null && parentIndex < 0 && !take.allowDetached) return null;
   const instruction = take.instruction.trim().length > 0
     ? take.instruction.trim()
     : DEFAULT_INSTRUCTION;
@@ -64,6 +66,7 @@ export function projectPendingTake(payload: StoryPayload, take: PendingTake): Pe
     : payload.nodes.find((stub) => stub.id === take.parentId) ?? null;
   const leafDelta = !targetExists && parent !== null && parent.childCount > 0 ? 1 : 0;
   const ancestorIds = new Set(path.slice(0, -1).map((part) => part.id));
+  if (parentIndex < 0 && parent) ancestorIds.add(parent.id);
   let streamedStub: NodeStub | null = null;
   const nodes = payload.nodes.map((stub): NodeStub => {
     if (stub.id === take.targetId) {

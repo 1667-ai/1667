@@ -59,6 +59,9 @@ import {
   resolveContinueStoryImages,
   type ImageAttachmentStore
 } from "./generation-image-attachments.js";
+import { SYNTHESIS_DIRECTION } from "../shared/take-merge.js";
+import { mergeFactScanText } from "../shared/fact-scan.js";
+import { addMergeSources, loadTakePair, mergeDirection, mergeRecordEntries, parseTakeMerge } from "./take-merge.js";
 import { parseWorkerContinueImages } from "./worker-continue-target.js";
 import { inlinePrefill, prepareTokenContinuation, type TokenRecordReader } from "./token-continuation.js";
 import { tokenPrefillRefusal } from "../shared/token-continuation.js";
@@ -267,6 +270,12 @@ export async function continueStory(
   if (body.alternative !== undefined && (!hasParentId || requestedAppendTo !== null || draftImageReferences.length > 0)) {
     throw new HttpError(400, "A token alternative requires a sibling take without new images.");
   }
+  const merge = body.merge === undefined ? null : parseTakeMerge(body.merge);
+  if (merge && body.alternative !== undefined) throw new HttpError(400, "Choose a merge or a token alternative.");
+  if (merge && (!hasParentId || requestedAppendTo !== null || draftImageReferences.length)) {
+    throw new HttpError(400, "A merge requires a sibling parent and cannot append or attach images.");
+  }
+  if (merge?.mode === "merge" && !requestedInstruction) throw new HttpError(400, "Enter a merge instruction.");
   if (hasParentId && requestedAppendTo !== null) throw new HttpError(400, "Choose parentId or appendTo, not both");
   if (requestedAppendTo !== null && requestedInstruction.length > 0) {
     throw new HttpError(400, "Appending to a node requires an empty instruction");
@@ -325,13 +334,15 @@ export async function continueStory(
     }
     contextParts = parentId === null ? [] : pathTo(story, parentId);
   }
+  const sources = merge ? await loadTakePair(stories, story, merge) : null;
+  if (sources && sources[0].parentId !== parentId) throw new HttpError(400, "The takes have a different parent.");
   // Resolve before admission builds the prompt: a plain Retake reuses all of
   // the target take's own attachments, a Retake with a prompt combines them
   // with newly drafted images, and an append never carries either (settled
   // decisions). Refuses image_attachment_duplicate/image_attachment_expired
   // before any Image Object byte is read.
-  const resolvedImages = prefill !== null
-    ? { attachments: prefill.part.imageAttachments ?? [], leaseIds: [] }
+  const resolvedImages = prefill || merge
+    ? { attachments: prefill?.part.imageAttachments ?? [], leaseIds: [] }
     : await resolveContinueStoryImages(imageStore ?? null, id, story, parentId, appendTo, draftImageReferences);
   // One read, not two: `settings` and `imageInputCapability` both come out of
   // `settingsStore.loadGeneration`'s single snapshot
@@ -356,7 +367,7 @@ export async function continueStory(
     if (refusal !== null) throw new HttpError(400, refusal);
   }
   const instruction = prefill?.part.instruction ?? resolveContinueRequestDirection(
-    requestedInstruction,
+    merge?.mode === "synthesize" ? SYNTHESIS_DIRECTION : requestedInstruction,
     writing ?? DEFAULT_WRITING_PROMPT_SETTINGS,
     genuineAppend
   );
@@ -364,7 +375,7 @@ export async function continueStory(
     contextParts,
     chapterBreaks: story.chapterBreaks,
     nodes: story.nodes,
-    instruction
+    ...(sources ? { selectedText: mergeFactScanText(instruction, sources.map((part) => part.text)) } : { instruction })
   });
   const model = settings.provider === "dry-run" ? "dry-run" : settings.model;
   // Record it now: a Stop that saves the partial must credit this model, even if
@@ -392,11 +403,12 @@ export async function continueStory(
   );
   // Compatible endpoints get SillyTavern-style assistant prefill. Providers that
   // reject prefill must first echo a short exact boundary which we strip below.
+  const promptInstruction = merge ? mergeDirection(merge.mode, instruction) : instruction;
   const continuationAssembly = assembleContinuation({
     story,
     settings,
     contextParts,
-    instruction,
+    instruction: promptInstruction,
     appendLast: prefill === null ? genuineAppend : "token",
     images: newImages
   });
@@ -404,10 +416,17 @@ export async function continueStory(
     settings,
     budgetedFacts.kept,
     continuationAssembly.authorsNote,
-    continuationAssembly.plan,
-    fixedImageTokens
+    sources ? (facts) => addMergeSources(continuationAssembly.plan(facts), sources) : continuationAssembly.plan,
+    fixedImageTokens,
+    sources !== null
   );
   assertImageContextAdmitted(continuation.prompt, imageCapability);
+  // Use the provider's Author's Note fold for both completed and stopped records.
+  const recordEntries = providerFoldsAuthorsNote(settings)
+    ? foldContinuationAuthorsNote(continuation.entries)
+    : continuation.entries;
+  const continuationRecordSourceEntries = prefill === null ? recordEntries : inlinePrefill(recordEntries, prefill.part.id);
+  const mergeEntries = merge ? mergeRecordEntries(story, recordEntries, settings.provider, model) : undefined;
   // `admission.dropped` alone misses whatever the story's own Facts budget or
   // a Fact's own budgetTokens cap already removed from `budgetedFacts.kept`
   // before admission ever saw it — combine both so a Fact that never reached
@@ -418,24 +437,16 @@ export async function continueStory(
   await bindIntent?.(settings, {
     kind: "continue",
     story: { title: story.title, nodes: story.nodes, chapterBreaks: story.chapterBreaks },
-    contextPartIds: contextParts.map((part) => part.id),
+    contextPartIds: [...contextParts, ...(sources ?? [])].map((part) => part.id),
     ...(prefill === null ? {} : { prefill: prefill.part.text }),
     facts: admission.factsMessage,
     authorsNote: continuationAssembly.authorsNote,
     authorsNoteDepth: story.authorsNoteDepth ?? null,
     authorBrief: story.authorBrief ?? null,
-    instruction,
+    instruction: promptInstruction,
     appendTo,
     parentId
   });
-  // Folded once, decided the same way the provider request itself decides it
-  // (`providerFoldsAuthorsNote`), and reused for whichever Generation Record
-  // path this attempt ends up taking below — a stop-save handoff or a direct
-  // commit — so both always cite the exact pipeline the provider received.
-  const recordEntries = providerFoldsAuthorsNote(settings)
-    ? foldContinuationAuthorsNote(continuation.entries)
-    : continuation.entries;
-  const continuationRecordSourceEntries = prefill === null ? recordEntries : inlinePrefill(recordEntries, prefill.part.id);
   const prefix = prefill?.part.text ?? "";
   const continuationOutput = continuation.requiresEcho
     ? new AnchoredOutputFilter(continuation.leftAnchor, "", "", true)
@@ -469,6 +480,7 @@ export async function continueStory(
     const emittedText = prefix + partialOutput.text;
     const reasoningSafeWithRawProse = reasoningForTake(partialOutput.text, emittedText);
     const handoff = captureGenerationRecordHandoff({
+      mergeParentId: sources?.[0].parentId,
       provider: settings.provider,
       model,
       operation: continuation.prompt.operation,
@@ -596,7 +608,7 @@ export async function continueStory(
       provider: settings.provider,
       model,
       operation: continuation.prompt.operation,
-      entries: () => continuationRecordEntries(story, continuationRecordSourceEntries),
+      entries: () => mergeEntries ?? continuationRecordEntries(story, continuationRecordSourceEntries),
       collector: generationRecordCollector
     });
     const committed = await stories.commitProviderEffect(id, {
@@ -605,6 +617,7 @@ export async function continueStory(
       appendTo,
       expectedTextHash,
       instruction,
+      mergeInstruction: merge ? true : undefined,
       text: committedText,
       model,
       genId,

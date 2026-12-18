@@ -508,6 +508,7 @@ function reconcileStoryBoundIntent(
       || (target.kind === "chapter-summary"
         && state.payload.nodes.some(({ id }) => id === target.summaryId))
       || target.kind === "directions"
+      || target.kind === "take-merge"
       || target.kind === "authors-note"
       || target.kind === "story-scalar";
     if (!targetExists) {

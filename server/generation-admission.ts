@@ -120,14 +120,16 @@ export function admitFactsIntoPrompt<P extends { prompt: PromptPlan }>(
    *  active image list that `assertImageContextAdmitted` checks, so one image
    *  can never be counted for the budget and skipped for admission.
    *  `server/generation-image-attachments.ts` does this work. */
-  fixedImageTokens = 0
+  fixedImageTokens = 0,
+  includeSources = false
 ): { plan: P; admission: FixedContextAdmission } {
   return admitFactsWith(
     (facts, note, otherFixed, images) => assertFixedContextFits(settings, facts, note, otherFixed, images),
     candidateFacts,
     authorsNote,
     build,
-    fixedImageTokens
+    fixedImageTokens,
+    includeSources
   );
 }
 

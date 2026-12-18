@@ -69,11 +69,16 @@ export function boundedSegment(parts: readonly string[], max = MAX_FACT_SCAN_UTF
   return segment(source.slice(start), scalarBefore(source, start));
 }
 export function recursionScanSegment(texts: readonly string[]): FactScanSegment | null {
-  return boundedSegment(fairShareRecursionTexts(texts, MAX_FACT_RECURSION_UTF16), MAX_FACT_RECURSION_UTF16);
+  return boundedSegment(fairShareTexts(texts, MAX_FACT_RECURSION_UTF16), MAX_FACT_RECURSION_UTF16);
 }
 
-/** Give every active recursion-enabled Fact a bounded, max-min-fair share of
- * the recursion window, so one oversized Fact cannot crowd the rest out of
+/** Reserve space for both takes and the instruction. Only the scan is bounded. */
+export function mergeFactScanText(instruction: string, drafts: readonly string[]): string {
+  return fairShareTexts([instruction, ...drafts], MAX_FACT_SCAN_UTF16).join("\n\n");
+}
+
+/** Give each input a bounded, max-min-fair share of
+ * the scan window, so one oversized Fact cannot crowd the rest out of
  * chain matching. `boundedSegment` alone keeps only the *tail* of the joined
  * text — fine when the join already fits, but when it does not, a single
  * Fact placed early can lose its entire contribution to a huge Fact that
@@ -87,7 +92,7 @@ export function recursionScanSegment(texts: readonly string[]): FactScanSegment 
  * `boundedSegment` already applies to the join as a whole). A share of zero
  * drops that Fact from the window entirely, same as today when there are
  * simply too many Facts for the space available. */
-function fairShareRecursionTexts(texts: readonly string[], max: number): readonly string[] {
+function fairShareTexts(texts: readonly string[], max: number): readonly string[] {
   const nonEmpty = texts.filter(hasFactScanText);
   if (nonEmpty.length === 0) return texts;
   const separators = 2 * (nonEmpty.length - 1);

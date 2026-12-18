@@ -257,3 +257,62 @@ test("case 5: ! on the map route opens the log; Esc goes back to the map", async
   expect(await page.evaluate(() => location.hash)).toBe(`#/story/${storyId}/map`);
   await page.getByRole("heading", { name: "Map" }).waitFor();
 });
+
+test("merge takes compares a chosen pair and creates a sibling with both sources", async () => {
+  const project = await scratchProject();
+  const web = await spawnWeb(["--data", project.dataDir, "--port", "0", "--no-open"],
+    { ...project.env, AI_1667_DRY_RUN_WORD_DELAY_MS: "0" });
+  const api = await openInspectionApi(web);
+  const title = "The Crossing";
+  const { id } = await api.createStory(title);
+  const takes = [];
+  for (const text of ["He hid the key under the oar.", "She stayed on the pier.", "The boat returned empty."]) {
+    takes.push((await api.createNode(id, { text, parentId: null })).path[0]!);
+  }
+  const page = await openStory(web, id, title);
+  await page.getByText(takes[2]!.text, { exact: true }).click();
+  await page.keyboard.press(":");
+  await palette(page).waitFor();
+  await page.keyboard.type("merge takes");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Merge takes" });
+  const merge = dialog.getByRole("radio", { name: "Merge", exact: true });
+  const synthesize = dialog.getByRole("radio", { name: "Synthesize", exact: true });
+  await dialog.getByText(/You tell the model what to keep/).waitFor();
+  await dialog.getByText(/The model chooses ideas from both takes/).waitFor();
+  const a = dialog.getByRole("combobox", { name: "Take A" });
+  const b = dialog.getByRole("combobox", { name: "Take B" });
+  expect(await a.inputValue()).toBe(takes[2]!.id);
+  await b.selectOption(takes[1]!.id);
+  await a.selectOption(takes[0]!.id);
+  await dialog.getByRole("button", { name: "Compare" }).click();
+  await dialog.getByText("Tone", { exact: true }).waitFor();
+  await dialog.getByText("Events", { exact: true }).waitFor();
+  await dialog.getByText("Facts", { exact: true }).waitFor();
+  expect((await api.loadStory(id)).nodes.length).toBe(3);
+  const write = dialog.getByRole("button", { name: "Merge", exact: true });
+  expect(await write.isDisabled()).toBeTrue();
+  const instruction = "Use the opening from A and the ending from B.";
+  await dialog.getByRole("textbox").fill(instruction);
+  await screenshot(page, "merge-takes");
+  await b.selectOption(takes[2]!.id);
+  expect(await dialog.getByText("Tone", { exact: true }).count()).toBe(0);
+  await synthesize.check();
+  await dialog.getByText(/strong model/).waitFor();
+  expect(await dialog.getByRole("textbox").count()).toBe(0);
+  await merge.check();
+  expect(await dialog.getByRole("textbox").inputValue()).toBe(instruction);
+  await write.click();
+  await dialog.waitFor({ state: "detached" });
+  expect(await poll(async () => (await api.loadStory(id)).nodes.length === 4)).toBeTrue();
+  const saved = (await api.loadStory(id)).path[0]!;
+  expect(saved.instruction).toBe(instruction);
+  const [record] = await api.getGenerationRecords(id, saved.id);
+  const detail = await api.getGenerationRecord(id, saved.id, record!.id);
+  const sources = detail.prompt.entries.flatMap((entry) => entry.source === "revisions" ? entry.parts : []);
+  expect(sources.map((source) => source.nodeId)).toEqual([takes[0]!.id, takes[2]!.id]);
+  await page.getByText(saved.text, { exact: true }).first().click();
+  await page.keyboard.press("r");
+  await page.getByText(/Choose Merge takes/).first().waitFor();
+  expect((await api.loadStory(id)).nodes.length).toBe(4);
+});

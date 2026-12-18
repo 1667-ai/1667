@@ -1,3 +1,4 @@
+import { compareTakes } from "./take-comparison.js";
 import { suggestDirections } from "./story-directions.js";
 import { resolveRewriteDestination, type StoryPayload } from "../shared/types.js";
 import type { AsideAnchor } from "../shared/aside-session.js";
@@ -77,6 +78,11 @@ export class StoryServiceGeneration {
     private readonly dependencies: StoryServiceGenerationDependencies
   ) {
     this.aside = new StoryServiceAside(dependencies);
+  }
+
+  async compareTakes(id: string, pair: unknown, reviewedVersion: unknown, signal: AbortSignal) {
+    return await this.dependencies.cancellable(signal, (active) =>
+      compareTakes(this.dependencies, id, pair, reviewedVersion, active));
   }
 
   async suggestDirections(id: string, parentId: string | null, reviewedVersion: unknown, signal: AbortSignal) {

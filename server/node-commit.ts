@@ -7,7 +7,7 @@ import {
   type GenerationAdmissionRegistry
 } from "./generation-admission.js";
 import {
-  prefillForHandoff,
+  takeMetadataForHandoff,
   generationRecordForHandoff,
   reasoningForHandoff,
   type GenerationRecordHandoff
@@ -91,7 +91,7 @@ export async function commitNode(
         model,
         genId,
         generationRecord,
-        ...prefillForHandoff(handoff, text, body),
+        ...takeMetadataForHandoff(handoff, text, body),
         reasoning,
         ...(mutationNodeId === undefined ? {} : { nodeId: mutationNodeId })
       });

@@ -76,6 +76,7 @@ import {
   MAX_SOURCE_IMAGE_BYTES,
   type SourceImageMediaType
 } from "../shared/image-attachment.js";
+import { parseTakeMerge } from "./take-merge.js";
 import { parseTokenAlternative, parseWorkerContinueImages } from "./worker-continue-target.js";
 import {
   maybeHandleAsideApi
@@ -450,6 +451,10 @@ async function handleApi(
       storyId: id, descriptions: requireStringValue(body.descriptions, "descriptions")
     }));
   }
+  if (head === "stories" && id !== undefined && sub === "compare-takes" && method === "POST") {
+    const { pair, reviewedVersion } = await jsonBody();
+    return sendJson(response, 200, await service.compareTakes(id, pair, reviewedVersion, operation.signal));
+  }
   if (head === "stories" && id !== undefined && sub === "directions" && method === "POST") {
     const { parentId, reviewedVersion } = await jsonBody();
     return sendJson(response, 200, await service.suggestDirections(
@@ -578,6 +583,7 @@ async function handleApi(
         genId: requireString(body.genId, "genId"),
         target: {
           ...(alternative === undefined ? {} : { alternative }),
+          ...(body.merge === undefined ? {} : { merge: parseTakeMerge(body.merge) }),
           ...(body.parentId === undefined ? {} : {
             parentId: body.parentId as string | null
           }),

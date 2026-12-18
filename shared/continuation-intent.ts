@@ -8,8 +8,8 @@ export type ContinueResult =
   | { readonly kind: "written" | "partial"; readonly part: StoryNode; readonly payload: StoryPayload }
   | { readonly kind: "inactive" }
   | { readonly kind: "uncertain"; readonly genId: string }
-  | { readonly kind: "stopped" }
-  | { readonly kind: "failed" };
+  | { readonly kind: "stopped"; readonly payload?: StoryPayload }
+  | { readonly kind: "failed"; readonly message?: string };
 
 /** Another window can switch lines while a take is written. Only our own
  * active take can anchor a follow-up request. */
@@ -41,7 +41,7 @@ export function continuationIntent(
   payload: StoryPayload,
   focusedPathId: string | null,
   requestedInstruction: string,
-  regenerateNode: StoryNode | null = null,
+  regenerateNode: Pick<StoryNode, "id" | "parentId"> | null = null,
   defaultContinueDirection: string = DEFAULT_INSTRUCTION
 ): ContinuationIntent {
   const path = payload.path;

@@ -2,6 +2,7 @@ import { httpCapabilityScopeForApiPath } from "../shared/http-capability-scope.j
 import { parseCanonicalLoopbackOrigin } from "../shared/http-loopback-origin.js";
 import type { HttpFetch } from "./direct-loopback-http.js";
 import type { ReasoningDelta } from "./reasoning.js";
+import { decodeTakeComparison } from "../shared/take-merge.js";
 import { decodeStoryDirections } from "../shared/story-advisors.js";
 import {
   readSseEvents,
@@ -169,7 +170,7 @@ import type {
   StreamCallbacks,
   SummaryStreamCallbacks
 } from "./api.js";
-import { textHash } from "./api.js";
+import { requireTakeRevision, textHash } from "./api.js";
 
 export interface HttpApiAccess {
   readonly authority: HttpListenerAuthority;
@@ -368,15 +369,13 @@ export function createApi(
     payload: unknown,
     onDelta: (text: string) => void,
     signal: AbortSignal,
-    callbacks: StreamCallbacks = {}
+    callbacks: StreamCallbacks = {},
+    reviewedVersion?: StoryAggregateVersion
   ) => {
     if (signal.aborted) return null;
     try {
       return await runProviderMutation(storyId, async () => {
-        const expectedAggregateVersion = await expectedVersion(
-          storyId,
-          signal
-        );
+        const expectedAggregateVersion = reviewedVersion ?? await expectedVersion(storyId, signal);
         return await compatible(
           async (binding) => {
             const entryRecoveryEpoch = connection.recoveryEpoch;
@@ -716,6 +715,11 @@ export function createApi(
       decodeFactStateProposals,
       { partId, genId, expectedTextHash, expectedAggregateVersion },
       HTTP_GENERATION_REQUEST_TIMEOUT_MS
+    ),
+    compareTakes: async (storyId, pair, signal, reviewedVersion) => request(
+      "POST", `/api/stories/${storyId}/compare-takes`, decodeTakeComparison,
+      { pair, reviewedVersion: requireTakeRevision(reviewedVersion) },
+      HTTP_GENERATION_REQUEST_TIMEOUT_MS, undefined, signal
     ),
     suggestDirections: async (storyId, parentId, signal, reviewedVersion) => request(
       "POST", `/api/stories/${storyId}/directions`, decodeStoryDirections,
@@ -1166,7 +1170,7 @@ export function createApi(
     ...providerMethods({ request }),
     ...importMethods({ runAbsentImportMutation, request, versions, expectedVersion }),
     ...imageMethods({ request }),
-    continueStory: async (storyId, instruction, genId, target, onDelta, signal, callbacks, images) => {
+    continueStory: async (storyId, instruction, genId, target, onDelta, signal, callbacks, images, reviewedVersion) => {
       const done = await stream(
         storyId,
         // An older HTTP server ignores unknown fields on /continue. Use a
@@ -1182,7 +1186,8 @@ export function createApi(
         },
         onDelta,
         signal,
-        callbacks
+        callbacks,
+        target.merge ? requireTakeRevision(reviewedVersion) : reviewedVersion
       );
       if (done === null) return null;
       const result = decodeContinueStoryResponse(done);

@@ -1,5 +1,6 @@
 import type { KeyEvent } from "@opentui/core";
 import { tokenRetakeTarget } from "../../client/api.js";
+import { MERGE_TOKEN_NOTICE } from "../../shared/take-merge.js";
 import {
   STALE_TOKEN_RECORD, tokenRecordMatches, tokenRouteRefusal, tokenRows, tokenSelectionRefusal, visibleTokenRecord
 } from "../../shared/token-continuation.js";
@@ -67,7 +68,8 @@ export async function tokenProbabilitiesAction(
     if (!part || !step || part.role === "summary") return;
     const row = tokenRows(probs.record, probs.tokenIndex, probs.expanded)[probs.altIndex];
     if (row?.kind === "collapsed") { probs.expanded = true; return; }
-    const refusal = probs.prefillRefusal ?? tokenSelectionRefusal(probs.record, probs.tokenIndex, row);
+    const refusal = part.mergeInstruction ? MERGE_TOKEN_NOTICE
+      : probs.prefillRefusal ?? tokenSelectionRefusal(probs.record, probs.tokenIndex, row);
     if (refusal || !row) { state.toast = refusal; return; }
     if (blockFactConsistencyCheck(state) || generationBusy(state) || state.connection.down) return;
     await context.backend.run("continuing from a token", async (task) => {
@@ -173,8 +175,9 @@ async function loadTokenProbabilities(
       record = null;
     }
     if (state.probs === null || state.probs.nodeId !== nodeId) return;
-    state.probs.prefillRefusal = settings ? tokenRouteRefusal(settings) : "Cannot check the prose model.";
     const part = state.payload.path.find((node) => node.id === nodeId);
+    state.probs.prefillRefusal = part?.mergeInstruction ? MERGE_TOKEN_NOTICE
+      : settings ? tokenRouteRefusal(settings) : "Cannot check the prose model.";
     if (record && (!part || !tokenRecordMatches(record, part.text))) {
       state.probs.empty = { text: STALE_TOKEN_RECORD };
       state.probs.loading = false;
