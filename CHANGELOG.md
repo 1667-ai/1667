@@ -5,6 +5,8 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.11.7-beta.6 - 2026-12-19
+
 - **The web map has a grid view.** The grid view shows each story part as one
   tile. Parts with similar words are near each other, and each color shows a
   group. A group uses the name of a Fact when the keys of the Fact match the

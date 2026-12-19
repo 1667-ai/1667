@@ -11,6 +11,11 @@ export interface ReleaseNote {
  *  a release, and is not included. */
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.11.7-beta.6",
+    date: "2026-12-19",
+    body: "- **The web map has a grid view.** The grid view shows each story part as one\n  tile. Parts with similar words are near each other, and each color shows a\n  group. A group uses the name of a Fact when the keys of the Fact match the\n  group. You can dim tiles by group or by word. You can also draw the story\n  line near the cursor. In the map, press `m` until the grid view opens. The grid\n  view needs at least 20 parts. It sends nothing to a model."
+  },
+  {
     version: "0.11.7-beta.5",
     date: "2026-12-18",
     body: "- **Advisors can use more than 256 tokens for the three directions.** In\n  beta.4, Gemma could use all 256 tokens for its thought and give no\n  directions. The advisors now use the output limit of the Utility Generation\n  Profile when the context window has sufficient space. By default, the\n  **llama.cpp** chat preset asks the model to skip the thought for advisor\n  requests. This change does not affect Continue.\n\n- **You can try an advisor request again in the web UI.** The **Suggested\n  directions** dialog shows the elapsed time. If the request fails, the\n  dialog stays open and shows the error. Select **Try again** to ask the\n  advisors for directions at the same story part."
