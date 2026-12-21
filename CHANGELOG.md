@@ -5,6 +5,59 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.11.7 - 2026-12-21
+
+- **Make a backup before you merge takes or save custom advisor descriptions.**
+  Version 0.11.6 and earlier versions cannot read a story that contains a
+  merged take. They also cannot read a story or a Settings file that contains
+  custom advisor descriptions.
+
+- **You can compare and merge two sibling takes.** Select **merge takes** in
+  the command palette. Compare the events, tone, and Facts in the two takes.
+  Tell the model what to keep from each take. 1667 saves the result as a new
+  sibling take. It keeps both source takes.
+
+- **Three advisors can suggest directions for the next story part.** Press
+  `Shift+A` in the TUI or the web UI. You can edit each direction before you
+  select it. Continue writes one sibling take for each direction you select.
+  If the request fails in the web UI, select **Try again**.
+
+- **You can review Fact State proposals after Continue, Direct, or Retake.**
+  Each proposal shows a quote from the take. A Fact changes only when you
+  accept the proposal. Proposals are off by default. To turn them on for one
+  story in the TUI, select **Fact State suggestions** in the command palette.
+  Press `s`. In the web UI, open the Facts panel. Select **Suggest Fact State
+  changes**.
+  One extra model request after each take can increase the cost.
+
+- **You can continue from an alternative token.** With the llama.cpp preset,
+  select a take that has token probabilities. Press `l` to open the token
+  probability viewer. Select an alternative token. In the TUI, press Enter.
+  In the web UI, select **Continue as new take**. The model continues from
+  that token in a new take. 1667 keeps the original story line.
+
+- **1667 can recall earlier passages from a long story.** If the story line
+  exceeds the context window, 1667 can include up to six short passages in
+  the Memory section. It searches only the selected story line. Select a part
+  number in the request viewer to read the source text.
+
+- **The web map can show story parts in a grid.** In a story with at least
+  20 parts, press `m` until the grid opens. Parts with similar words are near
+  each other. You can find parts by word or by group. The grid sends no text
+  to a model.
+
+- **Changes to Facts in long stories take less time.** On a test story with
+  16,834 parts, a change to a Fact took approximately 0.6 seconds. Before this
+  change, it took approximately 1.8 seconds.
+
+- **1667 saves letters and accents that you paste as separate characters.**
+  For example, 1667 saves an "e" and a combining diaeresis as "ë". A Fact key
+  in either form finds the same names.
+
+- **This release has no package for Intel Macs.** On an Intel Mac, use
+  version 0.11.6 or build 1667 from source. Version 0.11.6 is the last
+  stable release with the `@1667-ai/darwin-x64` package.
+
 ## 0.11.7-beta.6 - 2026-12-19
 
 - **The web map has a grid view.** The grid view shows each story part as one
