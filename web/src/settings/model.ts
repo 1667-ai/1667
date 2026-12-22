@@ -129,8 +129,8 @@ export function applyModel(edit: SettingsEdit, remoteId: string, contextWindow: 
   return { ...edit, draft };
 }
 
-export function applyDetectedContext(edit: SettingsEdit, contextWindow: number): SettingsEdit {
-  return { ...edit, draft: settingsTextDraftWithDetectedContext(edit.draft, contextWindow) };
+export function applyDetectedContext(edit: SettingsEdit, contextWindow: number, preserveOverride = false): SettingsEdit {
+  return { ...edit, draft: settingsTextDraftWithDetectedContext(edit.draft, contextWindow, preserveOverride) };
 }
 
 /** The context size as typed: empty means "auto", anything else must be a

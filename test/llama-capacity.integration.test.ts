@@ -77,6 +77,16 @@ providerTest("llama.cpp discovery and reconnect follow the loaded slot even if p
   assert.equal((await api.probeContextWindow(target)).contextWindow, 2048);
 });
 
+providerTest("a catalog-only router refreshes the estimate on reconnect", async (t) => {
+  const { api, capacity } = await connect(t, () => assert.fail("unexpected generation"));
+  capacity.size = 0;
+  capacity.props = false;
+  capacity.contextLength = 32768;
+  assert.equal((await api.getSettings()).effectiveProse.contextWindow, 32768);
+  capacity.contextLength = 8192;
+  assert.equal((await api.getSettings()).effectiveProse.contextWindow, 8192);
+});
+
 providerTest("slow properties preserve the catalog context without assuming parallel slots", async (t) => {
   const { api, capacity } = await connect(t, () => assert.fail("unexpected generation"));
   capacity.delay = 1900;
@@ -137,6 +147,28 @@ providerTest("replacing the detected size warns immediately even if the field wa
   const changed = store.get().settings;
   assert.ok(changed.kind === "loaded");
   assert.equal(contextWindowWarning(changed.draft), null);
+});
+
+providerTest("a model selection probe updates the warning while preserving a new manual limit", async (t) => {
+  const { api, capacity } = await connect(t, () => assert.fail("unexpected generation"));
+  const store = storeOpenOn(await api.createStory("North Light"), null);
+  store.set((state) => ({ ...state, connection: connectedState(api), route: { kind: "settings" } }));
+  const { actions } = createActionsForStore(store);
+  await actions.settings.load();
+  t.after(() => actions.settings.leave());
+  actions.settings.open();
+  await waitFor(() => store.get().settings.kind === "loaded");
+  capacity.model = "other";
+  actions.settings.pickModel({ remoteId: "other", name: "Other", contextWindow: 32768, maxOutputTokens: null, source: "openai-models" });
+  actions.settings.setContextSize("16384");
+  await waitFor(() => {
+    const settings = store.get().settings;
+    return settings.kind === "loaded" && settings.probe?.kind === "done";
+  }, 5000);
+  const settings = store.get().settings;
+  assert.ok(settings.kind === "loaded");
+  assert.equal(settings.draft.generation.contextWindow, 16384);
+  assert.match(contextWindowWarning(settings.draft) ?? "", /8,192/);
 });
 
 providerTest("a successful Continue also updates the web window and slot count", async (t) => {
@@ -227,6 +259,33 @@ providerTest("a failed settings refresh prevents grouping with an old slot count
   await actions.directions.submit();
   assert.deepEqual(transport.continueCalls.map((call) => call.instruction), directions.slice(0, 2));
 });
+
+for (const count of [1, 2]) {
+  providerTest(`an expired HTTP operation leaves submitted directions unchecked (count ${count})`, async (t) => {
+    const { api, capacity } = await connect(t, () => assert.fail("unexpected generation"));
+    capacity.slots = 2;
+    const story = await api.createStory("North Light");
+    const store = storeOpenOn(story, null);
+    const transport = fakeApi({
+      getSettings: () => api.getSettings(),
+      methods: { suggestDirections: () => directions.map((direction) => ({ direction, advisor: "Reader" })) },
+      continueStory: async () => {
+        throw new ApiFailureError({
+          kind: "plain", code: "operation_expired", message: "Operation interrupted", status: 408,
+          ...(count === 1 && { timeout: "operation-lease" as const })
+        });
+      },
+      loadStory: async () => story
+    });
+    store.set((state) => ({ ...state, connection: connectedState(transport.api) }));
+    const { actions } = createActionsForStore(store);
+    await actions.directions.suggest();
+    for (let i = 0; i < count; i++) actions.directions.change(i, { selected: true });
+    await actions.directions.submit();
+    assert.deepEqual(store.get().directions?.choices?.map((row) => row.selected), [false, false, false]);
+    assert.equal(transport.createNodeCalls.length, 0);
+  });
+}
 
 for (const failure of ["a lost reply", "an operation deadline"]) {
   providerTest(`after ${failure} only unsubmitted advisor edits remain in unsaved work`, (t) =>

@@ -285,7 +285,7 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
 
   function scheduleProbe(modelChanged = false): void {
     const current = loaded();
-    // A sampler edit must not cancel the pending live check of a catalog size.
+    // Edits on the same target must not cancel the live check of a catalog size.
     if (probeTimer !== null && !modelChanged && current && refreshLlamaContext(current.draft)) return;
     if (probeTimer !== null) clearTimeout(probeTimer);
     probeTimer = null;
@@ -296,7 +296,7 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
       probeTimer = null;
       const now = loaded();
       if (now !== null && targetIdentity(now) === target && now.draft.generation.model === model
-        && needsProbe(now, modelChanged)) void probe(true);
+        && needsProbe(now, true)) void probe(true);
     }, PROBE_DEBOUNCE_MS);
   }
 
@@ -320,12 +320,13 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
     const target = targetIdentity(current);
     const model = current.draft.generation.model;
     const context = current.draft.generation.contextWindow;
+    const preserveOverride = automatic && refreshLlamaContext(current.draft);
     patch((state) => ({ ...state, probe: { kind: "probing" } }));
     const stale = (): boolean => {
       const now = loaded();
       return ticket !== probeTicket || now === null || targetIdentity(now) !== target
-        || now.draft.generation.model !== model || now.draft.generation.contextWindow !== context
-        || (automatic && context !== null && !refreshLlamaContext(now.draft));
+        || now.draft.generation.model !== model
+        || (!preserveOverride && now.draft.generation.contextWindow !== context);
     };
     try {
       const { contextWindow } = await requireApi(store).probeContextWindow(probeTargetFor(current));
@@ -350,7 +351,7 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
       // an automatic probe during an edit, fills the field as a normal change.
       const now = loaded();
       if (automatic && now !== null && !isDirty(now)) return;
-      applyEdit((edit) => applyDetectedContext(edit, contextWindow));
+      applyEdit((edit) => applyDetectedContext(edit, contextWindow, preserveOverride));
     } catch (error) {
       if (stale()) return;
       patch((state) => ({

@@ -32,8 +32,7 @@ export function settingsDraftContextWindowIsManual(draft: SettingsTextDraft): bo
 
 export function refreshLlamaContext(draft: SettingsTextDraft): boolean {
   return draft.document !== null && draft.selectedProfileId !== null
-    && resolveSettingsProfile(draft.document, draft.selectedProfileId).connection.preset === "llama-cpp"
-    && !settingsDraftContextWindowIsManual(draft);
+    && resolveSettingsProfile(draft.document, draft.selectedProfileId).connection.preset === "llama-cpp";
 }
 
 export function contextWindowWarning(draft: SettingsTextDraft): string | null {

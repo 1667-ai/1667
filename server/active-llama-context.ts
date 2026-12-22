@@ -14,23 +14,23 @@ type EditableView = Extract<SettingsView, { editable: true }>;
  * update the displayed discovery metadata without writing a Settings file. */
 export class ActiveLlamaContext {
   private revision = 0;
-  private windows = new Map<string, number>();
+  private readonly windows = new Map<string, { size: number; measured: boolean }>();
   private readonly pending = new Map<string, ReturnType<typeof detectLlamaCapacity>>();
-
-  private remember(revision: number, modelId: string, detected: number): void {
-    if (revision < this.revision) return;
-    if (revision !== this.revision) this.windows.clear();
-    this.revision = revision;
-    this.windows.set(modelId, detected);
-  }
 
   private detectedWindow(snapshot: SettingsRuntimeSnapshot, modelId: string, capacity: LlamaCapacity | null) {
     const model = settingsRuntimeSnapshotActiveDocument(snapshot).models[modelId]!;
     const revision = effectiveSettingsStateRevision(snapshot.state);
     const cached = revision === this.revision ? this.windows.get(modelId) : undefined;
-    const detected = capacity?.contextWindow ?? cached ?? model.discovered.contextWindow ?? capacity?.catalogWindow;
-    if (detected) this.remember(revision, modelId, detected);
-    return detected;
+    // A router estimate can replace another estimate. Only a live slot
+    // measurement can replace a measurement for the same active revision.
+    const measured = capacity?.contextWindow ?? (cached?.measured ? cached.size : null);
+    const size = measured ?? capacity?.catalogWindow ?? cached?.size ?? model.discovered.contextWindow;
+    if (size && revision >= this.revision) {
+      if (revision !== this.revision) this.windows.clear();
+      this.revision = revision;
+      this.windows.set(modelId, { size, measured: measured !== null });
+    }
+    return size;
   }
 
   apply(snapshot: SettingsRuntimeSnapshot, modelId: string, settings: GenerationSettings, capacity: LlamaCapacity | null): void {

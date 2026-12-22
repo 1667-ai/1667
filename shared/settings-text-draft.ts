@@ -292,7 +292,8 @@ export function settingsTextDraftWithProviderChoice(
  * for stale metadata that must reset with the old model identity. */
 export function settingsTextDraftWithDetectedContext(
   draft: SettingsTextDraft,
-  contextWindow: number
+  contextWindow: number,
+  preserveOverride = false
 ): SettingsTextDraft {
   const document = draft.document;
   const profileId = draft.selectedProfileId;
@@ -305,7 +306,7 @@ export function settingsTextDraftWithDetectedContext(
   const isolated = isolateSettingsProfileModel(document, profileId);
   const route = resolveSettingsProfile(isolated, profileId);
   const overrides = { ...route.model.overrides };
-  delete overrides.contextWindow;
+  if (!preserveOverride) delete overrides.contextWindow;
   return settingsTextDraftForDocument({
     ...isolated,
     models: {

@@ -42,7 +42,8 @@ async function runContextProbe(
   source: ProbeSource,
   context: ProbeContext,
   overlay: SettingsOverlayState,
-  isCurrent: () => boolean
+  isCurrent: () => boolean,
+  automatic = false
 ): Promise<void> {
   if (state.settings !== overlay || !isCurrent()) return;
   overlay.probing = true;
@@ -52,6 +53,7 @@ async function runContextProbe(
   const probed = editable ? overlay.draft.generation : overlay.view.effective;
   const probedProfileId = overlay.draft.selectedProfileId;
   const probedDocument = overlay.draft.document;
+  const preserveOverride = automatic && refreshLlamaContext(overlay.draft);
   // The probe now authenticates with the sidecar key, so the key is part of
   // what was probed. Without it a limit discovered under one key could land
   // in a draft the writer has since re-keyed.
@@ -76,12 +78,12 @@ async function runContextProbe(
       : overlay.view.effective;
     const edit = activeSettingsEdit(state, overlay);
     if (!isCurrent() || state.settings !== overlay
-      || edit !== null
+      || (edit !== null && !(preserveOverride && edit.kind === "row" && edit.row === "context-window"))
       || currentlyEditable !== editable
       || overlay.draft.selectedProfileId !== probedProfileId
       || !sameProbeIdentity(probed, current)
       || !sameConnectionSecrets(probedSecrets, overlay.connectionSecrets)
-      || current.contextWindow !== probed.contextWindow) {
+      || (!preserveOverride && current.contextWindow !== probed.contextWindow)) {
       return;
     }
     if (contextWindow === null) {
@@ -95,7 +97,7 @@ async function runContextProbe(
     if (editable) {
       replaceSettingsDraft(
         overlay,
-        settingsTextDraftWithDetectedContext(overlay.draft, contextWindow)
+        settingsTextDraftWithDetectedContext(overlay.draft, contextWindow, preserveOverride)
       );
       if (sameSettingsDraft(overlay.draft, overlay.base)) overlay.conflict = null;
       else if (overlay.conflict !== null) overlay.conflict.armed = false;
@@ -190,7 +192,7 @@ export const CONTEXT_PROBE_DEBOUNCE_MS = 150;
 /** The preconditions that decide whether the overlay's current model
  * identity still needs a context-window probe at all: the overlay is still
  * current and editable with a document to write into, the model field is
- * not blank, and the window is unknown or automatic on llama.cpp. Extracted so this
+ * not blank, and the window is unknown or the server is llama.cpp. Extracted so this
  * module stays the probe engine and nothing else has to re-derive "does
  * this draft still need probing" — the seam that arms the automatic
  * trigger (below) and the lane's `stillWanted` re-check both ask this same
@@ -244,7 +246,7 @@ export function detectSettingsContextForModelChange(
   context.backend.runWhenIdle(
     AUTOMATIC_PROBE_LANE,
     (isCurrent) => runContextProbe(state, source, context, overlay,
-      () => isCurrent() && settingsModelChangeNeedsProbe(state, overlay)),
+      () => isCurrent() && settingsModelChangeNeedsProbe(state, overlay), true),
     () => settingsModelChangeNeedsProbe(state, overlay),
     source.contextProbeDebounceMs ?? CONTEXT_PROBE_DEBOUNCE_MS
   );
