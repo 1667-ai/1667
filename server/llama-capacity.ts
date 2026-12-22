@@ -44,7 +44,8 @@ export async function readLlamaCapacity(
     ?? models.find((entry) => settings.model && Array.isArray(entry.aliases) && entry.aliases.includes(settings.model))
     ?? (settings.model === "" && models.length === 1 ? models[0] : undefined);
   if (!selected || selected.owned_by !== "llamacpp" || typeof selected.id !== "string") return null;
-  const fallback = llamaModelContext(selected) ?? positive(selected.context_length) ?? positive(selected.max_context_length);
+  // An advertised maximum does not describe the allocated slot.
+  const fallback = llamaModelContext(selected) ?? positive(selected.context_length);
   const url = new URL(providerRoot(settings) + "/props");
   for (const routed of models.length === 1 ? [false, true] : [true]) {
     if (routed) {

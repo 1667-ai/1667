@@ -169,7 +169,7 @@ function openAiCandidate(entry: unknown): ModelDiscoveryCandidate | null {
       entry.loaded_context_length,
       llamaModelContext(entry),
       entry.context_length,
-      entry.max_context_length
+      entry.owned_by === "llamacpp" ? null : entry.max_context_length
     ],
     maxOutputTokens: [entry.max_output_tokens]
   };

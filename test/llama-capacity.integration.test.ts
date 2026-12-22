@@ -16,6 +16,7 @@ async function connect(t: TestContext, reply: Parameters<typeof fakeModel>[1], m
   const model = await fakeModel(t, reply, undefined, async (path) => {
     if (path === "/v1/models") return { data: [{
       id: capacity.model, aliases: capacity.aliases, owned_by: "llamacpp", context_length: capacity.contextLength,
+      max_context_length: 131072,
       meta: { n_ctx: capacity.size, n_ctx_train: 262144 }
     }] };
     if (path === "/props" && capacity.props) {
@@ -62,6 +63,7 @@ providerTest("llama.cpp discovery and reconnect follow the loaded slot even if p
   assert.equal(next.effectiveProse.contextWindow, 65536);
   capacity.size = -1;
   assert.equal((await api.discoverModels(target)).models[0]?.contextWindow, null);
+  assert.equal((await api.getSettings()).effectiveProse.contextWindow, 65536);
   capacity.contextLength = 4096;
   assert.equal((await api.probeContextWindow(target)).contextWindow, 4096);
   capacity.model = "other";

@@ -20,6 +20,12 @@ export async function refreshRejectedContext(
   state: Parameters<typeof applyGenerationSettings>[0], source: AppSource, error: unknown
 ): Promise<void> {
   if (!isContextRejection(error)) return;
+  await refreshGenerationSettings(state, source);
+}
+
+export async function refreshGenerationSettings(
+  state: Parameters<typeof applyGenerationSettings>[0], source: AppSource
+): Promise<void> {
   const before = source.settingsView;
   const view = await source.api.getSettings().catch(() => null);
   if (!view || source.settingsView !== before) return;

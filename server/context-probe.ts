@@ -27,6 +27,7 @@ export async function probeContextWindow(
   const root = providerRoot(settings);
   const probes: (() => Promise<number | null>)[] = [];
   const legacyNativeFallback = !hasProviderRuntime(settings);
+  let legacyCatalogLimit: number | null = null;
   signal?.throwIfAborted();
 
   if (settings.provider === "anthropic") {
@@ -55,7 +56,10 @@ export async function probeContextWindow(
         const list = isObject(data) && Array.isArray(data.data) ? data.data : [];
         const entry = list.find((m) => isObject(m) && m.id === settings.model);
         // The native probe checks the live slot before the catalog fallback.
-        if (legacyNativeFallback && isObject(entry) && entry.owned_by === "llamacpp") return null;
+        if (legacyNativeFallback && isObject(entry) && entry.owned_by === "llamacpp") {
+          legacyCatalogLimit = llamaModelContext(entry) ?? positive(entry.context_length) ?? positive(entry.max_context_length);
+          return null;
+        }
         return isObject(entry)
           ? llamaModelContext(entry) ?? positive(entry.context_length) ?? positive(entry.max_context_length)
           : null;
@@ -103,7 +107,7 @@ export async function probeContextWindow(
     if (value !== null) return value;
   }
   signal?.throwIfAborted();
-  return null;
+  return legacyCatalogLimit;
 }
 
 /**

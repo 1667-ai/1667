@@ -379,7 +379,8 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
       ...extra
     }));
     syncDiscovery(false);
-    scheduleProbe(before.draft.generation.model !== after.draft.generation.model);
+    scheduleProbe(before.draft.generation.model !== after.draft.generation.model
+      || targetIdentity(current) !== targetIdentity({ ...current, ...after }));
   }
 
   const setInvalid = (key: string, invalid: InvalidField | null): void => {

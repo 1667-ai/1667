@@ -16,7 +16,7 @@ import { isPlainNavigation } from "./keys.js";
 import { createStoryViewModel, rowIndexForNode } from "./model.js";
 import type { InlineEditorSession, InlineEditorTarget, RuntimeState } from "./state.js";
 import { adoptSameStoryPayload } from "./story-adoption.js";
-import { refreshRejectedContext } from "./runtime-settings.js";
+import { refreshGenerationSettings, refreshRejectedContext } from "./runtime-settings.js";
 
 type DirectionTarget = Extract<InlineEditorTarget, { kind: "directions" }>;
 
@@ -134,6 +134,12 @@ export async function continueDirections(
     return;
   }
   await context.backend.run("generating sibling takes", async (task) => {
+    if (!source.demo && source.settingsView.dataFormat === 2) {
+      const before = state.payload;
+      await refreshGenerationSettings(state, source);
+      if (!task.storyCurrent() || state.payload !== before || state.connection.down
+        || state.editor?.target !== target || state.editor.composer.text !== text) return;
+    }
     close();
     if (!target.sibling && target.parentId !== null) {
       state.focusIndex = rowIndexForNode(createStoryViewModel(state.payload), target.parentId);
