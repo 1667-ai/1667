@@ -1,6 +1,6 @@
 import type { SettingsView } from "../shared/settings-v2-types.js";
 import type { GenerationSettings } from "../shared/types.js";
-import { detectLlamaCapacity } from "./llama-capacity.js";
+import { detectLlamaCapacity, type LlamaCapacity } from "./llama-capacity.js";
 import { providerRuntimeFor } from "./provider-runtime.js";
 import type { SettingsRuntimeResolver } from "./settings-runtime-resolver.js";
 import {
@@ -24,13 +24,20 @@ export class ActiveLlamaContext {
     this.windows.set(modelId, detected);
   }
 
-  apply(snapshot: SettingsRuntimeSnapshot, modelId: string, settings: GenerationSettings, fresh?: number | null): void {
-    if (providerRuntimeFor(settings).preset !== "llama-cpp") return;
+  private detectedWindow(snapshot: SettingsRuntimeSnapshot, modelId: string, capacity: LlamaCapacity | null) {
     const model = settingsRuntimeSnapshotActiveDocument(snapshot).models[modelId]!;
     const revision = effectiveSettingsStateRevision(snapshot.state);
-    if (fresh) this.remember(revision, modelId, fresh);
-    const detected = fresh ?? (revision === this.revision ? this.windows.get(modelId) : undefined) ?? model.discovered.contextWindow;
-    if (detected === undefined) return;
+    const cached = revision === this.revision ? this.windows.get(modelId) : undefined;
+    const detected = capacity?.contextWindow ?? cached ?? model.discovered.contextWindow ?? capacity?.catalogWindow;
+    if (detected) this.remember(revision, modelId, detected);
+    return detected;
+  }
+
+  apply(snapshot: SettingsRuntimeSnapshot, modelId: string, settings: GenerationSettings, capacity: LlamaCapacity | null): void {
+    if (providerRuntimeFor(settings).preset !== "llama-cpp") return;
+    const detected = this.detectedWindow(snapshot, modelId, capacity);
+    if (!detected) return;
+    const model = settingsRuntimeSnapshotActiveDocument(snapshot).models[modelId]!;
     settings.contextWindow = Math.min(model.overrides.contextWindow ?? detected, detected);
   }
 
@@ -66,9 +73,7 @@ export class ActiveLlamaContext {
       this.pending.set(key, request);
       const capacity = await request;
       if (purpose === "prose" && capacity && capacity.slots > 1) effectiveProseSlots = capacity.slots;
-      if (capacity?.contextWindow) this.remember(view.activeRevision, modelId, capacity.contextWindow);
-      const cached = view.activeRevision === this.revision ? this.windows.get(modelId) : undefined;
-      const detected = capacity?.contextWindow ?? cached ?? model.discovered.contextWindow;
+      const detected = this.detectedWindow(snapshot, modelId, capacity);
       if (!detected) return;
       if (purpose !== "utility") {
         const effective = purpose === "default" ? view.effective : view.effectiveProse;

@@ -770,7 +770,10 @@ export function createGenerationActions(
         if (connectionCurrent(run) && isContextRejection(error)) await deps.refreshRuntime?.();
         if (request.merge && !outcome && generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
         if (controller.signal.aborted) return stopped(outcome);
-        if (request.advisorDirections && transportDeadlineExpired(error)) return { kind: "uncertain", genId };
+        if (request.advisorDirections && transportDeadlineExpired(error)) {
+          // With text, an idempotent partial save and a group commit share a genId.
+          return { kind: "uncertain", genId, partial: run.buffer.text.trim() ? undefined : false };
+        }
         if (outcome?.kind === "saved") return savedContinuation(outcome.payload, genId, true);
         if (outcome?.kind === "failed") return { kind: "uncertain", genId, partial: true };
         if (run.phase === "unsaved") return { kind: "uncertain", genId };

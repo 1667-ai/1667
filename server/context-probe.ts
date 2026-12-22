@@ -92,8 +92,10 @@ export async function probeContextWindow(
       );
       return isObject(entry) ? positive(entry.context_length) : null;
     });
-    if (runtime.preset === "llama-cpp" || legacyNativeFallback) probes.push(async () =>
-      (await readLlamaCapacity(settings, signal))?.contextWindow ?? null);
+    if (runtime.preset === "llama-cpp" || legacyNativeFallback) probes.push(async () => {
+      const capacity = await readLlamaCapacity(settings, signal);
+      return capacity?.contextWindow ?? capacity?.catalogWindow ?? null;
+    });
   }
 
   for (const probe of probes) {

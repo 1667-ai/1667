@@ -259,7 +259,7 @@ export class SettingsV2Store {
     // Recheck the same active route before admitting any advisor prompts.
     const capacity = advisorSignal && runtime.providerRuntime.preset === "llama-cpp"
       ? await detectLlamaCapacity(runtime.settings, advisorSignal) : null;
-    this.llamaContext.apply(snapshot, runtime.route.modelId, runtime.settings, capacity?.contextWindow);
+    this.llamaContext.apply(snapshot, runtime.route.modelId, runtime.settings, capacity);
     return { ...runtime, ...(capacity && { llamaSlots: capacity.slots }) };
   }
 

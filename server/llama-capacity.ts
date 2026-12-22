@@ -5,6 +5,7 @@ import { providerRoot, providerUrl } from "./provider-url.js";
 
 export interface LlamaCapacity {
   readonly contextWindow: number | null;
+  readonly catalogWindow?: number | null;
   readonly slots: number;
 }
 
@@ -44,8 +45,6 @@ export async function readLlamaCapacity(
     ?? models.find((entry) => settings.model && Array.isArray(entry.aliases) && entry.aliases.includes(settings.model))
     ?? (settings.model === "" && models.length === 1 ? models[0] : undefined);
   if (!selected || selected.owned_by !== "llamacpp" || typeof selected.id !== "string") return null;
-  // An advertised maximum does not describe the allocated slot.
-  const fallback = llamaModelContext(selected) ?? positive(selected.context_length);
   const url = new URL(providerRoot(settings) + "/props");
   for (const routed of models.length === 1 ? [false, true] : [true]) {
     if (routed) {
@@ -57,7 +56,8 @@ export async function readLlamaCapacity(
     const contextWindow = positive(props.default_generation_settings.n_ctx);
     if (contextWindow !== null) return { contextWindow, slots: positive(props.total_slots) ?? 1 };
   }
-  return { contextWindow: fallback, slots: 1 };
+  // A generic catalog limit must never supersede a measured slot size.
+  return { contextWindow: llamaModelContext(selected), catalogWindow: positive(selected.context_length), slots: 1 };
 }
 
 /** A slow or unreachable model server must not prevent opening a story. */

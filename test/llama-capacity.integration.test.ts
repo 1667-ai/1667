@@ -65,6 +65,8 @@ providerTest("llama.cpp discovery and reconnect follow the loaded slot even if p
   capacity.size = -1;
   assert.equal((await api.discoverModels(target)).models[0]?.contextWindow, null);
   assert.equal((await api.getSettings()).effectiveProse.contextWindow, 65536);
+  capacity.contextLength = 131072;
+  assert.equal((await api.getSettings()).effectiveProse.contextWindow, 65536);
   capacity.contextLength = 4096;
   assert.equal((await api.probeContextWindow(target)).contextWindow, 4096);
   capacity.model = "other";
@@ -226,7 +228,12 @@ providerTest("a failed settings refresh prevents grouping with an old slot count
   assert.deepEqual(transport.continueCalls.map((call) => call.instruction), directions.slice(0, 2));
 });
 
-providerTest("after a lost reply only unsubmitted advisor edits remain in unsaved work", async (t) => {
+for (const failure of ["a lost reply", "an operation deadline"]) {
+  providerTest(`after ${failure} only unsubmitted advisor edits remain in unsaved work`, (t) =>
+    verifyUnsentDirections(t, failure === "an operation deadline"));
+}
+
+async function verifyUnsentDirections(t: TestContext, deadline: boolean) {
   const { api, capacity } = await connect(t, (_, response) => stream(response, ["The keeper waited."]));
   capacity.slots = 2;
   const story = await api.createStory("North Light");
@@ -235,7 +242,13 @@ providerTest("after a lost reply only unsubmitted advisor edits remain in unsave
     ...api,
     suggestDirections: async () => directions.map((direction) => ({ direction, advisor: "Reader" })),
     async continueStory(...args: Parameters<typeof api.continueStory>) {
+      if (deadline) args[4] = () => {};
       await api.continueStory(...args);
+      if (deadline) {
+        throw new ApiFailureError({
+          kind: "plain", code: "provider_failure", message: "Timed out", status: 504, timeout: "operation-lease"
+        });
+      }
       throw lostAnswer();
     }
   };
@@ -252,6 +265,37 @@ providerTest("after a lost reply only unsubmitted advisor edits remain in unsave
   const unsaved = unsavedWork(state.editor, state.compose, state.facts, state.notes, state.settings,
     state.aside, {}, state.directions, state.directionDrafts);
   assert.deepEqual(unsaved.map((item) => item.text), ["Now " + directions[1]]);
+}
+
+providerTest("stopping concurrent advisor requests saves only the visible partial and its Generation Record", async (t) => {
+  const partial = "The keeper broke the lock.";
+  let hidden = false;
+  const { api, capacity } = await connect(t, async (body, response) => {
+    if (!body.stream) return void response.writeHead(404).end();
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    const visible = JSON.stringify(body.messages).includes(directions[1]!);
+    if (visible) await waitFor(() => hidden);
+    else hidden = true;
+    const content = visible ? partial : "The keeper hid the key.";
+    response.write(`data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: null }] })}\n\n`);
+  });
+  capacity.slots = 2;
+  const { id } = await api.createStory("North Light");
+  const controller = new AbortController();
+  const genId = crypto.randomUUID();
+  let received = "";
+  const result = await api.continueStory(id, directions[1]!, genId,
+    { parentId: null, advisorDirections: [directions[0]!] }, (delta) => {
+      received += delta;
+      controller.abort();
+    }, controller.signal);
+  assert.equal(result, null);
+  assert.equal(received, partial);
+  await api.createNode(id, { parentId: null, text: received, instruction: directions[1]!, genId });
+  const story = await api.loadStory(id);
+  assert.equal(story.nodes.length, 1);
+  assert.equal(story.path[0]?.text, partial);
+  assert.equal((await api.getGenerationRecords(id, story.path[0]!.id)).length, 1);
 });
 
 providerTest("a first advisor request retains its measured limit across an unavailable probe", async (t) => {
