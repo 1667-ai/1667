@@ -141,6 +141,11 @@ export function apiErrorCode(error: unknown): string | null {
     : null;
 }
 
+/** A transport deadline can expire after the server saves a group. */
+export function transportDeadlineExpired(error: unknown): boolean {
+  return error instanceof ApiFailureError && (error.timeout === "operation-lease" || error.timeout === "worker-deadline");
+}
+
 /** A lost reply is not proof that the server discarded a generation.
  * The worker and browser bridge both publish a mutation settlement. */
 export function generationOutcomeUncertain(error: unknown): boolean {

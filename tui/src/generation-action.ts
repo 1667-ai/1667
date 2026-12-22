@@ -4,7 +4,7 @@ import { createStoryIndex, pathLength } from "../../shared/story-model.js";
 import type { CreateNodeRequest, StoryNode, StoryPayload } from "../../shared/types.js";
 import type { TokenRetakeTarget } from "../../client/api.js";
 import { tokenRecordMatches } from "../../shared/token-continuation.js";
-import { generationOutcomeUncertain } from "../../client/api-error.js";
+import { generationOutcomeUncertain, transportDeadlineExpired } from "../../client/api-error.js";
 import { continuationIntent, INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../shared/continuation-intent.js";
 import {
   stoppedGenerationSaveBody,
@@ -479,6 +479,7 @@ export async function generateTake(
     if (uncertain || preserveStoppedStream) return { kind: "uncertain", genId };
   }
   if (signal.aborted) return { kind: "stopped" };
+  if (retake && "advisorDirections" in retake.target && transportDeadlineExpired(failure)) return { kind: "uncertain", genId };
   if (preserveStoppedStream && failedWithText !== null) return { kind: "uncertain", genId, partial: true };
   if (uncertain || preserveStoppedStream) return { kind: "uncertain", genId };
   return adopted ? savedContinuation(state.payload, genId, failedWithText !== null) : { kind: "failed" };

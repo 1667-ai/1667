@@ -1,4 +1,4 @@
-import { apiErrorCode, generationOutcomeUncertain, isContextRejection } from "../../../client/api-error.js";
+import { apiErrorCode, generationOutcomeUncertain, isContextRejection, transportDeadlineExpired } from "../../../client/api-error.js";
 import type { ContinueTarget, StoryApi, TokenRetakeTarget } from "../../../client/api.js";
 import { INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../../shared/continuation-intent.js";
 import type { StoryNode, StoryPayload } from "../../../shared/types.js";
@@ -770,6 +770,7 @@ export function createGenerationActions(
         if (connectionCurrent(run) && isContextRejection(error)) await deps.refreshRuntime?.();
         if (request.merge && !outcome && generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
         if (controller.signal.aborted) return stopped(outcome);
+        if (request.advisorDirections && transportDeadlineExpired(error)) return { kind: "uncertain", genId };
         if (outcome?.kind === "saved") return savedContinuation(outcome.payload, genId, true);
         if (outcome?.kind === "failed") return { kind: "uncertain", genId, partial: true };
         if (run.phase === "unsaved" || generationOutcomeUncertain(error)) return { kind: "uncertain", genId };

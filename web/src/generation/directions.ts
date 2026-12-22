@@ -162,7 +162,7 @@ export function createDirectionActions(
 
   async function submit(): Promise<void> {
     const { story, route, directions, connection } = store.get();
-    if (!directions?.choices || directions.inactive) return;
+    if (submitting || !directions?.choices || directions.inactive) return;
     const choices = directions.choices;
     const selected = choices.filter((choice) => choice.selected);
     if (!selected.length || selected.some((choice) => !choice.direction.trim())) return;
@@ -181,6 +181,16 @@ export function createDirectionActions(
     if (connection.kind !== "connected") {
       pushToast(store, "Reconnect to continue.");
       return;
+    }
+    if (selected.length > 1) {
+      submitting = true;
+      try {
+        await refreshRuntime?.();
+      } finally {
+        submitting = false;
+      }
+      const current = store.get();
+      if (current.directions !== directions || current.connection !== connection || current.story !== story) return;
     }
     const { parentId } = directions;
     let reviewed = story.payload;

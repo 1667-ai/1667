@@ -18,7 +18,7 @@ function positive(value: unknown): number | null {
 }
 
 export function llamaModelContext(entry: Record<string, unknown>): number | null {
-  return record(entry.meta) ? positive(entry.meta.n_ctx) : null;
+  return entry.owned_by === "llamacpp" && record(entry.meta) ? positive(entry.meta.n_ctx) : null;
 }
 
 /** A router can serve several models. Never load a model to inspect it or

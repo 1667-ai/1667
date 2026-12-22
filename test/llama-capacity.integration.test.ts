@@ -267,7 +267,6 @@ for (const slots of [1, 2, 4]) {
       active--;
       stream(response, [`The keeper chose option ${index + 1}.`]);
     });
-    capacity.slots = slots;
     const { id } = await api.createStory("North Light");
     const story = await api.createNode(id, { parentId: null, text: "The keeper stopped." });
     const parentId = story.path[0]!.id;
@@ -277,6 +276,8 @@ for (const slots of [1, 2, 4]) {
     await actions.context.refreshRuntime();
     await actions.directions.suggest();
     assert.deepEqual(store.get().directions?.choices?.map((item) => item.direction), directions, toasts(store).join());
+    // The writer changed the slot count after asking for suggestions.
+    capacity.slots = slots;
     for (const index of directions.keys()) actions.directions.change(index, { selected: true });
     await actions.directions.submit();
     assert.equal(suggestions, 1);
