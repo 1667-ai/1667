@@ -94,17 +94,18 @@ async function runContextProbe(
       overlay.resultRow = "context-window";
       return;
     }
+    const refreshCleanProfile = preserveOverride && sameSettingsDraft(overlay.draft, overlay.base);
     if (editable) {
       replaceSettingsDraft(
         overlay,
         settingsTextDraftWithDetectedContext(overlay.draft, contextWindow, preserveOverride)
       );
+      if (refreshCleanProfile) overlay.base = overlay.draft;
       if (sameSettingsDraft(overlay.draft, overlay.base)) overlay.conflict = null;
       else if (overlay.conflict !== null) overlay.conflict.armed = false;
     }
-    const suffix = editable
-      ? " · s saves"
-      : ` · ${settingsReadOnlyProbeSuffix(overlay.view.readOnlyReason)}`;
+    const suffix = !editable ? ` · ${settingsReadOnlyProbeSuffix(overlay.view.readOnlyReason)}`
+      : refreshCleanProfile ? "" : " · s saves";
     overlay.result = {
       state: "ready",
       message: `context window · ${contextWindow.toLocaleString("en-US")} tokens${suffix}`

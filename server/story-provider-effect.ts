@@ -525,7 +525,8 @@ async function applyContinuation(
     if (effect.advisorSiblings) {
       // Check the reviewed line once, before the first sibling changes it.
       const activate = !writerMoved && activeProseFingerprint(story) === commit.expectedLineFingerprint;
-      for (const sibling of effect.advisorSiblings) commitTake(story, sibling, false);
+      // Activate in selection order so the first take inherits the line tag.
+      for (const sibling of effect.advisorSiblings) commitTake(story, sibling, activate);
       commitTake(story, commit, activate);
     } else if (appendWriterMoved) {
       if (commit.expectedTextHash === null) {

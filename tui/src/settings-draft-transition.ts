@@ -316,6 +316,9 @@ function commitSettingsDraft(
   next: SettingsTextDraft,
   provenance: SettingsModelSelectionByProfile
 ): void {
+  if (overlay.draft.selectedProfileId !== next.selectedProfileId && refreshLlamaContext(next)) {
+    overlay.contextProbeArmed = true;
+  }
   overlay.modelSelectionByProfile = provenance;
   overlay.draft = next;
 }

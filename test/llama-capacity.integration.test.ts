@@ -454,7 +454,8 @@ for (const slots of [1, 2, 4]) {
     const { id } = await api.createStory("North Light");
     const story = await api.createNode(id, { parentId: null, text: "The keeper stopped." });
     const parentId = story.path[0]!.id;
-    const store = storeOpenOn(story, parentId);
+    const tagged = await api.putBookmark(id, parentId, "Keep", "Canon");
+    const store = storeOpenOn(tagged, parentId);
     store.set((state) => ({ ...state, connection: connectedState(api) }));
     const { actions } = createActionsForStore(store);
     await actions.context.refreshRuntime();
@@ -470,6 +471,7 @@ for (const slots of [1, 2, 4]) {
     assert.equal(saved.path.at(-1)?.instruction, directions[2]);
     const siblings = saved.nodes.filter((part) => part.parentId === parentId);
     assert.equal(siblings.length, 3);
+    assert.equal(saved.tags.find((tag) => tag.status === "Canon")?.nodeId, siblings[0]!.id);
     const takes = [];
     for (const part of siblings) {
       takes.push((await api.switchLine(id, part.id)).path.at(-1)!);
