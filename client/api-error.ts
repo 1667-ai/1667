@@ -130,7 +130,7 @@ export function apiHttpErrorFromPayload(
 /** Only refresh settings. A failed generation must never be resubmitted. */
 export function isContextRejection(error: unknown): boolean {
   return error instanceof Error
-    && /exceeds the available context size|exceed_context_size|context_length_exceeded|context window/i.test(error.message);
+    && /exceeds the available context size|context size has been exceeded|exceed_context_size|context_length_exceeded|context window/i.test(error.message);
 }
 
 export function apiErrorCode(error: unknown): string | null {

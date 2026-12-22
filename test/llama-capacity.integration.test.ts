@@ -5,7 +5,7 @@ import { attachHttpServer } from "../client/http-attach.js";
 import { createDurableMutationId } from "../shared/durable-mutation-id.js";
 import { settingsProviderProbeTarget } from "../shared/settings-provider-probe.js";
 import { settingsTextDraftForView } from "../shared/settings-text-draft.js";
-import { contextWindowWarning } from "../shared/settings-save-document.js";
+import { buildSettingsSaveDocument, contextWindowWarning } from "../shared/settings-save-document.js";
 import { currentDataFormatTestApp, fakeModel, modelSettings, providerTest, stream } from "./provider-http-fixture.js";
 import { connectedState, createActionsForStore, storeOpenOn, toasts } from "./web-story-fixtures.js";
 
@@ -84,14 +84,42 @@ providerTest("llama.cpp limits the meter and admission, preserves manual setting
   assert.equal(draft.generation.contextWindow, 16384);
   assert.match(contextWindowWarning(draft) ?? "", /8,192/);
   assert.equal(view.effectiveProse.contextWindow, 8192);
+  assert.ok(view.editable);
+  const discovery = await api.discoverModels(settingsProviderProbeTarget(view, view.effective, {}));
+  const document = buildSettingsSaveDocument(draft, {
+    ...discovery, models: discovery.models.map((entry) => ({ ...entry, contextWindow: null }))
+  });
+  const mutationId = createDurableMutationId();
+  await api.saveSettings({
+    transportOperationId: `fixture:${mutationId}`, mutationId, expectedStateGeneration: view.stateGeneration, document
+  });
+  capacity.model = "other";
+  assert.equal((await api.getSettings()).effectiveProse.contextWindow, 8192);
   const { id } = await api.createStory("North Light");
   await assert.rejects(api.continueStory(id, "go ".repeat(12000), crypto.randomUUID(), { parentId: null },
     () => {}, new AbortController().signal), /context window/);
   assert.equal(requests.length, 0);
+  capacity.model = "test-model";
   capacity.size = 32768;
   const larger = await api.getSettings();
   assert.equal(larger.effectiveProse.contextWindow, 16384);
   assert.equal(contextWindowWarning(settingsTextDraftForView(larger)), null);
+});
+
+providerTest("a successful Continue also updates the web window and slot count", async (t) => {
+  const { api, capacity } = await connect(t, (_, response) => stream(response, ["The keeper waited."]));
+  const store = storeOpenOn(await api.createStory("North Light"), null);
+  store.set((state) => ({ ...state, connection: connectedState(api) }));
+  const { actions } = createActionsForStore(store);
+  t.after(actions.context.start());
+  await actions.context.refreshRuntime();
+  assert.equal(store.get().context.projection?.contextWindow, 8192);
+  capacity.size = 4096;
+  capacity.slots = 2;
+  const result = await actions.generation.continue({ instruction: "Open the door." });
+  assert.equal(result.kind, "written", toasts(store).join());
+  assert.equal(store.get().context.projection?.contextWindow, 4096);
+  assert.equal(store.get().context.runtime?.runtime.proseSlots, 2);
 });
 
 providerTest("llama.cpp context rejection refreshes the web meter without resending the request", async (t) => {

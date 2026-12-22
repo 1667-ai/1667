@@ -7,7 +7,6 @@ import {
   resolveSettingsRuntimeSnapshot, settingsRuntimeSnapshotActiveDocument, type SettingsRuntimeSnapshot
 } from "./settings-runtime-snapshot.js";
 import { effectiveSettingsStateRevision } from "./settings-state-validation.js";
-import { providerRequestTransportAvailable } from "./settings-v2-runtime.js";
 
 type EditableView = Extract<SettingsView, { editable: true }>;
 
@@ -34,7 +33,8 @@ export class ActiveLlamaContext {
     resolver: SettingsRuntimeResolver
   ): Promise<EditableView> {
     const ticket = ++this.ticket;
-    if (![view.effective, view.effectiveProse].some((settings) => providerRuntimeFor(settings).preset === "llama-cpp")) {
+    if (view.pendingRevision === null
+      && !Object.values(view.document.connections).some((connection) => connection.preset === "llama-cpp")) {
       return view;
     }
     // Missing credentials must not prevent the writer from opening Settings.
@@ -45,21 +45,30 @@ export class ActiveLlamaContext {
     const requests = new Map<string, ReturnType<typeof detectLlamaCapacity>>();
     const models = { ...view.document.models };
     let effectiveProseSlots: number | undefined;
-    await Promise.all((["default", "prose"] as const).map(async (purpose) => {
-      const effective = purpose === "default" ? view.effective : view.effectiveProse;
-      if (providerRuntimeFor(effective).preset !== "llama-cpp" || !providerRequestTransportAvailable(effective)) return;
-      const runtime = resolveSettingsRuntimeSnapshot(snapshot, resolver, purpose);
+    await Promise.all((["default", "prose", "utility"] as const).map(async (purpose) => {
+      const profile = document.profiles[document.routing[purpose] ?? document.routing.default]!;
+      const model = document.models[profile.modelId]!;
+      if (document.connections[model.connectionId]!.preset !== "llama-cpp") return;
+      let runtime;
+      try {
+        runtime = resolveSettingsRuntimeSnapshot(snapshot, resolver, purpose);
+      } catch {
+        // A transport can be unavailable for execution but valid for editing.
+        return;
+      }
       const { modelId, connectionId } = runtime.route;
       const key = JSON.stringify([connectionId, runtime.settings.model]);
       const request = requests.get(key) ?? detectLlamaCapacity(runtime.settings);
       requests.set(key, request);
       const capacity = await request;
       if (purpose === "prose" && capacity && capacity.slots > 1) effectiveProseSlots = capacity.slots;
-      const detected = capacity?.contextWindow ?? windows.get(modelId) ?? document.models[modelId]!.discovered.contextWindow;
+      const detected = capacity?.contextWindow ?? windows.get(modelId) ?? model.discovered.contextWindow;
       if (!detected) return;
       windows.set(modelId, detected);
-      const manual = document.models[modelId]!.overrides.contextWindow;
-      effective.contextWindow = Math.min(manual ?? detected, detected);
+      if (purpose !== "utility") {
+        const effective = purpose === "default" ? view.effective : view.effectiveProse;
+        effective.contextWindow = Math.min(model.overrides.contextWindow ?? detected, detected);
+      }
       if (view.pendingRevision === null) {
         const previous = models[modelId]!;
         models[modelId] = { ...previous, discovered: { ...previous.discovered, contextWindow: detected } };

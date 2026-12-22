@@ -206,8 +206,11 @@ export function applyBasicModelDiscovery(
   if (found === undefined) return document;
   // A fresh llama.cpp probe can differ from an older catalog. Only a
   // number the writer actually typed can become a manual override.
-  const automaticLlama = route.connection.preset === "llama-cpp" && !retainVisibleContextWindowOverride;
-  const detected = automaticLlama ? visibleContextWindow ?? found.contextWindow : found.contextWindow;
+  const llama = route.connection.preset === "llama-cpp";
+  const automaticLlama = llama && !retainVisibleContextWindowOverride;
+  const detected = llama
+    ? (automaticLlama ? visibleContextWindow : route.model.discovered.contextWindow) ?? found.contextWindow
+    : found.contextWindow;
   const discovered: ModelScalarMetadataV2 = {
     ...(detected === null ? {} : {
       contextWindow: detected

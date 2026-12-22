@@ -85,7 +85,8 @@ export async function writeDirections(
     const result = await write(choices[index]!.direction.trim(), sibling, index, preceding.length ? preceding : undefined);
     if (result.kind === "stopped") return null;
     if (result.kind === "failed") break;
-    for (const i of result.kind === "partial" ? [index] : group) {
+    const partial = result.kind === "partial" || (result.kind === "inactive" && result.partial);
+    for (const i of partial ? [index] : group) {
       remaining[i] = { ...choices[i]!, selected: false };
     }
     if (result.kind === "uncertain") {

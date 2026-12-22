@@ -125,7 +125,7 @@ export interface GenerationActions {
 }
 
 export interface GenerationActionDependencies {
-  readonly refreshRuntime?: () => Promise<void>;
+  readonly refreshRuntime?: import("../context/actions.js").ContextActions["refreshRuntime"];
   /** `story/actions.ts`'s public `adoptPayload` — see its own doc for the
    * version guard, the route gate, and the focus/announcement contract this
    * module relies on. */
@@ -644,7 +644,9 @@ export function createGenerationActions(
     // falls back to the built-in default.
     let defaultContinueDirection: string | undefined;
     try {
-      defaultContinueDirection = (await connection.api.getSettings()).activeWriting.defaultContinueDirection;
+      const view = await connection.api.getSettings();
+      if (store.get().connection === connection) void deps.refreshRuntime?.(view);
+      defaultContinueDirection = view.activeWriting.defaultContinueDirection;
     } catch {
       defaultContinueDirection = undefined;
     }

@@ -209,13 +209,14 @@ export function createDirectionActions(
           return { kind: "stopped" };
         }
         if ("part" in result || result.kind === "inactive") {
-          initial = initial.map((text, i) => i === index || (preceding && result.kind !== "partial" && i < index && choices[i]!.selected)
+          const complete = result.kind === "written" || (result.kind === "inactive" && !result.partial);
+          initial = initial.map((text, i) => i === index || (preceding && complete && i < index && choices[i]!.selected)
             ? choices[i]!.direction : text);
         }
         if (!("part" in result)) return result;
         // The story may be off screen. Validate the returned context before
         // using its revision to resume the remaining directions.
-        if (!sameAdvisorLine(reviewed, result.payload, parentId)) return { kind: "inactive" };
+        if (!sameAdvisorLine(reviewed, result.payload, parentId)) return { kind: "inactive", partial: result.kind === "partial" };
         completed = result.kind === "written" ? result.payload : undefined;
         reviewedVersion = result.payload.aggregateVersion;
         if (current.connection !== connection || !onStory(route.id)
@@ -230,7 +231,7 @@ export function createDirectionActions(
           return { kind: "stopped" };
         }
         if (current.story.payload !== result.payload
-          && !sameAdvisorLine(reviewed, current.story.payload, parentId)) return { kind: "inactive" };
+          && !sameAdvisorLine(reviewed, current.story.payload, parentId)) return { kind: "inactive", partial: result.kind === "partial" };
         reviewed = current.story.payload;
         return result;
       }, store.get().context.runtime?.runtime.proseSlots);

@@ -154,7 +154,7 @@ export async function continueDirections(
       );
       savedElsewhere = result.kind === "inactive";
       if ("part" in result) {
-        if (!sameAdvisorLine(reviewed, state.payload, target.parentId)) return { kind: "inactive" };
+        if (!sameAdvisorLine(reviewed, state.payload, target.parentId)) return { kind: "inactive", partial: result.kind === "partial" };
         reviewed = state.payload;
         completed = result.kind === "written" ? result.payload : undefined;
       }

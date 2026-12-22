@@ -6,7 +6,7 @@ export const INACTIVE_TAKE_NOTICE = "Text saved on another line. Open the map to
 
 export type ContinueResult =
   | { readonly kind: "written" | "partial"; readonly part: StoryNode; readonly payload: StoryPayload }
-  | { readonly kind: "inactive" }
+  | { readonly kind: "inactive"; readonly partial?: boolean }
   | { readonly kind: "uncertain"; readonly genId: string }
   | { readonly kind: "stopped"; readonly payload?: StoryPayload }
   | { readonly kind: "failed"; readonly message?: string };
@@ -17,7 +17,7 @@ export function savedContinuation(payload: StoryPayload, genId: string, partial 
   const part = payload.path.at(-1);
   return part?.genId === genId
     ? { kind: partial ? "partial" : "written", part, payload }
-    : { kind: "inactive" };
+    : { kind: "inactive", ...(partial && { partial }) };
 }
 
 /** One canonical description of the continuation a writing surface is about

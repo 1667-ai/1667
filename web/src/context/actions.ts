@@ -7,6 +7,7 @@ import { nextRequestEstimate, type NextRequestContext } from "../../../shared/re
 import { estimateResponseGrowthTokens } from "../../../shared/response-growth-estimate.js";
 import { deriveContinuationRuntime, generationRouteKey } from "../../../shared/runtime-settings.js";
 import type { StoryPayload } from "../../../shared/types.js";
+import type { SettingsView } from "../../../shared/settings-v2-types.js";
 import { retryWhenBusy } from "../app/busy-retry.js";
 import { isGenerationActive } from "../generation/state.js";
 import type { AppState } from "../app/state.js";
@@ -21,7 +22,7 @@ import type { ContextRuntime, ProjectionSnapshot } from "./state.js";
 const TYPING_SETTLE_MS = 250;
 
 export interface ContextActions {
-  readonly refreshRuntime: () => Promise<void>;
+  readonly refreshRuntime: (view?: SettingsView) => Promise<void>;
   /** Starts following the store; returns the disposer. */
   readonly start: () => () => void;
   readonly toggleExpanded: () => void;
@@ -151,12 +152,12 @@ export function createContextActions(store: Store<AppState>): ContextActions {
   };
 
   /** Reads the settings the projection needs. A failure leaves the meter as it was. */
-  async function refreshRuntime(): Promise<void> {
+  async function refreshRuntime(current?: SettingsView): Promise<void> {
     const connection = store.get().connection;
     if (connection.kind !== "connected") return;
     const ticket = ++runtimeTicket;
     try {
-      const view = await retryWhenBusy(() => connection.api.getSettings());
+      const view = current ?? await retryWhenBusy(() => connection.api.getSettings());
       if (ticket !== runtimeTicket || store.get().connection !== connection) return;
       const runtime = deriveContinuationRuntime(view, false);
       const route = generationRouteKey(view.effectiveProse);
