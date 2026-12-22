@@ -1,3 +1,4 @@
+import { generateAdvisorContinuations, type PreparedContinuation } from "./advisor-continuations.js";
 import { randomUUID } from "node:crypto";
 import { activeImageAttachments, renderPromptPlan } from "../shared/prompt-plan.js";
 import { resolveAuthorBrief } from "../shared/author-brief.js";
@@ -51,7 +52,7 @@ import {
 } from "../shared/writing-prompt-runtime.js";
 import { DEFAULT_WRITING_PROMPT_SETTINGS } from "../shared/settings-v5-writing.js";
 import type { FactBudgetDrop } from "../shared/fact-budget.js";
-import type { SettingsStore } from "./settings.js";
+import type { LoadedGenerationSettings, SettingsStore } from "./settings.js";
 import type { ProviderStoryRuntime } from "./story-mutation-runtime.js";
 import { activeProseFingerprint, hasCommittedGeneration, requireNode } from "./story-nodes.js";
 import {
@@ -63,7 +64,7 @@ import {
 import { SYNTHESIS_DIRECTION } from "../shared/take-merge.js";
 import { mergeFactScanText } from "../shared/fact-scan.js";
 import { addMergeSources, loadTakePair, mergeDirection, mergeRecordEntries, parseTakeMerge } from "./take-merge.js";
-import { parseWorkerContinueImages } from "./worker-continue-target.js";
+import { parseAdvisorDirections, parseWorkerContinueImages } from "./worker-continue-target.js";
 import { inlinePrefill, prepareTokenContinuation, type TokenRecordReader } from "./token-continuation.js";
 import { tokenPrefillRefusal } from "../shared/token-continuation.js";
 import { newTakeText } from "../shared/stopped-generation.js";
@@ -247,7 +248,80 @@ export async function continueStory(
   signal: AbortSignal,
   hooks: ContinueStoryHooks = {}
 ): Promise<Story | null> {
-  const { providerStarted = () => {}, bindIntent, onFactsDropped, onReasoning, imageStore } = hooks;
+  const preceding = body.advisorDirections === undefined ? [] : parseAdvisorDirections(body.advisorDirections);
+  if (preceding.length && (body.parentId === undefined || body.appendTo !== undefined
+    || body.merge !== undefined || body.alternative !== undefined || body.images !== undefined
+    || !requireString(body.instruction, "instruction").trim())) {
+    throw new HttpError(400, "Advisor directions require sibling takes without new images.");
+  }
+  let snapshot: Promise<LoadedGenerationSettings> | undefined;
+  const loadGeneration = () => snapshot ??= settingsStore.loadGeneration("prose");
+  const visible = await prepareContinuation(id, body, stories, loadGeneration, promptCacheRuntime,
+    generationAdmission, onDelta, signal, hooks);
+  if (!visible || !("generate" in visible)) return visible;
+  const requests: PreparedContinuation[] = [];
+  for (const instruction of preceding) {
+    const sibling = await prepareContinuation(id, { parentId: body.parentId, instruction, genId: randomUUID() },
+      stories, loadGeneration, promptCacheRuntime, generationAdmission, null, signal, { imageStore: hooks.imageStore });
+    if (!sibling || !("generate" in sibling)) return sibling;
+    requests.push(sibling);
+  }
+  requests.push(visible);
+  await hooks.bindIntent?.(visible.settings, preceding.length
+    ? { kind: "advisor-directions", continuations: requests.map((request) => request.intent) }
+    : visible.intent);
+  const start = hooks.providerStarted ?? (() => {});
+  const effect = preceding.length
+    ? await generateAdvisorContinuations(requests, signal, start)
+    : await visible.generate(signal, start);
+  if (!effect) {
+    if (preceding.length && signal.aborted) visible.rememberStoppedGenerationHandoff();
+    return null;
+  }
+  try {
+    const committed = await stories.commitProviderEffect(id, effect);
+    // This attempt committed directly (it never stopped, so it never captured
+    // its own handoff above) — any handoff still sitting in this genId's slot
+    // belongs to an earlier, superseded attempt (Stop raced a retry that then
+    // completed on its own). That attempt's stop-save can no longer be the
+    // one true record of this genId, so its revision pin must go now, not
+    // wait for a stop-save commit that will never come. A duplicate-genId
+    // commit above (`changed: false`) still resolves rather than throwing, so
+    // it discards here too. A thrown commit must not reach this line — the
+    // lease and handoff stay intact for whatever retry follows.
+    generationAdmission.discardSupersededGenerationRecordHandoff(id, effect.genId!);
+    return committed;
+  } catch (error) {
+    // Stop can arrive during token lookup, after the provider terminal.
+    // The later save needs the same metadata as a stop during streaming.
+    if (error instanceof GenerationStoppedError) visible.rememberStoppedGenerationHandoff();
+    if (error instanceof HttpError
+      && error.code === "story_manifest_requires_successor") {
+      throw error;
+    }
+    if (error instanceof GenerationResultError) throw error;
+    if (error instanceof HttpError && error.status === 404) {
+      throw new GenerationResultError(
+        409,
+        "The story was deleted while writing."
+      );
+    }
+    throw error;
+  }
+}
+
+async function prepareContinuation(
+  id: string,
+  body: Record<string, unknown>,
+  stories: ProviderStoryRuntime<"continueStory">,
+  loadGeneration: () => Promise<LoadedGenerationSettings>,
+  promptCacheRuntime: PromptCacheRuntime,
+  generationAdmission: GenerationAdmissionRegistry,
+  onDelta: DeltaConsumer | null,
+  signal: AbortSignal,
+  hooks: ContinueStoryHooks
+): Promise<PreparedContinuation | Story | null> {
+  const { onFactsDropped, onReasoning, imageStore } = hooks;
   if (signal.aborted) return null;
   const draftImageReferences = parseWorkerContinueImages(body.images);
   if (draftImageReferences.length > 0 && !imageInputEntryPointsOpen(hooks.imageEntryPointsOpen)) {
@@ -359,7 +433,7 @@ export async function continueStory(
   // `resolveImageInputCapability` for a text-only request, so this value sits
   // unused for the common case, and the request's own text-only bytes never
   // change either way. Writing prompts come from that same active revision.
-  const { settings, promptCache, imageInputCapability, writing } = await settingsStore.loadGeneration("prose");
+  const { settings, promptCache, imageInputCapability, writing } = await loadGeneration();
   if (signal.aborted) return null;
   const genuineAppend = appendTo !== null;
   if (prefill !== null) {
@@ -381,7 +455,7 @@ export async function continueStory(
   const model = settings.provider === "dry-run" ? "dry-run" : settings.model;
   // Record it now: a Stop that saves the partial must credit this model, even if
   // the user switches models while the stream is still running.
-  generationAdmission.rememberModel(id, genId, model);
+  if (onDelta) generationAdmission.rememberModel(id, genId, model);
   // The stored override rides in ahead of built-in model knowledge, exactly
   // the explicit-override-first order `resolveImageInputCapability`
   // (shared/image-input-capabilities.ts) already documents.
@@ -438,8 +512,8 @@ export async function continueStory(
   // the prompt is never reported as if nothing had been dropped (issue #281
   // review finding I).
   onFactsDropped?.([...budgetedFacts.dropped, ...admission.dropped]);
-  if (!genuineAppend) generationAdmission.rememberContinueDirection(id, genId, instruction);
-  await bindIntent?.(settings, {
+  if (onDelta && !genuineAppend) generationAdmission.rememberContinueDirection(id, genId, instruction);
+  const intent = {
     kind: "continue",
     story: { title: story.title, nodes: story.nodes, chapterBreaks: story.chapterBreaks },
     contextPartIds: [...contextParts, ...(sources ?? [])].map((part) => part.id),
@@ -454,7 +528,7 @@ export async function continueStory(
     instruction: promptInstruction,
     appendTo,
     parentId
-  });
+  };
   const prefix = prefill?.part.text ?? "";
   const continuationOutput = continuation.requiresEcho
     ? new AnchoredOutputFilter(continuation.leftAnchor, "", "", true)
@@ -484,7 +558,7 @@ export async function continueStory(
     return reasoningSafeToStore(captured, prose, providerSecrets.secrets);
   };
   const rememberStoppedGenerationHandoff = () => {
-    if (partialOutput.text.trim().length === 0) return;
+    if (!onDelta || partialOutput.text.trim().length === 0) return;
     const emittedText = prefix + partialOutput.text;
     const reasoningSafeWithRawProse = reasoningForTake(partialOutput.text, emittedText);
     const handoff = captureGenerationRecordHandoff({
@@ -538,74 +612,74 @@ export async function continueStory(
     resolvedImages.attachments.map((attachment) => attachment.objectId),
     resolvedImages.leaseIds
   );
-  let raw: string | null;
-  try {
-    // A Stop during leading whitespace must not save a prefix-only take.
-    let pendingPrefix = prefix;
-    const emit: DeltaConsumer = prefill === null ? onDelta : (delta) => {
-      if (pendingPrefix && !delta.trim()) {
-        pendingPrefix += delta;
-        return;
+  const generate: PreparedContinuation["generate"] = async (signal, providerStarted) => {
+    let raw: string | null;
+    try {
+      // A Stop during leading whitespace must not save a prefix-only take.
+      let pendingPrefix = prefix;
+      const emit: DeltaConsumer = onDelta === null ? () => {} : prefill === null ? onDelta : (delta) => {
+        if (pendingPrefix && !delta.trim()) {
+          pendingPrefix += delta;
+          return;
+        }
+        const text = pendingPrefix + delta;
+        pendingPrefix = "";
+        return onDelta(text);
+      };
+      raw = await streamModel(settings, continuation.prompt, signal, emit, {
+        tokenPrefill: prefill?.part.text,
+        output: continuationOutput,
+        providerStarted,
+        promptCache: createPromptCacheRequest(
+          promptCacheRuntime,
+          promptCache,
+          id,
+          continuation.prompt.operation
+        ),
+        storySampling: storySamplingBias(story),
+        tokenProbabilities,
+        generationRecord: generationRecordCollector,
+        partialOutput,
+        onReasoning: reasoning.onReasoning,
+        providerSecrets,
+        imageBytes,
+        imageCapability
+      });
+    } catch (error) {
+      // A clean provider timeout after the opening already diverged from the
+      // required echo is a timeout masking an echo rejection. The rejection
+      // is the truth: rethrow it without the clean-timeout stamp, so a caller
+      // that preserves streamed prose on timeouts keeps none of this output.
+      const timeout = timeoutProvenanceOf(error);
+      if (timeout !== null && continuationOutput?.prefixRejected === true) {
+        throw rejectedContinuationEcho();
       }
-      const text = pendingPrefix + delta;
-      pendingPrefix = "";
-      return onDelta(text);
-    };
-    raw = await streamModel(settings, continuation.prompt, signal, emit, {
-      tokenPrefill: prefill?.part.text,
-      output: continuationOutput,
-      providerStarted,
-      promptCache: createPromptCacheRequest(
-        promptCacheRuntime,
-        promptCache,
-        id,
-        continuation.prompt.operation
-      ),
-      storySampling: storySamplingBias(story),
-      tokenProbabilities,
-      generationRecord: generationRecordCollector,
-      partialOutput,
-      onReasoning: reasoning.onReasoning,
-      providerSecrets,
-      imageBytes,
-      imageCapability
-    });
-  } catch (error) {
-    // A clean provider timeout after the opening already diverged from the
-    // required echo is a timeout masking an echo rejection. The rejection
-    // is the truth: rethrow it without the clean-timeout stamp, so a caller
-    // that preserves streamed prose on timeouts keeps none of this output.
-    const timeout = timeoutProvenanceOf(error);
-    if (timeout !== null && continuationOutput?.prefixRejected === true) {
+      // The TUI offers clean-timeout prose through the same later createNode
+      // save as a user Stop. Preserve its server-owned metadata before the
+      // timeout leaves this request.
+      if (timeout !== null) rememberStoppedGenerationHandoff();
+      throw error;
+    }
+    if (raw === null) {
+      if (continuationOutput?.prefixRejected === true) {
+        throw rejectedContinuationEcho();
+      }
+      // A genuine stop: whatever streamed is what the client already has and
+      // may separately ask to save via createNode, keyed by this same genId.
+      // Hand off what this attempt actually sent, so that later commit can
+      // attach a truthful Generation Record instead of none at all — but only
+      // when the provider layer captured something, which happens only once a
+      // byte actually streamed (never for a stop before the first one).
+      rememberStoppedGenerationHandoff();
+      return null;
+    }
+    if (continuation.requiresEcho && continuationOutput?.matchedPrefix !== true) {
       throw rejectedContinuationEcho();
     }
-    // The TUI offers clean-timeout prose through the same later createNode
-    // save as a user Stop. Preserve its server-owned metadata before the
-    // timeout leaves this request.
-    if (timeout !== null) rememberStoppedGenerationHandoff();
-    throw error;
-  }
-  if (raw === null) {
-    if (continuationOutput?.prefixRejected === true) {
-      throw rejectedContinuationEcho();
-    }
-    // A genuine stop: whatever streamed is what the client already has and
-    // may separately ask to save via createNode, keyed by this same genId.
-    // Hand off what this attempt actually sent, so that later commit can
-    // attach a truthful Generation Record instead of none at all — but only
-    // when the provider layer captured something, which happens only once a
-    // byte actually streamed (never for a stop before the first one).
-    rememberStoppedGenerationHandoff();
-    return null;
-  }
-  if (continuation.requiresEcho && continuationOutput?.matchedPrefix !== true) {
-    throw rejectedContinuationEcho();
-  }
-  // A continuation owns its first character: it may be a space, punctuation,
-  // newline, or the rest of an unfinished word. The prepared effect rechecks
-  // the current story at the short terminal phase and deduplicates a racing
-  // Stop by generation ID.
-  try {
+    // A continuation owns its first character: it may be a space, punctuation,
+    // newline, or the rest of an unfinished word. The prepared effect rechecks
+    // the current story at the short terminal phase and deduplicates a racing
+    // Stop by generation ID.
     const parent = parentId === null ? null : nodeById(story, parentId);
     const committedText = appendTo === null ? newTakeText(prefix + raw, prefill !== null) : raw;
     const generationRecord = finalizeRequiredGenerationRecord({
@@ -620,7 +694,7 @@ export async function continueStory(
       entries: () => mergeEntries ?? continuationRecordEntries(story, continuationRecordSourceEntries),
       collector: generationRecordCollector
     });
-    const committed = await stories.commitProviderEffect(id, {
+    return {
       kind: "continue",
       parentId,
       appendTo,
@@ -643,35 +717,9 @@ export async function continueStory(
       reasoning: reasoningForTake(raw, committedText),
       imageAttachments: resolvedImages.attachments.length === 0 ? undefined : resolvedImages.attachments,
       cancelled: signal
-    });
-    // This attempt committed directly (it never stopped, so it never captured
-    // its own handoff above) — any handoff still sitting in this genId's slot
-    // belongs to an earlier, superseded attempt (Stop raced a retry that then
-    // completed on its own). That attempt's stop-save can no longer be the
-    // one true record of this genId, so its revision pin must go now, not
-    // wait for a stop-save commit that will never come. A duplicate-genId
-    // commit above (`changed: false`) still resolves rather than throwing, so
-    // it discards here too. A thrown commit must not reach this line — the
-    // lease and handoff stay intact for whatever retry follows.
-    generationAdmission.discardSupersededGenerationRecordHandoff(id, genId);
-    return committed;
-  } catch (error) {
-    // Stop can arrive during token lookup, after the provider terminal.
-    // The later save needs the same metadata as a stop during streaming.
-    if (error instanceof GenerationStoppedError) rememberStoppedGenerationHandoff();
-    if (error instanceof HttpError
-      && error.code === "story_manifest_requires_successor") {
-      throw error;
-    }
-    if (error instanceof GenerationResultError) throw error;
-    if (error instanceof HttpError && error.status === 404) {
-      throw new GenerationResultError(
-        409,
-        "The story was deleted while writing."
-      );
-    }
-    throw error;
-  }
+    };
+  };
+  return { settings, intent, generate, rememberStoppedGenerationHandoff };
 }
 
 export async function rewriteNode(

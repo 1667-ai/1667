@@ -60,6 +60,7 @@ export interface GenerationContinueRequest {
   /** A reviewed direction keeps its parent even if the reader moves focus. */
   readonly parentId?: string | null;
   readonly merge?: ContinueTarget["merge"];
+  readonly advisorDirections?: readonly string[];
   readonly reviewedVersion?: StoryPayload["aggregateVersion"];
   readonly retakeOf?: string;
   readonly tokenTarget?: TokenRetakeTarget;
@@ -725,7 +726,8 @@ export function createGenerationActions(
           storyId,
           requestedInstruction,
           genId,
-          { ...continueTargetOf(plan.target), ...request.tokenTarget, ...(request.merge && { merge: request.merge }) },
+          { ...continueTargetOf(plan.target), ...request.tokenTarget, ...(request.merge && { merge: request.merge }),
+            ...(request.advisorDirections && { advisorDirections: request.advisorDirections }) },
           (delta) => {
             if (!isCurrentRun(run) || !connectionCurrent(run)) return;
             appendBufferText(run.buffer, delta);

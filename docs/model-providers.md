@@ -529,8 +529,15 @@ setting. This option does not change Continue.
    selected line.
 6. Press `Ctrl+S` to start Continue. To cancel before you start, press `Esc`.
 
-1667 runs Continue once for each selected direction, in order. The results
-are sibling takes. If you stop a request, 1667 skips the remaining directions.
+1667 sends one Continue request for each selected direction. If llama.cpp
+reports two or more slots for the prose model, 1667 can send requests
+together. Each group uses a maximum of one request per slot. If 1667 cannot
+get the slot count, it sends one request at a time.
+
+1667 shows the text for the last direction in each group. It saves the
+completed group as sibling takes in selection order. If a request fails,
+1667 discards the group. If you stop a request, 1667 stops the group and
+skips the remaining directions.
 If the provider refuses a request, 1667 shows the directions again.
 Only the directions that still need a take stay selected. If 1667 saves a
 partial take after a timeout, it clears the selection for that direction.

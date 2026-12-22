@@ -108,7 +108,7 @@ export function createContentActions(
     onTakeComplete: facts.suggest,
     ...(deps.createScheduler === undefined ? {} : { createScheduler: deps.createScheduler })
   });
-  const directions = createDirectionActions(store, generation, story.load, facts.suggest);
+  const directions = createDirectionActions(store, generation, story.load, facts.suggest, context.refreshRuntime);
   const takeMerge = createTakeMergeActions(store, generation, story.load);
   const compose = createComposeActions(store, { story, generation });
   const editor = createEditorActions(store, { story });

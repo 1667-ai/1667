@@ -162,6 +162,7 @@ export async function generateTake(
   backend?: ActionRunner,
   retake?: { target: TokenRetakeTarget; viewer: NonNullable<RuntimeState["probs"]> }
     | { target: { merge: TakeMerge }; reviewedVersion: StoryPayload["aggregateVersion"]; viewer?: never }
+    | { target: { advisorDirections: readonly string[] }; reviewedVersion: StoryPayload["aggregateVersion"]; viewer?: never }
 ): Promise<ContinueResult> {
   if (regenerateNode === null && blockUncertainRootCreation(state)) {
     restorePendingGenerationDraft(state, pendingDraft);

@@ -98,3 +98,75 @@ providerTest("llama.cpp context rejection refreshes the web meter without resend
   assert.equal(store.get().context.projection?.contextWindow, 4096);
   assert.equal(requests.filter((body) => body.stream).length, 1);
 });
+
+const directions = ["Hide the key.", "Break the lock.", "Open the window."];
+
+for (const slots of [1, 2, 4]) {
+  providerTest(`advisor continuations respect ${slots} llama.cpp slots and save in selection order`, async (t) => {
+    let peak = 0;
+    let active = 0;
+    let suggestions = 0;
+    const { api, capacity } = await connect(t, async (body, response) => {
+      if (!body.stream) return void response.writeHead(404).end();
+      const prompt = JSON.stringify(body.messages);
+      const index = directions.findIndex((text) => prompt.includes(text));
+      if (index < 0) {
+        suggestions++;
+        return stream(response, [directions.join("\n")]);
+      }
+      peak = Math.max(peak, ++active);
+      // The first direction finishes last in each parallel group.
+      await new Promise((resolve) => setTimeout(resolve, (3 - index) * 80));
+      active--;
+      stream(response, [`The keeper chose option ${index + 1}.`]);
+    });
+    capacity.slots = slots;
+    const { id } = await api.createStory("North Light");
+    const story = await api.createNode(id, { parentId: null, text: "The keeper stopped." });
+    const parentId = story.path[0]!.id;
+    const store = storeOpenOn(story, parentId);
+    store.set((state) => ({ ...state, connection: connectedState(api) }));
+    const { actions } = createActionsForStore(store);
+    await actions.context.refreshRuntime();
+    await actions.directions.suggest();
+    assert.deepEqual(store.get().directions?.choices?.map((item) => item.direction), directions, toasts(store).join());
+    for (const index of directions.keys()) actions.directions.change(index, { selected: true });
+    await actions.directions.submit();
+    assert.equal(suggestions, 1);
+    assert.equal(peak, Math.min(3, slots), toasts(store).join());
+    const saved = await api.loadStory(id);
+    assert.equal(saved.path.at(-1)?.instruction, directions[2]);
+    const siblings = saved.nodes.filter((part) => part.parentId === parentId);
+    assert.equal(siblings.length, 3);
+    const takes = [];
+    for (const part of siblings) {
+      takes.push((await api.switchLine(id, part.id)).path.at(-1)!);
+      assert.equal((await api.getGenerationRecords(id, part.id)).length, 1);
+    }
+    assert.deepEqual(takes.map((part) => part.instruction), directions);
+    assert.equal(new Set(takes.map((part) => part.genId)).size, 3);
+    assert.equal(store.get().directions, null);
+  });
+}
+
+providerTest("a failed parallel continuation leaves no sibling takes and keeps the choices for retry", async (t) => {
+  const { api, capacity } = await connect(t, (body, response) => {
+    const prompt = JSON.stringify(body.messages);
+    if (prompt.includes(directions[0]!)) {
+      response.writeHead(400).end(JSON.stringify({ error: { message: "Direction refused" } }));
+    } else if (prompt.includes(directions[1]!)) stream(response, ["The keeper waited."]);
+    else stream(response, [directions.join("\n")]);
+  });
+  capacity.slots = 2;
+  const story = await api.createStory("North Light");
+  const store = storeOpenOn(story, null);
+  store.set((state) => ({ ...state, connection: connectedState(api) }));
+  const { actions } = createActionsForStore(store);
+  await actions.context.refreshRuntime();
+  await actions.directions.suggest();
+  for (const index of [0, 1]) actions.directions.change(index, { selected: true });
+  await actions.directions.submit();
+  assert.match(toasts(store).join(), /Direction refused/);
+  assert.equal((await api.loadStory(story.id)).nodes.length, 0);
+  assert.deepEqual(store.get().directions?.choices?.map((choice) => choice.selected), [true, true, false]);
+});

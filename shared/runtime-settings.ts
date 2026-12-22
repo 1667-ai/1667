@@ -10,6 +10,7 @@ import { writingPromptSettingsFromAuthorBrief, type WritingPromptSettings } from
 export interface GenerationRuntimeState {
   model: string;
   contextWindow: number | null;
+  proseSlots?: number;
   maxTokens: number;
   systemPrompt: string;
   assistantPrefill: boolean;
@@ -54,6 +55,7 @@ export function deriveContinuationRuntime(
       continuationPromptLayout
     ),
     activeWriting: view.activeWriting,
+    proseSlots: !demo && view.dataFormat === 2 ? view.effectiveProseSlots ?? 1 : 1,
     imageTokenStrategy: ceiling === undefined || ceiling === null ? ceiling : { kind: "explicit-ceiling", ceiling }
   };
 }

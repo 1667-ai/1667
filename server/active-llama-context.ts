@@ -41,6 +41,7 @@ export class ActiveLlamaContext {
     const windows = view.activeRevision === this.revision ? new Map(this.windows) : new Map<string, number>();
     const requests = new Map<string, ReturnType<typeof detectLlamaCapacity>>();
     const models = { ...view.document.models };
+    let effectiveProseSlots: number | undefined;
     await Promise.all((["default", "prose"] as const).map(async (purpose) => {
       const runtime = resolveSettingsRuntimeSnapshot(snapshot, resolver, purpose);
       if (runtime.providerRuntime.preset !== "llama-cpp") return;
@@ -48,7 +49,9 @@ export class ActiveLlamaContext {
       const key = JSON.stringify([connectionId, runtime.settings.model]);
       const request = requests.get(key) ?? detectLlamaCapacity(runtime.settings);
       requests.set(key, request);
-      const detected = (await request)?.contextWindow ?? windows.get(modelId);
+      const capacity = await request;
+      if (purpose === "prose" && capacity && capacity.slots > 1) effectiveProseSlots = capacity.slots;
+      const detected = capacity?.contextWindow ?? windows.get(modelId);
       if (!detected) return;
       windows.set(modelId, detected);
       const manual = document.models[modelId]!.overrides.contextWindow;
@@ -63,6 +66,6 @@ export class ActiveLlamaContext {
       this.revision = view.activeRevision;
       this.windows = windows;
     }
-    return { ...view, document: { ...view.document, models } };
+    return { ...view, document: { ...view.document, models }, ...(effectiveProseSlots && { effectiveProseSlots }) };
   }
 }

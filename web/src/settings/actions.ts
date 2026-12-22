@@ -4,7 +4,7 @@ import { createDurableMutationId } from "../../../shared/durable-mutation-id.js"
 import { SETTINGS_PROVIDER_CHOICES, type SettingsProviderChoiceId } from "../../../shared/settings-provider-choices.js";
 import { settingsActivationFailureText } from "../../../shared/settings-activation-text.js";
 import { settingsMutationFailureAction } from "../../../shared/settings-mutation-failure.js";
-import { buildSettingsSaveDocument } from "../../../shared/settings-save-document.js";
+import { buildSettingsSaveDocument, refreshLlamaContext } from "../../../shared/settings-save-document.js";
 import {
   settingsSubscriptionAutoPreset,
   settingsSubscriptionLoginHint
@@ -262,7 +262,7 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
       }));
       if (only !== null) {
         syncDiscovery(false);
-        scheduleProbe();
+        scheduleProbe(only.remoteId !== now.draft.generation.model);
       }
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -276,22 +276,22 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
 
   // --- context size -------------------------------------------------------
 
-  function needsProbe(current: LoadedSettings): boolean {
+  function needsProbe(current: LoadedSettings, modelChanged: boolean): boolean {
     return current.view.editable && current.draft.document !== null
       && current.draft.generation.model.trim().length > 0
-      && current.draft.generation.contextWindow === null
+      && (current.draft.generation.contextWindow === null || (modelChanged && refreshLlamaContext(current.draft)))
       && !isSubscriptionDraft(current.draft);
   }
 
-  function scheduleProbe(): void {
+  function scheduleProbe(modelChanged = false): void {
     if (probeTimer !== null) clearTimeout(probeTimer);
     probeTimer = null;
     const current = loaded();
-    if (current === null || !needsProbe(current)) return;
+    if (current === null || !needsProbe(current, modelChanged)) return;
     probeTimer = setTimeout(() => {
       probeTimer = null;
       const now = loaded();
-      if (now !== null && needsProbe(now)) void probe(true);
+      if (now !== null && needsProbe(now, modelChanged)) void probe(true);
     }, PROBE_DEBOUNCE_MS);
   }
 
@@ -373,7 +373,7 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
       ...extra
     }));
     syncDiscovery(false);
-    scheduleProbe();
+    scheduleProbe(before.draft.generation.model !== after.draft.generation.model);
   }
 
   const setInvalid = (key: string, invalid: InvalidField | null): void => {

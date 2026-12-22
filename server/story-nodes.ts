@@ -347,7 +347,7 @@ export function hasCommittedGeneration(
  * completions: genId idempotency, append-vs-new-take dispatch, and the
  * first-node auto-title must stay identical no matter which route runs.
  * Caller holds the story lock and saves unless `duplicate`. */
-export function commitTake(story: Story, commit: TakeCommit): { duplicate: boolean } {
+export function commitTake(story: Story, commit: TakeCommit, activateOverride?: boolean): { duplicate: boolean } {
   if (commit.genId !== null && hasCommittedGeneration(story, commit.genId)) {
     return { duplicate: true };
   }
@@ -383,8 +383,8 @@ export function commitTake(story: Story, commit: TakeCommit): { duplicate: boole
   );
   if (commit.committedAt !== undefined) node.createdAt = commit.committedAt;
   if (commit.prefillEdits) Object.assign(node, commit.prefillEdits);
-  const activate = commit.expectedLineFingerprint === undefined
-    || activeProseFingerprint(story) === commit.expectedLineFingerprint;
+  const activate = activateOverride ?? (commit.expectedLineFingerprint === undefined
+    || activeProseFingerprint(story) === commit.expectedLineFingerprint);
   createTake(story, node, { activate });
   if (commit.tokenProbabilities !== undefined && commit.tokenProbabilities !== null) {
     const offset = commit.tokenProbabilityOffset ?? 0;

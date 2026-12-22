@@ -71,15 +71,23 @@ export async function writeDirections(
   choices: readonly DirectionChoice[],
   parentId: string | null,
   sibling: StoryNode | null,
-  write: (instruction: string, sibling: StoryNode | null, index: number) => Promise<ContinueResult>
+  write: (instruction: string, sibling: StoryNode | null, index: number, preceding?: readonly string[]) => Promise<ContinueResult>,
+  slots = 1
 ) {
   const remaining = [...choices];
-  for (const [index, choice] of choices.entries()) {
-    if (!choice.selected) continue;
-    const result = await write(choice.direction.trim(), sibling, index);
+  const selected = choices.flatMap((choice, index) => choice.selected ? [index] : []);
+  const width = Math.max(1, Math.min(3, slots));
+  for (let start = 0; start < selected.length; start += width) {
+    const group = selected.slice(start, start + width);
+    // The last choice owns the visible stream and any partial save.
+    const index = group.at(-1)!;
+    const preceding = group.slice(0, -1).map((i) => choices[i]!.direction.trim());
+    const result = await write(choices[index]!.direction.trim(), sibling, index, preceding.length ? preceding : undefined);
     if (result.kind === "stopped") return null;
     if (result.kind === "failed") break;
-    remaining[index] = { ...choice, selected: false };
+    for (const i of result.kind === "partial" ? [index] : group) {
+      remaining[i] = { ...choices[i]!, selected: false };
+    }
     if (result.kind === "uncertain") {
       return { choices: remaining, sibling, pendingGenId: result.genId, pendingIndex: index };
     }
