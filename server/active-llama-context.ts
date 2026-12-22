@@ -15,19 +15,20 @@ type EditableView = Extract<SettingsView, { editable: true }>;
 export class ActiveLlamaContext {
   private revision = 0;
   private windows = new Map<string, number>();
-  private ticket = 0;
+  private readonly pending = new Map<string, ReturnType<typeof detectLlamaCapacity>>();
+
+  private remember(revision: number, modelId: string, detected: number): void {
+    if (revision < this.revision) return;
+    if (revision !== this.revision) this.windows.clear();
+    this.revision = revision;
+    this.windows.set(modelId, detected);
+  }
 
   apply(snapshot: SettingsRuntimeSnapshot, modelId: string, settings: GenerationSettings, fresh?: number | null): void {
     if (providerRuntimeFor(settings).preset !== "llama-cpp") return;
     const model = settingsRuntimeSnapshotActiveDocument(snapshot).models[modelId]!;
     const revision = effectiveSettingsStateRevision(snapshot.state);
-    if (fresh && revision >= this.revision) {
-      // An advisor request can be the first observation after activation.
-      ++this.ticket;
-      if (revision !== this.revision) this.windows.clear();
-      this.revision = revision;
-      this.windows.set(modelId, fresh);
-    }
+    if (fresh) this.remember(revision, modelId, fresh);
     const detected = fresh ?? (revision === this.revision ? this.windows.get(modelId) : undefined) ?? model.discovered.contextWindow;
     if (detected === undefined) return;
     settings.contextWindow = Math.min(model.overrides.contextWindow ?? detected, detected);
@@ -38,7 +39,6 @@ export class ActiveLlamaContext {
     readSnapshot: () => Promise<SettingsRuntimeSnapshot>,
     resolver: SettingsRuntimeResolver
   ): Promise<EditableView> {
-    const ticket = ++this.ticket;
     if (view.pendingRevision === null
       && !Object.values(view.document.connections).some((connection) => connection.preset === "llama-cpp")) {
       return view;
@@ -47,8 +47,6 @@ export class ActiveLlamaContext {
     const snapshot = await readSnapshot().catch(() => null);
     if (!snapshot || view.activeRevision !== effectiveSettingsStateRevision(snapshot.state)) return view;
     const document = settingsRuntimeSnapshotActiveDocument(snapshot);
-    const windows = view.activeRevision === this.revision ? new Map(this.windows) : new Map<string, number>();
-    const requests = new Map<string, ReturnType<typeof detectLlamaCapacity>>();
     const models = { ...view.document.models };
     let effectiveProseSlots: number | undefined;
     await Promise.all((["default", "prose", "utility"] as const).map(async (purpose) => {
@@ -63,14 +61,15 @@ export class ActiveLlamaContext {
         return;
       }
       const { modelId, connectionId } = runtime.route;
-      const key = JSON.stringify([connectionId, runtime.settings.model]);
-      const request = requests.get(key) ?? detectLlamaCapacity(runtime.settings);
-      requests.set(key, request);
+      const key = JSON.stringify([view.activeRevision, connectionId, runtime.settings.model]);
+      const request = this.pending.get(key) ?? detectLlamaCapacity(runtime.settings).finally(() => this.pending.delete(key));
+      this.pending.set(key, request);
       const capacity = await request;
       if (purpose === "prose" && capacity && capacity.slots > 1) effectiveProseSlots = capacity.slots;
-      const detected = capacity?.contextWindow ?? windows.get(modelId) ?? model.discovered.contextWindow;
+      if (capacity?.contextWindow) this.remember(view.activeRevision, modelId, capacity.contextWindow);
+      const cached = view.activeRevision === this.revision ? this.windows.get(modelId) : undefined;
+      const detected = capacity?.contextWindow ?? cached ?? model.discovered.contextWindow;
       if (!detected) return;
-      windows.set(modelId, detected);
       if (purpose !== "utility") {
         const effective = purpose === "default" ? view.effective : view.effectiveProse;
         effective.contextWindow = Math.min(model.overrides.contextWindow ?? detected, detected);
@@ -80,10 +79,6 @@ export class ActiveLlamaContext {
         models[modelId] = { ...previous, discovered: { ...previous.discovered, contextWindow: detected } };
       }
     }));
-    if (ticket === this.ticket && view.activeRevision >= this.revision) {
-      this.revision = view.activeRevision;
-      this.windows = windows;
-    }
     return { ...view, document: { ...view.document, models }, ...(effectiveProseSlots && { effectiveProseSlots }) };
   }
 }

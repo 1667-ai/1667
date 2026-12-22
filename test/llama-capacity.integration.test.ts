@@ -11,10 +11,12 @@ import { currentDataFormatTestApp, fakeModel, modelSettings, providerTest, strea
 import { connectedState, createActionsForStore, fakeApi, linearPayload, storeOpenOn, toasts } from "./web-story-fixtures.js";
 
 async function connect(t: TestContext, reply: Parameters<typeof fakeModel>[1], manual?: number) {
-  const capacity = { size: 8192, slots: 1, props: true, delay: 0, model: "test-model", aliases: [] as string[] };
+  const capacity = { size: 8192, slots: 1, props: true, delay: 0, model: "test-model", aliases: [] as string[],
+    contextLength: undefined as number | undefined };
   const model = await fakeModel(t, reply, undefined, async (path) => {
     if (path === "/v1/models") return { data: [{
-      id: capacity.model, aliases: capacity.aliases, owned_by: "llamacpp", meta: { n_ctx: capacity.size, n_ctx_train: 262144 }
+      id: capacity.model, aliases: capacity.aliases, owned_by: "llamacpp", context_length: capacity.contextLength,
+      meta: { n_ctx: capacity.size, n_ctx_train: 262144 }
     }] };
     if (path === "/props" && capacity.props) {
       if (capacity.delay) await new Promise((resolve) => setTimeout(resolve, capacity.delay));
@@ -60,6 +62,8 @@ providerTest("llama.cpp discovery and reconnect follow the loaded slot even if p
   assert.equal(next.effectiveProse.contextWindow, 65536);
   capacity.size = -1;
   assert.equal((await api.discoverModels(target)).models[0]?.contextWindow, null);
+  capacity.contextLength = 4096;
+  assert.equal((await api.probeContextWindow(target)).contextWindow, 4096);
   capacity.model = "other";
   capacity.props = true;
   capacity.size = 2048;

@@ -284,14 +284,19 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
   }
 
   function scheduleProbe(modelChanged = false): void {
+    const current = loaded();
+    // A sampler edit must not cancel the pending live check of a catalog size.
+    if (probeTimer !== null && !modelChanged && current && refreshLlamaContext(current.draft)) return;
     if (probeTimer !== null) clearTimeout(probeTimer);
     probeTimer = null;
-    const current = loaded();
     if (current === null || !needsProbe(current, modelChanged)) return;
+    const target = targetIdentity(current);
+    const model = current.draft.generation.model;
     probeTimer = setTimeout(() => {
       probeTimer = null;
       const now = loaded();
-      if (now !== null && needsProbe(now, modelChanged)) void probe(true);
+      if (now !== null && targetIdentity(now) === target && now.draft.generation.model === model
+        && needsProbe(now, modelChanged)) void probe(true);
     }, PROBE_DEBOUNCE_MS);
   }
 
@@ -319,7 +324,8 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
     const stale = (): boolean => {
       const now = loaded();
       return ticket !== probeTicket || now === null || targetIdentity(now) !== target
-        || now.draft.generation.model !== model || now.draft.generation.contextWindow !== context;
+        || now.draft.generation.model !== model || now.draft.generation.contextWindow !== context
+        || (automatic && context !== null && !refreshLlamaContext(now.draft));
     };
     try {
       const { contextWindow } = await requireApi(store).probeContextWindow(probeTargetFor(current));

@@ -85,6 +85,8 @@ export async function writeDirections(
     const result = await write(choices[index]!.direction.trim(), sibling, index, preceding.length ? preceding : undefined);
     if (result.kind === "stopped") return null;
     if (result.kind === "failed") break;
+    // A lost response can hide a completed group. Only a confirmed partial
+    // save path proves the other requests were discarded.
     const partial = result.kind === "partial" || ("partial" in result && result.partial);
     for (const i of partial ? [index] : group) {
       remaining[i] = { ...choices[i]!, selected: false };

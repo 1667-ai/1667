@@ -190,7 +190,7 @@ export const CONTEXT_PROBE_DEBOUNCE_MS = 150;
 /** The preconditions that decide whether the overlay's current model
  * identity still needs a context-window probe at all: the overlay is still
  * current and editable with a document to write into, the model field is
- * not blank, and no context window is already known. Extracted so this
+ * not blank, and the window is unknown or automatic on llama.cpp. Extracted so this
  * module stays the probe engine and nothing else has to re-derive "does
  * this draft still need probing" — the seam that arms the automatic
  * trigger (below) and the lane's `stillWanted` re-check both ask this same
@@ -243,7 +243,8 @@ export function detectSettingsContextForModelChange(
   if (reportSubscriptionInsteadOfProbing(context, overlay)) return;
   context.backend.runWhenIdle(
     AUTOMATIC_PROBE_LANE,
-    (isCurrent) => runContextProbe(state, source, context, overlay, isCurrent),
+    (isCurrent) => runContextProbe(state, source, context, overlay,
+      () => isCurrent() && settingsModelChangeNeedsProbe(state, overlay)),
     () => settingsModelChangeNeedsProbe(state, overlay),
     source.contextProbeDebounceMs ?? CONTEXT_PROBE_DEBOUNCE_MS
   );
