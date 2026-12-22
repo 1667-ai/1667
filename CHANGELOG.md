@@ -5,6 +5,8 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.12.0-beta.1 - 2026-12-22
+
 - **Open Loom is the default export format.** The file includes all takes,
   directions, and Facts. Check it for private data before you share it.
   Use `1667 export --format markdown` for the selected story line.
