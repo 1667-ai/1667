@@ -11,6 +11,11 @@ export interface ReleaseNote {
  *  a release, and is not included. */
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.12.0",
+    date: "2026-12-22",
+    body: "- **Open Loom is the default export format.** The file includes all takes,\n  directions, and Facts. Check it for private data before you share it.\n  Use `1667 export --format markdown` for the selected story line.\n- **You can import Open Loom files.** Use `1667 import book.openloom` or\n  select **import archive**. Each Open Loom tree becomes a separate story.\n- **1667 checks the context size for each llama.cpp slot.** A slot is the\n  memory for one request. The context meter and Continue use the lower of\n  the slot size and your manual limit. If your limit exceeds the slot size,\n  Settings shows a warning.\n- **1667 can write several advisor takes at the same time.** If llama.cpp\n  reports more than one slot, 1667 can send one request per slot.\n  It saves the takes in the order you selected the directions."
+  },
+  {
     version: "0.12.0-beta.2",
     date: "2026-12-22",
     body: "- **Open Loom is the default export format.** The file includes all takes,\n  directions, and Facts. Check it for private data before you share it.\n  Use `1667 export --format markdown` for the selected story line.\n- **You can import Open Loom files.** Use `1667 import book.openloom` or\n  select **import archive**. Each Open Loom tree becomes a separate story.\n- **1667 checks the context size for each llama.cpp slot.** A slot is the\n  memory for one request. The context meter and Continue use the lower of\n  the slot size and your manual limit. If your limit exceeds the slot size,\n  Settings shows a warning.\n- **1667 can write several advisor takes at the same time.** If llama.cpp\n  reports more than one slot, 1667 can send one request per slot.\n  It saves the takes in the order you selected the directions."
