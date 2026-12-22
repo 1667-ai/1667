@@ -346,11 +346,16 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
         ...state,
         probe: { kind: "done", state: "ready", message: `The server reports ${contextWindow.toLocaleString("en-US")} tokens.` }
       }));
-      // An automatic probe on a clean form only reports the size: the saved
-      // settings keep "auto", and nothing shows as a change. A Probe press, or
-      // an automatic probe during an edit, fills the field as a normal change.
+      // Refresh live llama.cpp metadata on both sides of a clean form so
+      // the warning stays current without turning a read into an edit.
       const now = loaded();
-      if (automatic && now !== null && !isDirty(now)) return;
+      if (automatic && now !== null && !isDirty(now)) {
+        if (preserveOverride && now.busy === null) {
+          const { draft } = applyDetectedContext(now, contextWindow, true);
+          patch((state) => ({ ...state, base: draft, draft }));
+        }
+        return;
+      }
       applyEdit((edit) => applyDetectedContext(edit, contextWindow, preserveOverride));
     } catch (error) {
       if (stale()) return;

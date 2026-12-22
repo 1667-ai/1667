@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 import { createApi } from "../client/http-api.js";
-import { ApiFailureError } from "../client/api-error.js";
+import { ApiFailureError, ApiHttpError } from "../client/api-error.js";
 import { attachHttpServer } from "../client/http-attach.js";
 import { createDurableMutationId } from "../shared/durable-mutation-id.js";
 import { settingsProviderProbeTarget } from "../shared/settings-provider-probe.js";
@@ -260,16 +260,19 @@ providerTest("a failed settings refresh prevents grouping with an old slot count
   assert.deepEqual(transport.continueCalls.map((call) => call.instruction), directions.slice(0, 2));
 });
 
-for (const count of [1, 2]) {
-  providerTest(`an expired HTTP operation leaves submitted directions unchecked (count ${count})`, async (t) => {
+for (const count of [1, 2, 3]) {
+  providerTest(`an uncertain HTTP operation leaves submitted directions unchecked (count ${count})`, async (t) => {
     const { api, capacity } = await connect(t, () => assert.fail("unexpected generation"));
-    capacity.slots = 2;
+    capacity.slots = count;
     const story = await api.createStory("North Light");
     const store = storeOpenOn(story, null);
     const transport = fakeApi({
       getSettings: () => api.getSettings(),
       methods: { suggestDirections: () => directions.map((direction) => ({ direction, advisor: "Reader" })) },
       continueStory: async () => {
+        if (count === 3) throw new ApiHttpError({
+          kind: "plain", code: "generation_outcome_unknown", message: "Unknown outcome", status: 503
+        }, false);
         throw new ApiFailureError({
           kind: "plain", code: "operation_expired", message: "Operation interrupted", status: 408,
           ...(count === 1 && { timeout: "operation-lease" as const })
@@ -287,12 +290,12 @@ for (const count of [1, 2]) {
   });
 }
 
-for (const failure of ["a lost reply", "an operation deadline"]) {
-  providerTest(`after ${failure} only unsubmitted advisor edits remain in unsaved work`, (t) =>
-    verifyUnsentDirections(t, failure === "an operation deadline"));
+for (const failure of ["a lost reply", "a deadline before text", "a deadline after text"]) {
+  providerTest(`only unsubmitted advisor edits remain in unsaved work after ${failure}`, (t) =>
+    verifyUnsentDirections(t, failure));
 }
 
-async function verifyUnsentDirections(t: TestContext, deadline: boolean) {
+async function verifyUnsentDirections(t: TestContext, failure: string) {
   const { api, capacity } = await connect(t, (_, response) => stream(response, ["The keeper waited."]));
   capacity.slots = 2;
   const story = await api.createStory("North Light");
@@ -301,9 +304,9 @@ async function verifyUnsentDirections(t: TestContext, deadline: boolean) {
     ...api,
     suggestDirections: async () => directions.map((direction) => ({ direction, advisor: "Reader" })),
     async continueStory(...args: Parameters<typeof api.continueStory>) {
-      if (deadline) args[4] = () => {};
+      if (failure === "a deadline before text") args[4] = () => {};
       await api.continueStory(...args);
-      if (deadline) {
+      if (failure !== "a lost reply") {
         throw new ApiFailureError({
           kind: "plain", code: "provider_failure", message: "Timed out", status: 504, timeout: "operation-lease"
         });

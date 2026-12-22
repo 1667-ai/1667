@@ -149,7 +149,8 @@ export function transportDeadlineExpired(error: unknown): boolean {
 /** A lost reply is not proof that the server discarded a generation.
  * The worker and browser bridge both publish a mutation settlement. */
 export function generationOutcomeUncertain(error: unknown): boolean {
-  if (isExplicitMutationUnsent(error) || (error instanceof ApiHttpError && !error.requestSent)) return false;
+  // HTTP status polling can also give requestSent=false after dispatch.
+  if (isExplicitMutationUnsent(error)) return false;
   if (!(error instanceof ApiError)) return true;
   if ("mutationOutcome" in error) return error.mutationOutcome !== "terminal";
   const code = apiErrorCode(error);

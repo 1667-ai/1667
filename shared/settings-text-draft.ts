@@ -303,7 +303,9 @@ export function settingsTextDraftWithDetectedContext(
       generation: { ...draft.generation, contextWindow }
     };
   }
-  const isolated = isolateSettingsProfileModel(document, profileId);
+  // A capacity refresh applies to all profiles on the same model. Only
+  // clearing a profile's manual override needs a separate model.
+  const isolated = preserveOverride ? document : isolateSettingsProfileModel(document, profileId);
   const route = resolveSettingsProfile(isolated, profileId);
   const overrides = { ...route.model.overrides };
   if (!preserveOverride) delete overrides.contextWindow;

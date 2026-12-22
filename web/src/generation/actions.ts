@@ -766,11 +766,20 @@ export function createGenerationActions(
         if (result && !request.deferFactReview) deps.onTakeComplete?.(result.payload, run.genId);
         return result ? savedContinuation(result.payload, genId) : { kind: "failed" };
       } catch (error) {
+        const groupDeadline = request.advisorDirections && transportDeadlineExpired(error);
+        if (groupDeadline && run.buffer.text.trim() && !controller.signal.aborted) {
+          // Check before a partial save can make the same genId ambiguous.
+          const payload = await run.api.loadStory(storyId).catch(() => null);
+          if (payload?.path.at(-1)?.genId === genId) {
+            await finishRun(run, { payload }, null);
+            return { kind: "uncertain", genId, partial: false };
+          }
+        }
         const outcome = await finishRun(run, null, error);
         if (connectionCurrent(run) && isContextRejection(error)) await deps.refreshRuntime?.();
         if (request.merge && !outcome && generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
         if (controller.signal.aborted) return stopped(outcome);
-        if (request.advisorDirections && transportDeadlineExpired(error)) {
+        if (groupDeadline) {
           // With text, an idempotent partial save and a group commit share a genId.
           return { kind: "uncertain", genId, partial: run.buffer.text.trim() ? undefined : false };
         }
