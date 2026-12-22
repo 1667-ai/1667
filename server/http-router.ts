@@ -77,7 +77,7 @@ import {
   type SourceImageMediaType
 } from "../shared/image-attachment.js";
 import { parseTakeMerge } from "./take-merge.js";
-import { parseTokenAlternative, parseWorkerContinueImages } from "./worker-continue-target.js";
+import { parseAdvisorDirections, parseTokenAlternative, parseWorkerContinueImages } from "./worker-continue-target.js";
 import {
   maybeHandleAsideApi
 } from "./aside-http-route.js";
@@ -329,9 +329,13 @@ async function handleApi(
     if (method === "GET") {
       const view = await service.getSettings();
       // Older clients reject unknown settings fields.
-      if (view.dataFormat === 2 && searchParams.get("tokenContinuation") !== "1") {
-        const { effectiveProseTokenRefusal: _, ...legacy } = view;
-        return sendJson(response, 200, legacy);
+      if (view.dataFormat === 2) {
+        const { effectiveProseTokenRefusal, effectiveProseSlots, ...legacy } = view;
+        return sendJson(response, 200, {
+          ...legacy,
+          ...(searchParams.get("tokenContinuation") === "1" && { effectiveProseTokenRefusal }),
+          ...(searchParams.get("advisorSlots") === "1" && { effectiveProseSlots })
+        });
       }
       return sendJson(response, 200, view);
     }
@@ -578,9 +582,14 @@ async function handleApi(
       await mutate("switchLine", { storyId: id, nodeId, options })
     );
   }
-  if (head === "stories" && id !== undefined && (sub === "continue" || sub === "continue-from-token") && method === "POST") {
+  if (head === "stories" && id !== undefined && method === "POST"
+    && (sub === "continue" || sub === "continue-from-token" || sub === "continue-advisors")) {
     const body = await jsonBody();
     const images = parseWorkerContinueImages(body.images);
+    if ((sub === "continue-advisors" && body.alternative !== undefined)
+      || (sub !== "continue-advisors" && body.advisorDirections !== undefined)) {
+      throw new ServiceError(400, "Advisor directions require the continue-advisors route without a token alternative.");
+    }
     const alternative = sub === "continue-from-token" ? parseTokenAlternative(body.alternative) : undefined;
     return await streamResponse(request, response,
       (onDelta, signal, onReasoning) => mutate("continueStory", {
@@ -590,6 +599,7 @@ async function handleApi(
         target: {
           ...(alternative === undefined ? {} : { alternative }),
           ...(body.merge === undefined ? {} : { merge: parseTakeMerge(body.merge) }),
+          ...(sub === "continue-advisors" && { advisorDirections: parseAdvisorDirections(body.advisorDirections) }),
           ...(body.parentId === undefined ? {} : {
             parentId: body.parentId as string | null
           }),

@@ -52,14 +52,20 @@ export async function fakeModel(
     body: Record<string, unknown>,
     response: ServerResponse
   ) => void | Promise<void>,
-  renderTemplate?: (body: Record<string, unknown>) => string
+  renderTemplate?: (body: Record<string, unknown>) => string,
+  metadata?: (path: string) => unknown
 ): Promise<{ baseUrl: string; requests: Record<string, unknown>[] }> {
   const requests: Record<string, unknown>[] = [];
   const handlerErrors: unknown[] = [];
   const sockets = new Set<Socket>();
   const server = createServer(async (request, response) => {
     try {
-      if (request.method === "GET" && request.url?.endsWith("/models") === true) {
+      if (request.method === "GET") {
+        const result = await metadata?.(request.url ?? "");
+        if (result !== undefined) {
+          response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
+          return;
+        }
         response.writeHead(404).end();
         return;
       }

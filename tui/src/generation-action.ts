@@ -1,9 +1,10 @@
 import type { TakeMerge } from "../../shared/take-merge.js";
+import { refreshRejectedContext } from "./runtime-settings.js";
 import { createStoryIndex, pathLength } from "../../shared/story-model.js";
 import type { CreateNodeRequest, StoryNode, StoryPayload } from "../../shared/types.js";
 import type { TokenRetakeTarget } from "../../client/api.js";
 import { tokenRecordMatches } from "../../shared/token-continuation.js";
-import { generationOutcomeUncertain } from "../../client/api-error.js";
+import { generationOutcomeUncertain, transportDeadlineExpired } from "../../client/api-error.js";
 import { continuationIntent, INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../shared/continuation-intent.js";
 import {
   stoppedGenerationSaveBody,
@@ -161,6 +162,7 @@ export async function generateTake(
   backend?: ActionRunner,
   retake?: { target: TokenRetakeTarget; viewer: NonNullable<RuntimeState["probs"]> }
     | { target: { merge: TakeMerge }; reviewedVersion: StoryPayload["aggregateVersion"]; viewer?: never }
+    | { target: { advisorDirections: readonly string[] }; reviewedVersion: StoryPayload["aggregateVersion"]; viewer?: never }
 ): Promise<ContinueResult> {
   if (regenerateNode === null && blockUncertainRootCreation(state)) {
     restorePendingGenerationDraft(state, pendingDraft);
@@ -282,6 +284,7 @@ export async function generateTake(
   // Set only for a genuine failure (not the writer's Escape) that leaves
   // substantive prose behind.
   let failedWithText: string | null = null;
+  let failure: unknown;
   try {
     const apiTarget = append
       ? { appendTo: leaf!.id, expectedTextHash: appendBaseHash! }
@@ -379,6 +382,7 @@ export async function generateTake(
       if (notice !== null) state.toast = state.toast === INACTIVE_TAKE_NOTICE ? `${INACTIVE_TAKE_NOTICE} · ${notice}` : notice;
     }
   } catch (error) {
+    if (!signal.aborted) failure = error;
     if (signal.aborted && stream.merge) uncertain = generationOutcomeUncertain(error);
     if (!signal.aborted && storyCurrent()) {
       const message = error instanceof Error ? error.message : String(error);
@@ -463,6 +467,10 @@ export async function generateTake(
     }
     repaint();
   }
+  if (failure) {
+    await refreshRejectedContext(state, source, failure);
+    repaint();
+  }
   if (!storyCurrent()) return { kind: "stopped" };
   if (signal.aborted && stream.merge) {
     if (confirmed || state.payload.path.some((part) => part.genId === genId)) {
@@ -471,6 +479,8 @@ export async function generateTake(
     if (uncertain || preserveStoppedStream) return { kind: "uncertain", genId };
   }
   if (signal.aborted) return { kind: "stopped" };
+  if (retake && "advisorDirections" in retake.target && transportDeadlineExpired(failure)) return { kind: "uncertain", genId };
+  if (preserveStoppedStream && failedWithText !== null) return { kind: "uncertain", genId, partial: true };
   if (uncertain || preserveStoppedStream) return { kind: "uncertain", genId };
   return adopted ? savedContinuation(state.payload, genId, failedWithText !== null) : { kind: "failed" };
 }

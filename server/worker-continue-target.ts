@@ -15,6 +15,7 @@ export function parseWorkerContinueTarget(
     if (child === undefined) continue;
     switch (key) {
       case "merge":
+      case "advisorDirections":
       case "parentId":
       case "appendTo":
       case "expectedTextHash":
@@ -32,6 +33,7 @@ export function parseWorkerContinueTarget(
   return {
     ...(target.alternative === undefined ? {} : { alternative: parseTokenAlternative(target.alternative) }),
     ...(target.merge === undefined ? {} : { merge: parseTakeMerge(target.merge) }),
+    ...(target.advisorDirections === undefined ? {} : { advisorDirections: parseAdvisorDirections(target.advisorDirections) }),
     ...(target.parentId === undefined ? {} : { parentId: target.parentId }),
     ...(target.appendTo === undefined
       ? {}
@@ -40,6 +42,14 @@ export function parseWorkerContinueTarget(
       ? {}
       : { expectedTextHash: targetString(target.expectedTextHash, "target.expectedTextHash") })
   };
+}
+
+export function parseAdvisorDirections(value: unknown): readonly string[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 2
+    || !value.every((item) => typeof item === "string" && item.trim())) {
+    throw badTarget("Expected one or two additional advisor directions.");
+  }
+  return value;
 }
 
 export function parseTokenAlternative(value: unknown) {

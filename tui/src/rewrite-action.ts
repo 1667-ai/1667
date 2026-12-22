@@ -1,3 +1,4 @@
+import { refreshRejectedContext } from "./runtime-settings.js";
 import { isDeepStrictEqual } from "node:util";
 import { requestFactSuggestions } from "./fact-suggestions.js";
 import type { RewriteDestination, StoryPayload } from "../../shared/types.js";
@@ -349,6 +350,7 @@ async function runSelectionRewrite(
       } else {
         restorePendingGenerationDraft(state, pendingDraft, task.interactionCurrent());
         state.toast = error instanceof Error ? error.message : String(error);
+        await refreshRejectedContext(state, source, error);
       }
     }
   } finally {

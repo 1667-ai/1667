@@ -30,6 +30,19 @@ export function settingsDraftContextWindowIsManual(draft: SettingsTextDraft): bo
     === draft.generation.contextWindow;
 }
 
+export function refreshLlamaContext(draft: SettingsTextDraft): boolean {
+  return draft.document !== null && draft.selectedProfileId !== null
+    && resolveSettingsProfile(draft.document, draft.selectedProfileId).connection.preset === "llama-cpp";
+}
+
+export function contextWindowWarning(draft: SettingsTextDraft): string | null {
+  if (!draft.document || !draft.selectedProfileId || !settingsDraftContextWindowIsManual(draft)) return null;
+  const { connection, model } = resolveSettingsProfile(draft.document, draft.selectedProfileId);
+  const detected = model.discovered.contextWindow;
+  if (connection.preset !== "llama-cpp" || !detected || detected >= (model.overrides.contextWindow ?? 0)) return null;
+  return `Above llama.cpp limit · 1667 uses ${detected.toLocaleString("en-US")} tokens`;
+}
+
 /** Build the document a save sends: basic draft, model discovery, sampling,
  * availability checks, then prompt checks. Throws an `Error` whose message is
  * safe to show when the draft cannot be saved. `discovery` is the model list

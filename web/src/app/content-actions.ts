@@ -101,15 +101,16 @@ export function createContentActions(
   const library = createLibraryActions(store, { titleChanged: story.titleChanged });
   const panel = createPanelActions(store);
   const facts = createFactActions(store, { story, panel });
+  const context = createContextActions(store);
   const generation = createGenerationActions(store, {
+    refreshRuntime: context.refreshRuntime,
     adoptPayload: story.adoptPayload,
     onTakeComplete: facts.suggest,
     ...(deps.createScheduler === undefined ? {} : { createScheduler: deps.createScheduler })
   });
-  const directions = createDirectionActions(store, generation, story.load, facts.suggest);
+  const directions = createDirectionActions(store, generation, story.load, facts.suggest, context.refreshRuntime);
   const takeMerge = createTakeMergeActions(store, generation, story.load);
   const compose = createComposeActions(store, { story, generation });
-  const context = createContextActions(store);
   const editor = createEditorActions(store, { story });
   const tags = createTagActions(store, { story });
   const chapters = createChapterActions(store, { story });

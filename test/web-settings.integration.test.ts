@@ -7,6 +7,8 @@ import { INITIAL_SETTINGS_DOCUMENT_V5 } from "../server/settings-v5-default.js";
 import { initialAppState, type AppState } from "../web/src/app/state.js";
 import { createStore, type Store } from "../web/src/app/store.js";
 import { unsavedWork } from "../web/src/app/unsaved-work.js";
+import { contextWindowWarning } from "../shared/settings-save-document.js";
+import { isDirty } from "../web/src/settings/model.js";
 import { initialChaptersState } from "../web/src/chapters/state.js";
 import { initialComposeState } from "../web/src/compose/state.js";
 import { initialFactsState } from "../web/src/facts/state.js";
@@ -76,6 +78,7 @@ interface Saves {
 
 function open(options: {
   readonly view?: SettingsView;
+  readonly probe?: StoryApi["probeContextWindow"];
   readonly getSettings?: StoryApi["getSettings"];
   readonly discoverModels?: StoryApi["discoverModels"];
   readonly save?: (command: Parameters<StoryApi["saveSettings"]>[0], call: number) => Promise<SettingsMutationResult>;
@@ -89,7 +92,7 @@ function open(options: {
         return await (options.save ?? (async () => SAVED))(command, saves.commands.length);
       },
       discoverModels: options.discoverModels ?? (async () => ({ observedAt: new Date(0).toISOString(), models: [] })),
-      probeContextWindow: async () => ({ contextWindow: null })
+      probeContextWindow: options.probe ?? (async () => ({ contextWindow: null }))
     }
   });
   const store: Store<AppState> = createStore(initialAppState({ kind: "settings" }, null, "ink"));
@@ -119,6 +122,29 @@ async function opened(options: Parameters<typeof open>[0] = {}) {
   await waitFor(() => page.store.get().settings.kind === "loaded");
   return page;
 }
+
+test("selecting a clean llama.cpp profile checks its warning without creating an unsaved edit", async () => {
+  const profile = DOCUMENT.profiles[DOCUMENT.routing.default]!;
+  const model = DOCUMENT.models[profile.modelId]!;
+  const connection = DOCUMENT.connections[model.connectionId]!;
+  const { store, actions } = await opened({
+    view: editableView({
+      ...DOCUMENT,
+      connections: { ...DOCUMENT.connections, local: { ...connection, preset: "llama-cpp",
+        protocol: "openai-chat-completions", baseUrl: "http://localhost:8080/v1" } },
+      models: { ...DOCUMENT.models, local: { ...model, connectionId: "local", remoteId: "other",
+        discovered: { contextWindow: 4096 }, overrides: { contextWindow: 8192 } } },
+      profiles: { ...DOCUMENT.profiles, local: { ...profile, name: "Local", modelId: "local" } }
+    }),
+    probe: async () => ({ contextWindow: 16384 })
+  });
+  actions.settings.selectProfile("local");
+  await waitFor(() => loaded(store).probe?.kind === "done");
+  const settings = loaded(store);
+  assert.equal(settings.draft.generation.contextWindow, 8192);
+  assert.equal(contextWindowWarning(settings.draft), null);
+  assert.equal(isDirty(settings), false);
+});
 
 test("single-model discovery during a save keeps the sent model and selects the new draft model", async () => {
   let stored = editableView();

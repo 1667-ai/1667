@@ -16,6 +16,7 @@ import { isPlainNavigation } from "./keys.js";
 import { createStoryViewModel, rowIndexForNode } from "./model.js";
 import type { InlineEditorSession, InlineEditorTarget, RuntimeState } from "./state.js";
 import { adoptSameStoryPayload } from "./story-adoption.js";
+import { refreshGenerationSettings, refreshRejectedContext } from "./runtime-settings.js";
 
 type DirectionTarget = Extract<InlineEditorTarget, { kind: "directions" }>;
 
@@ -77,6 +78,7 @@ export async function openDirections(
           adoptSameStoryPayload(state, current, context.cache);
         }
         state.toast = error instanceof Error ? error.message : String(error);
+        await refreshRejectedContext(state, source, error);
       }
     } finally {
       if (state.abort?.controller === controller) state.abort = null;
@@ -132,6 +134,13 @@ export async function continueDirections(
     return;
   }
   await context.backend.run("generating sibling takes", async (task) => {
+    let slots: number | undefined;
+    if (!source.demo && source.settingsView.dataFormat === 2) {
+      const before = state.payload;
+      slots = await refreshGenerationSettings(state, source);
+      if (!task.storyCurrent() || state.payload !== before || state.connection.down
+        || state.editor?.target !== target || state.editor.composer.text !== text) return;
+    }
     close();
     if (!target.sibling && target.parentId !== null) {
       state.focusIndex = rowIndexForNode(createStoryViewModel(state.payload), target.parentId);
@@ -144,18 +153,19 @@ export async function continueDirections(
       const take = selectedAdvisorTake(completed, state.payload);
       if (take) requestFactSuggestions(state, source, state.payload, take, context.backend, context.repaint);
     };
-    const retry = await writeDirections(choices, target.parentId, target.sibling ?? null, async (instruction, sibling) => {
+    const retry = await writeDirections(choices, target.parentId, target.sibling ?? null, async (instruction, sibling, _index, preceding) => {
       const result = await generateTake(
-        state, source, context.cache, context.repaint, instruction, sibling, null, task
+        state, source, context.cache, context.repaint, instruction, sibling, null, task, undefined,
+        preceding ? { target: { advisorDirections: preceding }, reviewedVersion: reviewed.aggregateVersion } : undefined
       );
       savedElsewhere = result.kind === "inactive";
       if ("part" in result) {
-        if (!sameAdvisorLine(reviewed, state.payload, target.parentId)) return { kind: "inactive" };
+        if (!sameAdvisorLine(reviewed, state.payload, target.parentId)) return { kind: "inactive", partial: result.kind === "partial" };
         reviewed = state.payload;
         completed = result.kind === "written" ? result.payload : undefined;
       }
       return result;
-    });
+    }, slots);
     if (!retry) return reviewSelectedTake();
     if (!task.storyCurrent()) return;
     // A provider refusal advances the persisted revision even without a new

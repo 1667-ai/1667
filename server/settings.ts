@@ -59,6 +59,7 @@ type InitializedSettingsStore =
 
 export interface LoadedGenerationSettings {
   readonly settings: GenerationSettings;
+  readonly llamaSlots?: number;
   readonly promptCache: PromptCacheContext;
   /** The requested route's stored image-input override, from the exact same
    *  read that produced `settings` above (`SettingsV2Store.loadRuntime`,
@@ -110,7 +111,7 @@ export class SettingsStore {
   }
 
   async loadGeneration(
-    purpose: SettingsRoutePurpose = "default"
+    purpose: SettingsRoutePurpose = "default", advisorSignal?: AbortSignal
   ): Promise<LoadedGenerationSettings> {
     const initialized = this.requireInitialized();
     if (initialized.dataFormat === 1) {
@@ -122,7 +123,7 @@ export class SettingsStore {
         writing: writingPromptSettingsFromAuthorBrief(settings.systemPrompt)
       };
     }
-    const runtime = await initialized.store.loadRuntime(purpose);
+    const runtime = await initialized.store.loadRuntime(purpose, advisorSignal);
     return {
       ...runtime,
       settings: attachProviderRuntime(

@@ -18,6 +18,7 @@ import { generationRecordRetargetedToNewTake, generationRecordSettledInPlace } f
 import { attachTakeTokenProbabilities } from "./story-node-token-probabilities.js";
 import { attachTakeReasoning, clearTakeReasoning } from "./story-node-reasoning.js";
 import {
+  activeProseFingerprint,
   appendContinuationToNode,
   assertNoAppendImageAttachments,
   attachTakeImageAttachments,
@@ -67,6 +68,7 @@ export interface AutonameStoryEffect {
 
 export interface ContinueStoryEffect extends TakeCommit {
   readonly kind: "continue";
+  readonly advisorSiblings?: readonly TakeCommit[];
   readonly expectedParentActiveChildId: string | null;
   readonly expectedAppendActiveChildId: string | null;
   readonly expectedActiveRootId: string | null;
@@ -520,7 +522,13 @@ async function applyContinuation(
     ))
   );
   try {
-    if (appendWriterMoved) {
+    if (effect.advisorSiblings) {
+      // Check the reviewed line once, before the first sibling changes it.
+      const activate = !writerMoved && activeProseFingerprint(story) === commit.expectedLineFingerprint;
+      // Activate in selection order so the first take inherits the line tag.
+      for (const sibling of effect.advisorSiblings) commitTake(story, sibling, activate);
+      commitTake(story, commit, activate);
+    } else if (appendWriterMoved) {
       if (commit.expectedTextHash === null) {
         throw new Error("appendTo requires expectedTextHash");
       }

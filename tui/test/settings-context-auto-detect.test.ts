@@ -12,6 +12,38 @@ import {
   settleBackend
 } from "./settings-test-harness.js";
 import { configureNetworkSource } from "./settings-model-provenance-test-helpers.js";
+import { settingsDraftChanged } from "../src/settings-overlay-reconciliation.js";
+import { contextWindowWarning } from "../../shared/settings-save-document.js";
+
+test("switching to an unrouted llama.cpp profile updates its warning and keeps settings clean", async () => {
+  const { source, state, backend, press } = settingsHarness();
+  configureNetworkSource(source);
+  const view = source.settingsView;
+  if (!view.editable) throw new Error("expected editable settings");
+  const { document } = view;
+  const profile = document.profiles[document.routing.default]!;
+  const model = document.models[profile.modelId]!;
+  const connection = document.connections[model.connectionId]!;
+  source.settingsView = { ...view, document: {
+    ...document,
+    connections: { ...document.connections, local: { ...connection, preset: "llama-cpp",
+      baseUrl: "http://localhost:8080/v1", auth: { type: "none" } } },
+    models: { ...document.models, local: { ...model, connectionId: "local", remoteId: "other",
+      discovered: { contextWindow: 16384 }, overrides: { contextWindow: 8192 } } },
+    profiles: { ...document.profiles, local: { ...profile, name: "Local", modelId: "local" } }
+  } };
+  source.api.getSettings = async () => source.settingsView;
+  source.api.probeContextWindow = async () => ({ contextWindow: 4096 });
+  await openSettings(press);
+  await selectRow(press, state, "profile");
+  await press(key("right"));
+  await backend.whenIdle();
+  const settings = state.settings!;
+  expect(settings.draft.selectedProfileId).toBe("local");
+  expect(settings.draft.generation.contextWindow).toBe(8192);
+  expect(contextWindowWarning(settings.draft)).toContain("4,096");
+  expect(settingsDraftChanged(settings)).toBeFalse();
+});
 
 test("committing a model change sets the context window automatically", async () => {
   const { source, state, backend, press } = settingsHarness();

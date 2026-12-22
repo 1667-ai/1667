@@ -150,7 +150,7 @@ function applyBasicSettingsDocumentDraft<D extends SettingsDocumentV2 | Settings
       }
     : {
         ...route.model,
-        discovered: contextWindowChanged && normalizedDraft.contextWindow === null
+        discovered: contextWindowChanged && normalizedDraft.contextWindow === null && connection.preset !== "llama-cpp"
           ? metadataWithoutContextWindow(route.model.discovered)
           : route.model.discovered,
         overrides: contextWindowChanged || retainContextWindowOverride
@@ -204,9 +204,16 @@ export function applyBasicModelDiscovery(
     (candidate) => candidate.remoteId === route.model.remoteId
   );
   if (found === undefined) return document;
+  // A fresh llama.cpp probe can differ from an older catalog. Only a
+  // number the writer actually typed can become a manual override.
+  const llama = route.connection.preset === "llama-cpp";
+  const automaticLlama = llama && !retainVisibleContextWindowOverride;
+  const detected = llama
+    ? (automaticLlama ? visibleContextWindow : null) ?? route.model.discovered.contextWindow ?? found.contextWindow
+    : found.contextWindow;
   const discovered: ModelScalarMetadataV2 = {
-    ...(found.contextWindow === null ? {} : {
-      contextWindow: found.contextWindow
+    ...(detected === null ? {} : {
+      contextWindow: detected
     }),
     ...(found.maxOutputTokens === null ? {} : {
       maxOutputTokens: found.maxOutputTokens
@@ -214,7 +221,7 @@ export function applyBasicModelDiscovery(
   };
   const overrides = { ...route.model.overrides };
   if (
-    visibleContextWindow === null
+    automaticLlama || visibleContextWindow === null
     || (!retainVisibleContextWindowOverride
       && visibleContextWindow === found.contextWindow)
   ) {

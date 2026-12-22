@@ -1,3 +1,4 @@
+import { llamaModelContext } from "./llama-capacity.js";
 import type {
   ModelDiscoveryResultV2,
   ModelDiscoverySourceV2
@@ -166,8 +167,9 @@ function openAiCandidate(entry: unknown): ModelDiscoveryCandidate | null {
     name: typeof entry.display_name === "string" ? entry.display_name : entry.name,
     contextWindow: [
       entry.loaded_context_length,
+      llamaModelContext(entry),
       entry.context_length,
-      entry.max_context_length
+      entry.owned_by === "llamacpp" ? null : entry.max_context_length
     ],
     maxOutputTokens: [entry.max_output_tokens]
   };

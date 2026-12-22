@@ -177,7 +177,7 @@ test("legacy settings try every native probe despite conventional port guesses",
     assert.ok(input instanceof Request);
     if (input.url === "https://models.example:1234/v1/models") {
       return Response.json({
-        data: [{ id: "fixture", owned_by: "llamacpp" }]
+        data: [{ id: "fixture", owned_by: "llamacpp", meta: { n_ctx: 65_536 } }]
       });
     }
     if (input.url === "https://models.example:1234/api/v0/models") {

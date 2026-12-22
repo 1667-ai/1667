@@ -1159,7 +1159,7 @@ export function createApi(
         environmentCaseInsensitive: process.platform === "win32"
       }),
       undefined, HTTP_REQUEST_TIMEOUT_MS, undefined, undefined, undefined, undefined,
-      "/api/settings?tokenContinuation=1"
+      "/api/settings?tokenContinuation=1&advisorSlots=1"
     ),
     saveSettings: (command) => request(
       "PUT",
@@ -1190,7 +1190,7 @@ export function createApi(
         storyId,
         // An older HTTP server ignores unknown fields on /continue. Use a
         // distinct path so it cannot silently charge for an ordinary Retake.
-        `/api/stories/${storyId}/${target.alternative ? "continue-from-token" : "continue"}`,
+        `/api/stories/${storyId}/${target.alternative ? "continue-from-token" : target.advisorDirections ? "continue-advisors" : "continue"}`,
         {
           instruction,
           genId,

@@ -1,4 +1,4 @@
-import { apiErrorCode, generationOutcomeUncertain } from "../../../client/api-error.js";
+import { apiErrorCode, generationOutcomeUncertain, isContextRejection, transportDeadlineExpired } from "../../../client/api-error.js";
 import type { ContinueTarget, StoryApi, TokenRetakeTarget } from "../../../client/api.js";
 import { INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../../shared/continuation-intent.js";
 import type { StoryNode, StoryPayload } from "../../../shared/types.js";
@@ -60,6 +60,7 @@ export interface GenerationContinueRequest {
   /** A reviewed direction keeps its parent even if the reader moves focus. */
   readonly parentId?: string | null;
   readonly merge?: ContinueTarget["merge"];
+  readonly advisorDirections?: readonly string[];
   readonly reviewedVersion?: StoryPayload["aggregateVersion"];
   readonly retakeOf?: string;
   readonly tokenTarget?: TokenRetakeTarget;
@@ -124,6 +125,7 @@ export interface GenerationActions {
 }
 
 export interface GenerationActionDependencies {
+  readonly refreshRuntime?: import("../context/actions.js").ContextActions["refreshRuntime"];
   /** `story/actions.ts`'s public `adoptPayload` — see its own doc for the
    * version guard, the route gate, and the focus/announcement contract this
    * module relies on. */
@@ -642,7 +644,9 @@ export function createGenerationActions(
     // falls back to the built-in default.
     let defaultContinueDirection: string | undefined;
     try {
-      defaultContinueDirection = (await connection.api.getSettings()).activeWriting.defaultContinueDirection;
+      const view = await connection.api.getSettings();
+      if (store.get().connection === connection) void deps.refreshRuntime?.(view);
+      defaultContinueDirection = view.activeWriting.defaultContinueDirection;
     } catch {
       defaultContinueDirection = undefined;
     }
@@ -724,7 +728,8 @@ export function createGenerationActions(
           storyId,
           requestedInstruction,
           genId,
-          { ...continueTargetOf(plan.target), ...request.tokenTarget, ...(request.merge && { merge: request.merge }) },
+          { ...continueTargetOf(plan.target), ...request.tokenTarget, ...(request.merge && { merge: request.merge }),
+            ...(request.advisorDirections && { advisorDirections: request.advisorDirections }) },
           (delta) => {
             if (!isCurrentRun(run) || !connectionCurrent(run)) return;
             appendBufferText(run.buffer, delta);
@@ -757,15 +762,32 @@ export function createGenerationActions(
         ));
         const outcome = await finishRun(run, result, null);
         if (controller.signal.aborted) return result && request.merge ? savedContinuation(result.payload, genId) : stopped(outcome);
-        if (!connectionCurrent(run)) return { kind: "uncertain", genId };
+        if (!connectionCurrent(run)) return { kind: "uncertain", genId, partial: false };
         if (result && !request.deferFactReview) deps.onTakeComplete?.(result.payload, run.genId);
         return result ? savedContinuation(result.payload, genId) : { kind: "failed" };
       } catch (error) {
+        const groupDeadline = request.advisorDirections && transportDeadlineExpired(error);
+        if (groupDeadline && run.buffer.text.trim() && !controller.signal.aborted) {
+          // Check before a partial save can make the same genId ambiguous.
+          const payload = await run.api.loadStory(storyId).catch(() => null);
+          if (payload?.path.at(-1)?.genId === genId) {
+            await finishRun(run, { payload }, null);
+            return { kind: "uncertain", genId, partial: false };
+          }
+        }
         const outcome = await finishRun(run, null, error);
+        if (connectionCurrent(run) && isContextRejection(error)) await deps.refreshRuntime?.();
         if (request.merge && !outcome && generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
         if (controller.signal.aborted) return stopped(outcome);
+        if (groupDeadline) {
+          // With text, an idempotent partial save and a group commit share a genId.
+          return { kind: "uncertain", genId, partial: run.buffer.text.trim() ? undefined : false };
+        }
         if (outcome?.kind === "saved") return savedContinuation(outcome.payload, genId, true);
-        if (run.phase === "unsaved" || generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
+        if (outcome?.kind === "failed") return { kind: "uncertain", genId, partial: true };
+        if (run.phase === "unsaved") return { kind: "uncertain", genId };
+        // With no partial save, a matching generation on reload confirms the entire group.
+        if (generationOutcomeUncertain(error)) return { kind: "uncertain", genId, partial: false };
         return { kind: "failed", ...(request.merge ? { message: errorMessage(error) } : {}) };
       }
     },
@@ -855,6 +877,7 @@ export function createGenerationActions(
         await finishRewrite(run, target, takeId, null, committed);
       } catch (error) {
         await finishRewrite(run, target, null, error, committed);
+        if (connectionCurrent(run) && isContextRejection(error)) await deps.refreshRuntime?.();
       }
     },
 

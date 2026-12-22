@@ -4,7 +4,7 @@ import { createDurableMutationId } from "../../../shared/durable-mutation-id.js"
 import { SETTINGS_PROVIDER_CHOICES, type SettingsProviderChoiceId } from "../../../shared/settings-provider-choices.js";
 import { settingsActivationFailureText } from "../../../shared/settings-activation-text.js";
 import { settingsMutationFailureAction } from "../../../shared/settings-mutation-failure.js";
-import { buildSettingsSaveDocument } from "../../../shared/settings-save-document.js";
+import { buildSettingsSaveDocument, refreshLlamaContext } from "../../../shared/settings-save-document.js";
 import {
   settingsSubscriptionAutoPreset,
   settingsSubscriptionLoginHint
@@ -262,7 +262,7 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
       }));
       if (only !== null) {
         syncDiscovery(false);
-        scheduleProbe();
+        scheduleProbe(only.remoteId !== now.draft.generation.model);
       }
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -276,22 +276,27 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
 
   // --- context size -------------------------------------------------------
 
-  function needsProbe(current: LoadedSettings): boolean {
+  function needsProbe(current: LoadedSettings, modelChanged: boolean): boolean {
     return current.view.editable && current.draft.document !== null
       && current.draft.generation.model.trim().length > 0
-      && current.draft.generation.contextWindow === null
+      && (current.draft.generation.contextWindow === null || (modelChanged && refreshLlamaContext(current.draft)))
       && !isSubscriptionDraft(current.draft);
   }
 
-  function scheduleProbe(): void {
+  function scheduleProbe(modelChanged = false): void {
+    const current = loaded();
+    // Edits on the same target must not cancel the live check of a catalog size.
+    if (probeTimer !== null && !modelChanged && current && refreshLlamaContext(current.draft)) return;
     if (probeTimer !== null) clearTimeout(probeTimer);
     probeTimer = null;
-    const current = loaded();
-    if (current === null || !needsProbe(current)) return;
+    if (current === null || !needsProbe(current, modelChanged)) return;
+    const target = targetIdentity(current);
+    const model = current.draft.generation.model;
     probeTimer = setTimeout(() => {
       probeTimer = null;
       const now = loaded();
-      if (now !== null && needsProbe(now)) void probe(true);
+      if (now !== null && targetIdentity(now) === target && now.draft.generation.model === model
+        && needsProbe(now, true)) void probe(true);
     }, PROBE_DEBOUNCE_MS);
   }
 
@@ -315,11 +320,13 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
     const target = targetIdentity(current);
     const model = current.draft.generation.model;
     const context = current.draft.generation.contextWindow;
+    const preserveOverride = automatic && refreshLlamaContext(current.draft);
     patch((state) => ({ ...state, probe: { kind: "probing" } }));
     const stale = (): boolean => {
       const now = loaded();
       return ticket !== probeTicket || now === null || targetIdentity(now) !== target
-        || now.draft.generation.model !== model || now.draft.generation.contextWindow !== context;
+        || now.draft.generation.model !== model
+        || (!preserveOverride && now.draft.generation.contextWindow !== context);
     };
     try {
       const { contextWindow } = await requireApi(store).probeContextWindow(probeTargetFor(current));
@@ -339,12 +346,17 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
         ...state,
         probe: { kind: "done", state: "ready", message: `The server reports ${contextWindow.toLocaleString("en-US")} tokens.` }
       }));
-      // An automatic probe on a clean form only reports the size: the saved
-      // settings keep "auto", and nothing shows as a change. A Probe press, or
-      // an automatic probe during an edit, fills the field as a normal change.
+      // Refresh live llama.cpp metadata on both sides of a clean form so
+      // the warning stays current without turning a read into an edit.
       const now = loaded();
-      if (automatic && now !== null && !isDirty(now)) return;
-      applyEdit((edit) => applyDetectedContext(edit, contextWindow));
+      if (automatic && now !== null && !isDirty(now)) {
+        if (preserveOverride && now.busy === null) {
+          const { draft } = applyDetectedContext(now, contextWindow, true);
+          patch((state) => ({ ...state, base: draft, draft }));
+        }
+        return;
+      }
+      applyEdit((edit) => applyDetectedContext(edit, contextWindow, preserveOverride));
     } catch (error) {
       if (stale()) return;
       patch((state) => ({
@@ -373,7 +385,8 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
       ...extra
     }));
     syncDiscovery(false);
-    scheduleProbe();
+    scheduleProbe(before.draft.generation.model !== after.draft.generation.model
+      || targetIdentity(current) !== targetIdentity({ ...current, ...after }));
   }
 
   const setInvalid = (key: string, invalid: InvalidField | null): void => {

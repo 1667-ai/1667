@@ -63,7 +63,7 @@ export function decodeSettingsViewResponse(
     "lastActivationOutcome"
   ], [
     "effectiveProseReasoning", "effectiveProseContinuationPromptLayout", "effectiveProseTokenRefusal",
-    "effectiveProseImageTokenCeiling",
+    "effectiveProseImageTokenCeiling", "effectiveProseSlots",
     "subscriptionAuth", "subscriptionAutoSelectEligible", "readOnlyReason"
   ]);
   const activeWriting = decodeActiveWriting(response.activeWriting);
@@ -148,6 +148,9 @@ export function decodeSettingsViewResponse(
     effective,
     effectiveProse,
     ...(ceiling === undefined ? {} : { effectiveProseImageTokenCeiling: ceiling }),
+    ...(Object.hasOwn(response, "effectiveProseSlots")
+      ? { effectiveProseSlots: positiveSafeInteger(response.effectiveProseSlots, "settings view.effectiveProseSlots") }
+      : {}),
     ...(Object.hasOwn(response, "effectiveProseTokenRefusal")
       ? { effectiveProseTokenRefusal: nullableString(response.effectiveProseTokenRefusal, "settings view.effectiveProseTokenRefusal") }
       : {}),

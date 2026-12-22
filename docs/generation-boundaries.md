@@ -26,6 +26,20 @@ a short exact right anchor followed by a request-specific terminator. Streaming
 withholds that suffix. A missing required anchor rejects the generation and keeps
 the original passage unchanged.
 
+## Continue with advisor directions
+
+For format 2, `GET /api/settings?advisorSlots=1` can include
+`effectiveProseSlots`. This field gives the slot count when the active
+llama.cpp prose model reports more than one slot. If the field is absent,
+send one Continue request at a time.
+
+The HTTP route for a group is `POST /api/stories/:id/continue-advisors`.
+The worker uses `continueStory`. Set `parentId` to the common parent.
+Put the first one or two directions in `advisorDirections` in the target.
+Put the last direction in `instruction`. The server checks the slot count
+again before it sends the requests. Only the last direction supplies the
+visible text stream. One story change saves all completed takes in the group.
+
 ## Continue from an alternative token
 
 The HTTP route is `POST /api/stories/:id/continue-from-token`. The worker

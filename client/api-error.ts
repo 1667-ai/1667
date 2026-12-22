@@ -127,6 +127,12 @@ export function apiHttpErrorFromPayload(
   return new ApiHttpError(failure);
 }
 
+/** Only refresh settings. A failed generation must never be resubmitted. */
+export function isContextRejection(error: unknown): boolean {
+  return error instanceof Error
+    && /exceeds the available context size|context size has been exceeded|exceed_context_size|context_length_exceeded|context window/i.test(error.message);
+}
+
 export function apiErrorCode(error: unknown): string | null {
   return error instanceof ApiError
     && "code" in error
@@ -135,12 +141,19 @@ export function apiErrorCode(error: unknown): string | null {
     : null;
 }
 
+/** A transport deadline can expire after the server saves a group. */
+export function transportDeadlineExpired(error: unknown): boolean {
+  return error instanceof ApiFailureError && (error.timeout === "operation-lease" || error.timeout === "worker-deadline");
+}
+
 /** A lost reply is not proof that the server discarded a generation.
  * The worker and browser bridge both publish a mutation settlement. */
 export function generationOutcomeUncertain(error: unknown): boolean {
+  // HTTP status polling can also give requestSent=false after dispatch.
   if (isExplicitMutationUnsent(error)) return false;
   if (!(error instanceof ApiError)) return true;
   if ("mutationOutcome" in error) return error.mutationOutcome !== "terminal";
   const code = apiErrorCode(error);
-  return code === "operation_unknown" || code === "mutation_outcome_unknown" || code === "generation_outcome_unknown";
+  return code === "operation_expired" || transportDeadlineExpired(error)
+    || code === "operation_unknown" || code === "mutation_outcome_unknown" || code === "generation_outcome_unknown";
 }

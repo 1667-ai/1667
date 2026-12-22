@@ -369,6 +369,7 @@ export interface WorkerMethodContract {
         expectedTextHash?: string;
         alternative?: import("./token-continuation.js").TokenAlternative;
         merge?: TakeMerge;
+        advisorDirections?: readonly string[];
       };
       /** Ordered Draft Image references for the take being generated, beside
        *  `instruction` and `genId` rather than inside `target`: `target` is

@@ -7,6 +7,7 @@ import { nextRequestEstimate, type NextRequestContext } from "../../../shared/re
 import { estimateResponseGrowthTokens } from "../../../shared/response-growth-estimate.js";
 import { deriveContinuationRuntime, generationRouteKey } from "../../../shared/runtime-settings.js";
 import type { StoryPayload } from "../../../shared/types.js";
+import type { SettingsView } from "../../../shared/settings-v2-types.js";
 import { retryWhenBusy } from "../app/busy-retry.js";
 import { isGenerationActive } from "../generation/state.js";
 import type { AppState } from "../app/state.js";
@@ -21,6 +22,7 @@ import type { ContextRuntime, ProjectionSnapshot } from "./state.js";
 const TYPING_SETTLE_MS = 250;
 
 export interface ContextActions {
+  readonly refreshRuntime: (view?: SettingsView) => Promise<number | undefined>;
   /** Starts following the store; returns the disposer. */
   readonly start: () => () => void;
   readonly toggleExpanded: () => void;
@@ -149,14 +151,14 @@ export function createContextActions(store: Store<AppState>): ContextActions {
     typingTimer = null;
   };
 
-  /** Reads the settings the projection needs. A failure leaves the meter as it was. */
-  async function refreshRuntime(): Promise<void> {
+  /** Keep the last meter on failure. Only a fresh read can authorize parallel takes. */
+  async function refreshRuntime(current?: SettingsView): Promise<number | undefined> {
     const connection = store.get().connection;
     if (connection.kind !== "connected") return;
     const ticket = ++runtimeTicket;
     try {
-      const view = await retryWhenBusy(() => connection.api.getSettings());
-      if (ticket !== runtimeTicket) return;
+      const view = current ?? await retryWhenBusy(() => connection.api.getSettings());
+      if (ticket !== runtimeTicket || store.get().connection !== connection) return;
       const runtime = deriveContinuationRuntime(view, false);
       const route = generationRouteKey(view.effectiveProse);
       patch((context) => {
@@ -167,6 +169,7 @@ export function createContextActions(store: Store<AppState>): ContextActions {
         }
         return { ...context, runtime: { runtime, route } };
       });
+      return runtime.proseSlots;
     } catch {
       // A failed read keeps what the meter had.
     }
@@ -220,6 +223,7 @@ export function createContextActions(store: Store<AppState>): ContextActions {
   };
 
   return {
+    refreshRuntime,
     start: () => {
       lane = startPromptTokenCountLane({
         host,

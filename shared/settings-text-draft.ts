@@ -111,6 +111,12 @@ export function settingsTextDraftWithGeneration(
     ),
     draft.selectedProfileId
   );
+  // Keep the field empty while the writer replaces a llama.cpp limit.
+  // The model retains the detected capacity for the next keystroke.
+  if (generation.contextWindow === null && projected.generation.contextWindow !== null
+    && resolveSettingsProfile(document, draft.selectedProfileId).connection.preset === "llama-cpp") {
+    return { ...projected, generation: { ...projected.generation, contextWindow: null } };
+  }
   if (generation.provider !== "dry-run") return projected;
   return {
     ...projected,
@@ -286,7 +292,8 @@ export function settingsTextDraftWithProviderChoice(
  * for stale metadata that must reset with the old model identity. */
 export function settingsTextDraftWithDetectedContext(
   draft: SettingsTextDraft,
-  contextWindow: number
+  contextWindow: number,
+  preserveOverride = false
 ): SettingsTextDraft {
   const document = draft.document;
   const profileId = draft.selectedProfileId;
@@ -296,10 +303,12 @@ export function settingsTextDraftWithDetectedContext(
       generation: { ...draft.generation, contextWindow }
     };
   }
-  const isolated = isolateSettingsProfileModel(document, profileId);
+  // A capacity refresh applies to all profiles on the same model. Only
+  // clearing a profile's manual override needs a separate model.
+  const isolated = preserveOverride ? document : isolateSettingsProfileModel(document, profileId);
   const route = resolveSettingsProfile(isolated, profileId);
   const overrides = { ...route.model.overrides };
-  delete overrides.contextWindow;
+  if (!preserveOverride) delete overrides.contextWindow;
   return settingsTextDraftForDocument({
     ...isolated,
     models: {

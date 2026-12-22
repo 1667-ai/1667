@@ -80,6 +80,7 @@ export {
 
 export interface ContinueTarget {
   merge?: TakeMerge;
+  advisorDirections?: readonly string[];
   parentId?: string | null;
   appendTo?: string;
   expectedTextHash?: string;

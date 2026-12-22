@@ -1,3 +1,4 @@
+import { contextWindowWarning } from "../../../shared/settings-save-document.js";
 import { useEffect, useState } from "react";
 import { resolveReferenceBinding } from "../../../shared/reference-bindings.js";
 import { WRITING_PROMPT_FIELD_DEFINITIONS, type WritingPromptFieldId } from "../../../shared/settings-v5-writing.js";
@@ -203,6 +204,7 @@ function SettingsForm({ loaded, advanced }: { readonly loaded: LoadedSettings; r
   const check = loaded.check !== null && loaded.check.target === target ? loaded.check : null;
   const probe = loaded.probe;
   const contextWindow = draft.generation.contextWindow;
+  const contextWarning = contextWindowWarning(draft);
   const refusedContext = loaded.invalid.context;
   // A server on plain HTTP needs this opt-in on a system that cannot prove who
   // owns a local port (and for any address that is not local). The row shows
@@ -311,10 +313,10 @@ function SettingsForm({ loaded, advanced }: { readonly loaded: LoadedSettings; r
               refused={refusedContext}
               disabled={locked}
               placeholder="Auto"
-              hint={probe === null
+              hint={contextWarning ?? (probe === null
                 ? "How many tokens the model can read. Empty means auto."
-                : probe.kind === "probing" ? "Asking the server…" : probe.message}
-              tone={probe?.kind === "done" ? (probe.state === "ready" ? "ready" : "warning") : undefined}
+                : probe.kind === "probing" ? "Asking the server…" : probe.message)}
+              tone={contextWarning ? "warning" : probe?.kind === "done" ? (probe.state === "ready" ? "ready" : "warning") : undefined}
               extra={(
                 <button
                   type="button"

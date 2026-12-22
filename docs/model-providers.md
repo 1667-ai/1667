@@ -265,6 +265,25 @@ The Facts panel status column and the side rail show a Fact's priority next
 to its activation status. `↓` marks a `low` priority Fact. `↑` marks a
 `high` priority Fact. A `normal` priority Fact shows no priority mark.
 
+### Check the context size for llama.cpp
+
+A slot is the memory that the server assigns to one request. The context
+meter uses the context size for one slot. For example, four equal slots
+can each hold 8,192 tokens in a context of 32,768 tokens.
+
+Select the **llama.cpp** or **llama.cpp text** provider. When 1667 reads
+Settings, it checks the active model again. It reads
+`default_generation_settings.n_ctx` from `/props`. If this value is
+unavailable, 1667 can use `meta.n_ctx` from `/v1/models`. If both values
+are unavailable, 1667 keeps the last known size for the model.
+
+You can set a lower limit in **context size**. If your limit exceeds the
+slot size, Settings shows a warning. The meter and the request use the
+lower limit. Your manual setting stays in Settings.
+
+If a continuation or a rewrite exceeds the context window, 1667 checks
+the context size again. It does not send the request again.
+
 ### Fit a request into the context window
 
 When a request does not fit the model's context window, 1667 first applies
@@ -510,8 +529,15 @@ setting. This option does not change Continue.
    selected line.
 6. Press `Ctrl+S` to start Continue. To cancel before you start, press `Esc`.
 
-1667 runs Continue once for each selected direction, in order. The results
-are sibling takes. If you stop a request, 1667 skips the remaining directions.
+1667 sends one Continue request for each selected direction. If llama.cpp
+reports two or more slots for the prose model, 1667 can send requests
+together. Each group uses a maximum of one request per slot. If 1667 cannot
+get the slot count, it sends one request at a time.
+
+1667 shows the text for the last direction in each group. It saves the
+completed group as sibling takes in selection order. If a request fails,
+1667 discards the group. If you stop a request, 1667 stops the group and
+skips the remaining directions.
 If the provider refuses a request, 1667 shows the directions again.
 Only the directions that still need a take stay selected. If 1667 saves a
 partial take after a timeout, it clears the selection for that direction.
