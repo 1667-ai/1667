@@ -7,6 +7,7 @@ import {
   resolveSettingsRuntimeSnapshot, settingsRuntimeSnapshotActiveDocument, type SettingsRuntimeSnapshot
 } from "./settings-runtime-snapshot.js";
 import { effectiveSettingsStateRevision } from "./settings-state-validation.js";
+import { providerRequestTransportAvailable } from "./settings-v2-runtime.js";
 
 type EditableView = Extract<SettingsView, { editable: true }>;
 
@@ -18,12 +19,13 @@ export class ActiveLlamaContext {
   private ticket = 0;
 
   apply(snapshot: SettingsRuntimeSnapshot, modelId: string, settings: GenerationSettings, fresh?: number | null): void {
+    if (providerRuntimeFor(settings).preset !== "llama-cpp") return;
+    const model = settingsRuntimeSnapshotActiveDocument(snapshot).models[modelId]!;
     const sameRevision = this.revision === effectiveSettingsStateRevision(snapshot.state);
-    const detected = fresh ?? (sameRevision ? this.windows.get(modelId) : undefined);
+    const detected = fresh ?? (sameRevision ? this.windows.get(modelId) : undefined) ?? model.discovered.contextWindow;
     if (detected === undefined) return;
     if (sameRevision && fresh) this.windows.set(modelId, fresh);
-    const manual = settingsRuntimeSnapshotActiveDocument(snapshot).models[modelId]!.overrides.contextWindow;
-    settings.contextWindow = Math.min(manual ?? detected, detected);
+    settings.contextWindow = Math.min(model.overrides.contextWindow ?? detected, detected);
   }
 
   async refresh(
@@ -44,19 +46,19 @@ export class ActiveLlamaContext {
     const models = { ...view.document.models };
     let effectiveProseSlots: number | undefined;
     await Promise.all((["default", "prose"] as const).map(async (purpose) => {
+      const effective = purpose === "default" ? view.effective : view.effectiveProse;
+      if (providerRuntimeFor(effective).preset !== "llama-cpp" || !providerRequestTransportAvailable(effective)) return;
       const runtime = resolveSettingsRuntimeSnapshot(snapshot, resolver, purpose);
-      if (runtime.providerRuntime.preset !== "llama-cpp") return;
       const { modelId, connectionId } = runtime.route;
       const key = JSON.stringify([connectionId, runtime.settings.model]);
       const request = requests.get(key) ?? detectLlamaCapacity(runtime.settings);
       requests.set(key, request);
       const capacity = await request;
       if (purpose === "prose" && capacity && capacity.slots > 1) effectiveProseSlots = capacity.slots;
-      const detected = capacity?.contextWindow ?? windows.get(modelId);
+      const detected = capacity?.contextWindow ?? windows.get(modelId) ?? document.models[modelId]!.discovered.contextWindow;
       if (!detected) return;
       windows.set(modelId, detected);
       const manual = document.models[modelId]!.overrides.contextWindow;
-      const effective = purpose === "default" ? view.effective : view.effectiveProse;
       effective.contextWindow = Math.min(manual ?? detected, detected);
       if (view.pendingRevision === null) {
         const previous = models[modelId]!;

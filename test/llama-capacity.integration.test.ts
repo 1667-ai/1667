@@ -112,7 +112,45 @@ providerTest("llama.cpp context rejection refreshes the web meter without resend
   assert.equal(requests.filter((body) => body.stream).length, 1);
 });
 
+providerTest("when the model is unavailable the last known limit applies to the warning and admission", async (t) => {
+  const { api, capacity, requests } = await connect(t, (_, response) => stream(response, ["Unexpected."]), 65536);
+  capacity.model = "other";
+  const view = await api.getSettings();
+  assert.equal(view.effectiveProse.contextWindow, 32768);
+  assert.match(contextWindowWarning(settingsTextDraftForView(view)) ?? "", /32,768/);
+  const { id } = await api.createStory("North Light");
+  await assert.rejects(api.continueStory(id, "go ".repeat(50000), crypto.randomUUID(), { parentId: null },
+    () => {}, new AbortController().signal), /context window/);
+  assert.equal(requests.length, 0);
+});
+
+providerTest("web admission refreshes the meter after a smaller window prevents dispatch", async (t) => {
+  const { api, capacity, requests } = await connect(t, (_, response) => stream(response, ["Unexpected."]));
+  const store = storeOpenOn(await api.createStory("North Light"), null);
+  store.set((state) => ({ ...state, connection: connectedState(api) }));
+  const { actions } = createActionsForStore(store);
+  t.after(actions.context.start());
+  await actions.context.refreshRuntime();
+  assert.equal(store.get().context.projection?.contextWindow, 8192);
+  capacity.size = 1024;
+  await actions.generation.continue({ instruction: "go ".repeat(2600) });
+  assert.match(toasts(store).join(), /context window/);
+  assert.equal(store.get().context.projection?.contextWindow, 1024);
+  assert.equal(requests.filter((body) => body.stream).length, 0);
+});
+
 const directions = ["Hide the key.", "Break the lock.", "Open the window."];
+
+providerTest("each Fact dropped by parallel requests is reported once", async (t) => {
+  const { api, capacity } = await connect(t, (_, response) => stream(response, ["The keeper waited."]));
+  capacity.slots = 3;
+  const { id } = await api.createStory("North Light");
+  await api.setFactsBudget(id, 32);
+  const story = await api.createFact(id, { activation: "keyed", keys: ["key", "lock"], text: "Iron ".repeat(250) });
+  const result = await api.continueStory(id, directions[2]!, crypto.randomUUID(),
+    { parentId: null, advisorDirections: directions.slice(0, 2) }, () => {}, new AbortController().signal);
+  assert.deepEqual(result?.droppedFacts.map((drop) => drop.factId), [story.facts[0]!.id]);
+});
 
 providerTest("the advisor group checks the current window before sending any prompt", async (t) => {
   const { api, capacity, requests } = await connect(t, (_, response) => stream(response, ["The keeper waited."]));

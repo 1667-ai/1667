@@ -284,6 +284,7 @@ export async function generateTake(
   // Set only for a genuine failure (not the writer's Escape) that leaves
   // substantive prose behind.
   let failedWithText: string | null = null;
+  let failure: unknown;
   try {
     const apiTarget = append
       ? { appendTo: leaf!.id, expectedTextHash: appendBaseHash! }
@@ -381,7 +382,7 @@ export async function generateTake(
       if (notice !== null) state.toast = state.toast === INACTIVE_TAKE_NOTICE ? `${INACTIVE_TAKE_NOTICE} · ${notice}` : notice;
     }
   } catch (error) {
-    if (!signal.aborted) await refreshRejectedContext(state, source, error);
+    if (!signal.aborted) failure = error;
     if (signal.aborted && stream.merge) uncertain = generationOutcomeUncertain(error);
     if (!signal.aborted && storyCurrent()) {
       const message = error instanceof Error ? error.message : String(error);
@@ -464,6 +465,10 @@ export async function generateTake(
     if (!adopted && interactionCurrent()) {
       state.focusIndex = Math.min(previousFocus, Math.max(0, createStoryViewModel(state.payload).rows.length - 1));
     }
+    repaint();
+  }
+  if (failure) {
+    await refreshRejectedContext(state, source, failure);
     repaint();
   }
   if (!storyCurrent()) return { kind: "stopped" };

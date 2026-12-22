@@ -1,5 +1,5 @@
 import type { GenerationSettings } from "../shared/types.js";
-import { GenerationResultError, ServiceError, timeoutProvenanceOf } from "./errors.js";
+import { GenerationResultError, GenerationStoppedError, ServiceError, timeoutProvenanceOf } from "./errors.js";
 import { providerRuntimeFor } from "./provider-runtime.js";
 import type { ContinueStoryEffect } from "./story-provider-effect.js";
 import { prepareProviderStoryEffect } from "./story-provider-preparation.js";
@@ -56,5 +56,10 @@ export async function generateAdvisorContinuations(
     }
   }
   const visible = effects.pop()!;
-  return { ...visible, advisorSiblings: effects.map((effect) => prepareProviderStoryEffect(effect)) };
+  try {
+    return { ...visible, advisorSiblings: effects.map((effect) => prepareProviderStoryEffect(effect)) };
+  } catch (error) {
+    if (error instanceof GenerationStoppedError) requests.at(-1)!.rememberStoppedGenerationHandoff();
+    throw error;
+  }
 }

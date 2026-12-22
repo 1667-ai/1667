@@ -256,17 +256,23 @@ export async function continueStory(
   }
   let snapshot: Promise<LoadedGenerationSettings> | undefined;
   const loadGeneration = () => snapshot ??= settingsStore.loadGeneration("prose", preceding.length ? signal : undefined);
+  const dropped = new Map<string, FactBudgetDrop>();
+  const collectDrops = (items: readonly FactBudgetDrop[]) => {
+    for (const item of items) dropped.set(item.factId, item);
+  };
   const visible = await prepareContinuation(id, body, stories, loadGeneration, promptCacheRuntime,
-    generationAdmission, onDelta, signal, hooks);
+    generationAdmission, onDelta, signal, preceding.length ? { ...hooks, onFactsDropped: collectDrops } : hooks);
   if (!visible || !("generate" in visible)) return visible;
   const requests: PreparedContinuation[] = [];
   for (const instruction of preceding) {
     const sibling = await prepareContinuation(id, { parentId: body.parentId, instruction, genId: randomUUID() },
-      stories, loadGeneration, promptCacheRuntime, generationAdmission, null, signal, { imageStore: hooks.imageStore });
+      stories, loadGeneration, promptCacheRuntime, generationAdmission, null, signal,
+      { imageStore: hooks.imageStore, onFactsDropped: collectDrops });
     if (!sibling || !("generate" in sibling)) return sibling;
     requests.push(sibling);
   }
   requests.push(visible);
+  if (preceding.length) hooks.onFactsDropped?.([...dropped.values()]);
   await hooks.bindIntent?.(visible.settings, preceding.length
     ? { kind: "advisor-directions", continuations: requests.map((request) => request.intent) }
     : visible.intent);

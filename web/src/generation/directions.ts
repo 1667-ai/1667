@@ -221,8 +221,11 @@ export function createDirectionActions(
         if (current.connection !== connection || !onStory(route.id)
           || current.story.kind !== "loaded" || current.story.payload.id !== route.id
           || current.story.payload.path.at(-1)?.id !== result.part.id) {
-          if (batch.choices.some((item) => item.selected)) {
-            recover = { ...batch, initial, reviewedVersion, interrupted: true, retakeOf: result.part.id };
+          const unfinished = result.kind === "partial" && preceding
+            ? choices.map((item, i) => i === index ? { ...item, selected: false } : item)
+            : batch.choices;
+          if (unfinished.some((item) => item.selected)) {
+            recover = { ...batch, choices: unfinished, initial, reviewedVersion, interrupted: true, retakeOf: result.part.id };
           }
           return { kind: "stopped" };
         }

@@ -274,15 +274,15 @@ can each hold 8,192 tokens in a context of 32,768 tokens.
 Select the **llama.cpp** or **llama.cpp text** provider. When 1667 reads
 Settings, it checks the active model again. It reads
 `default_generation_settings.n_ctx` from `/props`. If this value is
-unavailable, 1667 can use `meta.n_ctx` from `/v1/models`.
+unavailable, 1667 can use `meta.n_ctx` from `/v1/models`. If both values
+are unavailable, 1667 keeps the last known size for the model.
 
 You can set a lower limit in **context size**. If your limit exceeds the
 slot size, Settings shows a warning. The meter and the request use the
 lower limit. Your manual setting stays in Settings.
 
-If llama.cpp rejects a continuation or a rewrite because the context is
-too large, 1667 checks the context size again. It does not send the
-request again.
+If a continuation or a rewrite exceeds the context window, 1667 checks
+the context size again. It does not send the request again.
 
 ### Fit a request into the context window
 

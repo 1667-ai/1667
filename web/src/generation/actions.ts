@@ -764,8 +764,8 @@ export function createGenerationActions(
         if (result && !request.deferFactReview) deps.onTakeComplete?.(result.payload, run.genId);
         return result ? savedContinuation(result.payload, genId) : { kind: "failed" };
       } catch (error) {
-        if (connectionCurrent(run) && isContextRejection(error)) await deps.refreshRuntime?.();
         const outcome = await finishRun(run, null, error);
+        if (connectionCurrent(run) && isContextRejection(error)) await deps.refreshRuntime?.();
         if (request.merge && !outcome && generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
         if (controller.signal.aborted) return stopped(outcome);
         if (outcome?.kind === "saved") return savedContinuation(outcome.payload, genId, true);
@@ -858,8 +858,8 @@ export function createGenerationActions(
         );
         await finishRewrite(run, target, takeId, null, committed);
       } catch (error) {
-        if (connectionCurrent(run) && isContextRejection(error)) await deps.refreshRuntime?.();
         await finishRewrite(run, target, null, error, committed);
+        if (connectionCurrent(run) && isContextRejection(error)) await deps.refreshRuntime?.();
       }
     },
 
