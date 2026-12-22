@@ -21,13 +21,15 @@ import {
   formatGenerationSettingsV1
 } from "../server/settings-v1-codec.js";
 import { StoryService } from "../server/story-service.js";
+import { findingRows } from "../web/src/factcheck/model.js";
+import { fakeModel, modelSettings, providerTest, stream } from "./provider-http-fixture.js";
 
 const STORY_ID = "storytavern-migration";
 const NODE_ID = "opening";
 const NOW = "2026-01-01T00:00:00.000Z";
 const PROSE = "Legacy prose survives.";
 
-test("offline migration opens StoryTavern bundles and normalizes later writes", async (t) => {
+async function migratedStory(t: test.TestContext, settings = ABSENT_SETTINGS_V1) {
   const parent = await mkdtemp(path.join(tmpdir(), "1667-storytavern-migration-"));
   t.after(() => rm(parent, { recursive: true, force: true }));
   const source = path.join(parent, "storytavern");
@@ -35,11 +37,16 @@ test("offline migration opens StoryTavern bundles and normalizes later writes", 
   await mkdir(source);
   await writeFile(
     path.join(source, "settings.json"),
-    formatGenerationSettingsV1(ABSENT_SETTINGS_V1)
+    formatGenerationSettingsV1(settings)
   );
   const sourceManifest = await writeStoryTavernBundle(source);
 
   await migrateDataDirectory(source, destination);
+  return { destination, sourceManifest };
+}
+
+test("offline migration opens StoryTavern bundles and normalizes later writes", async (t) => {
+  const { destination, sourceManifest } = await migratedStory(t);
   assert.equal(
     await readFile(
       path.join(destination, "stories", STORY_ID, "manifest.json"),
@@ -96,6 +103,36 @@ test("offline migration opens StoryTavern bundles and normalizes later writes", 
   await restarted.init();
   try {
     assert.match(await restarted.exportMarkdown(STORY_ID), /Legacy prose survives\./);
+  } finally {
+    await restarted.dispose();
+  }
+});
+
+providerTest("a new finding about migrated prose uses the retained StoryTavern revision", async (t) => {
+  const model = await fakeModel(t, (body, response) => {
+    const marker = JSON.stringify(body).match(/\[\[fact-consistency-complete-[a-f0-9]+\]\]/u)?.[0];
+    assert.ok(marker);
+    stream(response, ["FACT: 1\nQUOTE: Legacy prose\nSTATEMENT: All prose was lost.\n" + marker]);
+  });
+  const { destination, sourceManifest } = await migratedStory(t, modelSettings(model.baseUrl));
+  const service = StoryService.withoutDiagnostics({ dataDir: destination });
+  await service.init();
+  try {
+    await service.createFact(STORY_ID, { text: "All prose was lost." });
+    const input = { storyId: STORY_ID, focusedPartId: NODE_ID, scope: "story-line" };
+    const { planToken } = await service.planFactConsistency(input);
+    await service.checkFactConsistency({ ...input, planToken }, new AbortController().signal);
+  } finally {
+    await service.dispose();
+  }
+  const restarted = StoryService.withoutDiagnostics({ dataDir: destination });
+  await restarted.init();
+  try {
+    const payload = await restarted.loadStory(STORY_ID);
+    const run = await restarted.getFactConsistencyRun(STORY_ID);
+    assert.ok(run);
+    assert.equal(payload.nodes[0]!.revisionId, JSON.parse(sourceManifest).nodes[0].revisionId);
+    assert.equal(findingRows(run, payload)[0]!.status, "current");
   } finally {
     await restarted.dispose();
   }

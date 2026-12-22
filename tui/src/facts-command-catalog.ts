@@ -8,7 +8,7 @@ export const FACT_COMMAND_DEFINITIONS: readonly PaletteCommand[] = [
     id: "check-chapter-against-facts", section: "story", name: "check chapter against Facts",
     description: "find contradictions in the focused chapter without changing prose",
     blockedByLiveStream: true,
-    requires: (context) => context.hasStoryPart === true
+    requires: (context) => (context.hasFactCheckTarget ?? context.hasStoryPart) === true
       && context.hasFacts === true && context.factEditor !== true,
     searchTerms: ["check chapter", "fact consistency", "contradictions chapter"]
   },
@@ -16,7 +16,7 @@ export const FACT_COMMAND_DEFINITIONS: readonly PaletteCommand[] = [
     id: "check-story-line-against-facts", section: "story", name: "check story line against Facts",
     description: "find contradictions in the selected story line without changing prose",
     blockedByLiveStream: true,
-    requires: (context) => context.hasStoryPart === true
+    requires: (context) => (context.hasFactCheckTarget ?? context.hasStoryPart) === true
       && context.hasFacts === true && context.factEditor !== true,
     searchTerms: ["check story line", "fact consistency", "contradictions line"]
   },

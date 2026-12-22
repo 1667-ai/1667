@@ -32,7 +32,7 @@ export function FactStates({ payload, editor }: { readonly payload: StoryPayload
   const adding = editor.body.kind === "new-state";
   const draftBody = editor.body;
   const editingEntry = entries.find((entry) => entry.state.id === editingId);
-  const diff = comparing && editingEntry !== undefined ? factStateDiff(fact, editingEntry.index) : null;
+  const diff = comparing && editingEntry !== undefined ? factStateDiff(fact, editingEntry.index, payload) : null;
 
   return (
     <section className="fact-states" aria-label="States">
@@ -114,7 +114,7 @@ export function FactStates({ payload, editor }: { readonly payload: StoryPayload
               type="button"
               className="btn btn-small"
               aria-pressed={comparing}
-              title="Compare this state with the one before it"
+              title="Compare this state with the previous state on its story line"
               onClick={() => setComparing(!comparing)}
             >
               Compare
@@ -134,7 +134,7 @@ export function FactStates({ payload, editor }: { readonly payload: StoryPayload
       {comparing && editor.body.kind === "state" && (
         <div className="fact-diff" role="group" aria-label="Compare states">
           {diff === null
-            ? <p className="facts-note">Select a later state to compare it with the one before.</p>
+            ? <p className="facts-note">This state has no earlier state on its story line.</p>
             : (
               <>
                 <span className="facts-label">Changes from state {diff.fromIndex + 1} to state {diff.toIndex + 1}</span>

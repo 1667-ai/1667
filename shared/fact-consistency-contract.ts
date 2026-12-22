@@ -3,7 +3,7 @@ import { hasUnpairedSurrogate, unicodeScalarLength } from "./unicode.js";
 import { MAX_STORY_LINE_COPY_PARTS } from "./types.js";
 
 export const FACT_CONSISTENCY_RUN_FORMAT = "1667-fact-consistency-run" as const;
-export const FACT_CONSISTENCY_RUN_SCHEMA_VERSION = 1 as const;
+export const FACT_CONSISTENCY_RUN_SCHEMA_VERSION = 2 as const;
 export const FACT_CONSISTENCY_HASH_PATTERN = /^[a-f0-9]{64}$/u;
 /** The outer provider deadline for one complete Fact consistency run. The
  * settings schema permits one provider request for up to one day; a run can
@@ -30,11 +30,19 @@ export const MAX_FACT_CONSISTENCY_STATEMENT_CHARS = 4_096;
 
 export type FactConsistencyScope = "chapter" | "story-line";
 
-/** The exact structured finding accepted from a provider and persisted. */
+/** The backend attaches these references to verified findings. The provider
+ * supplies only a Fact number, a quote and a statement. */
+export interface FactConsistencyEvidence {
+  readonly stateId: string;
+  readonly stateRevisionId: string;
+  readonly takeRevisionId: string;
+}
+
 export interface FactConsistencyFinding {
   readonly fact_id: string;
   readonly quote: string;
   readonly statement: string;
+  readonly evidence?: FactConsistencyEvidence;
 }
 
 /** A selected take and the Fact State text sent to its one provider request. */
@@ -72,7 +80,7 @@ export interface FactConsistencyRunProvider {
 
 export interface FactConsistencyRun {
   readonly format: typeof FACT_CONSISTENCY_RUN_FORMAT;
-  readonly schemaVersion: typeof FACT_CONSISTENCY_RUN_SCHEMA_VERSION;
+  readonly schemaVersion: 1 | typeof FACT_CONSISTENCY_RUN_SCHEMA_VERSION;
   readonly runId: string;
   readonly scope: FactConsistencyScope;
   readonly anchor: { readonly partId: string; readonly takeId: string };
@@ -105,7 +113,7 @@ export function assertFactConsistencyRun(value: unknown): asserts value is FactC
     "provider", "storyLineTakeIds", "parts", "droppedFindings"
   ], "Fact consistency run");
   if (record.format !== FACT_CONSISTENCY_RUN_FORMAT) throw new Error("Fact consistency run format is unsupported");
-  if (record.schemaVersion !== FACT_CONSISTENCY_RUN_SCHEMA_VERSION) throw new Error("Fact consistency run schema is unsupported");
+  if (record.schemaVersion !== 1 && record.schemaVersion !== FACT_CONSISTENCY_RUN_SCHEMA_VERSION) throw new Error("Fact consistency run schema is unsupported");
   requireId(record.runId, "Fact consistency run.runId");
   if (record.scope !== "chapter" && record.scope !== "story-line") throw new Error("Fact consistency run scope is invalid");
   const anchor = requireRecord(record.anchor, "Fact consistency run.anchor must be an object");
@@ -121,11 +129,11 @@ export function assertFactConsistencyRun(value: unknown): asserts value is FactC
   const line = requireStringArray(record.storyLineTakeIds, "Fact consistency run.storyLineTakeIds", MAX_FACT_CONSISTENCY_LINE_TAKES);
   line.forEach((id, index) => requireId(id, `Fact consistency run.storyLineTakeIds[${index}]`));
   const parts = requireArray(record.parts, "Fact consistency run.parts", MAX_FACT_CONSISTENCY_PARTS);
-  parts.forEach((part, index) => assertFactConsistencyRunPart(part, index));
+  parts.forEach((part, index) => assertFactConsistencyRunPart(part, index, record.schemaVersion === 2));
   requireCount(record.droppedFindings, "Fact consistency run.droppedFindings");
 }
 
-function assertFactConsistencyRunPart(value: unknown, index: number): asserts value is FactConsistencyRunPart {
+function assertFactConsistencyRunPart(value: unknown, index: number, withEvidence: boolean): asserts value is FactConsistencyRunPart {
   const record = requireRecord(value, `Fact consistency run.parts[${index}] must be an object`);
   const keys = ["partId", "takeId", "findings", "droppedFindings"];
   if (record.uncheckedReason !== undefined) keys.push("uncheckedReason");
@@ -134,7 +142,7 @@ function assertFactConsistencyRunPart(value: unknown, index: number): asserts va
   requireId(record.partId, `Fact consistency run.parts[${index}].partId`);
   requireId(record.takeId, `Fact consistency run.parts[${index}].takeId`);
   const findings = requireArray(record.findings, `Fact consistency run.parts[${index}].findings`, MAX_FACT_CONSISTENCY_FINDINGS_PER_PART);
-  findings.forEach((finding, findingIndex) => assertFactConsistencyFinding(finding, index, findingIndex));
+  findings.forEach((finding, findingIndex) => assertFactConsistencyFinding(finding, index, findingIndex, withEvidence));
   requireCount(record.droppedFindings, `Fact consistency run.parts[${index}].droppedFindings`);
   if (record.uncheckedReason !== undefined) requireString(record.uncheckedReason, `Fact consistency run.parts[${index}].uncheckedReason`, MAX_FACT_CONSISTENCY_STATEMENT_CHARS);
   if (record.selectedAtRun !== undefined && typeof record.selectedAtRun !== "boolean") {
@@ -142,9 +150,19 @@ function assertFactConsistencyRunPart(value: unknown, index: number): asserts va
   }
 }
 
-function assertFactConsistencyFinding(value: unknown, partIndex: number, findingIndex: number): asserts value is FactConsistencyFinding {
+function assertFactConsistencyFinding(value: unknown, partIndex: number, findingIndex: number, withEvidence: boolean): asserts value is FactConsistencyFinding {
   const record = requireRecord(value, `Fact consistency run.parts[${partIndex}].findings[${findingIndex}] must be an object`);
-  requireExactKeys(record, ["fact_id", "quote", "statement"], `Fact consistency run.parts[${partIndex}].findings[${findingIndex}]`);
+  const keys = ["fact_id", "quote", "statement"];
+  if (withEvidence) {
+    keys.push("evidence");
+    const evidence = requireRecord(record.evidence, "Fact consistency evidence is missing");
+    requireExactKeys(evidence, ["stateId", "stateRevisionId", "takeRevisionId"], "Fact consistency evidence");
+    requireId(evidence.stateId, "Fact consistency evidence.stateId");
+    for (const id of [evidence.stateRevisionId, evidence.takeRevisionId]) {
+      if (typeof id !== "string" || !FACT_CONSISTENCY_HASH_PATTERN.test(id)) throw new Error("Invalid checked revision");
+    }
+  }
+  requireExactKeys(record, keys, `Fact consistency run.parts[${partIndex}].findings[${findingIndex}]`);
   requireId(record.fact_id, `Fact consistency finding fact_id`);
   requireString(record.quote, `Fact consistency finding quote`, MAX_FACT_CONSISTENCY_TEXT_CHARS);
   requireString(record.statement, `Fact consistency finding statement`, MAX_FACT_CONSISTENCY_STATEMENT_CHARS);

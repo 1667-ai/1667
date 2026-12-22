@@ -1,5 +1,6 @@
 import { resolveFactState } from "../shared/fact-state.js";
 import type { FactConsistencyRun } from "../shared/fact-consistency-contract.js";
+import { takeReference } from "../shared/story-tree.js";
 import type { NodeStub, StoryPayload } from "../shared/types.js";
 import type {
   FactConsistencyCheckResult,
@@ -89,8 +90,7 @@ export function demoFactConsistencyRun(
     const quote = demoFactConsistencyQuote(part.text ?? part.preview);
     if (fact === null || quote === null) return [];
     return [{
-      partId: part.id,
-      takeId: part.id,
+      ...takeReference(part.id),
       selectedAtRun: selectedTakeIds.has(part.id),
       findings: [{
         fact_id: fact.id,
@@ -105,7 +105,7 @@ export function demoFactConsistencyRun(
     schemaVersion: 1,
     runId: `demo-fact-consistency-${payload.updatedAt}`,
     scope: input.scope,
-    anchor: { partId: input.focusedPartId, takeId: input.focusedPartId },
+    anchor: takeReference(input.focusedPartId),
     checkedAt: payload.updatedAt,
     provider: { profile: "utility", preset: "dry-run", model },
     storyLineTakeIds: line.map(({ id }) => id),

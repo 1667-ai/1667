@@ -76,8 +76,9 @@ states. It includes states on other story lines.
 The Fact dossier shows one Fact along the selected story line. Press `[` or
 `]` to select a state. Press `Enter` to open its Anchor. Press `n` to add a
 state at the current story part. Press `e` to edit the selected state. Press
-`x` to add an End State there. Press `d` to show a derived diff. You can click
-each state and footer action.
+`x` to add an End State there. Press `d` to compare two states. The comparison
+uses the state that applied before the selected Anchor on the same story
+line. It excludes states on other story lines.
 
 In the tree view of the map, press `f` to show the Fact lens. The Fact lens
 shows the reach of one Fact on all story lines. Press `Tab` to select another
@@ -208,8 +209,13 @@ part as unchecked without a request when that story part alone does not fit.
 
 The findings show the Fact Name, the exact prose quote, and the contradiction.
 Select a finding to open its story part. Press `f` to open the related Fact.
-A stale mark means that the checked take is no longer selected. It can also
-mean that the selected take no longer contains the quote.
+1667 marks a finding as stale if you remove the quote from the selected take.
+New checks use version 1. Changes to a Fact or to prose outside the quote
+do not make a version 1 finding stale.
+
+If you open a saved version 2 run, 1667 also checks the take and Fact State.
+It marks a finding as stale if either text changes or a different Fact State
+applies. The mark also applies if you delete the Fact.
 
 The findings list identifies each story part that 1667 could not check. It
 also shows the number of findings that 1667 rejected. Open the command palette
@@ -527,6 +533,11 @@ Earlier releases can reject a story or Settings document that contains
 advisor descriptions. Make a backup before you save custom descriptions.
 
 ## Writing prompts
+
+Retake uses the Image Attachments of the selected take. It also uses any
+Draft Images that you add. A new story line can use images from earlier
+parts in its context. It does not copy images from a sibling take. A Draft
+Image starts a new take even when the direction is empty.
 
 Settings has seven machine-wide writing prompts.
 

@@ -22,7 +22,8 @@ import {
   type FactFormField
 } from "./form.js";
 import { editorOnFact, editorOnNewFact, editorOnNewState, editorOnState, formOfFactState } from "./open.js";
-import { createdFact, runFactSave, type FactSaveRequest, type FactSaveValue } from "./save.js";
+import { reconcileCreatedFact } from "../../../shared/created-fact.js";
+import { runFactSave, type FactSaveRequest, type FactSaveValue } from "./save.js";
 import "./editor-ops.js";
 import { factEditorDirty, STATES_UNAVAILABLE_TOAST, type FactBody, type FactEditor, type FactsState } from "./state.js";
 
@@ -291,7 +292,7 @@ export function createFactEditorActions(store: Store<AppState>, deps: FactEditor
       }
       return;
     }
-    if (outcome.kind !== "unresolved" && outcome.payload !== null) deps.story.adoptPayload(editor.storyId, outcome.payload);
+    if (outcome.payload !== null) deps.story.adoptPayload(editor.storyId, outcome.payload);
     if (!stillOpen) return;
     if (outcome.kind === "conflict") {
       const reloaded = outcome.payload?.facts.find((fact) => fact.id === editor.factId) ?? null;
@@ -367,7 +368,12 @@ export function createFactEditorActions(store: Store<AppState>, deps: FactEditor
         return;
       }
       deps.story.adoptPayload(editor.storyId, reloaded);
-      const found = createdFact(reloaded, editor.pending.input, new Set(editor.pending.knownFactIds));
+      const found = reconcileCreatedFact(reloaded, editor.pending.input, new Set(editor.pending.knownFactIds));
+      if (found === "ambiguous") {
+        update((current) => ({ ...current, saving: false }));
+        pushToast(store, "A new fact may match this draft. Check your facts before saving again. Draft kept.");
+        return;
+      }
       if (found !== null) {
         const sent = editor.pending.form;
         update((current) => afterSaved({ ...current, pending: null }, sent, { factId: found.id, stateId: null }, editor.body));

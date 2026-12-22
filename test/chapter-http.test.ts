@@ -109,7 +109,7 @@ linuxTest("chapter summaries refresh in place, mark user edits, derive staleness
   const edited = payload.nodes.find((node) => node.id === summary.id)!;
   assert.equal(edited.editedByUser, true);
   assert.equal(edited.text, "Author-maintained chapter summary.");
-  assert.ok(edited.madeAt! > summary.madeAt!, "a summary text edit advances madeAt");
+  assert.equal(edited.madeAt, summary.madeAt, "editing the summary preserves the source date");
   const editedMadeAt = edited.madeAt;
 
   payload = await json(`${base}/api/stories/${payload.id}/chapter-breaks/${closing.id}/summarize`, post({}));
@@ -124,6 +124,10 @@ linuxTest("chapter summaries refresh in place, mark user edits, derive staleness
     text: "One changed", expectedTextHash: sha256(p1!.text)
   }));
   assert.equal(chapter(payload, closing.id).stale, true, "editing a covered part stales the summary");
+  payload = await json(`${base}/api/stories/${payload.id}/nodes/${summary.id}`, patch({
+    text: refreshed.text! + "!", expectedTextHash: sha256(refreshed.text!)
+  }));
+  assert.equal(chapter(payload, closing.id).stale, true, "editing punctuation cannot refresh the source");
   payload = await json(`${base}/api/stories/${payload.id}/chapter-breaks/${closing.id}/summarize`, post({}));
   assert.equal(chapter(payload, closing.id).stale, false, "refresh uses the current extent and edit times");
 

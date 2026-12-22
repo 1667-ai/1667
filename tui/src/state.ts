@@ -142,17 +142,7 @@ export interface TagPrompt {
   returnMode: "NAV" | "MAP";
 }
 
-/** The source anchor "Copy story line below" captured — the copied part's
- *  descendant chain, not its content. "Paste story line below" re-derives
- *  and re-validates the actual chain from `sourceNodeId` against the live
- *  payload at paste time; `expectedLeafId` and `parts` only guard staleness
- *  and drive the toast, matching the server's own staleness check. */
-export interface StoryLineClipboard {
-  storyId: string;
-  sourceNodeId: string;
-  expectedLeafId: string;
-  parts: number;
-}
+export type StoryLineClipboard = import("../../client/story-line-copy.js").StoryLineClipboard;
 
 /** Both import prompts ask for a file path and answer the same keys. */
 export type CardImportPrompt = FilePathPrompt;

@@ -12,7 +12,7 @@ import {
   subtreeIds,
   switchToNode
 } from "../shared/story-tree.js";
-import { activeLineFingerprintSource, appendContinuationText } from "../shared/story-text.js";
+import { activeLineFingerprintSource, appendContinuationText, copiedLineFingerprintSource } from "../shared/story-text.js";
 import {
   MAX_STORY_LINE_COPY_PARTS,
   type CoveredExtent,
@@ -202,7 +202,8 @@ export function pasteStoryLine(
   sourceNodeId: string,
   targetParentId: string,
   expectedLeafId: string,
-  ids: PasteStoryLineIds = {}
+  ids: PasteStoryLineIds = {},
+  expectedLineFingerprint?: string
 ): StoryNode[] {
   const source = requireNode(story, sourceNodeId);
   if (isChapterSummary(source)) throw new HttpError(400, "A chapter summary is a dead end");
@@ -214,10 +215,11 @@ export function pasteStoryLine(
 
   const chain = descendantLine(story, sourceNodeId);
   if (chain.length === 0) throw new HttpError(400, "This story part has no story line below it to copy.");
-  if (chain.at(-1)!.id !== expectedLeafId) {
+  assertStoryLineCopySize(chain.length);
+  if (chain.at(-1)!.id !== expectedLeafId || (expectedLineFingerprint !== undefined
+    && sha256(copiedLineFingerprintSource(chain)) !== expectedLineFingerprint)) {
     throw new HttpError(409, "The story line changed since it was copied — copy it again.");
   }
-  assertStoryLineCopySize(chain.length);
 
   const clones: StoryNode[] = [];
   let parentId = target.id;
@@ -225,6 +227,7 @@ export function pasteStoryLine(
     const clone = newNode(parentId, original.instruction, original.text, "copied", {
       ...(original.mergeInstruction && { mergeInstruction: true }),
       ...(ids.nodeId === undefined ? {} : { id: ids.nodeId(index) }),
+      ...(original.role === "summary" ? { role: original.role } : {}),
       ...(original.human === true ? { human: true as const } : {})
     });
     clone.attribution = clipAttribution(original.attribution, original.text.length);
@@ -515,7 +518,6 @@ export function applyHumanEdit(story: Story, nodeId: string, request: EditNodeRe
     throw new HttpError(409, "The node changed while you were editing — reload and try again.");
   }
   let changed = false;
-  let chapterSummaryTextChanged = false;
   if (request.text !== undefined && request.text !== node.text) {
     node.attribution = attributionAfterHumanEdit(node.attribution, node.text, request.text);
     // Same reclaim rule as `createEditedTake`: prose the writer just edited
@@ -524,10 +526,8 @@ export function applyHumanEdit(story: Story, nodeId: string, request: EditNodeRe
     if (rewrittenSpans.length > 0) node.rewrittenSpans = rewrittenSpans;
     else delete node.rewrittenSpans;
     node.text = request.text;
-    if (isChapterSummary(node)) {
-      node.editedByUser = true;
-      chapterSummaryTextChanged = true;
-    }
+    // Only a refresh reads the covered prose and advances madeAt.
+    if (isChapterSummary(node)) node.editedByUser = true;
     changed = true;
   }
   const instruction = request.instruction?.normalize("NFC");
@@ -538,9 +538,7 @@ export function applyHumanEdit(story: Story, nodeId: string, request: EditNodeRe
   }
   if (changed) {
     setNodeRewriteId(node, undefined);
-    const now = new Date().toISOString();
-    node.updatedAt = now;
-    if (chapterSummaryTextChanged) node.madeAt = now;
+    node.updatedAt = new Date().toISOString();
   }
   return node;
 }

@@ -72,7 +72,10 @@ export function parsePasteStoryLine(value: unknown): PasteStoryLineRequest {
   const body = requireRecord(value, "paste-line body");
   return {
     sourceNodeId: requireString(body.sourceNodeId, "sourceNodeId"),
-    expectedLeafId: requireString(body.expectedLeafId, "expectedLeafId")
+    expectedLeafId: requireString(body.expectedLeafId, "expectedLeafId"),
+    ...(body.expectedLineFingerprint === undefined ? {} : {
+      expectedLineFingerprint: requireString(body.expectedLineFingerprint, "expectedLineFingerprint")
+    })
   };
 }
 

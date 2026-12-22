@@ -10,7 +10,7 @@ import {
   retainCommandSelection
 } from "./command-model.js";
 import { factEditorPaletteContext } from "./facts-command-catalog.js";
-import { factsOpeningPartId, factsPaletteContext } from "./facts-command-context.js";
+import { factCommandTargets, factsPaletteContext } from "./facts-command-context.js";
 import { libraryRows } from "./library-model.js";
 import { searchRows, selectedSearchRow } from "../../shared/search-model.js";
 import { canRewriteSelection } from "./selection-projection.js";
@@ -334,7 +334,7 @@ function listRowIdentity(state: MouseActionState, index: number | undefined): st
         connectionDown: state.connection.down,
         requestActive: state.requestActive ?? false,
         canRewriteSelection: canRewriteSelection(state.commands.selection?.spans ?? []),
-        hasStoryPart: factsOpeningPartId(state) !== null,
+        ...factCommandTargets(state),
         hasStorySelection: Boolean(state.commands.selection?.text?.trim()),
         ...factEditorPaletteContext(state.editor?.kind === "fact" ? state.editor : null),
         ...factsPaletteContext(state)
@@ -459,7 +459,7 @@ function selectedListIdentity(state: MouseActionState): string | null {
           connectionDown: state.connection.down,
           requestActive: state.requestActive ?? false,
           canRewriteSelection: canRewriteSelection(state.commands.selection?.spans ?? []),
-          hasStoryPart: factsOpeningPartId(state) !== null,
+          ...factCommandTargets(state),
           hasStorySelection: Boolean(state.commands.selection?.text?.trim()),
           ...factEditorPaletteContext(state.editor?.kind === "fact" ? state.editor : null),
           ...factsPaletteContext(state)

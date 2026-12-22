@@ -6,6 +6,7 @@ import test from "node:test";
 import {
   MAX_FACT_CONSISTENCY_PART_CHARS,
   hashFactConsistencyRun,
+  type FactConsistencyEvidence,
   type FactConsistencyRun
 } from "../shared/fact-consistency-types.js";
 import { createDurableMutationId } from "../shared/durable-mutation-id.js";
@@ -36,7 +37,7 @@ import {
   storyFixture
 } from "./story-mutation-fixtures.js";
 
-test("a completed Fact consistency receipt replays its run after a newer run replaces the pointer", async (t) => {
+test("a completed Fact consistency receipt replays its version 2 run after a version 1 check", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "1667-fact-consistency-receipt-replay-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
@@ -75,7 +76,11 @@ test("a completed Fact consistency receipt replays its run after a newer run rep
   );
   await receipts.init();
 
-  const runA = factConsistencyRun("run-a", "The first report.");
+  const runA = factConsistencyRun("run-a", "The first report.", {
+    stateId: "state-1",
+    stateRevisionId: "a".repeat(64),
+    takeRevisionId: "b".repeat(64)
+  });
   const runB = factConsistencyRun("run-b", "The replacement report.");
   const mutationIdA = createDurableMutationId();
   const mutationIdB = createDurableMutationId();
@@ -866,10 +871,14 @@ function workerPort(
   };
 }
 
-function factConsistencyRun(runId: string, statement: string): FactConsistencyRun {
+function factConsistencyRun(
+  runId: string,
+  statement: string,
+  evidence?: FactConsistencyEvidence
+): FactConsistencyRun {
   return {
     format: "1667-fact-consistency-run",
-    schemaVersion: 1,
+    schemaVersion: evidence === undefined ? 1 : 2,
     runId,
     scope: "chapter",
     anchor: { partId: "part", takeId: "part" },
@@ -879,7 +888,7 @@ function factConsistencyRun(runId: string, statement: string): FactConsistencyRu
     parts: [{
       partId: "part",
       takeId: "part",
-      findings: [{ fact_id: "fact", quote: "text", statement }],
+      findings: [{ fact_id: "fact", quote: "text", statement, ...(evidence && { evidence }) }],
       droppedFindings: 0
     }],
     droppedFindings: 0

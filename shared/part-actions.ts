@@ -1,4 +1,5 @@
 import type { StoryNode } from "./types.js";
+import { isChapterSummary, isSummaryTake } from "./story-tree.js";
 
 export type PartActionId =
   | "direct" | "continue" | "retake" | "retake-with-prompt" | "write" | "edit"
@@ -32,11 +33,11 @@ export function partActions(
   selection: PartActionSelection = "none",
   hasCopiedLine = false
 ): PartAction[] {
-  if (node === undefined) return [];
-  const summary = node.role === "summary";
+  if (node === undefined || isChapterSummary(node)) return [];
+  const summary = isSummaryTake(node);
   const hasSelection = selection !== "none";
   const actions: PartAction[] = [
-    { id: "continue", name: "Continue", description: isLeaf ? "extend this part" : "write a new part below" },
+    { id: "continue", name: "Continue", description: isLeaf && !summary ? "extend this part" : "write a new part below" },
     { id: "direct", name: "Direct", description: "type what happens next here" }
   ];
   if (!summary) actions.push(

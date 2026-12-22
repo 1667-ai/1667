@@ -1,4 +1,5 @@
 import type { StoryNode, StoryPayload } from "./types.js";
+import { isProseTake } from "./story-tree.js";
 import { DEFAULT_INSTRUCTION } from "./continuation-plan.js";
 import { resolveDefaultContinueDirection } from "./writing-prompt-runtime.js";
 
@@ -20,6 +21,21 @@ export function savedContinuation(payload: StoryPayload, genId: string, partial 
     : { kind: "inactive" };
 }
 
+/** Continue without a parent uses the active leaf. A Retake always names
+ * its parent (null at the root) and the take that supplies its images. */
+export interface ContinueTarget {
+  parentId?: string | null;
+  retakeId?: string;
+  alternative?: import("./token-continuation.js").TokenAlternative;
+  merge?: import("./take-merge.js").TakeMerge;
+  appendTo?: string;
+  expectedTextHash?: string;
+}
+
+/** An advisor uses the previous answer to position the next sibling.
+ * Only a Retake uses the selected take as an image source. */
+export type TakePosition = Pick<StoryNode, "id" | "parentId"> & { readonly placementOnly?: true };
+
 /** One canonical description of the continuation a writing surface is about
  * to ask for. Generation owns transport details; the meter consumes the same
  * context shape. Shared between the TUI (`tui/src/generation-action.ts`,
@@ -35,14 +51,16 @@ export interface ContinuationIntent {
   fromSeam: boolean;
   focusPathIndex: number;
   parentId: string | null;
+  retakeId?: string;
 }
 
 export function continuationIntent(
   payload: StoryPayload,
   focusedPathId: string | null,
   requestedInstruction: string,
-  regenerateNode: Pick<StoryNode, "id" | "parentId"> | null = null,
-  defaultContinueDirection: string = DEFAULT_INSTRUCTION
+  regenerateNode: TakePosition | null = null,
+  defaultContinueDirection: string = DEFAULT_INSTRUCTION,
+  forceTake = false
 ): ContinuationIntent {
   const path = payload.path;
   const leaf = path.at(-1) ?? null;
@@ -55,10 +73,11 @@ export function continuationIntent(
     && focused !== null
     && focused.id !== leaf.id;
   const requestAppend = regenerateNode === null
+    && !forceTake
     && !fromSeam
     && requestedInstruction.trim().length === 0
     && leaf !== null
-    && leaf.role !== "summary";
+    && isProseTake(leaf);
   const crossesChapterBreak = requestAppend && payload.chapterBreaks.some(
     (chapterBreak) => chapterBreak.parentPartId === leaf?.id
   );
@@ -80,6 +99,7 @@ export function continuationIntent(
     appendLast: requestAppend && !crossesChapterBreak,
     fromSeam,
     focusPathIndex,
-    parentId
+    parentId,
+    ...(regenerateNode === null || regenerateNode.placementOnly ? {} : { retakeId: regenerateNode.id })
   };
 }

@@ -62,6 +62,8 @@ export interface GenerationContinueRequest {
   readonly merge?: ContinueTarget["merge"];
   readonly reviewedVersion?: StoryPayload["aggregateVersion"];
   readonly retakeOf?: string;
+  /** Place a sibling beside a previous answer without inheriting its images. */
+  readonly siblingOf?: string;
   readonly tokenTarget?: TokenRetakeTarget;
   readonly draft?: DraftHandle;
   /** Images staged for this take, in order. */
@@ -201,10 +203,12 @@ function notSavedToast(message: string): string {
   return message.length === 0 ? "Not saved" : `Not saved: ${message}`;
 }
 
-function continueTargetOf(target: GenerationTarget): ContinueTarget {
-  return target.mode === "append"
-    ? { appendTo: target.appendTo, expectedTextHash: target.expectedTextHash }
-    : { parentId: target.parentId };
+function continueTargetOf(target: GenerationTarget, request: GenerationContinueRequest): ContinueTarget {
+  if (target.mode === "append") return { appendTo: target.appendTo, expectedTextHash: target.expectedTextHash };
+  const { parentId, retakeId } = target;
+  if (request.merge) return { parentId, merge: request.merge };
+  if (request.tokenTarget) return { parentId, ...request.tokenTarget };
+  return retakeId === undefined ? { parentId } : { parentId, retakeId };
 }
 
 /** The one place a draft handle is called. A handle is a UI callback; if it
@@ -584,6 +588,7 @@ export function createGenerationActions(
    */
   async function admit(request: GenerationContinueRequest, draft: DraftSlot): Promise<Admission | Extract<ContinueResult, { kind: "failed" }>> {
     const instruction = request.instruction ?? "";
+    const positionId = request.siblingOf ?? request.retakeOf;
     const refuse = (toast?: string, keptNote = true) => {
       settleDraft(draft, "restore");
       if (toast !== undefined) pushToast(store, draft.handle !== null && keptNote ? `${toast} Draft kept.` : toast);
@@ -609,7 +614,8 @@ export function createGenerationActions(
           : generationEditorRefusal(state, {
             focusedPartId: request.parentId === undefined ? effectiveFocusedPartId(story) : request.parentId,
             instruction,
-            ...(request.retakeOf === undefined ? {} : { retakeOf: request.retakeOf })
+            forceTake: request.forceTake,
+            ...(positionId === undefined ? {} : { retakeOf: positionId })
           }),
         silent: false
       };
@@ -631,8 +637,8 @@ export function createGenerationActions(
     // A retake replaces a part that must still be on the line, and must not
     // be a summary (summaries are rewritten, not retaken).
     let retakeNode: StoryNode | null = null;
-    if (request.retakeOf !== undefined) {
-      retakeNode = story.payload.path.find((node) => node.id === request.retakeOf) ?? null;
+    if (positionId !== undefined) {
+      retakeNode = story.payload.path.find((node) => node.id === positionId) ?? null;
       if (retakeNode === null || retakeNode.role === "summary") return refuse(RETAKE_GONE_TOAST, false);
     }
 
@@ -652,7 +658,9 @@ export function createGenerationActions(
         focusedPartId,
         instruction,
         ...(defaultContinueDirection === undefined ? {} : { defaultContinueDirection }),
-        retakeNode,
+        retakeNode: retakeNode && positionId === request.siblingOf
+          ? { id: retakeNode.id, parentId: retakeNode.parentId, placementOnly: true }
+          : retakeNode,
         ...(request.forceTake === true ? { forceTake: true } : {})
       });
     } catch (error) {
@@ -724,7 +732,7 @@ export function createGenerationActions(
           storyId,
           requestedInstruction,
           genId,
-          { ...continueTargetOf(plan.target), ...request.tokenTarget, ...(request.merge && { merge: request.merge }) },
+          continueTargetOf(plan.target, request),
           (delta) => {
             if (!isCurrentRun(run) || !connectionCurrent(run)) return;
             appendBufferText(run.buffer, delta);

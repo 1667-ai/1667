@@ -35,7 +35,7 @@ const FINGERPRINT_PATTERN = exactStringPattern("[0-9a-f]{64}");
 const CONTEXT_KEY_PATTERN = exactStringPattern("[a-z][a-z0-9-]{0,63}");
 
 type StoredResult =
-  | { type: "story"; id: string; factStatesRemoved?: number }
+  | { type: "story"; id: string; factStatesRemoved?: number; createdNode?: boolean }
   | { type: "aside"; id: string }
   | { type: "fact-consistency"; id: string; runId: string; runHash?: string }
   | { type: "aside-session"; storyId: string; sessionId: string }
@@ -153,6 +153,7 @@ export function encodeMutationResult(
     return {
       type: "story",
       id: value.id,
+      ...(method === "createNode" ? { createdNode: value.createdNodeId !== undefined } : {}),
       ...(value.factStatesRemoved === undefined
         ? {}
         : { factStatesRemoved: value.factStatesRemoved })
@@ -410,7 +411,7 @@ export function corruptMutationReceipt(mutationId: string): ServiceError {
   );
 }
 
-function isStoryPayload(value: unknown): value is StoryPayload {
+export function isStoryPayload(value: unknown): value is StoryPayload {
   return value !== null
     && typeof value === "object"
     && typeof (value as StoryPayload).id === "string"
@@ -469,6 +470,7 @@ function isStoredResult(value: unknown): value is StoredResult {
   const result = value as Record<string, unknown>;
   if (result.type === "story") {
     return typeof result.id === "string"
+      && (result.createdNode === undefined || typeof result.createdNode === "boolean")
       && (result.factStatesRemoved === undefined
         || (typeof result.factStatesRemoved === "number"
           && Number.isSafeInteger(result.factStatesRemoved)

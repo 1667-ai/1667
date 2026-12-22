@@ -270,6 +270,8 @@ export const MAX_RECENT_LINES = 5;
 
 interface NodeStubBase {
   id: string;
+  /** Text identity for checked stories, including takes outside the path. */
+  readonly revisionId?: string;
   parentId: string | null;
   preview: string;
   words: number;
@@ -364,6 +366,10 @@ export interface StoryPayload {
   /** Present only on a part-deletion response. Counts Fact States removed
    * with the deleted subtree; states are never re-anchored. */
   factStatesRemoved?: number;
+  /** Creation results belong to the response. A subsequent read omits them. */
+  readonly createdNodeId?: string;
+  readonly createdFactIds?: readonly string[];
+  readonly createdFactStateId?: string;
   /** Successor-Q optimistic-concurrency token. Predecessor responses omit it. */
   aggregateVersion?: import("./story-aggregate-version.js").StoryAggregateVersion;
   /**
@@ -438,6 +444,12 @@ export function assertPromptReadyStoryPayload(value: unknown): asserts value is 
     throw new Error("The server returned invalid story payload.recentNodeIds.");
   }
   facts.forEach(assertStoryFact);
+  optionalString(candidate, "createdNodeId", "story payload");
+  optionalString(candidate, "createdFactStateId", "story payload");
+  if (candidate.createdFactIds !== undefined && (!Array.isArray(candidate.createdFactIds)
+    || !candidate.createdFactIds.every(id => typeof id === "string" && id.length > 0))) {
+    invalidField("story payload", "createdFactIds");
+  }
   if (candidate.factsBudgetTokens !== undefined) {
     requirePositiveInteger(candidate.factsBudgetTokens, "story payload", "factsBudgetTokens");
   }
@@ -543,6 +555,7 @@ function assertNodeStub(value: unknown): void {
   requireNumbers(node, "story node stub", "words", "tokens", "childCount", "leafCount");
   if (typeof node.hasInstruction !== "boolean") invalidField("story node stub", "hasInstruction");
   optionalString(node, "updatedAt", "story node stub");
+  if (node.revisionId !== undefined) assertTextRevision(node.revisionId);
   optionalString(node, "text", "story node stub");
   optionalString(node, "instruction", "story node stub");
   optionalString(node, "madeAt", "story node stub");
@@ -564,7 +577,13 @@ function assertNodeStub(value: unknown): void {
   if (node.coveredExtent !== undefined) assertCoveredExtent(node.coveredExtent, "story node stub.coveredExtent");
 }
 
-const GENERATION_RECORD_ID_PATTERN = /^[a-f0-9]{64}$/u;
+const OBJECT_HASH_PATTERN = /^[a-f0-9]{64}$/u;
+
+function assertTextRevision(value: unknown): void {
+  if (typeof value !== "string" || !OBJECT_HASH_PATTERN.test(value)) {
+    throw new Error("The server returned an invalid text revision.");
+  }
+}
 
 /** Fields shared by every `StoryNode`-shaped wire value, regardless of
  *  whether the caller wants the domain shape (`generationRecordIds` intact)
@@ -627,7 +646,7 @@ export function assertStoryNode(value: unknown): asserts value is StoryNode {
       !Array.isArray(node.generationRecordIds)
       || node.generationRecordIds.length === 0
       || node.generationRecordIds.length > MAX_GENERATION_RECORD_IDS
-      || node.generationRecordIds.some((id) => typeof id !== "string" || !GENERATION_RECORD_ID_PATTERN.test(id))
+      || node.generationRecordIds.some((id) => typeof id !== "string" || !OBJECT_HASH_PATTERN.test(id))
     ) {
       throw new Error("The server returned invalid story node Generation Record ids.");
     }
@@ -725,6 +744,7 @@ function assertFactStates(value: unknown, label: string): asserts value is FactS
   for (const item of value) {
     const state = requireRecord(item, `The server returned an invalid ${label} entry.`);
     requireStrings(state, label, "id", "createdAt", "updatedAt");
+    if (state.revisionId !== undefined) assertTextRevision(state.revisionId);
     if (ids.has(state.id as string)) throw new Error(`The server returned invalid ${label}: duplicate state id.`);
     ids.add(state.id as string);
     if (state.anchorPartId !== undefined) {
@@ -1016,6 +1036,8 @@ export interface TakeFromCutRequest {
 export interface PasteStoryLineRequest {
   sourceNodeId: string;
   expectedLeafId: string;
+  /** Older mutation receipts contain only the endpoints. */
+  expectedLineFingerprint?: string;
 }
 
 /** A story line offered for paste is capped at this many story parts, the

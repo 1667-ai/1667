@@ -176,9 +176,10 @@ export function createAsideUseActions(
         return;
       }
       const landed = findCreatedNode(outcome.payload, known, parentId, text);
-      const number = landed === undefined ? stop.partNumber : outcome.payload.path.findIndex((node) => node.id === landed.id) + 1;
+      const number = stop.partNumber;
       deps.story.adoptPayload(storyId, outcome.payload, {
-        ...(landed === undefined ? {} : { focus: { kind: "part" as const, partId: landed.id } }),
+        ...(landed !== undefined && outcome.payload.path.some(node => node.id === landed.id)
+          ? { focus: { kind: "part" as const, partId: landed.id } } : {}),
         announcement: `Placed as Part ${number}.`
       });
       set((aside) => ({ ...aside, placement: null }));

@@ -61,7 +61,7 @@ import { openSearch } from "./search-actions.js";
 import { cardImportAction, openCardImport } from "./card-import-actions.js";
 import { archiveImportAction, openArchiveImport } from "./archive-import-actions.js";
 import { imageAttachAction, openImageAttach } from "./image-attach-actions.js";
-import { factsOpeningPartId, factsPaletteContext } from "./facts-command-context.js";
+import { factCommandTargets, factsOpeningPartId, factsPaletteContext } from "./facts-command-context.js";
 import { runPaletteCommand } from "./palette-command-runner.js";
 import { publishStories } from "./overlay-publication.js";
 import { retryBackendState } from "./recovery-orchestration.js";
@@ -911,7 +911,7 @@ function liveCommandMatches(
       requestActive: generationBusy(state) || state.summary !== null || state.chapterSummary != null,
       canRewriteSelection: canRewriteSelection(selection?.spans ?? []),
       asideEntryPointsOpen: asideOpen,
-      hasStoryPart: factsOpeningPartId(state) !== null,
+      ...factCommandTargets(state),
       hasFactConsistencyRun: state.payload.hasFactConsistencyRun === true
         || factConsistencyRunAvailable(state),
       hasStorySelection: selection !== null && selection.text.trim().length > 0,

@@ -12,8 +12,10 @@ import {
 } from "./fact-consistency-contract.js";
 import {
   isChapterSummary,
+  isProseTake,
   pathTo,
   descendantLine,
+  takeReference,
   type TreeNode
 } from "./story-tree.js";
 import type { Story, StoryNode } from "./types.js";
@@ -45,9 +47,8 @@ export interface FactConsistencyStructuralSelection<Node extends TreeNode & Chap
   readonly skippedPartCount: number;
 }
 
-/** Return the exact active line used by both scope selection and run
- * provenance. Summary nodes never enter a provider request or the persisted
- * selected-take list. */
+/** Keep summary takes for chapter boundaries and manuscript part numbers.
+ * Only the provider selection below excludes them. */
 export function factConsistencyLine<Node extends TreeNode & ChapterPartLike = StoryNode>(
   story: FactConsistencySelectionStory<Node>,
   focusedPartId: string
@@ -57,8 +58,8 @@ export function factConsistencyLine<Node extends TreeNode & ChapterPartLike = St
     throw new Error(`Unknown prose part: ${focusedPartId}`);
   }
   return dedupeNodes([
-    ...pathTo(story, focusedPartId).filter((node) => !isChapterSummary(node)),
-    ...descendantLine(story, focusedPartId).filter((node) => !isChapterSummary(node))
+    ...pathTo(story, focusedPartId),
+    ...descendantLine(story, focusedPartId)
   ]);
 }
 
@@ -69,9 +70,9 @@ export function selectFactConsistencyStructure<Node extends TreeNode & ChapterPa
 ): FactConsistencyStructuralSelection<Node> {
   const { story, focusedPartId, scope } = input;
   const line = factConsistencyLine(story, focusedPartId);
-  const parts = scope === "chapter"
+  const parts = (scope === "chapter"
     ? chapterParts(story, line, focusedPartId)
-    : line;
+    : line).filter(isProseTake);
   const pathPositions = new Map(line.map((node, index) => [node.id, index] as const));
   const eligibleParts = parts.filter((node) => {
     const position = pathPositions.get(node.id);
@@ -124,8 +125,7 @@ export function selectFactConsistencyParts(
     const facts = applicableFactStates(story.facts, selection.pathPositions, position);
     if (facts.length === 0) return [];
     return [{
-      partId: node.id,
-      takeId: node.id,
+      ...takeReference(node.id),
       text: node.text,
       facts
     }];

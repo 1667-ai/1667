@@ -11,6 +11,7 @@ import {
   PRE_ASIDE_WORKER_PROTOCOL_VERSION,
   PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION,
   PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION,
+  PRE_EXPLICIT_RETAKE_WORKER_PROTOCOL_VERSION,
   PRE_FACT_STATES_WORKER_PROTOCOL_VERSION,
   PRE_SETTINGS_SCHEMA5_WORKER_PROTOCOL_VERSION
 } from "../shared/worker-protocol.js";
@@ -46,7 +47,8 @@ test("HTTP retries receipts retained across worker protocol bumps", async (t) =>
     [PRE_FACT_CONSISTENCY_WORKER_PROTOCOL_VERSION, "Retained before Fact consistency"],
     [PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION, "Retained before Fact State proposals"],
     [PRE_ADVISORS_WORKER_PROTOCOL_VERSION, "Retained before advisor suggestions"],
-    [PRE_TAKE_MERGE_WORKER_PROTOCOL_VERSION, "Retained before take merge"]
+    [PRE_TAKE_MERGE_WORKER_PROTOCOL_VERSION, "Retained before take merge"],
+    [PRE_EXPLICIT_RETAKE_WORKER_PROTOCOL_VERSION, "Retained before explicit Retake"]
   ] as const;
   for (const [legacyProtocol, title] of legacyCases) {
     const mutationId = createDurableMutationId();
@@ -118,6 +120,33 @@ test("HTTP retries receipts retained across worker protocol bumps", async (t) =>
       : null,
     MUTATION_INPUT_PROTOCOL_VERSION
   );
+
+  const originalVersion = (await service.stories.loadVersioned(fresh.id)).aggregateVersion!;
+  const nodeMutationId = createDurableMutationId();
+  const write = () => runHttpOperationMutation(
+    service, nodeMutationId, "createNode", { storyId: fresh.id, body: { parentId: null, text: "First." } },
+    signal, "write-first", originalVersion
+  );
+  const original = await write();
+  await service.createNode(fresh.id, { parentId: null, text: "Second." });
+  const retried = await write();
+  assert.equal(retried.createdNodeId, original.path[0]!.id);
+  assert.notEqual(retried.createdNodeId, retried.path[0]!.id);
+
+  const stopVersion = (await service.stories.loadVersioned(fresh.id)).aggregateVersion!;
+  const stopId = createDurableMutationId();
+  const stop = () => runHttpOperationMutation(
+    service, stopId, "createNode",
+    { storyId: fresh.id, body: { parentId: null, text: "Partial.", genId: "stopped" } },
+    signal, "save-stopped", stopVersion
+  );
+  const stopped = await stop();
+  const savedId = stopped.path[0]!.id;
+  assert.equal(stopped.createdNodeId, savedId);
+  await service.deleteNode(fresh.id, savedId, 1);
+  const replay = await stop();
+  assert.equal(replay.createdNodeId, savedId);
+  assert.equal(replay.nodes.some(node => node.id === savedId), false);
 
   const asideMutationId = createDurableMutationId();
   const asideVersion = (await service.stories.loadVersioned(fresh.id)).aggregateVersion!;

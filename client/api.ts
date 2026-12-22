@@ -1,7 +1,8 @@
-import type { TakeComparison, TakeMerge, TakePair } from "../shared/take-merge.js";
+import type { TakeComparison, TakePair } from "../shared/take-merge.js";
 import { ApiError, markExplicitMutationUnsent } from "./api-error.js";
 import type { StoryDirection } from "../shared/story-advisors.js";
 import type { ReasoningDelta } from "./reasoning.js";
+import type { ContinueTarget } from "../shared/continuation-intent.js";
 import type { RemovedChapterBreak } from "./api-response-decoders.js";
 import type { SamplingBiasResolutionResult } from "../shared/sampling-capabilities.js";
 import type { SamplingPhraseBiasEntryV2 } from "../shared/settings-v2-types.js";
@@ -78,13 +79,7 @@ export {
   markExplicitMutationUnsent
 } from "./api-error.js";
 
-export interface ContinueTarget {
-  merge?: TakeMerge;
-  parentId?: string | null;
-  appendTo?: string;
-  expectedTextHash?: string;
-  alternative?: import("../shared/token-continuation.js").TokenAlternative;
-}
+export type { ContinueTarget };
 
 /** A later read can update the transport cache without updating the take picker. */
 export function requireTakeRevision(version: StoryPayload["aggregateVersion"]) {

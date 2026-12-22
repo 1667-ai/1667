@@ -587,6 +587,9 @@ async function handleApi(
           ...(body.parentId === undefined ? {} : {
             parentId: body.parentId as string | null
           }),
+          ...(body.retakeId === undefined ? {} : {
+            retakeId: requireString(body.retakeId, "retakeId")
+          }),
           ...(body.appendTo === undefined ? {} : {
             appendTo: requireString(body.appendTo, "appendTo")
           }),

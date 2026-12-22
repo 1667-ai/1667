@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import {
   FACT_CONSISTENCY_HASH_PATTERN,
   FACT_CONSISTENCY_RUN_FORMAT,
-  FACT_CONSISTENCY_RUN_SCHEMA_VERSION,
   MAX_FACT_CONSISTENCY_FINDINGS_PER_PART,
   MAX_FACT_CONSISTENCY_ID_CHARS,
   MAX_FACT_CONSISTENCY_LINE_TAKES,
@@ -21,7 +20,7 @@ export function serializeFactConsistencyRun(run: FactConsistencyRun): string {
   assertFactConsistencyRun(run);
   const value = {
     format: FACT_CONSISTENCY_RUN_FORMAT,
-    schemaVersion: FACT_CONSISTENCY_RUN_SCHEMA_VERSION,
+    schemaVersion: run.schemaVersion,
     runId: run.runId,
     scope: run.scope,
     anchor: {
@@ -41,7 +40,14 @@ export function serializeFactConsistencyRun(run: FactConsistencyRun): string {
       findings: part.findings.map((finding) => ({
         fact_id: finding.fact_id,
         quote: finding.quote,
-        statement: finding.statement
+        statement: finding.statement,
+        ...(finding.evidence === undefined ? {} : {
+          evidence: {
+            stateId: finding.evidence.stateId,
+            stateRevisionId: finding.evidence.stateRevisionId,
+            takeRevisionId: finding.evidence.takeRevisionId
+          }
+        })
       })),
       droppedFindings: part.droppedFindings,
       ...(part.uncheckedReason === undefined ? {} : { uncheckedReason: part.uncheckedReason }),

@@ -6,6 +6,7 @@ import {
 import type { SettingsStore } from "../server/settings.js";
 import { ProviderError, ServiceError } from "../server/errors.js";
 import { StoryServiceFactConsistency } from "../server/story-service-fact-consistency.js";
+import { factConsistencyRunView } from "../tui/src/fact-consistency-check.js";
 import type { GenerationSettings, Story } from "../shared/types.js";
 import {
   MAX_FACT_CONSISTENCY_PART_CHARS,
@@ -167,6 +168,26 @@ providerTest("Fact consistency rejects excessive provider work before provider a
     }
   );
   assert.equal(model.requests.length, 0);
+});
+
+providerTest("a focused summary locates the line and keeps part numbers without entering the check", async (t) => {
+  const model = await fakeModel(t, (body, response) => {
+    stream(response, [`NONE\n${completionMarker(requestPrompt(body))}`]);
+  });
+  const fixture = await setup(t, "1667-fact-consistency-summary-");
+  const story = factStory(20, 1, 3);
+  story.nodes[1] = { ...story.nodes[1]!, role: "summary", text: "Private recap." };
+  story.nodes[2]!.text = "x".repeat(MAX_FACT_CONSISTENCY_PART_CHARS + 1);
+  await seedFactStory(fixture, story);
+  const service = factConsistencyService(fixture, modelSettings(model.baseUrl));
+  const input = { storyId: STORY_ID, focusedPartId: "part-1", scope: "story-line" } as const;
+  const plan = await service.plan(input);
+  assert.equal(plan.partCount, 2);
+  const { run, payload } = await runFactConsistencyCheck(service, fixture, { ...input, planToken: plan.planToken });
+  assert.equal(model.requests.length, 1);
+  assert.doesNotMatch(requestPrompt(model.requests[0]!), /Private recap/u);
+  assert.deepEqual(run.parts.map(part => part.takeId), ["root", "part-2"]);
+  assert.equal(factConsistencyRunView(run, payload).uncheckedParts[0]!.lineIndex, 2);
 });
 
 providerTest("Fact consistency skips an overlong part before provider dispatch", async (t) => {

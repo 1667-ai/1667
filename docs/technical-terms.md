@@ -54,6 +54,11 @@ read_when:
 | synthesize | To write a new sibling take from ideas in both source takes |
 | advisor | One role that the model uses to suggest a direction |
 | direction | An instruction for the next story part |
+| Retake | A request for a new take of the selected story part |
+| summary take | A take that sets the start of the context for the next request |
+| chapter summary | A summary of a closed chapter that 1667 can use in place of its prose |
+| text revision | A version of the text that 1667 identifies by its content |
+| story line fingerprint | A SHA-256 hash of the ordered take IDs and the fields that a paste copies |
 | rewritten span | The range of prose in a story part that a rewrite replaced |
 | story line | The selected path through story parts |
 | tag | A name and a status on the end of one story line |

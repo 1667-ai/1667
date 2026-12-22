@@ -41,6 +41,7 @@ import {
   corruptMutationReceipt,
   encodeMutationResult,
   importPlanFingerprint,
+  isStoryPayload,
   loadVerifiedChapterBreakRemoval,
   parseMutationReceipt,
   requireChapterBreakRemovalFingerprint,
@@ -185,7 +186,9 @@ export class MutationReceiptStore {
           throw providerRecoveryRequired(mutationId);
         }
         if (identityMismatch) throw idempotencyConflict();
-        if (existing.state === "completed") return await this.resolve(existing) as T;
+        if (existing.state === "completed") {
+          return withCreationIds(await this.resolve(existing) as T, method, mutationId, input, existing.result);
+        }
         if (existing.state === "failed") {
           if (!isRecoverableProviderWarningFailure(existing)) {
             throw restoreMutationReceiptFailure(existing.failure);
@@ -383,14 +386,15 @@ export class MutationReceiptStore {
         );
       }
       receipt.state = "completed";
+      const response = withCreationIds(value, method, mutationId, input);
       receipt.result = encodeMutationResult(
-        value,
+        response,
         receipt.artifact,
         method,
         input
       );
       await this.save(receipt);
-      return value;
+      return response;
     });
   }
 
@@ -650,4 +654,39 @@ export function deterministicMutationEntityId(
   return uuidFromDigestHex(
     createHash("sha256").update(`${mutationId}\0${namespace}\0${index}`).digest("hex")
   );
+}
+
+/** Reconstruct the same IDs that MutationPlan assigned to this operation.
+ * A receipt replay can return a much newer story, even after a deletion. */
+export function withCreationIds<T>(
+  value: T, method: MutatingWorkerMethod, mutationId: string, input: unknown, result?: MutationReceipt["result"]
+): T {
+  if (!isStoryPayload(value)) return value;
+  const body = input !== null && typeof input === "object" && "body" in input ? input.body : undefined;
+  switch (method) {
+    case "createNode": {
+      const id = deterministicMutationEntityId(mutationId, "node", 0);
+      // Stopped generations can append or reconcile an earlier commit.
+      // Only a first response or an older receipt needs the node lookup.
+      if (body && typeof body === "object" && "genId" in body) {
+        const created = result?.type === "story" ? result.createdNode : undefined;
+        if (!(created ?? value.nodes.some(node => node.id === id))) return value;
+      }
+      return { ...value, createdNodeId: id };
+    }
+    case "takeFromCut":
+      return { ...value, createdNodeId: deterministicMutationEntityId(mutationId, "cut-take", 0) };
+    case "pasteStoryLine":
+      return { ...value, createdNodeId: deterministicMutationEntityId(mutationId, "pasted-node", 0) };
+    case "createFact": {
+      const length = body && typeof body === "object" && "facts" in body && Array.isArray(body.facts)
+        ? body.facts.length : 1;
+      const createdFactIds = Array.from({ length }, (_, index) => deterministicMutationEntityId(mutationId, "fact", index));
+      return { ...value, createdFactIds };
+    }
+    case "createFactState":
+      return { ...value, createdFactStateId: deterministicMutationEntityId(mutationId, "fact-state", 0) };
+    default:
+      return value;
+  }
 }

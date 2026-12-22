@@ -61,7 +61,8 @@ import {
 } from "./settings-overlay-model.js";
 import { writingPromptFieldDefinitionForRow } from "../../shared/settings-v5-writing.js";
 import { toggleFactEditorViewMode } from "./settings-view-mode.js";
-import { canonicalFactStates, firstFactText, isFactEndState, isFactStateful } from "../../shared/fact-state.js";
+import { canonicalFactStates, isFactEndState, isFactStateful } from "../../shared/fact-state.js";
+import { createdFact, createdFactState } from "../../shared/created-fact.js";
 import { isFactsBudgetEditor } from "./facts-budget-editor.js";
 
 export {
@@ -442,12 +443,11 @@ async function saveInlineEditor(
         if (!task.storyCurrent()) return;
         if (firstTake) state.uncertainFirstTakeStoryId = null;
         adoptSameStoryPayload(state, payload, context.cache);
-        const landedNode = firstTake
-          ? previous === null
-            ? payload.path[0]
-            : payload.path.find(({ id }) => id === previous.id) ?? { ...previous, text }
-          : payload.path[target.pathIndex]
-            ?? (previous === null ? undefined : payload.path.find(({ id }) => id === previous.id));
+        const landedNode = previous !== null
+          ? payload.path.find(({ id }) => id === previous.id) ?? { ...previous, text }
+          : payload.createdNodeId !== undefined
+            ? findCreatedTake(payload, new Set(), firstTake ? null : target.node.parentId, "", text)
+            : payload.path[firstTake ? 0 : target.pathIndex];
         if (landedNode !== undefined) target.savedNode = landedNode;
         const landedId = landedNode?.id ?? previous?.id
           ?? (firstTake ? undefined : target.node.id);
@@ -573,18 +573,8 @@ async function saveFactEditor(
     if (!task.storyCurrent()) return;
     adoptSameStoryPayload(state, payload, context.cache);
     if (creating) {
-      const created = payload.facts.find((candidate) => {
-        const { id, tag, activation, keys, name } = candidate;
-        return !previousIds.has(id)
-          && (name ?? "") === (submitted.name ?? "")
-          && tag === submitted.tag
-          && activation === submitted.activation
-          && keys.length === submitted.keys.length
-          && keys.every((key, index) => key === submitted.keys[index])
-          && firstFactText(candidate) === submitted.text;
-      })
-        ?? payload.facts.find(({ id }) => !previousIds.has(id));
-      if (created !== undefined) {
+      const created = createdFact(payload, createBody, previousIds);
+      if (created !== null) {
         target.factId = created.id;
         target.base = created;
       }
@@ -641,6 +631,7 @@ async function saveFactStateEditor(
   const stateIdBefore = editor.stateId;
   const submittedSnapshot = captureFactEditorSaveSnapshot(editor);
   const submittedStateCreating = submittedSnapshot.stateCreating;
+  const previousStateIds = new Set(target.base?.states.map(state => state.id));
   const bodyChanged = factEditorStateBodyChanged(editor);
   const anchorChanged = editor.stateAnchorPartId !== editor.stateInitialAnchorPartId;
   const metadataChanged = factEditorMetadataChanged(editor);
@@ -706,12 +697,10 @@ async function saveFactStateEditor(
       editor.target.base = finalFact;
       const finalStates = [...canonicalFactStates(finalFact)];
       const finalState = submittedStateCreating
-        ? finalStates.find((candidate) =>
-            (candidate.anchorPartId ?? null) === submittedSnapshot.stateAnchorPartId
-            && (submittedSnapshot.stateIsEnd
-              ? isFactEndState(candidate)
-              : !isFactEndState(candidate) && candidate.text === validated.draft.text))
-          ?? finalStates[finalStates.length - 1]
+        ? createdFactState(payload, factId, {
+            anchorPartId: submittedSnapshot.stateAnchorPartId,
+            ...(submittedSnapshot.stateIsEnd ? { ends: true } : { text: validated.draft.text })
+          }, previousStateIds)
         : finalStates.find(({ id }) => id === stateIdBefore);
       const stateSelectionChanged = !submittedStateCreating
         && liveSnapshot.stateId !== submittedSnapshot.stateId;
