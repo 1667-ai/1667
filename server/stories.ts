@@ -15,6 +15,7 @@ import {
 import type { StoryAggregateVersion } from "../shared/story-aggregate-version.js";
 import { BoundedLruMap } from "../shared/bounded-lru-map.js";
 import { ServiceError as HttpError } from "./errors.js";
+import { removeOpenLoomSource } from "./openloom-source.js";
 import { mapWithConcurrency } from "./concurrency.js";
 import {
   HASH_PATTERN,
@@ -1366,6 +1367,11 @@ export class StoryStore {
         // caught the successor kinds the hand-written chains had missed.
         const live = storySlotSweepLiveIds(slot);
         if (live === null) return;
+        // The durable cleanup marker also covers the original imported
+        // document. Retire it only after the committed tombstone is visible.
+        if ("manifest" in slot && slot.kind !== "v5" && slot.manifest.kind === "deleted") {
+          await removeOpenLoomSource(bundleDir);
+        }
         const pinned = this.providerSnapshotPins.get(id);
         const undoGenerationRecords = this.liveGenerationRecordIds(id);
         const receiptFactConsistencyRuns = this.liveFactConsistencyRunIds(id);

@@ -399,6 +399,11 @@ export interface StoryAsidePresence {
   readonly unanchoredCount: number;
 }
 
+export interface OpenLoomExport {
+  readonly jsonText: string;
+  readonly fidelity: readonly string[];
+}
+
 /** Markdown hand-off plus exact notices for content the export omits. */
 export interface StoryMarkdownExport {
   readonly markdown: string;

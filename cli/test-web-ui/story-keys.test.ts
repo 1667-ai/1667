@@ -187,6 +187,24 @@ test("case 4: the palette's autoname story changes the header and the sidebar", 
   expect(await sidebar.getByText("Plain Working Title").count()).toBe(0);
 });
 
+test("the default export downloads Open Loom and imports it as another story", async () => {
+  const web = await spawnKeysWeb();
+  const { page, storyId } = await openSeededStory(web, "The crossing", ["By road.", "By sea."]);
+  const api = await openInspectionApi(web);
+  const downloading = page.waitForEvent("download");
+  await runCommand(page, "export");
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("The crossing.openloom");
+  const chooser = page.waitForEvent("filechooser");
+  await runCommand(page, "import archive");
+  await (await chooser).setFiles({
+    name: download.suggestedFilename(), mimeType: "application/json", buffer: await readFile(await download.path())
+  });
+  expect(await poll(async () => (await api.listStories()).some(s => s.id !== storyId && s.title === "The crossing"))).toBeTrue();
+  const copy = (await api.listStories()).find(s => s.id !== storyId && s.title === "The crossing")!;
+  expect((await api.loadStory(copy.id)).path.map(node => node.text)).toEqual(["By road.", "By sea."]);
+});
+
 test("case 5: the palette's export markdown downloads <title>.md with the story's Markdown", async () => {
   const web = await spawnKeysWeb();
   const { page, storyId } = await openSeededStory(web, "Export: Keys", ["Exported part one.", "Exported part two."]);

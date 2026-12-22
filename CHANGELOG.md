@@ -5,6 +5,12 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+- **Open Loom is the default export format.** The file includes all takes,
+  directions, and Facts. Check it for private data before you share it.
+  Use `1667 export --format markdown` for the selected story line.
+- **You can import Open Loom files.** Use `1667 import book.openloom` or
+  select **import archive**. Each Open Loom tree becomes a separate story.
+
 ## 0.11.7 - 2026-12-21
 
 - **Make a backup before you merge takes or save custom advisor descriptions.**

@@ -918,6 +918,7 @@ export function demoStoryApi(
     discoverModels: async (target): Promise<ModelDiscoveryResultV2> =>
       discoverDemoModels(target, planCatalogs),
     importSillyTavern: async () => unavailable("SillyTavern import"),
+    importOpenLoom: async () => unavailable("Open Loom import"),
     importMarkdown: async () => unavailable("Markdown import"),
     importNovelAI: async () => unavailable("NovelAI import"),
     importScenario: async () => unavailable("NovelAI scenario import"),
@@ -929,6 +930,7 @@ export function demoStoryApi(
       for (const fact of plan.facts) payload = demo.createFact(fact);
       return { payload, plan };
     },
+    exportOpenLoom: async () => unavailable("Open Loom export"),
     exportMarkdown: async (id) => ({
       markdown: demo.exportMarkdown(),
       fidelity: asideDocuments.has(id) ? [ASIDE_EXPORT_OMISSION_NOTICE] : []

@@ -432,9 +432,11 @@ async function invokeReadOnly(
         aggregateVersion: preview.aggregateVersion
       };
     }
+    case "exportOpenLoom":
+      return await service.exportOpenLoom(requireString(input.id, "id"));
     case "exportMarkdown":
       {
-        const exported = await service.exportStory(requireString(input.id, "id"));
+        const exported = await service.exportMarkdownWithReport(requireString(input.id, "id"));
         return { markdown: exported.markdown, fidelity: exported.fidelity };
       }
     case "getTokenProbabilities":

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { openLoomTrees } from "../shared/openloom-files.js";
 import { readImportBytes } from "./import-file.js";
 import { resolveMachineTierRoot } from "./machine-tier.js";
 import { InternalErrorReporter } from "./internal-error-reporter.js";
@@ -29,8 +30,16 @@ try {
     try {
       // The same reader the packaged commands use, so this script cannot
       // accept a symlink, a FIFO, or a file that grows while it is read.
-      const content = new TextDecoder("utf-8").decode(await readImportBytes(file));
+      const content = new TextDecoder("utf-8", { fatal: file.toLowerCase().endsWith(".openloom") }).decode(await readImportBytes(file));
       const lowerFile = file.toLowerCase();
+      if (lowerFile.endsWith(".openloom")) {
+        for await (const tree of openLoomTrees(content)) {
+          const { payload, fidelity } = await service.importOpenLoom(tree);
+          console.log(`${plain(file)}: imported "${plain(payload.title)}" (${payload.nodes.length} parts) as ${payload.id}`);
+          if (fidelity.length) console.error(fidelityReport(fidelity));
+        }
+        continue;
+      }
       const isStory = lowerFile.endsWith(".story");
       const isMarkdown = !isStory && (lowerFile.endsWith(".md")
         || (!lowerFile.endsWith(".jsonl") && content.trimStart().startsWith("#")));

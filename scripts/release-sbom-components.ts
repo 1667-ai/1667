@@ -79,6 +79,10 @@ const NPM_BUNDLED_PACKAGES = Object.freeze([
 ] as const);
 
 const NPM_BUNDLED_REQUIRED_BY: Readonly<Record<string, string>> = Object.freeze({
+  "ajv": "@1667-ai/openloom",
+  "ajv-formats": "@1667-ai/openloom",
+  "jsonc-parser": "@1667-ai/openloom",
+  "fast-deep-equal": "ajv",
   "@anthropic-ai/sdk": "@earendil-works/pi-ai",
   "detect-libc": "node-gyp-build-optional-packages",
   "msgpackr-extract": "msgpackr",
@@ -111,6 +115,10 @@ export interface ExcludedReleasePackage {
  * fail the build by name.
  */
 export const RELEASE_SBOM_EXCLUDED_PACKAGES: readonly ExcludedReleasePackage[] = Object.freeze([
+  ...["fast-uri", "json-schema-traverse", "require-from-string"].map(name => Object.freeze({
+    name,
+    reason: "The Open Loom SDK uses compiled validators. Only the Ajv runtime enters the bundle."
+  })),
   ...PI_AI_TREE_SHAKEN_PACKAGE_NAMES.map((name) => Object.freeze({
     name,
     reason: "Installed for Pi providers that 1667 does not import. The pinned "
@@ -399,10 +407,12 @@ function npmLockComponent(
     throw new Error(`${name} is not an installed runtime dependency`);
   }
   const version = lockString(entry.version, `${name} version`);
-  const expected = registryTarballUrl(name, version);
+  const expected = name === "@1667-ai/openloom"
+    ? "file:vendor/1667-ai-openloom-0.1.0-dev.tgz"
+    : registryTarballUrl(name, version);
   const resolved = lockString(entry.resolved, `${name} resolved location`);
   if (resolved !== expected) {
-    throw new Error(`${name} does not resolve to the public registry tarball`);
+    throw new Error(`${name} does not resolve to the expected tarball`);
   }
   return Object.freeze({
     name,

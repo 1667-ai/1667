@@ -44,7 +44,7 @@ test("story V6 store: existing list, read, and export surfaces support live stat
   assert.equal(catalog.items.find(({ id }) => id === "v5-story")?.words, 7);
   assert.equal(catalog.items.find(({ id }) => id === "v6-story")?.words, 7);
   assert.equal((await service.loadStory("v6-story")).path[0]!.text, "V6 prose");
-  assert.match((await service.exportStory("v6-story")).markdown, /V6 prose/);
+  assert.match((await service.exportMarkdownWithReport("v6-story")).markdown, /V6 prose/);
   await assert.rejects(() => service.loadStory("deleted-story"), hasServiceError("not_found"));
 
   let settingsLoads = 0;

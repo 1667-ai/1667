@@ -44,7 +44,7 @@ test("the palette lists import archive and opens its panel", async () => {
   });
   const frame = rendered(state);
   expect(frame).toContain("┏━ import archive ━");
-  expect(frame).toContain(".lorebook .json → Facts · .scenario .story → new story");
+  expect(frame).toContain(".openloom .scenario .story · .lorebook .json → Facts");
 });
 
 test("tab completes an archive path and names candidates beyond the first six", async () => {
@@ -161,12 +161,12 @@ test("an unsupported extension explains itself in the open panel", async () => {
 
   expect(state.mode).toBe("ARCHIVE");
   expect(state.archive?.error).toBe(
-    "unsupported archive · use .lorebook, .json, .scenario, or .story"
+    "unsupported archive · use .openloom, .lorebook, .json, .scenario, or .story"
   );
   const frame = rendered(state);
   // The reason is longer than the value column, so the panel wraps it rather
   // than cutting the list of what the command does accept.
-  expect(frame).toContain("· unsupported archive · use .lorebook, .json, .scenario,");
+  expect(frame).toContain("· unsupported archive · use .openloom, .lorebook, .json,");
   expect(frame).toContain("or .story");
 });
 

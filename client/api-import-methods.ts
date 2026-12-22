@@ -15,6 +15,7 @@ export type ImportMethods = Pick<
   | "importSillyTavern"
   | "importMarkdown"
   | "importNovelAI"
+  | "importOpenLoom"
   | "importScenario"
   | "importLorebook"
   | "importCard"
@@ -83,6 +84,11 @@ export function importMethods(core: ImportMethodCore): ImportMethods {
         storyContainerJson,
         novelAiFrom
       ),
+    importOpenLoom: async (jsonText) =>
+      await core.runAbsentImportMutation(
+        "importOpenLoom", jsonText, "/api/import/openloom",
+        "application/json; charset=utf-8", jsonText, novelAiFrom
+      ),
     importScenario: async (jsonText) =>
       await core.runAbsentImportMutation(
         "importScenario",
@@ -120,10 +126,10 @@ export function importMethods(core: ImportMethodCore): ImportMethods {
 }
 
 function decodeNovelAiStoryImportResult(value: unknown): NovelAiStoryImportResult {
-  const record = importRecord(value, "NovelAI import result");
+  const record = importRecord(value, "story import result");
   if (!Array.isArray(record.fidelity)
     || !record.fidelity.every((item) => typeof item === "string")) {
-    throw new Error("The server returned an invalid NovelAI import fidelity report.");
+    throw new Error("The server returned an invalid story import fidelity report.");
   }
   return {
     payload: decodeStoryResponse(record.payload),

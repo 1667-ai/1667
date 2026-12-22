@@ -67,7 +67,7 @@ export function paletteGroups(
       || command.description.toLocaleLowerCase().includes(needle)
       || command.shortcut?.toLocaleLowerCase() === needle);
   const matched = literal.length > 0 ? literal : candidates;
-  const suggestions = suggestedIds(context);
+  const suggestions = needle === "export" ? ["export"] : suggestedIds(context);
   const groups: CommandGroup[] = [];
   for (const section of SECTIONS) {
     const matches = matched

@@ -125,7 +125,7 @@ async function buildEmbeddedWorker(
       )
     },
     external: ["koffi"],
-    minify: true
+    minify: { syntax: true, identifiers: false, whitespace: true }
   });
   if (!result.success || result.outputs.length !== 1) {
     throw new Error(

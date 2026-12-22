@@ -18,6 +18,10 @@ The three families above are licensed under the SIL Open Font License,
 Version 1.1. The web application carries them as Latin and Latin Extended
 woff2 subsets in web/fonts, with the license text in web/fonts/OFL.txt.
 
+Open Loom TypeScript SDK
+https://github.com/1667-ai/openloom
+Apache License, Version 2.0
+
 Third-party software
 
 @earendil-works/pi-ai
@@ -33,7 +37,19 @@ React
 Copyright (c) Meta Platforms, Inc. and affiliates.
 Covers the react, react-dom, and scheduler packages.
 
-The following MIT License applies to the four components above:
+ajv
+Copyright (c) 2015-2021 Evgeny Poberezkin
+
+ajv-formats
+Copyright (c) 2020 Evgeny Poberezkin
+
+fast-deep-equal
+Copyright (c) 2017 Evgeny Poberezkin
+
+jsonc-parser
+Copyright (c) Microsoft
+
+The following MIT License applies to the eight components above:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

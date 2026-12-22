@@ -36,7 +36,7 @@ The option accepts a relative path.
 | --- | --- | --- |
 | Machine | Platform state root | Provider secrets, HTTP authentication records, and the `global/` project |
 | Project | `.1667/` in the project root | Stories, settings, `lock`, and `run.json` |
-| Working | Project root | User files, including exported Markdown files |
+| Working | Project root | User files, including Open Loom files and Markdown files |
 
 1667 stores provider secrets only in the machine tier. The settings document
 contains an opaque secret identifier. During generation, 1667 sends the
@@ -282,11 +282,35 @@ identifiers when it next changes a story.
 
 ## Export a story
 
-`1667 export` writes Markdown to `<Story Title>.md` in the project root. The
-Markdown contains the selected take for each story part. The export omits
-unselected takes and directions. Chapter titles use `##` headings.
+`1667 export` writes `<Story Title>.openloom` in the project root.
+The default Open Loom file contains all takes and the selected story line.
+The `ai.1667` extension keeps directions, chapter breaks, tags, Fact States,
+and story settings. Other editors can ignore this extension.
 
-Use `--format` to write an Archive:
+**Check the file before you share it.** The file can include private text,
+unused takes, Facts, and images. An imported file can also contain prompts
+and provider responses. A sealed vault does not seal exported files.
+1667 omits local Generation Records, reasoning, and Side Notes.
+
+To export a story and open a separate copy, use these commands.
+
+```sh
+1667 export
+1667 import "The crossing.openloom"
+```
+
+Use the file name that the first command shows.
+In the TUI, select `export open loom` or `import archive`.
+In the web UI, you can also drop the file on the Library.
+
+1667 reads the [Open Loom 2.0 draft and the independent 2.1 draft](https://github.com/1667-ai/openloom).
+It writes version 2.0 when the file needs no 2.1 fields.
+It uses version 2.1 for data such as token probabilities.
+The maximum file size is 20 MB.
+Use `1667 export --format markdown` for the selected prose and chapter headings.
+The Markdown file omits directions and alternative takes.
+
+Use `--format` to write an Archive.
 
 ```sh
 1667 export --format story
@@ -331,7 +355,40 @@ separate file names for title collisions.
 `--story <id>` selects a story. Without this option, export uses the most
 recently updated story.
 
-No option selects a story line. Select the story line in the TUI before export.
+For a Markdown file or an Archive, select the story line before export.
+
+## Import an Open Loom file
+
+The command makes one story for each Open Loom tree.
+It checks the file before it creates the first story.
+Each story has a separate save operation.
+If a later save fails, the earlier stories stay in the Library.
+
+1667 opens each shared continuation as a separate take on each route.
+It uses the selected route from the file.
+It joins the text blocks of a part in their original order.
+1667 makes a Fact for each supported `ai.1667.contextEntries` item.
+The Fact starts at `startNodeId`. Each node in `stopNodeIds` ends it on that branch.
+1667 reads up to four embedded images per take.
+It processes up to 64 different images per tree.
+It does not open external links.
+It keeps other blocks and application data in the Open Loom source.
+Parts with `meta.excluded` keep their text and images only in the Open Loom source.
+The model does not receive these passages.
+
+1667 saves the Open Loom source as `openloom.json` in the story directory.
+A sealed vault seals this file. The file can contain earlier text after an edit.
+When you delete the story, 1667 removes this file during cleanup.
+If you make no changes, the export keeps the original Open Loom tree.
+After an edit, shared takes can have separate identifiers.
+1667 omits generation data for text that you changed.
+
+The HTTP endpoint `POST /api/import/openloom` accepts one tree per request.
+Send the Open Loom file as UTF-8 JSON.
+For Open Loom, send `GET /api/stories/<id>/export/openloom`.
+Use `GET /api/stories/<id>/export` for Markdown.
+
+## Import other story files
 
 1667 imports `.story` and `.scenario` Archives with `1667 import`. It imports a
 `.lorebook` Archive with `1667 import-lorebook`.
@@ -368,7 +425,7 @@ Report. Container generation settings are not imported.
 
 ## Import an Archive
 
-`1667 import` makes a new story. It accepts `.md`, `.jsonl`, `.story`, and
+`1667 import` accepts `.openloom`, `.md`, `.jsonl`, `.story`, and
 `.scenario` files.
 
 `1667 import-card` adds Facts to a story that exists. `1667 import-lorebook`

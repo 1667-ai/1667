@@ -46,6 +46,7 @@ export type HttpAbsentMutation =
   | "importSillyTavern"
   | "importMarkdown"
   | "importNovelAI"
+  | "importOpenLoom"
   | "importScenario";
 
 /** HTTP mutations that need a caller-owned durable identity across retries. */

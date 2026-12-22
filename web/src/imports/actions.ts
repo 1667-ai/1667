@@ -115,13 +115,24 @@ export function createImportActions(store: Store<AppState>, deps: ImportActionDe
     return state.connection.api;
   }
 
-  /** A story file makes a new story. Returns the new story's id, or `null` after a failure (already told). */
+  /** A story file can make multiple stories. Returns the new story's id, or `null` after a failure (already told). */
   async function createStory(api: StoryApi, file: File, kind: StoryFileKind): Promise<string | null> {
+    let saved = 0;
     try {
-      const text = new TextDecoder("utf-8").decode(await file.arrayBuffer());
+      const text = new TextDecoder("utf-8", { fatal: kind === "openloom" }).decode(await file.arrayBuffer());
       let payload: StoryPayload;
       let fidelity: readonly string[] = [];
-      if (kind === "markdown") {
+      if (kind === "openloom") {
+        const { openLoomTrees } = await import("../../../shared/openloom-files.js");
+        const imported = [];
+        for await (const tree of openLoomTrees(text)) {
+          imported.push(await retryWhenBusy(() => api.importOpenLoom(tree)));
+          saved++;
+        }
+        payload = imported.at(-1)!.payload;
+        fidelity = [...new Set(imported.flatMap(result => result.fidelity))];
+        if (imported.length > 1) pushToast(store, `Imported ${imported.length} stories`);
+      } else if (kind === "markdown") {
         payload = await retryWhenBusy(() => api.importMarkdown(text, baseName(file.name)));
       } else {
         const send = kind === "sillytavern" ? api.importSillyTavern : kind === "novelai" ? api.importNovelAI : api.importScenario;
@@ -142,7 +153,8 @@ export function createImportActions(store: Store<AppState>, deps: ImportActionDe
     } catch (error) {
       // A failed call can still have made a story: show the Library as it is.
       void deps.library.refresh();
-      pushToast(store, `Importing ${file.name} failed: ${errorMessage(error)}`);
+      const partial = saved ? `Saved ${saved} ${countNoun(saved, "story", "stories")} before the error. ` : "";
+      pushToast(store, `${partial}Importing ${file.name} failed: ${errorMessage(error)}`);
       return null;
     }
   }

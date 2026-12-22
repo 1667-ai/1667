@@ -163,7 +163,7 @@ export function platformSbomDocument(
   });
   const runtime = runtimePackage();
   const bundled = components.map((component) => {
-    return { component, entry: bundledPackage(component) };
+    return { component, entry: bundledPackage(component, source.sourceCommit) };
   });
   const relationships = [
     describes(product.SPDXID),
@@ -317,12 +317,14 @@ function runtimePackage(): SpdxPackage {
   });
 }
 
-function bundledPackage(component: ReleaseBundledComponent): SpdxPackage {
+function bundledPackage(component: ReleaseBundledComponent, commit: string): SpdxPackage {
   return Object.freeze({
     SPDXID: spdxPackageId(component.name, component.version),
     name: component.name,
     versionInfo: component.version,
-    downloadLocation: component.downloadLocation,
+    downloadLocation: component.downloadLocation.startsWith("file:")
+      ? `https://raw.githubusercontent.com/1667-ai/1667/${commit}/${component.downloadLocation.slice(5)}`
+      : component.downloadLocation,
     filesAnalyzed: false as const,
     licenseConcluded: component.license,
     licenseDeclared: component.license,

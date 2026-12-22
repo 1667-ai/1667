@@ -13,11 +13,12 @@ import {
   writeStoryExport
 } from "./launcher/export-file.js";
 
-export type ExportFormat = "markdown" | NovelAiExportFormat;
+export type ExportFormat = "openloom" | "markdown" | NovelAiExportFormat;
 
 /** The API surface used by story export. */
 export interface StoryExportApi {
   listStories(): Promise<readonly StorySummary[]>;
+  exportOpenLoom(storyId: string): Promise<import("../shared/types.js").OpenLoomExport>;
   exportMarkdown(storyId: string): Promise<StoryMarkdownExport>;
   loadStory(storyId: string): Promise<StoryPayload>;
 }
@@ -77,10 +78,11 @@ export async function exportStories(
       continue;
     }
 
-    const archive = exportNovelAiArchive(
-      await request.api.loadStory(story.id),
-      request.format
-    );
+    const archive = request.format === "openloom"
+      ? await request.api.exportOpenLoom(story.id).then(result => ({
+        extension: ".openloom" as const, text: result.jsonText, fidelity: result.fidelity
+      }))
+      : exportNovelAiArchive(await request.api.loadStory(story.id), request.format);
     const file = await writeExportFile({
       directory: request.directory,
       title: story.title,

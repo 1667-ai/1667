@@ -530,6 +530,12 @@ async function handleApi(
     );
   }
 
+  if (head === "import" && id === "openloom" && sub === undefined && method === "POST") {
+    return sendJson(response, 201, await mutate("importOpenLoom", {
+      jsonText: await readTextBody(request, MAX_IMPORT_BYTES, operation.signal, true)
+    }));
+  }
+
   if (head === "import" && id === "scenario" && sub === undefined && method === "POST") {
     return sendJson(
       response,
@@ -958,7 +964,17 @@ async function handleApi(
     );
   }
   if (head === "stories" && id !== undefined && sub === "export" && method === "GET") {
-    const exported = await service.exportStory(id);
+    // Older clients reserve /export as exportMarkdown and save it as .md.
+    if (subId === "openloom") {
+      const exported = await service.exportStory(id);
+      response.writeHead(200, {
+        "content-type": "application/json; charset=utf-8",
+        "content-disposition": `attachment; filename="${exported.filename}"`,
+        [HTTP_FIDELITY_HEADER]: encodeURIComponent(JSON.stringify(exported.fidelity))
+      });
+      return void response.end(exported.jsonText);
+    }
+    const exported = await service.exportMarkdownWithReport(id);
     response.writeHead(200, {
       "content-type": "text/markdown; charset=utf-8",
       "content-disposition": `attachment; filename="${exported.filename}"`,

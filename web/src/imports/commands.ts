@@ -17,7 +17,7 @@ registerCommands([
   {
     id: "import-archive",
     title: "import archive",
-    description: ".lorebook .json → Facts · .scenario .story → new story",
+    description: ".lorebook .json → Facts · .openloom .scenario .story → new story",
     section: "story",
     available: onStoryPage,
     run: (context) => context.actions.imports.pickArchive()

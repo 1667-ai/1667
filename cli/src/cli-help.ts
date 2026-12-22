@@ -11,7 +11,7 @@ Commands:
   init             Make a project in this directory
   encrypt          Seal this project with a Vault Password
   decrypt          Unseal this project
-  export           Write a story to Markdown or a NovelAI archive
+  export           Write an Open Loom file, Markdown file or NovelAI archive
   import           Make a new story from a file
   import-card      Add Facts from a character card to a story that exists
   import-lorebook  Add Facts from a NovelAI lorebook to a story that exists
@@ -31,25 +31,23 @@ Run '1667 <command> --help' for one command, or read docs/development.md.`;
 
 export const EXPORT_HELP = `1667 export — write a story to a file
 
-Usage: 1667 export [--story <id>|--all] [--format story|scenario|lorebook]
+Usage: 1667 export [--story <id>|--all] [--format openloom|markdown|story|scenario|lorebook]
                    [--force] [--passphrase-file <path>] [--data <path>|--global]
 
-Writes Markdown by default. It contains one story's selected line — the take
-chosen at each part, as you last left it. Prose only: chapters become '##'
-headings; directions and unchosen takes stay behind. No option picks the line,
-so choose it in the app first.
-
-Use --format for a NovelAI archive: story, scenario, or lorebook. The command
-reports archive fidelity limits on standard error.
+The default Open Loom file (.openloom) contains all takes and directions.
+It can include private data from an imported file. Check it before you share it.
+Use --format markdown for the selected line with chapter headings.
+Use --format story, scenario or lorebook for a NovelAI archive.
+The command reports omissions on standard error.
 
 The command writes the path of each file to standard output. It never replaces
-an existing file (story.md, story-2.md, …) unless you use --force.
+an existing file (story.openloom, story-2.openloom, …) unless you use --force.
 
 Options:
   --story <id>       Export this story; defaults to the most recently updated
   --all              Export every story, newest first, with numeric suffixes
                      for equal file names
-  --format <format>  Write a NovelAI story, scenario, or lorebook archive
+  --format <format>  Select the file format. The default is openloom.
   --force            Replace the selected output file
   --passphrase-file <path>  Read the Vault Password from this file
   --data <path>      Open this project root instead of discovering one
@@ -59,6 +57,7 @@ export const IMPORT_HELP = `1667 import — make a new story from a file
 
 Usage: 1667 import [--passphrase-file <path>] [--data <path>|--global] <file...>
 
+Makes a new story for each tree in an Open Loom file (.openloom).
 Makes one new story from each Markdown, SillyTavern (.jsonl), NovelAI .story,
 or NovelAI .scenario file.
 
@@ -175,7 +174,7 @@ manuscript and the composer. Use the composer to continue, direct, retake,
 write, and edit story parts. The web UI also has the map, tags, chapters,
 Facts, Aside, search, the command palette, settings, and the context meter.
 It has inspector pages for the next request, generation records, and token
-probabilities. You can import files and export a story as Markdown.
+probabilities. You can import files and export an Open Loom file or a Markdown file.
 
 Press ? in the browser to see the keys. Some keys differ from the TUI. The
 browser keeps Ctrl+P, and also Ctrl+R and Ctrl+G when the system is not a Mac.

@@ -144,7 +144,7 @@ describe("export command line", () => {
     expect(parseExportCommand([])).toEqual({
       storyId: null,
       all: false,
-      format: "markdown",
+      format: "openloom",
       force: false,
       data: null,
       global: false,
@@ -243,12 +243,13 @@ describe("export command", () => {
       const files = output.text().trimEnd().split("\n");
       expect(files).toHaveLength(2);
       expect(files.map((file) => path.basename(file)).sort()).toEqual([
-        "A Door- North-2.md",
-        "A Door- North.md"
+        "A Door- North-2.openloom",
+        "A Door- North.openloom"
       ]);
       for (const file of files) {
         expect(path.isAbsolute(file)).toBeTrue();
-        expect(await readFile(file, "utf8")).toContain("# A Door");
+        expect(JSON.parse(await readFile(file, "utf8")).format).toBe("open-loom");
+        if (process.platform !== "win32") expect((await lstat(file)).mode & 0o077).toBe(0);
       }
       expect(errors.text()).toBe("");
     } finally {
@@ -276,7 +277,7 @@ describe("export command", () => {
     const errors = collector();
     try {
       const message = await failure(() => runStoryExport(
-        ["--all", "--force", "--data", root], output.stream, errors.stream
+        ["--all", "--force", "--format", "markdown", "--data", root], output.stream, errors.stream
       ));
       const first = path.join(root, "First Success.md");
       expect(output.text()).toBe(`${first}\n`);

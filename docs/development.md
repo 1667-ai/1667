@@ -10,6 +10,14 @@ read_when:
 
 # Development reference
 
+## Open Loom reader
+
+The `vendor/1667-ai-openloom-0.1.0-dev.tgz` file contains the
+[Open Loom TypeScript SDK](https://github.com/1667-ai/openloom/tree/b1ab9237654ae238920b2758f7fc97d91659e3fe/typescript).
+The package lock file gives the archive checksum.
+To build the archive, use `npm ci` in the `typescript` directory at that revision.
+Then use `npm pack`. The package includes the compiled validators.
+
 ## Troubleshoot internal errors
 
 1667 shows a bounded diagnostic for unexpected embedded and HTTP backend

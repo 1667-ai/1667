@@ -65,7 +65,7 @@ test("embedded Bun worker starts without a Koffi package", async () => {
         __AI_1667_PHOTON_WASM_BASE64__: JSON.stringify(photonWasmBase64)
       },
       external: ["koffi"],
-      minify: true
+      minify: { syntax: true, identifiers: false, whitespace: true }
     });
     if (!build.success || build.outputs.length !== 1) {
       throw new Error(build.logs.join("\n"));

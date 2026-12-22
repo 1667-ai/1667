@@ -17,7 +17,7 @@ export interface StoryExportRequest {
 }
 
 /** A caller-selected extension from the formats this program writes. */
-export type ExportExtension = ".md" | ".story" | ".scenario" | ".lorebook" | ".profile.json";
+export type ExportExtension = ".openloom" | ".md" | ".story" | ".scenario" | ".lorebook" | ".profile.json";
 
 export interface ExportFileRequest {
   readonly directory: string;
@@ -78,7 +78,7 @@ export async function writeExportFile(
   }
   if (request.force === true) {
     const file = exportPath(request.directory, base, request.extension, first);
-    await replaceExportFile(file, request.content);
+    await replaceExportFile(file, request.content, request.extension);
     return file;
   }
   for (let attempt = first; ; attempt += 1) {
@@ -86,7 +86,9 @@ export async function writeExportFile(
     try {
       // The exclusive create is also the availability check. An access-first
       // path races another export that creates the same name between calls.
-      await writeFile(file, request.content, { encoding: "utf8", flag: "wx" });
+      await writeFile(file, request.content, {
+        encoding: "utf8", flag: "wx", mode: request.extension === ".openloom" ? 0o600 : 0o666
+      });
       return file;
     } catch (error) {
       if (!isAlreadyExists(error)) throw error;
@@ -145,10 +147,12 @@ function isAlreadyExists(error: unknown): boolean {
 }
 
 /** Publish complete bytes over the final directory entry, not through it. */
-async function replaceExportFile(file: string, content: string): Promise<void> {
+async function replaceExportFile(file: string, content: string, extension: ExportExtension): Promise<void> {
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
-    await writeFile(temporary, content, { encoding: "utf8", flag: "wx" });
+    await writeFile(temporary, content, {
+      encoding: "utf8", flag: "wx", mode: extension === ".openloom" ? 0o600 : 0o666
+    });
     await rename(temporary, file);
   } finally {
     await unlink(temporary).catch((error: unknown) => {

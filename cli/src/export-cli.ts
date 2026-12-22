@@ -19,7 +19,7 @@ export interface ExportCommand {
 export function parseExportCommand(argv: readonly string[]): ExportCommand {
   let storyId: string | null = null;
   let all = false;
-  let format: ExportFormat = "markdown";
+  let format: ExportFormat = "openloom";
   let force = false;
   let data: string | null = null;
   let global = false;
@@ -68,7 +68,7 @@ export async function runStoryExport(
       force: command.force,
       onResult: (result) => {
         output.write(`${result.file}\n`);
-        if (result.fidelity.length > 0 || command.format !== "markdown") {
+        if (result.fidelity.length > 0 || (command.format !== "markdown" && command.format !== "openloom")) {
           errorOutput.write(`${result.file}: ${fidelityReport(result.fidelity)}\n`);
         }
       }
@@ -78,7 +78,8 @@ export async function runStoryExport(
   }
 }
 
-function archiveFormat(value: string): Exclude<ExportFormat, "markdown"> {
+function archiveFormat(value: string): ExportFormat {
+  if (value === "openloom" || value === "markdown") return value;
   if (value === "story" || value === "scenario" || value === "lorebook") return value;
   throw new Error(`unknown export format: ${value}`);
 }

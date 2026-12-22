@@ -39,8 +39,12 @@ test("HTTP operation policy is exact and assigns frozen lifetime classes", () =>
   );
   assert.deepEqual(
     httpOperationPolicy("GET", "/api/stories/story/export"),
+    { method: "exportMarkdown", lifetime: "transfer" }
+  );
+  assert.deepEqual(
+    httpOperationPolicy("GET", "/api/stories/story/export/openloom"),
     {
-      method: "exportMarkdown",
+      method: "exportOpenLoom",
       lifetime: "transfer"
     }
   );

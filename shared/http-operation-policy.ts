@@ -46,6 +46,7 @@ const HTTP_OPERATION_LIFETIME_BY_METHOD = {
   autonameStory: "generation",
   acknowledgeUnknownOutcomes: "local",
   deleteStory: "local",
+  exportOpenLoom: "transfer",
   exportMarkdown: "transfer",
   getTokenProbabilities: "local",
   getGenerationRecords: "transfer",
@@ -87,6 +88,7 @@ const HTTP_OPERATION_LIFETIME_BY_METHOD = {
   resolveSamplingBias: "provider-check",
   countPromptTokens: "provider-check",
   importSillyTavern: "transfer",
+  importOpenLoom: "transfer",
   importMarkdown: "transfer",
   importNovelAI: "transfer",
   importScenario: "transfer",
@@ -195,6 +197,7 @@ function httpWorkerMethod(httpMethod: string, path: string): WorkerMethod {
     && httpMethod === "POST") return "importMarkdown";
   if (path === "/api/import/novelai"
     && httpMethod === "POST") return "importNovelAI";
+  if (path === "/api/import/openloom" && httpMethod === "POST") return "importOpenLoom";
   if (path === "/api/import/scenario"
     && httpMethod === "POST") return "importScenario";
 
@@ -237,8 +240,10 @@ function httpWorkerMethod(httpMethod: string, path: string): WorkerMethod {
       return "checkFactConsistency";
     }
   }
-  if (sub === "export" && parts.length === 5
-    && httpMethod === "GET") return "exportMarkdown";
+  if (sub === "export" && httpMethod === "GET") {
+    if (parts.length === 5) return "exportMarkdown";
+    if (parts.length === 6 && subId === "openloom") return "exportOpenLoom";
+  }
   if (sub === "authors-note" && parts.length === 5
     && httpMethod === "PUT") return "setAuthorsNote";
   if (sub === "advisors" && parts.length === 5 && httpMethod === "PUT") return "setStoryAdvisors";

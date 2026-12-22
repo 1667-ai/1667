@@ -229,7 +229,7 @@ test("export and reimport round-trip preserves story structure and re-exported m
   });
 
   // Export story
-  const exported = await service.exportStory(created.id);
+  const exported = await service.exportMarkdownWithReport(created.id);
   assert.equal(exported.filename, "The_Tavern_After_Rain.md");
   assert.ok(exported.markdown.includes("# The Tavern After Rain"));
   assert.ok(exported.markdown.includes("## After the Rain"));
@@ -242,18 +242,18 @@ test("export and reimport round-trip preserves story structure and re-exported m
   assert.equal(reimportedPayload.chapterBreaks[0]?.title, "After the Rain");
 
   // Re-export the reimported story
-  const reexported = await service.exportStory(reimportedPayload.id);
+  const reexported = await service.exportMarkdownWithReport(reimportedPayload.id);
   assert.equal(reexported.markdown, exported.markdown);
 });
 
 test("export and reimport round-trip preserves a title-only empty story", async (t) => {
   const service = await openService(t);
   const created = await service.createStory("Empty but exportable");
-  const exported = await service.exportStory(created.id);
+  const exported = await service.exportMarkdownWithReport(created.id);
   const reimported = await service.importMarkdown(exported.markdown);
   assert.equal(reimported.title, "Empty but exportable");
   assert.deepEqual(reimported.nodes, []);
-  assert.equal((await service.exportStory(reimported.id)).markdown, exported.markdown);
+  assert.equal((await service.exportMarkdownWithReport(reimported.id)).markdown, exported.markdown);
 });
 
 test("export codec preserves multiline titles and chapters after an unterminated prose fence", async (t) => {
@@ -279,7 +279,7 @@ test("export codec preserves multiline titles and chapters after an unterminated
     text: "Still\r\na separate part."
   });
 
-  const exported = await service.exportStory(created.id);
+  const exported = await service.exportMarkdownWithReport(created.id);
   const reimported = await service.importMarkdown(exported.markdown);
   assert.equal(reimported.title, "First line\n\nSecond line");
   assert.deepEqual(reimported.path.map(({ text }) => text), [
@@ -294,7 +294,7 @@ test("export codec preserves multiline titles and chapters after an unterminated
     "Still\r\na separate part."
   ]);
   assert.equal(reimported.chapterBreaks[0]?.title, "Chapter\n\nTwo");
-  assert.equal((await service.exportStory(reimported.id)).markdown, exported.markdown);
+  assert.equal((await service.exportMarkdownWithReport(reimported.id)).markdown, exported.markdown);
 
   const editedMarkdown = exported.markdown
     .replace(/^# .*$/mu, "# Edited title")
@@ -314,10 +314,10 @@ test("export codec does not accumulate final newlines inside an open fence", asy
     text
   });
 
-  const exported = await service.exportStory(created.id);
+  const exported = await service.exportMarkdownWithReport(created.id);
   const reimported = await service.importMarkdown(exported.markdown);
   assert.equal(reimported.path[0]?.text, text);
-  assert.equal((await service.exportStory(reimported.id)).markdown, exported.markdown);
+  assert.equal((await service.exportMarkdownWithReport(reimported.id)).markdown, exported.markdown);
 });
 
 test("worker Markdown parser rejects a malformed optional title", () => {

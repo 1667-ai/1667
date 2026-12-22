@@ -214,5 +214,5 @@ imports and the report says so.
 ## Related commands
 
 The `1667 import-card` command adds character card Facts to an existing story.
-The `1667 import` command makes a new story from each file. The `1667 export`
-command writes one story to a file.
+The `1667 import` command makes a new story for each Open Loom tree.
+The `1667 export` command writes one story to an Open Loom file.

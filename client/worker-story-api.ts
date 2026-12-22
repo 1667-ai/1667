@@ -350,6 +350,7 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       openedStories.delete(id);
       return result;
     },
+    exportOpenLoom: (id) => transport.call("exportOpenLoom", { id }),
     exportMarkdown: (id) => transport.call("exportMarkdown", { id }),
     switchLine: async (storyId, nodeId, options = {}) => rememberPayload(
       await transport.call(
@@ -813,6 +814,13 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
         { storyContainerJson },
         { expectedAggregateVersion: { kind: "absent" } }
       );
+      rememberPayload(result.payload);
+      return result;
+    },
+    importOpenLoom: async (jsonText) => {
+      const result = await transport.call("importOpenLoom", { jsonText }, {
+        expectedAggregateVersion: { kind: "absent" }
+      });
       rememberPayload(result.payload);
       return result;
     },

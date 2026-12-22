@@ -59,13 +59,13 @@ async function applyArchiveImport(
     return;
   }
   if (overlay.path.trim().length === 0) {
-    overlay.error = "type the path to a .lorebook, .json, .scenario, or .story file";
+    overlay.error = "type the path to a .openloom, .lorebook, .json, .scenario, or .story file";
     return;
   }
 
   const route = archiveRoute(overlay.path);
   if (route === null) {
-    overlay.error = "unsupported archive · use .lorebook, .json, .scenario, or .story";
+    overlay.error = "unsupported archive · use .openloom, .lorebook, .json, .scenario, or .story";
     return;
   }
 
@@ -110,10 +110,24 @@ async function applyArchiveImport(
         return;
       }
 
-      const text = new TextDecoder("utf-8").decode(bytes);
-      const { payload } = route === "scenario"
-        ? await source.api.importScenario(text)
-        : await source.api.importNovelAI(text);
+      const text = new TextDecoder("utf-8", { fatal: route === "openloom" }).decode(bytes);
+      const imported = [];
+      if (route === "openloom") {
+        const { openLoomTrees } = await import("../../shared/openloom-files.js");
+        try {
+          for await (const tree of openLoomTrees(text)) imported.push(await source.api.importOpenLoom(tree));
+        } catch (error) {
+          if (!imported.length) throw error;
+          const stories = await source.api.listStories().catch(() => null);
+          if (stories && task.owns()) publishStories(state, source, stories);
+          const count = imported.length;
+          throw new Error(`Saved ${count} ${countNoun(count, "story", "stories")} before the error. ${errorMessage(error)}`);
+        }
+      } else {
+        imported.push(route === "scenario"
+          ? await source.api.importScenario(text) : await source.api.importNovelAI(text));
+      }
+      const { payload } = imported.at(-1)!;
       if (!task.storyCurrent()) return;
       const palette = paletteSessionReturningTo(state, "ARCHIVE");
       adoptStoryState(state, payload, context.cache);
@@ -130,6 +144,11 @@ async function applyArchiveImport(
       state.toast = `new story · ${payload.nodes.length} ${countNoun(payload.nodes.length, "part")}`
         + ` · ${payload.facts.length} ${countNoun(payload.facts.length, "fact")}`;
 
+      if (route === "openloom") {
+        const notices = [...new Set(imported.flatMap(result => result.fidelity))];
+        state.toast = `Imported ${imported.length} ${countNoun(imported.length, "story", "stories")}`;
+        if (notices.length) recordNotice(state.notices, "toast", fidelityReport(notices));
+      }
       try {
         const stories = await source.api.listStories();
         if (task.owns()) publishStories(state, source, stories);
@@ -148,8 +167,9 @@ async function applyArchiveImport(
   }
 }
 
-function archiveRoute(value: string): "facts" | "scenario" | "story" | null {
+function archiveRoute(value: string): "facts" | "openloom" | "scenario" | "story" | null {
   const lower = value.toLowerCase();
+  if (lower.endsWith(".openloom")) return "openloom";
   if (lower.endsWith(".lorebook")) return "facts";
   if (lower.endsWith(".scenario")) return "scenario";
   if (lower.endsWith(".story")) return "story";

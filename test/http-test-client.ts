@@ -236,6 +236,7 @@ async function expectedStoryVersion(
     || policy.method === "importSillyTavern"
     || policy.method === "importMarkdown"
     || policy.method === "importNovelAI"
+    || policy.method === "importOpenLoom"
     || policy.method === "importScenario") {
     return { kind: "absent" };
   }
