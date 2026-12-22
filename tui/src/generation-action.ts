@@ -479,6 +479,7 @@ export async function generateTake(
     if (uncertain || preserveStoppedStream) return { kind: "uncertain", genId };
   }
   if (signal.aborted) return { kind: "stopped" };
+  if (preserveStoppedStream && failedWithText !== null) return { kind: "uncertain", genId, partial: true };
   if (uncertain || preserveStoppedStream) return { kind: "uncertain", genId };
   return adopted ? savedContinuation(state.payload, genId, failedWithText !== null) : { kind: "failed" };
 }

@@ -54,6 +54,8 @@ export async function probeContextWindow(
         const data = await getJson(settings, `${settings.baseUrl.replace(/\/+$/, "")}/models`, false, signal);
         const list = isObject(data) && Array.isArray(data.data) ? data.data : [];
         const entry = list.find((m) => isObject(m) && m.id === settings.model);
+        // The native probe checks the live slot before the catalog fallback.
+        if (legacyNativeFallback && isObject(entry) && entry.owned_by === "llamacpp") return null;
         return isObject(entry)
           ? llamaModelContext(entry) ?? positive(entry.context_length) ?? positive(entry.max_context_length)
           : null;

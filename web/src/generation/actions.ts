@@ -771,6 +771,7 @@ export function createGenerationActions(
         if (request.merge && !outcome && generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
         if (controller.signal.aborted) return stopped(outcome);
         if (outcome?.kind === "saved") return savedContinuation(outcome.payload, genId, true);
+        if (outcome?.kind === "failed") return { kind: "uncertain", genId, partial: true };
         if (run.phase === "unsaved" || generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
         return { kind: "failed", ...(request.merge ? { message: errorMessage(error) } : {}) };
       }

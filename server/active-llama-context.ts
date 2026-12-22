@@ -20,10 +20,16 @@ export class ActiveLlamaContext {
   apply(snapshot: SettingsRuntimeSnapshot, modelId: string, settings: GenerationSettings, fresh?: number | null): void {
     if (providerRuntimeFor(settings).preset !== "llama-cpp") return;
     const model = settingsRuntimeSnapshotActiveDocument(snapshot).models[modelId]!;
-    const sameRevision = this.revision === effectiveSettingsStateRevision(snapshot.state);
-    const detected = fresh ?? (sameRevision ? this.windows.get(modelId) : undefined) ?? model.discovered.contextWindow;
+    const revision = effectiveSettingsStateRevision(snapshot.state);
+    if (fresh && revision >= this.revision) {
+      // An advisor request can be the first observation after activation.
+      ++this.ticket;
+      if (revision !== this.revision) this.windows.clear();
+      this.revision = revision;
+      this.windows.set(modelId, fresh);
+    }
+    const detected = fresh ?? (revision === this.revision ? this.windows.get(modelId) : undefined) ?? model.discovered.contextWindow;
     if (detected === undefined) return;
-    if (sameRevision && fresh) this.windows.set(modelId, fresh);
     settings.contextWindow = Math.min(model.overrides.contextWindow ?? detected, detected);
   }
 
@@ -74,7 +80,7 @@ export class ActiveLlamaContext {
         models[modelId] = { ...previous, discovered: { ...previous.discovered, contextWindow: detected } };
       }
     }));
-    if (ticket === this.ticket) {
+    if (ticket === this.ticket && view.activeRevision >= this.revision) {
       this.revision = view.activeRevision;
       this.windows = windows;
     }

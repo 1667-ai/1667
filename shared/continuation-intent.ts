@@ -7,7 +7,7 @@ export const INACTIVE_TAKE_NOTICE = "Text saved on another line. Open the map to
 export type ContinueResult =
   | { readonly kind: "written" | "partial"; readonly part: StoryNode; readonly payload: StoryPayload }
   | { readonly kind: "inactive"; readonly partial?: boolean }
-  | { readonly kind: "uncertain"; readonly genId: string }
+  | { readonly kind: "uncertain"; readonly genId: string; readonly partial?: boolean }
   | { readonly kind: "stopped"; readonly payload?: StoryPayload }
   | { readonly kind: "failed"; readonly message?: string };
 

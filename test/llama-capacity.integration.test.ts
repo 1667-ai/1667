@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 import { createApi } from "../client/http-api.js";
+import { ApiFailureError } from "../client/api-error.js";
 import { attachHttpServer } from "../client/http-attach.js";
 import { createDurableMutationId } from "../shared/durable-mutation-id.js";
 import { settingsProviderProbeTarget } from "../shared/settings-provider-probe.js";
 import { settingsTextDraftForView } from "../shared/settings-text-draft.js";
 import { buildSettingsSaveDocument, contextWindowWarning } from "../shared/settings-save-document.js";
 import { currentDataFormatTestApp, fakeModel, modelSettings, providerTest, stream } from "./provider-http-fixture.js";
-import { connectedState, createActionsForStore, storeOpenOn, toasts } from "./web-story-fixtures.js";
+import { connectedState, createActionsForStore, fakeApi, linearPayload, storeOpenOn, toasts } from "./web-story-fixtures.js";
 
 async function connect(t: TestContext, reply: Parameters<typeof fakeModel>[1], manual?: number) {
   const capacity = { size: 8192, slots: 1, props: true, delay: 0, model: "test-model", aliases: [] as string[] };
@@ -168,6 +169,50 @@ providerTest("web admission refreshes the meter after a smaller window prevents 
 });
 
 const directions = ["Hide the key.", "Break the lock.", "Open the window."];
+
+providerTest("a first advisor request retains its measured limit across an unavailable probe", async (t) => {
+  const { api, capacity } = await connect(t, (_, response) => stream(response, ["The keeper waited."]));
+  capacity.slots = 2;
+  const { id } = await api.createStory("North Light");
+  await api.continueStory(id, directions[1]!, crypto.randomUUID(),
+    { parentId: null, advisorDirections: [directions[0]!] }, () => {}, new AbortController().signal);
+  capacity.model = "other";
+  assert.equal((await api.getSettings()).effectiveProse.contextWindow, 8192);
+});
+
+providerTest("retrying a partial save keeps the discarded sibling selected", async (t) => {
+  const { api, capacity } = await connect(t, () => assert.fail("unexpected generation"));
+  capacity.slots = 2;
+  const payload = linearPayload(["part"]);
+  const store = storeOpenOn(payload, "part");
+  let attempts = 0;
+  const transport = fakeApi({
+    getSettings: () => api.getSettings(),
+    methods: { suggestDirections: () => directions.map((direction) => ({ direction, advisor: "Reader" })) },
+    continueStory: async (_id, _instruction, _genId, _target, onDelta) => {
+      onDelta("The keeper took the key.");
+      throw new ApiFailureError({
+        kind: "plain", code: "provider_failure", message: "Timed out", status: 504, timeout: "provider-idle"
+      });
+    },
+    loadStory: async () => payload,
+    createNode: async (_id, body) => {
+      if (++attempts === 1) throw new Error("disk full");
+      return linearPayload(["part", "partial"], { nodeOverrides: { partial: { genId: body.genId! } } });
+    }
+  });
+  store.set((state) => ({ ...state, connection: connectedState(transport.api) }));
+  const { actions } = createActionsForStore(store);
+  await actions.context.refreshRuntime();
+  await actions.directions.suggest();
+  for (const index of [0, 1]) actions.directions.change(index, { selected: true });
+  await actions.directions.submit();
+  assert.equal(store.get().generation.kind, "unsaved");
+  await actions.generation.retrySave();
+  assert.equal(store.get().generation.kind, "idle");
+  assert.deepEqual(store.get().directions?.choices?.map((row) => row.selected), [true, false, false]);
+  assert.equal(transport.continueCalls.length, 1);
+});
 
 providerTest("each Fact dropped by parallel requests is reported once", async (t) => {
   const { api, capacity } = await connect(t, (_, response) => stream(response, ["The keeper waited."]));
