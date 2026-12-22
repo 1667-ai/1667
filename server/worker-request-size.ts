@@ -40,7 +40,7 @@ export function validateWorkerRequestSize(
     }
     return;
   }
-  if (method === "importSillyTavern" || method === "importMarkdown" || method === "importNovelAI" || method === "importScenario") {
+  if (method === "importSillyTavern" || method === "importMarkdown" || method === "importNovelAI" || method === "importScenario" || method === "importOpenLoom") {
     const text = method === "importSillyTavern"
       ? input.jsonl
       : method === "importMarkdown"
@@ -229,6 +229,7 @@ function logicalRequestBody(
     case "previewChapterBreakRemoval":
     case "autonameStory":
     case "deleteStory":
+    case "exportOpenLoom":
     case "exportMarkdown":
     case "deleteBookmark":
     case "deleteFact":
@@ -240,6 +241,7 @@ function logicalRequestBody(
     case "importSillyTavern":
     case "importMarkdown":
     case "importNovelAI":
+    case "importOpenLoom":
     case "importScenario":
     case "importLorebook":
     case "importCard":

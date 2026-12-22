@@ -261,6 +261,7 @@ test("a platform SBOM names the product, the embedded runtime and every bundled 
   const document = platformSbom(set, "linux-x64").document;
   assert.deepEqual(packageNames(document), [
     "1667",
+    "@1667-ai/openloom",
     "@anthropic-ai/sdk",
     "@earendil-works/pi-ai",
     "@opentui/core",
@@ -268,9 +269,13 @@ test("a platform SBOM names the product, the embedded runtime and every bundled 
     "@opentui/core-linux-x64-musl",
     "@silvia-odwyer/photon-node",
     "@stablelib/base64",
+    "ajv",
+    "ajv-formats",
     "bun",
     "detect-libc",
+    "fast-deep-equal",
     "fast-sha256",
+    "jsonc-parser",
     "msgpackr",
     "msgpackr-extract",
     "node-gyp-build-optional-packages",
@@ -284,6 +289,11 @@ test("a platform SBOM names the product, the embedded runtime and every bundled 
     "web-tree-sitter"
   ]);
 
+  const reader = packageNamed(document, "@1667-ai/openloom");
+  const archive = "vendor/1667-ai-openloom-0.1.0-dev.tgz";
+  assert.equal(reader.downloadLocation, `https://raw.githubusercontent.com/1667-ai/1667/${SOURCE_COMMIT}/${archive}`);
+  const checksum = createHash("sha512").update(readFileSync(path.join(REPOSITORY_ROOT, archive))).digest("hex");
+  assert.deepEqual(reader.checksums, [{ algorithm: "SHA512", checksumValue: checksum }]);
   const product = packageNamed(document, "1667");
   assert.equal(product.versionInfo, "3.0.0");
   assert.equal(product.licenseDeclared, "Apache-2.0");

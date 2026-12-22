@@ -101,7 +101,7 @@ export function Sidebar({ open, onClose }: { readonly open: boolean; readonly on
           <button
             type="button"
             className="icon-btn sidebar-import"
-            title="Import a story file (.md, .jsonl, .story, .scenario)"
+            title="Import a story file (.openloom, .md, .jsonl, .story, .scenario)"
             aria-label="Import story"
             onClick={actions.imports.pickStoryFiles}
           >

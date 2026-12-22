@@ -1005,6 +1005,12 @@ const MUTATIONS: MutationRegistry = {
       }, context.storyMutationRequest);
     }
   }),
+  importOpenLoom: define<"importOpenLoom">({
+    parse: (value) => requiredStrings<"importOpenLoom">(value, "importOpenLoom", "jsonText"),
+    storyId: (_input, plan) => plan.entityId("story"),
+    execute: async (service, input, plan, context) =>
+      await service.importOpenLoom(input.jsonText, context.storyMutationRequest)
+  }),
   importScenario: define<"importScenario">({
     parse: (value) => requiredStrings<"importScenario">(value, "importScenario", "jsonText"),
     storyId: (_input, plan) => plan.entityId("story"),

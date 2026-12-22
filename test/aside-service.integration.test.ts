@@ -479,7 +479,7 @@ test("export omits Side Notes with the exact notice; payload has presence only",
     async () => {},
     new AbortController().signal
   );
-  const exported = await service.exportStory(created.id);
+  const exported = await service.exportMarkdownWithReport(created.id);
   assert.equal(exported.markdown.includes("Secret planning?"), false);
   assert.equal(exported.markdown.includes("Prose stays."), true);
   assert.deepEqual(exported.fidelity, [ASIDE_EXPORT_OMISSION_NOTICE]);
@@ -508,7 +508,7 @@ test("v2 Aside sessions report export omissions without exporting session text",
   );
   assert.ok(saved !== null);
 
-  const markdown = await service.exportStory(created.id);
+  const markdown = await service.exportMarkdownWithReport(created.id);
   assert.deepEqual(markdown.fidelity, [ASIDE_EXPORT_OMISSION_NOTICE]);
   assert.equal(markdown.markdown.includes("Secret v2 planning?"), false);
   assert.equal(markdown.markdown.includes("Prose stays."), true);

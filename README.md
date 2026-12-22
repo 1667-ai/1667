@@ -46,6 +46,7 @@ because PowerShell treats it as a number.
 
 - [Run 1667 from source](docs/run-from-source.md)
 - [Write without a model](docs/write-without-a-model.md)
+- [Export and import Open Loom files](docs/story-storage.md#export-a-story)
 - [Story storage](docs/story-storage.md)
 - [Facts, context, and model providers](docs/model-providers.md)
 - [Move from SillyTavern](https://1667.ai/docs/move-from-sillytavern)

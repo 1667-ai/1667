@@ -34,6 +34,14 @@ registerCommands([
   },
   {
     id: "export",
+    title: "export open loom",
+    description: "download a .openloom file with all branches",
+    section: "story",
+    available: onStoryPage,
+    run: (context) => void context.actions.notes.exportOpenLoom()
+  },
+  {
+    id: "export-markdown",
     title: "export markdown",
     description: "download the current line as a Markdown file",
     section: "story",

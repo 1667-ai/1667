@@ -53,6 +53,7 @@ export const STORY_MUTATION_METHODS = [
   "importSillyTavern",
   "importMarkdown",
   "importNovelAI",
+  "importOpenLoom",
   "importScenario",
   "importLorebook",
   "importCard",
@@ -81,7 +82,7 @@ export const PROVIDER_MUTATION_METHODS = [
   "retakeAside",
   "checkFactConsistency"
 ] as const;
-export const ABSENT_STORY_MUTATION_METHODS = ["createStory", "importSillyTavern", "importMarkdown", "importNovelAI", "importScenario"] as const;
+export const ABSENT_STORY_MUTATION_METHODS = ["createStory", "importSillyTavern", "importMarkdown", "importNovelAI", "importOpenLoom", "importScenario"] as const;
 
 export type StoryMutationMethod = typeof STORY_MUTATION_METHODS[number];
 export type SettingsMutationMethod = typeof SETTINGS_MUTATION_METHODS[number];

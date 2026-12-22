@@ -54,6 +54,8 @@ import type { RemovedChapterBreak } from "./chapter-breaks.js";
 import { probeContextWindow } from "./context-probe.js";
 import { countPromptTokens } from "./tokenize-probe.js";
 import { ServiceError } from "./errors.js";
+import { exportDocument } from "./openloom-export.js";
+import { importDocument } from "./openloom-import.js";
 import { requireRecord, requireStringValue } from "./validation.js";
 import type { DeltaConsumer } from "./generation-stream.js";
 import type {
@@ -586,8 +588,23 @@ export class StoryService extends StoryServiceRuntime {
     }
   }
 
+  async importOpenLoom(jsonText: string, mutationRequest?: unknown) {
+    this.ensureOpen();
+    return importDocument(this.storyCreations, jsonText, mutationRequest);
+  }
+
+  async exportStory(id: string) {
+    this.ensureOpen();
+    return exportDocument(this.stories, this.dataDirectoryAuthorityPath, id);
+  }
+
+  async exportOpenLoom(id: string) {
+    const { jsonText, fidelity } = await this.exportStory(id);
+    return { jsonText, fidelity };
+  }
+
   async exportMarkdown(id: string): Promise<string> {
-    return (await this.exportStory(id)).markdown;
+    return (await this.exportMarkdownWithReport(id)).markdown;
   }
 
   /**
@@ -595,7 +612,7 @@ export class StoryService extends StoryServiceRuntime {
    * chapters as `##` headings. It is a hand-off artifact — no anchors, no state,
    * and nothing here is ever read back.
    */
-  async exportStory(id: string): Promise<{
+  async exportMarkdownWithReport(id: string): Promise<{
     filename: string;
     markdown: string;
     /** Exact omission notices for content the export does not carry. */

@@ -13,7 +13,7 @@ import {
 export type CommandSectionId = "suggested" | "story" | "take" | "view" | "system" | "settings";
 export type CommandId =
   | "merge-takes" | "suggest-directions" | "story-advisors"
-  | "export" | "summary" | "tag-line"
+  | "export" | "export-markdown" | "summary" | "tag-line"
   | "switch-story" | "rename-story" | "folder" | "autoname" | "import-card" | "import-archive"
   | "authors-note" | "author-brief" | "facts" | "new-fact" | "new-fact-from-here"
   | "check-chapter-against-facts" | "check-story-line-against-facts" | "show-fact-findings" | "fact-state-suggestions"
@@ -171,13 +171,14 @@ const SECTIONS: ReadonlyArray<{ id: CommandSectionId; label: string }> = [
 const COMMANDS: readonly PaletteCommand[] = [
   { id: "summary", section: "take", name: "summary take", description: "compress the current prefix into continuity", mutating: true },
   { id: "tag-line", section: "view", name: "tag this line", description: "remember this leaf and its current path", shortcut: "t", mutating: true },
-  { id: "export", section: "story", name: "export markdown", description: "write the current line beside your terminal" },
+  { id: "export", section: "story", name: "export open loom", description: "write a .openloom file with all branches" },
+  { id: "export-markdown", section: "story", name: "export markdown", description: "write the current line beside your terminal" },
 
   { id: "switch-story", section: "story", name: "switch story", description: "open another story from the library", shortcut: "o" },
   { id: "rename-story", section: "story", name: "rename story", description: "change the current story title", mutating: true },
   { id: "folder", section: "story", name: "open story folder", description: "reveal the .1667 directory on disk" },
   { id: "autoname", section: "story", name: "autoname story", description: "ask the model for a story title", mutating: true },
-  { id: "import-archive", section: "story", name: "import archive", description: "read a NovelAI lorebook, scenario, or story file", mutating: true },
+  { id: "import-archive", section: "story", name: "import archive", description: "read an Open Loom file or a NovelAI archive", mutating: true },
   { id: "import-card", section: "story", name: "import character card", description: "add a card's fields as Facts", mutating: true },
   { id: "authors-note", section: "story", name: "author's note", description: "steer the next passage with style, tone, or current truth", shortcut: "n", mutating: true },
   { id: "author-brief", section: "story", name: "author brief", description: "override the machine-wide author brief for this story", mutating: true },

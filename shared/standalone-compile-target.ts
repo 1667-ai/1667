@@ -14,7 +14,7 @@ export interface StandaloneBuildConfiguration {
   };
   readonly define?: Readonly<Record<string, string>>;
   readonly external?: string[];
-  readonly minify?: boolean;
+  readonly minify?: boolean | { syntax: boolean; identifiers: boolean; whitespace: boolean };
 }
 
 export interface StandaloneCompiler<Result> {

@@ -41,12 +41,11 @@ import { encodeStoryBundle } from "./story-codec.js";
 import { StoryObjectStore } from "./story-objects.js";
 import { reduceStoryV6 } from "./story-v6-reducer.js";
 import {
-  formatV6,
+  formatStoryEnvelope,
   parseStoryManifestBytes,
-  requireV6Manifest,
   storySummaryV6FromContent
 } from "./story-v6-codec.js";
-import type { StoryManifestV6 } from "./story-v6-types.js";
+import type { LiveStoryEnvelopeManifest } from "./story-v6-types.js";
 import type { StoryStore } from "./stories.js";
 import { readStoredStorySlot } from "./story-storage-reader.js";
 import { storyAggregateSnapshot } from "./story-aggregate-state.js";
@@ -62,6 +61,8 @@ import {
   requireMatchingCreationReceipt,
   type CreationMethod
 } from "./story-creation-record.js";
+
+type StageStoryFiles = (directory: string, objects: StoryObjectStore) => Promise<void>;
 
 export interface StoryCreationCommit {
   readonly story: Story;
@@ -107,7 +108,8 @@ export class StoryCreationMutationStore {
   async run(
     input: unknown,
     method: CreationMethod,
-    build: (storyId: string) => Story | Promise<Story>
+    build: (storyId: string) => Story | Promise<Story>,
+    stage?: StageStoryFiles
   ): Promise<StoryCreationCommit> {
     return await this.coordinator.runStory(input, async (request) => {
       const storyId = storyIdForMutation(request.mutationId);
@@ -147,7 +149,7 @@ export class StoryCreationMutationStore {
       } else {
         await this.discardUnpreparedResidue(storyId, request.mutationId);
       }
-      return await this.create(storyId, request, method, await build(storyId));
+      return await this.create(storyId, request, method, await build(storyId), stage);
     });
   }
 
@@ -201,7 +203,8 @@ export class StoryCreationMutationStore {
     storyId: string,
     request: MutationCoordinatorRequest<StoryMutationTarget>,
     method: CreationMethod,
-    story: Story
+    story: Story,
+    stage?: StageStoryFiles
   ): Promise<StoryCreationCommit> {
     if (story.id !== storyId) throw new Error("Story builder changed deterministic identity");
     await this.requireCreationPathsAbsent(storyId);
@@ -235,6 +238,7 @@ export class StoryCreationMutationStore {
     try {
       const objects = new StoryObjectStore(residue);
       await objects.init();
+      await stage?.(residue, objects);
       const content = await encodeStoryBundle(story, objects);
       await objects.flush();
       const built = reduceStoryV6({ kind: "absent" }, {
@@ -244,15 +248,12 @@ export class StoryCreationMutationStore {
         summary: storySummaryV6FromContent(content)
       });
       if (built === null) throw new Error("Creation reducer returned absence");
-      // Creation always encodes without the successor option (a brand-new
-      // story has no takes yet, so it can never carry an Image Attachment),
-      // so the reducer's general result narrows back to the plain V6 envelope
-      // this whole method is written against.
-      const manifest = requireV6Manifest(built, `Story creation for ${storyId}`);
+      // An imported story can already have Fact States or Image Attachments.
+      const manifest = built;
       await objects.verifyGraph(liveObjectIds(content));
       await writeDurableFile(
         path.join(residue, "manifest.json"),
-        formatV6(manifest),
+        formatStoryEnvelope(manifest).bytes,
         0o600
       );
       const prepared = creationPrepared(
@@ -303,7 +304,8 @@ export class StoryCreationMutationStore {
     completedAlready: boolean
   ): Promise<StoryCreationCommit | null> {
     const slot = await readStoredStorySlot(this.root, storyId);
-    if (slot.kind === "v6-live") {
+    if (slot.kind === "v6-live" || slot.kind === "v8-live" || slot.kind === "v10-live"
+      || slot.kind === "v12-live" || slot.kind === "v14-live" || slot.kind === "v16-live") {
       const snapshot = storyAggregateSnapshot(slot);
       if (snapshot.manifestHash !== prepared.newStateHash
         || snapshot.manifest.lastTransaction?.mutationId !== request.mutationId
@@ -323,11 +325,7 @@ export class StoryCreationMutationStore {
         const loaded = await this.stories.loadVersioned(storyId);
         return {
           story: loaded.story,
-          // `slot.kind === "v6-live"` above already fixes the schema; this
-          // only carries that fact through `storyAggregateSnapshot`'s general
-          // return type. See the comment on the `create` method's own
-          // narrowing above.
-          result: creationStoryResult(requireV6Manifest(snapshot.manifest, `Story creation recovery for ${storyId}`))
+          result: creationStoryResult(snapshot.manifest)
         };
       } catch (error) {
         throw committedCreationRecoveryError(request.mutationId, error);
@@ -483,14 +481,14 @@ export class InjectedStoryCreationCrash extends Error {
 async function readStoredStorySlotFromResidue(
   residue: string,
   storyId: string
-): Promise<StoryManifestV6> {
+): Promise<LiveStoryEnvelopeManifest> {
   const bytes = await readBoundedRegularFile(
     path.join(residue, "manifest.json"),
     MAX_STORY_MANIFEST_BYTES,
     { requirePrivate: true }
   );
   const parsed = parseStoryManifestBytes(bytes, storyId);
-  if (parsed.kind !== "v6-live") throw corruptCreation(storyId);
+  if (parsed.kind === "v5" || parsed.manifest.kind !== "live") throw corruptCreation(storyId);
   return parsed.manifest;
 }
 

@@ -1,19 +1,20 @@
 import { MAX_IMPORT_BYTES } from "../../../shared/types.js";
 
-/** The four story files; each one makes a new story. */
-export type StoryFileKind = "markdown" | "sillytavern" | "novelai" | "scenario";
+/** Each Open Loom tree makes a separate story. */
+export type StoryFileKind = "openloom" | "markdown" | "sillytavern" | "novelai" | "scenario";
 
-export const STORY_FILE_ACCEPT = ".md,.jsonl,.story,.scenario";
-export const ARCHIVE_ACCEPT = ".lorebook,.json,.png,.scenario,.story";
+export const STORY_FILE_ACCEPT = ".openloom,.md,.jsonl,.story,.scenario";
+export const ARCHIVE_ACCEPT = ".openloom,.lorebook,.json,.png,.scenario,.story";
 export const CARD_ACCEPT = ".json,.png";
 
 /** What the TUI says for an archive it cannot read (`archive-import-actions.ts`),
  * with `.png` added: the web also reads a NovelAI lorebook inside a PNG. */
-export const UNSUPPORTED_ARCHIVE = "unsupported archive · use .lorebook, .json, .png, .scenario, or .story";
-export const UNSUPPORTED_STORY_FILE = "unsupported file · use .md, .jsonl, .story, or .scenario";
+export const UNSUPPORTED_ARCHIVE = "unsupported archive · use .openloom, .lorebook, .json, .png, .scenario, or .story";
+export const UNSUPPORTED_STORY_FILE = "unsupported file · use .openloom, .md, .jsonl, .story, or .scenario";
 
 export function storyFileKind(name: string): StoryFileKind | null {
   const lower = name.toLowerCase();
+  if (lower.endsWith(".openloom")) return "openloom";
   if (lower.endsWith(".md")) return "markdown";
   if (lower.endsWith(".jsonl")) return "sillytavern";
   if (lower.endsWith(".story")) return "novelai";
@@ -23,8 +24,9 @@ export function storyFileKind(name: string): StoryFileKind | null {
 
 /** As the TUI's `archiveRoute`: what an archive file turns into. A World Info
  * file is `.json` too; a character card is told apart by the backend. */
-export function archiveRoute(name: string): "facts" | "scenario" | "story" | null {
+export function archiveRoute(name: string): "facts" | "openloom" | "scenario" | "story" | null {
   const lower = name.toLowerCase();
+  if (lower.endsWith(".openloom")) return "openloom";
   if (lower.endsWith(".scenario")) return "scenario";
   if (lower.endsWith(".story")) return "story";
   if (lower.endsWith(".lorebook") || lower.endsWith(".json") || lower.endsWith(".png")) return "facts";

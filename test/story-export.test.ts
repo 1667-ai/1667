@@ -24,7 +24,7 @@ test("export writes the active branch with chapters as headings", async (t) => {
   assert.ok(continued.nodes.some((node) => node.parentId === firstPart.id));
   await service.createChapterBreak(created.id, firstPart.id, "After the Rain");
 
-  const exported = await service.exportStory(created.id);
+  const exported = await service.exportMarkdownWithReport(created.id);
 
   assert.equal(exported.filename, "The_Tavern_After_Rain.md");
   const lines = exported.markdown.split("\n");
@@ -51,7 +51,7 @@ test("a story with no chapter break exports as plain prose", async (t) => {
     text: "One sitting, one line."
   });
 
-  const exported = await service.exportStory(created.id);
+  const exported = await service.exportMarkdownWithReport(created.id);
   assert.equal(exported.markdown.includes("##"), false);
   assert.equal(
     exported.markdown,
@@ -90,7 +90,7 @@ test("origin metadata remains one comment when its source title is multiline", a
   const service = StoryService.withoutDiagnostics({ dataDir });
   await service.init();
   t.after(() => service.dispose());
-  const exported = await service.exportStory(story.id);
+  const exported = await service.exportMarkdownWithReport(story.id);
   assert.match(exported.markdown, /derived from "First Second"/u);
   const reimported = await service.importMarkdown(exported.markdown);
   assert.equal(reimported.title, "Derived");

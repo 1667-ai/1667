@@ -381,6 +381,7 @@ The web UI reads these files:
 
 | File | Result |
 | --- | --- |
+| `.openloom` | One new story for each Open Loom tree |
 | `.md` | A new story |
 | `.jsonl` | A new story from a SillyTavern chat |
 | `.story`, `.scenario` | A new story from a NovelAI Archive |
@@ -390,8 +391,10 @@ add the Facts of a character card. Choose "import archive" to add the Facts of
 a `.lorebook`, `.json`, or `.png` file. A dialog lists the Facts that the import
 added and the data that it left out. The web UI refuses a file above 20 MB.
 
-To export, open the command palette and choose "export markdown". The browser
-downloads the selected story line as a Markdown file. The file has prose only.
+To export all takes, select "export open loom" in the command palette.
+The browser downloads a file with the extension `.openloom`.
+[Check the file for private data](story-storage.md#export-a-story) before you share it.
+For the selected story line only, select "export markdown".
 
 ## Keys that differ from the TUI
 

@@ -17,7 +17,7 @@ export function renderArchiveImportPanel(
     {
       title: "import archive",
       fieldPrefix: "  file    ",
-      note: ".lorebook .json → Facts · .scenario .story → new story"
+      note: ".openloom .scenario .story · .lorebook .json → Facts"
     },
     state.hitRows,
     width,

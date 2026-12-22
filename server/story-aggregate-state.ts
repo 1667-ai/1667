@@ -92,17 +92,7 @@ export function storyAggregateSnapshot(
       source: slot
     };
   }
-  const manifestHash = slot.kind === "v16-live" || slot.kind === "v16-deleted"
-    ? hashStoryV16ManifestBytes(slot.manifestBytes)
-    : slot.kind === "v14-live" || slot.kind === "v14-deleted"
-    ? hashStoryV14ManifestBytes(slot.manifestBytes)
-    : slot.kind === "v12-live" || slot.kind === "v12-deleted"
-      ? hashStoryV12ManifestBytes(slot.manifestBytes)
-    : slot.kind === "v10-live" || slot.kind === "v10-deleted"
-      ? hashStoryV10ManifestBytes(slot.manifestBytes)
-    : slot.kind === "v8-live" || slot.kind === "v8-deleted"
-      ? hashStoryV8ManifestBytes(slot.manifestBytes)
-      : hashStoryV6ManifestBytes(slot.manifestBytes);
+  const manifestHash = hashStoryEnvelope(slot.manifest, slot.manifestBytes);
   return {
     storageKind: "v6",
     manifest: slot.manifest,
@@ -110,6 +100,17 @@ export function storyAggregateSnapshot(
     projection: storyProjection(slot.manifest),
     source: slot
   };
+}
+
+export function hashStoryEnvelope(manifest: StoryEnvelopeManifest, bytes: Uint8Array): Hash256 {
+  switch (manifest.schemaVersion) {
+    case 6: return hashStoryV6ManifestBytes(bytes);
+    case 8: return hashStoryV8ManifestBytes(bytes);
+    case 10: return hashStoryV10ManifestBytes(bytes);
+    case 12: return hashStoryV12ManifestBytes(bytes);
+    case 14: return hashStoryV14ManifestBytes(bytes);
+    case 16: return hashStoryV16ManifestBytes(bytes);
+  }
 }
 
 export function requireExpectedStoryVersion(

@@ -164,7 +164,7 @@ describe("run C overlay frames", () => {
     expect(rest).toContain("┏━ import archive ━");
     expect(rest).toContain("file    █");
     expect(rest).toContain(
-      ".lorebook .json → Facts · .scenario .story → new story"
+      ".openloom .scenario .story · .lorebook .json → Facts"
     );
     expect(rest).toContain("tab completes · ↵ imports · esc closes");
     expect(rest).toContain(" ARCHIVE ");
@@ -223,7 +223,7 @@ describe("run C overlay frames", () => {
 
   test("command palette groups actions and fuzzy-filters with a live Search field", async () => {
     // Show all five sections of the unfiltered palette without scrolling.
-    const grouped = await renderOnce(demoAppSource(), 120, 52, ":");
+    const grouped = await renderOnce(demoAppSource(), 120, 56, ":");
     expect(grouped).toContain("┏━ commands ━");
     expect(grouped).toContain("Search");
     const sectionOffsets = ["Suggested", "Story", "Take", "View", "System"]
@@ -536,7 +536,7 @@ describe("run C overlay frames", () => {
 
     const palette = await renderOnce(demoAppSource(), 120, 36, "\u001b:disconnect\r:");
     const suggested = palette.indexOf("Suggested");
-    expect(palette.indexOf("reconnect", suggested)).toBeLessThan(palette.indexOf("export markdown", suggested));
+    expect(palette.indexOf("reconnect", suggested)).toBeLessThan(palette.indexOf("export open loom", suggested));
     const paletteRetry = await renderOnce(demoAppSource(), 120, 36, "\u001b:disconnect\r:\r");
     expect(paletteRetry).not.toContain("▲ connection lost");
   });

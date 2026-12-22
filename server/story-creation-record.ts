@@ -11,16 +11,16 @@ import {
   type MutationResult,
   type PreparedUserMutationRecord
 } from "./mutation-ledger-types.js";
-import { hashStoryV6ManifestBytes } from "./story-manifest-hash.js";
-import { formatV6 } from "./story-v6-codec.js";
-import type { StoryManifestV6 } from "./story-v6-types.js";
+import { hashStoryEnvelope } from "./story-aggregate-state.js";
+import { formatStoryEnvelope } from "./story-v6-codec.js";
+import type { StoryEnvelopeManifest } from "./story-v6-types.js";
 
 export type CreationMethod = typeof ABSENT_STORY_MUTATION_METHODS[number];
 
 export function creationPrepared(
   method: CreationMethod,
   request: MutationCoordinatorRequest<StoryMutationTarget>,
-  manifest: StoryManifestV6,
+  manifest: StoryEnvelopeManifest,
   preparedAt: string
 ): PreparedUserMutationRecord {
   return {
@@ -54,7 +54,7 @@ export function completedCreationRecord(
 }
 
 export function creationStoryResult(
-  manifest: StoryManifestV6
+  manifest: StoryEnvelopeManifest
 ): Extract<MutationResult, { kind: "story" }> {
   if (manifest.kind !== "live") {
     throw new Error("Creation produced a deleted story");
@@ -67,8 +67,8 @@ export function creationStoryResult(
   };
 }
 
-export function hashCreationManifest(manifest: StoryManifestV6): string {
-  return hashStoryV6ManifestBytes(Buffer.from(formatV6(manifest), "utf8"));
+export function hashCreationManifest(manifest: StoryEnvelopeManifest): string {
+  return hashStoryEnvelope(manifest, formatStoryEnvelope(manifest).bytes);
 }
 
 export function requireMatchingCreationReceipt(

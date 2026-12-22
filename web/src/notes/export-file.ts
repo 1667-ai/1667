@@ -24,7 +24,7 @@ export function exportFileBase(title: string): string {
 
 /** Hands the browser a text file to save. */
 export function downloadTextFile(fileName: string, content: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type: "text/markdown;charset=utf-8" }));
+  const url = URL.createObjectURL(new Blob([content], { type: fileName.endsWith(".openloom") ? "application/json" : "text/markdown;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = fileName;

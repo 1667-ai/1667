@@ -75,6 +75,9 @@ read_when:
 | Title guidance | Optional standing text that 1667 adds to an autoname request |
 | Summary guidance | Optional standing text that 1667 adds to a summary-take or chapter-summary request |
 | Aside guidance | Optional standing text that 1667 adds to an Aside request |
+| Open Loom | A JSON file format for stories with alternative takes |
+| Open Loom tree | One set of parts, their connections, and the selected story line in an Open Loom file |
+| Open Loom source | The copy of the imported Open Loom tree that 1667 keeps in the story directory |
 | Archive | A NovelAI `.story`, `.scenario`, or `.lorebook` file |
 | Container | A `.story` Archive that contains prose and settings |
 | Lorebook | A collection of NovelAI Lorebook Entries |

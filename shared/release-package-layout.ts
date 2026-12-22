@@ -26,8 +26,8 @@ export const RELEASE_LICENSE_FILE_DIGESTS = Object.freeze({
     bytes: 11327
   }),
   NOTICE: Object.freeze({
-    sha256: "e5ea3478a9e4653b3abc6ac9abc59701d67117ab8a43bad8590e66521be135f2",
-    bytes: 1877
+    sha256: "ce778f60b28f320ed3a81cbc5669ae54f162d148156b8ddcea32baae304d9ba3",
+    bytes: 2157
   })
 });
 

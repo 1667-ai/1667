@@ -149,7 +149,7 @@ describe("grouped command palette rendering", () => {
     const headerRow = lines.findIndex((line) => plainLine(line).includes("Suggested"));
     const selectedRow = lines.findIndex((line) => plainLine(line).includes("check chapter against Fac"));
     const summaryRow = lines.findIndex((line) => plainLine(line).includes("summary take"));
-    const visibleCommandRow = lines.findIndex((line) => plainLine(line).includes("export markdown"));
+    const visibleCommandRow = lines.findIndex((line) => plainLine(line).includes("export open loom"));
     expect(hitAt(hits, 30, headerRow)).toEqual({ kind: "panel" });
     expect(hitAt(hits, 30, selectedRow)).toEqual({ kind: "list", index: 0, selected: true });
     expect(hitAt(hits, 30, summaryRow)).toEqual({ kind: "list", index: 1, selected: false });

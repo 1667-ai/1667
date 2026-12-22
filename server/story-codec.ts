@@ -208,12 +208,8 @@ export async function encodeStoryBundle(
   const stored = await objects.storeTexts(missing.map(({ node }) => node.text), reuseFrom);
   for (const [index, entry] of missing.entries()) revisionIds[entry.index] = stored[index]!;
 
-  // At most one node per encode ever carries a pending record — the take a
-  // continuation just committed, if it captured any — so a plain sequential
-  // pass costs nothing extra; every other node resolves synchronously from
-  // reusableTokenProbabilityId. takePendingTokenProbabilities also clears the
-  // side table, so a later encode of the same long-lived Story never stores
-  // the same record twice.
+  // A continuation can add one pending record. An Open Loom import can
+  // add one per take. Consume each record once and reuse stored IDs.
   const tokenProbabilityIds: Array<ObjectHash | undefined> = [];
   for (const node of story.nodes) {
     const pending = takePendingTokenProbabilities(node);

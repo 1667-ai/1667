@@ -34,7 +34,8 @@ function drainHardCeiling(maxBytes: number): number {
 export async function readTextBody(
   request: IncomingMessage,
   maxBytes: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  strictUtf8 = false
 ): Promise<string> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -59,7 +60,13 @@ export async function readTextBody(
     }
     if (signal?.aborted === true) throw operationCanceled();
     if (oversized) throw new ServiceError(413, "Request body too large");
-    return Buffer.concat(chunks).toString("utf8");
+    const bytes = Buffer.concat(chunks);
+    if (!strictUtf8) return bytes.toString("utf8");
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      throw new ServiceError(400, "Invalid UTF-8 request body.");
+    }
   } catch (error) {
     if (signal?.aborted === true) throw operationCanceled();
     throw error;

@@ -244,6 +244,7 @@ export interface WorkerMethodContract {
     output: StoryPayload | null;
   };
   deleteStory: { input: { id: string }; output: { ok: true } };
+  exportOpenLoom: { input: { id: string }; output: import("./types.js").OpenLoomExport };
   exportMarkdown: { input: { id: string }; output: StoryMarkdownExport };
   /** Reads a stored diagnostic straight from the manifest and object store —
    *  never through StoryPayload, which carries presence only. A take with no
@@ -353,6 +354,7 @@ export interface WorkerMethodContract {
   importSillyTavern: { input: { jsonl: string }; output: { payload: StoryPayload; fidelity: readonly string[] } };
   importMarkdown: { input: { markdown: string; defaultTitle?: string }; output: StoryPayload };
   importNovelAI: { input: { storyContainerJson: string }; output: { payload: StoryPayload; fidelity: readonly string[] } };
+  importOpenLoom: { input: { jsonText: string }; output: { payload: StoryPayload; fidelity: readonly string[] } };
   importScenario: { input: { jsonText: string }; output: { payload: StoryPayload; fidelity: readonly string[] } };
   importLorebook: { input: { storyId: string; archiveBytes: Uint8Array }; output: { payload: StoryPayload; importResult: LorebookImport } };
   importCard: { input: { storyId: string; cardBytes: Uint8Array }; output: { payload: StoryPayload; plan: CardImportPlan } };
@@ -468,7 +470,7 @@ export type MutatingWorkerMethod =
   | "createNode" | "editNode" | "deleteNode" | "pruneUnusedTakes" | "takeFromCut" | "pasteStoryLine"
   | "putBookmark" | "deleteBookmark" | "createFact" | "patchFact" | "deleteFact" | "createFactState" | "patchFactState" | "deleteFactState" | "reorderFact"
   | "createChapterBreak" | "renameChapterBreak" | "moveChapterBreak" | "removeChapterBreak" | "restoreChapterBreak" | "summarizeChapter"
-  | "importSillyTavern" | "importMarkdown" | "importNovelAI" | "importScenario" | "importLorebook" | "importCard" | "continueStory" | "rewriteNode" | "commitPartialRewrite" | "createSummaryTake"
+  | "importSillyTavern" | "importMarkdown" | "importNovelAI" | "importOpenLoom" | "importScenario" | "importLorebook" | "importCard" | "continueStory" | "rewriteNode" | "commitPartialRewrite" | "createSummaryTake"
   | "askAside" | "clearAside" | "asideSessionMutation" | "retakeAside" | "checkFactConsistency";
 
 export const STREAM_METHODS: ReadonlySet<WorkerMethod> = new Set([
@@ -505,7 +507,7 @@ export const MUTATING_METHODS: ReadonlySet<MutatingWorkerMethod> = new Set([
   "createNode", "editNode", "deleteNode", "pruneUnusedTakes", "takeFromCut", "pasteStoryLine",
   "putBookmark", "deleteBookmark", "createFact", "patchFact", "deleteFact", "createFactState", "patchFactState", "deleteFactState", "reorderFact",
   "createChapterBreak", "renameChapterBreak", "moveChapterBreak", "removeChapterBreak", "restoreChapterBreak", "summarizeChapter",
-  "importSillyTavern", "importMarkdown", "importNovelAI", "importScenario", "importLorebook", "importCard", "continueStory", "rewriteNode", "commitPartialRewrite", "createSummaryTake",
+  "importSillyTavern", "importMarkdown", "importNovelAI", "importOpenLoom", "importScenario", "importLorebook", "importCard", "continueStory", "rewriteNode", "commitPartialRewrite", "createSummaryTake",
   "askAside", "clearAside", "asideSessionMutation", "retakeAside", "checkFactConsistency"
 ]);
 
@@ -758,13 +760,13 @@ const METHODS: ReadonlySet<string> = new Set<WorkerMethod>([
   "getUnknownOutcomeStatus", "previewChapterBreakRemoval",
   "renameStory", "setAuthorsNote", "setAuthorBrief", "setStoryAdvisors", "setFactsBudget", "setPhraseBias", "setBannedStrings", "autonameStory",
   "acknowledgeUnknownOutcomes", "deleteStory",
-  "exportMarkdown", "getTokenProbabilities", "getGenerationRecords", "getGenerationRecord", "getReasoning", "getTakeLine",
+  "exportOpenLoom", "exportMarkdown", "getTokenProbabilities", "getGenerationRecords", "getGenerationRecord", "getReasoning", "getTakeLine",
   "switchLine", "createNode", "editNode", "deleteNode", "pruneUnusedTakes", "takeFromCut", "pasteStoryLine",
   "putBookmark", "deleteBookmark", "createFact", "patchFact", "deleteFact", "createFactState", "patchFactState", "deleteFactState", "reorderFact", "getSettings",
   "createChapterBreak", "renameChapterBreak", "moveChapterBreak", "removeChapterBreak", "restoreChapterBreak", "summarizeChapter",
   "saveSettings", "discardPendingSettings", "checkModelServer", "probeContextWindow",
   "discoverModels", "resolveSamplingBias", "countPromptTokens",
-  "importSillyTavern", "importMarkdown", "importNovelAI", "importScenario", "importLorebook", "importCard", "continueStory",
+  "importSillyTavern", "importMarkdown", "importNovelAI", "importOpenLoom", "importScenario", "importLorebook", "importCard", "continueStory",
 
   "rewriteNode", "commitPartialRewrite", "createSummaryTake",
   "stageStoryImage", "releaseStoryImage",

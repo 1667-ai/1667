@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, symlink, unlink, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -55,7 +55,26 @@ test("sealed import and export open from a passphrase file", async (t) => {
   await runStoryExport([
     "--data", selectedRoot, "--passphrase-file", passwordFile
   ], exported.stream, sink());
-  assert.match(exported.text(), /\.md/);
+  assert.match(exported.text(), /\.openloom/);
+  const reopened = collector();
+  await runStoryImport([
+    "--data", selectedRoot, "--passphrase-file", passwordFile, exported.text().trim()
+  ], reopened.stream, sink());
+  assert.match(reopened.text(), /1 parts/);
+  const copyId = reopened.text().trim().split(" ").at(-1)!;
+  const retained = await readFile(path.join(dataDirectory, "stories", copyId, "openloom.json"));
+  assert.equal(retained.includes("The door opens."), false);
+
+  const multi = JSON.parse(await readFile(exported.text().trim(), "utf8"));
+  multi.trees.push({ ...multi.trees[0], id: "another", title: "Another tree" });
+  const file = path.join(root, "collection.OPENLOOM");
+  await writeFile(file, JSON.stringify(multi));
+  const collection = collector();
+  await runStoryImport([
+    "--data", selectedRoot, "--passphrase-file", passwordFile, file
+  ], collection.stream, sink());
+  assert.equal(collection.text().match(/imported "/g)?.length, 2);
+  assert.match(collection.text(), /Another tree/);
 
   await writeFile(path.join(dataDirectory, "vault.json"), "{}");
   await assert.rejects(

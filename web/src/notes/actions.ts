@@ -43,7 +43,8 @@ export interface NotesActions {
   save(): Promise<void>;
   /** The palette's "autoname story". */
   autoname(): Promise<void>;
-  /** The palette's "export markdown": a download. */
+  /** The default download includes all takes. */
+  exportOpenLoom(): Promise<void>;
   exportMarkdown(): Promise<void>;
 }
 
@@ -213,7 +214,7 @@ export function createNotesActions(store: Store<AppState>, deps: NotesActionDepe
     pushToast(store, message);
   }
 
-  async function exportMarkdown(): Promise<void> {
+  async function exportFile(format: "openloom" | "md"): Promise<void> {
     const state = store.get();
     const story = loadedStory(state);
     if (story === null) return;
@@ -222,10 +223,12 @@ export function createNotesActions(store: Store<AppState>, deps: NotesActionDepe
       return;
     }
     const api = state.connection.api;
-    const fileName = `${exportFileBase(story.payload.title)}.md`;
+    const fileName = `${exportFileBase(story.payload.title)}.${format}`;
     try {
-      const exported = await retryWhenBusy(() => api.exportMarkdown(story.storyId));
-      downloadTextFile(fileName, exported.markdown);
+      const exported = format === "openloom"
+        ? await retryWhenBusy(() => api.exportOpenLoom(story.storyId))
+        : await retryWhenBusy(() => api.exportMarkdown(story.storyId));
+      downloadTextFile(fileName, "jsonText" in exported ? exported.jsonText : exported.markdown);
       pushToast(
         store,
         exported.fidelity.length === 0
@@ -252,6 +255,7 @@ export function createNotesActions(store: Store<AppState>, deps: NotesActionDepe
     setDepth: (depth) => withDraft((draft) => ({ ...draft, depth: clampAuthorsNoteDepth(depth) })),
     save,
     autoname,
-    exportMarkdown
+    exportOpenLoom: () => exportFile("openloom"),
+    exportMarkdown: () => exportFile("md")
   };
 }

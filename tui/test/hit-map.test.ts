@@ -180,7 +180,7 @@ describe("hit map from rendered frames", () => {
     const frame = render(state);
 
     expect(clickText(frame, state, "switch story")).toEqual({ action: "open-selected" });
-    const exportClick = clickText(frame, state, "export markdown");
+    const exportClick = clickText(frame, state, "export open loom");
     expect(exportClick).toEqual({ action: "focus-index", index: exportCursor });
     await dispatch(exportClick!, state, source, createWrapCache(), () => {}, async () => {}, () => {});
     expect(state.commands?.selectedId).toBe("export");
@@ -212,7 +212,7 @@ describe("hit map from rendered frames", () => {
 
     const frame = render(state);
     const exportCursor = ready.findIndex(({ command }) => command.id === "export");
-    const exportClick = clickText(frame, state, "export markdown");
+    const exportClick = clickText(frame, state, "export open loom");
     expect(exportClick).toEqual({ action: "focus-index", index: exportCursor });
     await dispatch(exportClick!, state, source, createWrapCache(), () => {}, async () => {}, () => {});
     expect(state.commands?.selectedId).toBe("export");

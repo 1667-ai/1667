@@ -502,6 +502,59 @@ export function createApi(
     }
   };
 
+  const downloadStory = async (id: string, format: "openloom" | "markdown") => compatible(
+      async (binding) => {
+        const path = `/api/stories/${id}/export` + (format === "openloom" ? "/openloom" : "");
+        const signal = AbortSignal.timeout(
+          HTTP_OPERATION_LIFETIME_MS.transfer
+        );
+        return await runOperation({
+          method: "GET",
+          path,
+          binding,
+          requestedLifetimeMs: HTTP_OPERATION_LIFETIME_MS.transfer,
+          callerSignal: signal,
+          execute: async (lease) => {
+            const expected = format === "openloom" ? "application/json" : "text/markdown";
+            const headers = new Headers(lease.headers);
+            headers.set("accept", expected);
+            const response = await lease.fetch(url(path), {
+              headers,
+              redirect: "error",
+              signal: lease.signal
+            });
+            const text = await response.text();
+            if (!response.ok) {
+              const payload = parseJson(text);
+              throw apiHttpErrorFromPayload(
+                payload,
+                `GET /api/stories/${id}/export failed (${response.status})`,
+                response.status
+              );
+            }
+            if (response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== expected) {
+              throw new Error("The server returned a different export format. Check the server version.");
+            }
+            const fidelityHeader = response.headers.get(HTTP_FIDELITY_HEADER);
+            let fidelity: readonly string[] = [];
+            if (fidelityHeader !== null && fidelityHeader.length > 0) {
+              try {
+                const parsed: unknown = JSON.parse(decodeURIComponent(fidelityHeader));
+                if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === "string")) {
+                  throw new Error("invalid fidelity report");
+                }
+                fidelity = parsed;
+              } catch {
+                throw new Error("The server returned an invalid story export fidelity report.");
+              }
+            }
+            return { text, fidelity };
+          }
+        });
+      },
+      true
+    );
+
   return {
     listStories: async () => {
       for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -634,52 +687,14 @@ export function createApi(
       versions.forget(id);
       return result;
     },
-    exportMarkdown: async (id) => compatible(
-      async (binding) => {
-        const path = `/api/stories/${id}/export`;
-        const signal = AbortSignal.timeout(
-          HTTP_OPERATION_LIFETIME_MS.transfer
-        );
-        return await runOperation({
-          method: "GET",
-          path,
-          binding,
-          requestedLifetimeMs: HTTP_OPERATION_LIFETIME_MS.transfer,
-          callerSignal: signal,
-          execute: async (lease) => {
-            const response = await lease.fetch(url(path), {
-              headers: lease.headers,
-              redirect: "error",
-              signal: lease.signal
-            });
-            const text = await response.text();
-            if (!response.ok) {
-              const payload = parseJson(text);
-              throw apiHttpErrorFromPayload(
-                payload,
-                `GET /api/stories/${id}/export failed (${response.status})`,
-                response.status
-              );
-            }
-            const fidelityHeader = response.headers.get(HTTP_FIDELITY_HEADER);
-            let fidelity: readonly string[] = [];
-            if (fidelityHeader !== null && fidelityHeader.length > 0) {
-              try {
-                const parsed: unknown = JSON.parse(decodeURIComponent(fidelityHeader));
-                if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === "string")) {
-                  throw new Error("invalid fidelity report");
-                }
-                fidelity = parsed;
-              } catch {
-                throw new Error("The server returned an invalid Markdown export fidelity report.");
-              }
-            }
-            return { markdown: text, fidelity };
-          }
-        });
-      },
-      true
-    ),
+    exportOpenLoom: async (id) => {
+      const { text, fidelity } = await downloadStory(id, "openloom");
+      return { jsonText: text, fidelity };
+    },
+    exportMarkdown: async (id) => {
+      const { text, fidelity } = await downloadStory(id, "markdown");
+      return { markdown: text, fidelity };
+    },
     getTokenProbabilities: (storyId, nodeId) => request(
       "GET",
       `/api/stories/${storyId}/nodes/${nodeId}/token-probabilities`,

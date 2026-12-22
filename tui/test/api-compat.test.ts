@@ -1405,6 +1405,7 @@ test("HTTP provider operations request their full transport-parity lifetimes", a
     if (path.endsWith("/export")) {
       return new Response("# Story\n", {
         headers: {
+          "content-type": "text/markdown",
           "x-1667-fidelity": encodeURIComponent(
             JSON.stringify(["Side Notes were not exported."])
           )

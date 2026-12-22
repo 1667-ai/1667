@@ -4,7 +4,7 @@ import { openDirections } from "./story-directions.js";
 import { type CommandId, type PaletteCommand } from "./command-model.js";
 import { connectionFailed, connectionSucceeded } from "./connection.js";
 import { createComposer } from "./composer-model.js";
-import { writeExportFile, writeStoryExport } from "./export-file.js";
+import { writeExportFile } from "./export-file.js";
 import { exportGenerationProfile } from "../../server/import-profile-export.js";
 import { selectSettingsRoute } from "../../shared/settings-route.js";
 import {
@@ -432,15 +432,18 @@ export async function runPaletteCommand(
       else openRewriteComposer(state, resolved);
     }
   }
-  else if (command.id === "export") {
+  else if (command.id === "export" || command.id === "export-markdown") {
     const title = state.payload.title;
     await context.backend.run("exporting story", async (task) => {
-      const exported = await source.api.exportMarkdown(task.storyId);
+      const exported = command.id === "export"
+        ? await source.api.exportOpenLoom(task.storyId)
+        : await source.api.exportMarkdown(task.storyId);
       if (!task.owns()) return;
-      const file = await writeStoryExport({
+      const file = await writeExportFile({
         directory: source.exportDirectory,
         title,
-        markdown: exported.markdown
+        extension: "jsonText" in exported ? ".openloom" : ".md",
+        content: "jsonText" in exported ? exported.jsonText : exported.markdown
       });
       if (task.interactionCurrent()) {
         state.toast = exported.fidelity.length === 0

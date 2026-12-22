@@ -55,14 +55,15 @@ export async function runStoryImport(
   try {
     for (const file of command.files) {
       try {
-        const result = await importStoryFile(backend.api, file);
-        if (result.fidelity !== null) {
-          errorOutput.write(`${plain(file)}: ${fidelityReport(result.fidelity)}\n`);
+        for await (const result of importStoryFile(backend.api, file)) {
+          if (result.fidelity !== null) {
+            errorOutput.write(`${plain(file)}: ${fidelityReport(result.fidelity)}\n`);
+          }
+          output.write(
+            `${plain(file)}: imported "${plain(result.title)}" (${result.partsCount} parts`
+              + `${result.factsCount === null ? "" : `, ${result.factsCount} facts`}) as ${result.id}\n`
+          );
         }
-        output.write(
-          `${plain(file)}: imported "${plain(result.title)}" (${result.partsCount} parts`
-            + `${result.factsCount === null ? "" : `, ${result.factsCount} facts`}) as ${result.id}\n`
-        );
       } catch (error) {
         failed = true;
         errorOutput.write(`${plain(file)}: ${plain(error instanceof Error ? error.message : String(error))}\n`);

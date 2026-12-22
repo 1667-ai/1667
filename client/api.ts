@@ -200,6 +200,7 @@ export interface StoryApi {
     providerRecovery?: ProviderRecoveryContext
   ): Promise<StoryPayload | null>;
   deleteStory(id: string): Promise<{ ok: true }>;
+  exportOpenLoom(id: string): Promise<import("../shared/types.js").OpenLoomExport>;
   exportMarkdown(id: string): Promise<StoryMarkdownExport>;
   /** One take's stored token probabilities. Rejects (404, distinguishably by
    *  message) when the take has none. */
@@ -313,6 +314,7 @@ export interface StoryApi {
   importSillyTavern(jsonl: string): Promise<NovelAiStoryImportResult>;
   importMarkdown(markdown: string, defaultTitle?: string): Promise<StoryPayload>;
   importNovelAI(storyContainerJson: string): Promise<NovelAiStoryImportResult>;
+  importOpenLoom(jsonText: string): Promise<NovelAiStoryImportResult>;
   importScenario(jsonText: string): Promise<NovelAiStoryImportResult>;
   importLorebook(storyId: string, archiveBytes: Uint8Array): Promise<{ payload: StoryPayload; importResult: LorebookImport }>;
   importCard(storyId: string, cardBytes: Uint8Array): Promise<{ payload: StoryPayload; plan: CardImportPlan }>;

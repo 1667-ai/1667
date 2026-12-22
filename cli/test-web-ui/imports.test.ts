@@ -222,7 +222,7 @@ test("case 5: an unsupported file shows the error text and changes nothing; a fi
   const storiesBefore = (await api.listStories()).length;
 
   await paletteImport(page, "import archive", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
-  await page.getByText("unsupported archive · use .lorebook, .json, .png, .scenario, or .story").first().waitFor();
+  await page.getByText("unsupported archive · use .openloom, .lorebook, .json, .png, .scenario, or .story").first().waitFor();
   expect(await result(page).count()).toBe(0);
 
   const [chooser] = await Promise.all([
@@ -230,7 +230,7 @@ test("case 5: an unsupported file shows the error text and changes nothing; a fi
     page.getByRole("button", { name: "Import story" }).click()
   ]);
   await chooser.setFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
-  await page.getByText("unsupported file · use .md, .jsonl, .story, or .scenario").first().waitFor();
+  await page.getByText("unsupported file · use .openloom, .md, .jsonl, .story, or .scenario").first().waitFor();
 
   await paletteImport(page, "import character card", { name: "huge.png", mimeType: "image/png", buffer: Buffer.alloc(20_000_001) });
   await page.getByText("file is 20MB — larger than the 20MB import limit").first().waitFor();
