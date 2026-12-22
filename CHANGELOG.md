@@ -5,6 +5,21 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.12.0-beta.2 - 2026-12-22
+
+- **Open Loom is the default export format.** The file includes all takes,
+  directions, and Facts. Check it for private data before you share it.
+  Use `1667 export --format markdown` for the selected story line.
+- **You can import Open Loom files.** Use `1667 import book.openloom` or
+  select **import archive**. Each Open Loom tree becomes a separate story.
+- **1667 checks the context size for each llama.cpp slot.** A slot is the
+  memory for one request. The context meter and Continue use the lower of
+  the slot size and your manual limit. If your limit exceeds the slot size,
+  Settings shows a warning.
+- **1667 can write several advisor takes at the same time.** If llama.cpp
+  reports more than one slot, 1667 can send one request per slot.
+  It saves the takes in the order you selected the directions.
+
 ## 0.12.0-beta.1 - 2026-12-22
 
 - **Open Loom is the default export format.** The file includes all takes,
