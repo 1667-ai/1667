@@ -1,3 +1,4 @@
+import { refreshRejectedContext } from "./runtime-settings.js";
 import { isDeepStrictEqual } from "node:util";
 import { requestFactSuggestions } from "./fact-suggestions.js";
 import type { RewriteDestination, StoryPayload } from "../../shared/types.js";
@@ -308,6 +309,7 @@ async function runSelectionRewrite(
     // happened, not just that a rewrite did.
     state.toast = destination === "take" ? "selection rewritten as a new take" : "selection rewritten in place";
   } catch (error) {
+    if (!controller.signal.aborted) await refreshRejectedContext(state, source, error);
     if (controller.signal.aborted) {
       await settleStoppedRewrite(
         state,

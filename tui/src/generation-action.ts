@@ -1,4 +1,5 @@
 import type { TakeMerge } from "../../shared/take-merge.js";
+import { refreshRejectedContext } from "./runtime-settings.js";
 import { createStoryIndex, pathLength } from "../../shared/story-model.js";
 import type { CreateNodeRequest, StoryNode, StoryPayload } from "../../shared/types.js";
 import type { TokenRetakeTarget } from "../../client/api.js";
@@ -379,6 +380,7 @@ export async function generateTake(
       if (notice !== null) state.toast = state.toast === INACTIVE_TAKE_NOTICE ? `${INACTIVE_TAKE_NOTICE} · ${notice}` : notice;
     }
   } catch (error) {
+    if (!signal.aborted) await refreshRejectedContext(state, source, error);
     if (signal.aborted && stream.merge) uncertain = generationOutcomeUncertain(error);
     if (!signal.aborted && storyCurrent()) {
       const message = error instanceof Error ? error.message : String(error);

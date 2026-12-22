@@ -1,4 +1,4 @@
-import { apiErrorCode, generationOutcomeUncertain } from "../../../client/api-error.js";
+import { apiErrorCode, generationOutcomeUncertain, isContextRejection } from "../../../client/api-error.js";
 import type { ContinueTarget, StoryApi, TokenRetakeTarget } from "../../../client/api.js";
 import { INACTIVE_TAKE_NOTICE, savedContinuation, type ContinueResult } from "../../../shared/continuation-intent.js";
 import type { StoryNode, StoryPayload } from "../../../shared/types.js";
@@ -124,6 +124,7 @@ export interface GenerationActions {
 }
 
 export interface GenerationActionDependencies {
+  readonly refreshRuntime?: () => Promise<void>;
   /** `story/actions.ts`'s public `adoptPayload` — see its own doc for the
    * version guard, the route gate, and the focus/announcement contract this
    * module relies on. */
@@ -761,6 +762,7 @@ export function createGenerationActions(
         if (result && !request.deferFactReview) deps.onTakeComplete?.(result.payload, run.genId);
         return result ? savedContinuation(result.payload, genId) : { kind: "failed" };
       } catch (error) {
+        if (connectionCurrent(run) && isContextRejection(error)) await deps.refreshRuntime?.();
         const outcome = await finishRun(run, null, error);
         if (request.merge && !outcome && generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
         if (controller.signal.aborted) return stopped(outcome);
@@ -854,6 +856,7 @@ export function createGenerationActions(
         );
         await finishRewrite(run, target, takeId, null, committed);
       } catch (error) {
+        if (connectionCurrent(run) && isContextRejection(error)) await deps.refreshRuntime?.();
         await finishRewrite(run, target, null, error, committed);
       }
     },

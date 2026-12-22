@@ -1,3 +1,4 @@
+import { llamaModelContext, readLlamaCapacity } from "./llama-capacity.js";
 import type { GenerationSettings } from "../shared/types.js";
 import { isSubscriptionProtocolV2 } from "../shared/settings-v2-types.js";
 import { withCallerCancellation } from "../shared/promise-cancellation.js";
@@ -54,7 +55,7 @@ export async function probeContextWindow(
         const list = isObject(data) && Array.isArray(data.data) ? data.data : [];
         const entry = list.find((m) => isObject(m) && m.id === settings.model);
         return isObject(entry)
-          ? positive(entry.context_length) ?? positive(entry.max_context_length)
+          ? llamaModelContext(entry) ?? positive(entry.context_length) ?? positive(entry.max_context_length)
           : null;
       });
     }
@@ -85,46 +86,8 @@ export async function probeContextWindow(
       );
       return isObject(entry) ? positive(entry.context_length) : null;
     });
-    if (runtime.preset === "llama-cpp" || legacyNativeFallback) probes.push(async () => {
-      const data = await getJson(
-        settings,
-        `${settings.baseUrl.replace(/\/+$/, "")}/models`,
-        false,
-        signal
-      );
-      const list = isObject(data) && Array.isArray(data.data)
-        ? data.data.filter((entry) =>
-            isObject(entry) && entry.owned_by === "llamacpp"
-          )
-        : [];
-      const entry = list.find((model) => model.id === settings.model)
-        ?? (settings.model === "" && list.length === 1 ? list[0] : undefined);
-      if (entry === undefined || typeof entry.id !== "string") return null;
-      const propsUrl = new URL(`${root}/props`);
-      if (list.length > 1) {
-        propsUrl.searchParams.set("model", entry.id);
-        propsUrl.searchParams.set("autoload", "false");
-      }
-      let props: unknown = null;
-      try {
-        props = await getJson(
-          settings,
-          propsUrl.href,
-          list.length > 1,
-          signal
-        );
-      } catch {
-        signal?.throwIfAborted();
-      }
-      const contextWindow = contextWindowFromLlamaProps(props);
-      if (contextWindow !== null || list.length > 1) return contextWindow;
-
-      propsUrl.searchParams.set("model", entry.id);
-      propsUrl.searchParams.set("autoload", "false");
-      return contextWindowFromLlamaProps(
-        await getJson(settings, propsUrl.href, true, signal)
-      );
-    });
+    if (runtime.preset === "llama-cpp" || legacyNativeFallback) probes.push(async () =>
+      (await readLlamaCapacity(settings, signal))?.contextWindow ?? null);
   }
 
   for (const probe of probes) {
@@ -510,11 +473,6 @@ function normalizeOllamaModelName(model: string): string {
   return model.endsWith(":latest")
     ? model.slice(0, -":latest".length)
     : model;
-}
-
-function contextWindowFromLlamaProps(props: unknown): number | null {
-  if (!isObject(props) || !isObject(props.default_generation_settings)) return null;
-  return positive(props.default_generation_settings.n_ctx);
 }
 
 async function getJson(

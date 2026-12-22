@@ -93,6 +93,7 @@ import {
   storedSecretIdsInState
 } from "./subscription-runtime.js";
 import { readSettingsView } from "./settings-v2-view-read.js";
+import { ActiveLlamaContext } from "./active-llama-context.js";
 import {
   readSettingsRuntimeSnapshot,
   resolveSettingsRuntimeSnapshot,
@@ -176,6 +177,7 @@ export interface SettingsV2StoreOptions {
  * save activates in-process inside the save request; init() activation is
  * crash recovery plus retry for a staged document an earlier run left behind. */
 export class SettingsV2Store {
+  private readonly llamaContext = new ActiveLlamaContext();
   private readonly coordinator: MutationCoordinator;
   private readonly ledger: MutationLedgerStore;
   private readonly environment: NodeJS.ProcessEnv;
@@ -219,12 +221,15 @@ export class SettingsV2Store {
     settingsViewFromSlot(slot, this.runtimeResolver);
   }
 
-  loadView(): Promise<SettingsView> {
-    return readSettingsView(
+  async loadView(): Promise<SettingsView> {
+    const view = await readSettingsView(
       this.dataDir,
       this.runtimeResolver.credentials,
       this.runtimeResolver
     );
+    if (!view.editable) return view;
+    return this.llamaContext.refresh(view,
+      () => readSettingsRuntimeSnapshot(this.dataDir, this.secretsDir), this.runtimeResolver);
   }
 
   /** The route's runtime settings AND its stored image-input override,
@@ -249,7 +254,9 @@ export class SettingsV2Store {
    *  `ImageInputContext.override`/`overrideTokenCeiling` with no translation. */
   async loadRuntime(purpose: SettingsRoutePurpose = "default") {
     const snapshot = await readSettingsRuntimeSnapshot(this.dataDir, this.secretsDir);
-    return resolveSettingsRuntimeSnapshot(snapshot, this.runtimeResolver, purpose);
+    const runtime = resolveSettingsRuntimeSnapshot(snapshot, this.runtimeResolver, purpose);
+    this.llamaContext.apply(snapshot, runtime.route.modelId, runtime.settings);
+    return runtime;
   }
 
   async loadEffective() {

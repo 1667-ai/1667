@@ -6,12 +6,25 @@ import {
   type GenerationRuntimeState
 } from "../../shared/runtime-settings.js";
 import type { StoryScreenState } from "./state.js";
+import type { AppSource } from "./app.js";
+import { isContextRejection } from "../../client/api-error.js";
 
 export { deriveContinuationRuntime, deriveGenerationRuntime, generationRouteKey } from "../../shared/runtime-settings.js";
 
 interface GenerationSettingsSource {
   settings: GenerationSettings;
   demo: boolean;
+}
+
+export async function refreshRejectedContext(
+  state: Parameters<typeof applyGenerationSettings>[0], source: AppSource, error: unknown
+): Promise<void> {
+  if (!isContextRejection(error)) return;
+  const before = source.settingsView;
+  const view = await source.api.getSettings().catch(() => null);
+  if (!view || source.settingsView !== before) return;
+  source.settingsView = view;
+  applyGenerationSettings(state, source, view);
 }
 
 /** Keep every UI field derived from server settings on one update path. */

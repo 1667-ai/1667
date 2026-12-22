@@ -21,6 +21,7 @@ import type { ContextRuntime, ProjectionSnapshot } from "./state.js";
 const TYPING_SETTLE_MS = 250;
 
 export interface ContextActions {
+  readonly refreshRuntime: () => Promise<void>;
   /** Starts following the store; returns the disposer. */
   readonly start: () => () => void;
   readonly toggleExpanded: () => void;
@@ -156,7 +157,7 @@ export function createContextActions(store: Store<AppState>): ContextActions {
     const ticket = ++runtimeTicket;
     try {
       const view = await retryWhenBusy(() => connection.api.getSettings());
-      if (ticket !== runtimeTicket) return;
+      if (ticket !== runtimeTicket || store.get().connection !== connection) return;
       const runtime = deriveContinuationRuntime(view, false);
       const route = generationRouteKey(view.effectiveProse);
       patch((context) => {
@@ -220,6 +221,7 @@ export function createContextActions(store: Store<AppState>): ContextActions {
   };
 
   return {
+    refreshRuntime,
     start: () => {
       lane = startPromptTokenCountLane({
         host,

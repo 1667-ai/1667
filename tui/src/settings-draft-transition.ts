@@ -1,4 +1,4 @@
-import { settingsDraftContextWindowIsManual } from "../../shared/settings-save-document.js";
+import { refreshLlamaContext, settingsDraftContextWindowIsManual } from "../../shared/settings-save-document.js";
 import type { DiscoveredModelV2 } from "../../shared/settings-v2-types.js";
 import { isolateSettingsProfileModel } from "./settings-profile-draft.js";
 import { settingsModelTargetFingerprint } from "./settings-provider-probe.js";
@@ -115,7 +115,7 @@ export function applySettingsModelChoiceDraft(
  *  model through a different transition) both call this — the only two
  *  functions that can change `overlay.draft.generation.model`. */
 export function armContextProbeIfUnknown(overlay: SettingsOverlayState): void {
-  if (overlay.draft.generation.contextWindow === null) {
+  if (overlay.draft.generation.contextWindow === null || refreshLlamaContext(overlay.draft)) {
     overlay.contextProbeArmed = true;
   }
 }

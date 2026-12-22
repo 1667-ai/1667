@@ -1,4 +1,5 @@
 import type { AppSource } from "./app.js";
+import { refreshLlamaContext } from "../../shared/settings-save-document.js";
 import type { ActionContext } from "./action-context.js";
 import {
   sameGenerationSettings,
@@ -203,7 +204,7 @@ function settingsModelChangeNeedsProbe(
     return false;
   }
   if (overlay.draft.generation.model.trim().length === 0) return false;
-  return overlay.draft.generation.contextWindow === null;
+  return overlay.draft.generation.contextWindow === null || refreshLlamaContext(overlay.draft);
 }
 
 /** Drain the intent a draft transition armed when it landed a model with no

@@ -265,6 +265,25 @@ The Facts panel status column and the side rail show a Fact's priority next
 to its activation status. `↓` marks a `low` priority Fact. `↑` marks a
 `high` priority Fact. A `normal` priority Fact shows no priority mark.
 
+### Check the context size for llama.cpp
+
+A slot is the memory that the server assigns to one request. The context
+meter uses the context size for one slot. For example, four equal slots
+can each hold 8,192 tokens in a context of 32,768 tokens.
+
+Select the **llama.cpp** or **llama.cpp text** provider. When 1667 reads
+Settings, it checks the active model again. It reads
+`default_generation_settings.n_ctx` from `/props`. If this value is
+unavailable, 1667 can use `meta.n_ctx` from `/v1/models`.
+
+You can set a lower limit in **context size**. If your limit exceeds the
+slot size, Settings shows a warning. The meter and the request use the
+lower limit. Your manual setting stays in Settings.
+
+If llama.cpp rejects a continuation or a rewrite because the context is
+too large, 1667 checks the context size again. It does not send the
+request again.
+
 ### Fit a request into the context window
 
 When a request does not fit the model's context window, 1667 first applies

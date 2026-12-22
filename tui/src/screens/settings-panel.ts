@@ -1,3 +1,4 @@
+import { contextWindowWarning } from "../../../shared/settings-save-document.js";
 import type { HitRegion, HitRows, HitTarget } from "../hit.js";
 import { settingsActivationFailureText } from "../../../shared/settings-activation-text.js";
 import {
@@ -376,6 +377,13 @@ function settingsStatusLines(
         [raisedSegment("  previous settings still active · edit & s saves a new attempt", "chrome")]
       ])
     };
+  }
+  const warning = contextWindowWarning(overlay.draft);
+  if (warning) {
+    return { top: [], bottom: bottomStatus([
+      [raisedSegment(`  ▲ ${warning}`, "danger text")],
+      ...(settingsDraftChanged(overlay) ? [[raisedSegment("  ● unsaved draft · s saves", "focus / accent")]] : [])
+    ]) };
   }
   if (settingsDraftChanged(overlay)) {
     return {

@@ -1,0 +1,68 @@
+import type { SettingsView } from "../shared/settings-v2-types.js";
+import type { GenerationSettings } from "../shared/types.js";
+import { detectLlamaCapacity } from "./llama-capacity.js";
+import { providerRuntimeFor } from "./provider-runtime.js";
+import type { SettingsRuntimeResolver } from "./settings-runtime-resolver.js";
+import {
+  resolveSettingsRuntimeSnapshot, settingsRuntimeSnapshotActiveDocument, type SettingsRuntimeSnapshot
+} from "./settings-runtime-snapshot.js";
+import { effectiveSettingsStateRevision } from "./settings-state-validation.js";
+
+type EditableView = Extract<SettingsView, { editable: true }>;
+
+/** Session observations belong to one active revision. A settings read can
+ * update the displayed discovery metadata without writing a Settings file. */
+export class ActiveLlamaContext {
+  private revision = 0;
+  private windows = new Map<string, number>();
+  private ticket = 0;
+
+  apply(snapshot: SettingsRuntimeSnapshot, modelId: string, settings: GenerationSettings): void {
+    if (this.revision !== effectiveSettingsStateRevision(snapshot.state)) return;
+    const detected = this.windows.get(modelId);
+    if (detected === undefined) return;
+    const manual = settingsRuntimeSnapshotActiveDocument(snapshot).models[modelId]!.overrides.contextWindow;
+    settings.contextWindow = Math.min(manual ?? detected, detected);
+  }
+
+  async refresh(
+    view: EditableView,
+    readSnapshot: () => Promise<SettingsRuntimeSnapshot>,
+    resolver: SettingsRuntimeResolver
+  ): Promise<EditableView> {
+    const ticket = ++this.ticket;
+    if (![view.effective, view.effectiveProse].some((settings) => providerRuntimeFor(settings).preset === "llama-cpp")) {
+      return view;
+    }
+    // Missing credentials must not prevent the writer from opening Settings.
+    const snapshot = await readSnapshot().catch(() => null);
+    if (!snapshot || view.activeRevision !== effectiveSettingsStateRevision(snapshot.state)) return view;
+    const document = settingsRuntimeSnapshotActiveDocument(snapshot);
+    const windows = view.activeRevision === this.revision ? new Map(this.windows) : new Map<string, number>();
+    const requests = new Map<string, ReturnType<typeof detectLlamaCapacity>>();
+    const models = { ...view.document.models };
+    await Promise.all((["default", "prose"] as const).map(async (purpose) => {
+      const runtime = resolveSettingsRuntimeSnapshot(snapshot, resolver, purpose);
+      if (runtime.providerRuntime.preset !== "llama-cpp") return;
+      const { modelId, connectionId } = runtime.route;
+      const key = JSON.stringify([connectionId, runtime.settings.model]);
+      const request = requests.get(key) ?? detectLlamaCapacity(runtime.settings);
+      requests.set(key, request);
+      const detected = (await request)?.contextWindow ?? windows.get(modelId);
+      if (!detected) return;
+      windows.set(modelId, detected);
+      const manual = document.models[modelId]!.overrides.contextWindow;
+      const effective = purpose === "default" ? view.effective : view.effectiveProse;
+      effective.contextWindow = Math.min(manual ?? detected, detected);
+      if (view.pendingRevision === null) {
+        const previous = models[modelId]!;
+        models[modelId] = { ...previous, discovered: { ...previous.discovered, contextWindow: detected } };
+      }
+    }));
+    if (ticket === this.ticket) {
+      this.revision = view.activeRevision;
+      this.windows = windows;
+    }
+    return { ...view, document: { ...view.document, models } };
+  }
+}
