@@ -8,7 +8,8 @@ import { settingsProviderProbeTarget } from "../shared/settings-provider-probe.j
 import { settingsTextDraftForView } from "../shared/settings-text-draft.js";
 import { buildSettingsSaveDocument, contextWindowWarning } from "../shared/settings-save-document.js";
 import { currentDataFormatTestApp, fakeModel, modelSettings, providerTest, stream } from "./provider-http-fixture.js";
-import { connectedState, createActionsForStore, fakeApi, linearPayload, storeOpenOn, toasts } from "./web-story-fixtures.js";
+import { unsavedWork } from "../web/src/app/unsaved-work.js";
+import { connectedState, createActionsForStore, fakeApi, linearPayload, lostAnswer, storeOpenOn, toasts, waitFor } from "./web-story-fixtures.js";
 
 async function connect(t: TestContext, reply: Parameters<typeof fakeModel>[1], manual?: number) {
   const capacity = { size: 8192, slots: 1, props: true, delay: 0, model: "test-model", aliases: [] as string[],
@@ -113,6 +114,29 @@ providerTest("llama.cpp limits the meter and admission, preserves manual setting
   assert.equal(contextWindowWarning(settingsTextDraftForView(larger)), null);
 });
 
+providerTest("replacing the detected size warns immediately even if the field was cleared first", async (t) => {
+  const { api } = await connect(t, () => assert.fail("unexpected generation"));
+  const store = storeOpenOn(await api.createStory("North Light"), null);
+  store.set((state) => ({ ...state, connection: connectedState(api), route: { kind: "settings" } }));
+  const { actions } = createActionsForStore(store);
+  await actions.settings.load();
+  t.after(() => actions.settings.leave());
+  actions.settings.open();
+  await waitFor(() => store.get().settings.kind === "loaded");
+  actions.settings.setContextSize("");
+  const cleared = store.get().settings;
+  assert.ok(cleared.kind === "loaded");
+  assert.equal(cleared.draft.generation.contextWindow, null);
+  actions.settings.setContextSize("16384");
+  const edited = store.get().settings;
+  assert.ok(edited.kind === "loaded");
+  assert.match(contextWindowWarning(edited.draft) ?? "", /8,192/);
+  actions.settings.setModel("different-model");
+  const changed = store.get().settings;
+  assert.ok(changed.kind === "loaded");
+  assert.equal(contextWindowWarning(changed.draft), null);
+});
+
 providerTest("a successful Continue also updates the web window and slot count", async (t) => {
   const { api, capacity } = await connect(t, (_, response) => stream(response, ["The keeper waited."]));
   const store = storeOpenOn(await api.createStory("North Light"), null);
@@ -175,6 +199,60 @@ providerTest("web admission refreshes the meter after a smaller window prevents 
 });
 
 const directions = ["Hide the key.", "Break the lock.", "Open the window."];
+
+providerTest("a failed settings refresh prevents grouping with an old slot count", async (t) => {
+  const { api, capacity } = await connect(t, () => assert.fail("unexpected generation"));
+  capacity.slots = 2;
+  const view = await api.getSettings();
+  const store = storeOpenOn(linearPayload([]), null);
+  let online = true;
+  const transport = fakeApi({
+    getSettings: async () => {
+      if (!online) throw new Error("Settings unavailable");
+      return view;
+    },
+    methods: { suggestDirections: () => directions.map((direction) => ({ direction, advisor: "Reader" })) },
+    continueStory: async (_id, instruction, genId) => ({
+      payload: linearPayload([genId], { nodeOverrides: { [genId]: { genId, instruction } } })
+    })
+  });
+  store.set((state) => ({ ...state, connection: connectedState(transport.api) }));
+  const { actions } = createActionsForStore(store);
+  await actions.context.refreshRuntime();
+  await actions.directions.suggest();
+  for (const index of [0, 1]) actions.directions.change(index, { selected: true });
+  online = false;
+  await actions.directions.submit();
+  assert.deepEqual(transport.continueCalls.map((call) => call.instruction), directions.slice(0, 2));
+});
+
+providerTest("after a lost reply only unsubmitted advisor edits remain in unsaved work", async (t) => {
+  const { api, capacity } = await connect(t, (_, response) => stream(response, ["The keeper waited."]));
+  capacity.slots = 2;
+  const story = await api.createStory("North Light");
+  const store = storeOpenOn(story, null);
+  const transport = {
+    ...api,
+    suggestDirections: async () => directions.map((direction) => ({ direction, advisor: "Reader" })),
+    async continueStory(...args: Parameters<typeof api.continueStory>) {
+      await api.continueStory(...args);
+      throw lostAnswer();
+    }
+  };
+  store.set((state) => ({ ...state, connection: connectedState(transport) }));
+  const { actions } = createActionsForStore(store);
+  await actions.directions.suggest();
+  for (const index of directions.keys()) {
+    actions.directions.change(index, { selected: index !== 1, direction: "Now " + directions[index] });
+  }
+  await actions.directions.submit();
+  await actions.story.load(story.id);
+  assert.equal((await api.loadStory(story.id)).nodes.length, 2);
+  const state = store.get();
+  const unsaved = unsavedWork(state.editor, state.compose, state.facts, state.notes, state.settings,
+    state.aside, {}, state.directions, state.directionDrafts);
+  assert.deepEqual(unsaved.map((item) => item.text), ["Now " + directions[1]]);
+});
 
 providerTest("a first advisor request retains its measured limit across an unavailable probe", async (t) => {
   const { api, capacity } = await connect(t, (_, response) => stream(response, ["The keeper waited."]));

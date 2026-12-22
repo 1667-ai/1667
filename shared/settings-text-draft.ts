@@ -111,6 +111,12 @@ export function settingsTextDraftWithGeneration(
     ),
     draft.selectedProfileId
   );
+  // Keep the field empty while the writer replaces a llama.cpp limit.
+  // The model retains the detected capacity for the next keystroke.
+  if (generation.contextWindow === null && projected.generation.contextWindow !== null
+    && resolveSettingsProfile(document, draft.selectedProfileId).connection.preset === "llama-cpp") {
+    return { ...projected, generation: { ...projected.generation, contextWindow: null } };
+  }
   if (generation.provider !== "dry-run") return projected;
   return {
     ...projected,

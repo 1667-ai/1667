@@ -762,7 +762,7 @@ export function createGenerationActions(
         ));
         const outcome = await finishRun(run, result, null);
         if (controller.signal.aborted) return result && request.merge ? savedContinuation(result.payload, genId) : stopped(outcome);
-        if (!connectionCurrent(run)) return { kind: "uncertain", genId };
+        if (!connectionCurrent(run)) return { kind: "uncertain", genId, partial: false };
         if (result && !request.deferFactReview) deps.onTakeComplete?.(result.payload, run.genId);
         return result ? savedContinuation(result.payload, genId) : { kind: "failed" };
       } catch (error) {
@@ -773,7 +773,9 @@ export function createGenerationActions(
         if (request.advisorDirections && transportDeadlineExpired(error)) return { kind: "uncertain", genId };
         if (outcome?.kind === "saved") return savedContinuation(outcome.payload, genId, true);
         if (outcome?.kind === "failed") return { kind: "uncertain", genId, partial: true };
-        if (run.phase === "unsaved" || generationOutcomeUncertain(error)) return { kind: "uncertain", genId };
+        if (run.phase === "unsaved") return { kind: "uncertain", genId };
+        // With no partial save, a matching generation on reload confirms the entire group.
+        if (generationOutcomeUncertain(error)) return { kind: "uncertain", genId, partial: false };
         return { kind: "failed", ...(request.merge ? { message: errorMessage(error) } : {}) };
       }
     },

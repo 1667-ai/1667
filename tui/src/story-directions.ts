@@ -134,9 +134,10 @@ export async function continueDirections(
     return;
   }
   await context.backend.run("generating sibling takes", async (task) => {
+    let slots: number | undefined;
     if (!source.demo && source.settingsView.dataFormat === 2) {
       const before = state.payload;
-      await refreshGenerationSettings(state, source);
+      slots = await refreshGenerationSettings(state, source);
       if (!task.storyCurrent() || state.payload !== before || state.connection.down
         || state.editor?.target !== target || state.editor.composer.text !== text) return;
     }
@@ -152,7 +153,6 @@ export async function continueDirections(
       const take = selectedAdvisorTake(completed, state.payload);
       if (take) requestFactSuggestions(state, source, state.payload, take, context.backend, context.repaint);
     };
-    const slots = source.settingsView.dataFormat === 2 ? source.settingsView.effectiveProseSlots : undefined;
     const retry = await writeDirections(choices, target.parentId, target.sibling ?? null, async (instruction, sibling, _index, preceding) => {
       const result = await generateTake(
         state, source, context.cache, context.repaint, instruction, sibling, null, task, undefined,

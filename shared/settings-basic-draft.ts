@@ -150,7 +150,7 @@ function applyBasicSettingsDocumentDraft<D extends SettingsDocumentV2 | Settings
       }
     : {
         ...route.model,
-        discovered: contextWindowChanged && normalizedDraft.contextWindow === null
+        discovered: contextWindowChanged && normalizedDraft.contextWindow === null && connection.preset !== "llama-cpp"
           ? metadataWithoutContextWindow(route.model.discovered)
           : route.model.discovered,
         overrides: contextWindowChanged || retainContextWindowOverride
@@ -209,7 +209,7 @@ export function applyBasicModelDiscovery(
   const llama = route.connection.preset === "llama-cpp";
   const automaticLlama = llama && !retainVisibleContextWindowOverride;
   const detected = llama
-    ? (automaticLlama ? visibleContextWindow : route.model.discovered.contextWindow) ?? found.contextWindow
+    ? (automaticLlama ? visibleContextWindow : null) ?? route.model.discovered.contextWindow ?? found.contextWindow
     : found.contextWindow;
   const discovered: ModelScalarMetadataV2 = {
     ...(detected === null ? {} : {

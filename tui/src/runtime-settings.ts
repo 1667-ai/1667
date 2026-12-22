@@ -25,12 +25,13 @@ export async function refreshRejectedContext(
 
 export async function refreshGenerationSettings(
   state: Parameters<typeof applyGenerationSettings>[0], source: AppSource
-): Promise<void> {
+): Promise<number | undefined> {
   const before = source.settingsView;
   const view = await source.api.getSettings().catch(() => null);
   if (!view || source.settingsView !== before) return;
   source.settingsView = view;
   applyGenerationSettings(state, source, view);
+  return view.dataFormat === 2 ? view.effectiveProseSlots : undefined;
 }
 
 /** Keep every UI field derived from server settings on one update path. */
