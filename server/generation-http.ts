@@ -255,7 +255,7 @@ export async function continueStory(
     throw new HttpError(400, "Advisor directions require sibling takes without new images.");
   }
   let snapshot: Promise<LoadedGenerationSettings> | undefined;
-  const loadGeneration = () => snapshot ??= settingsStore.loadGeneration("prose");
+  const loadGeneration = () => snapshot ??= settingsStore.loadGeneration("prose", preceding.length ? signal : undefined);
   const visible = await prepareContinuation(id, body, stories, loadGeneration, promptCacheRuntime,
     generationAdmission, onDelta, signal, hooks);
   if (!visible || !("generate" in visible)) return visible;
@@ -433,7 +433,7 @@ async function prepareContinuation(
   // `resolveImageInputCapability` for a text-only request, so this value sits
   // unused for the common case, and the request's own text-only bytes never
   // change either way. Writing prompts come from that same active revision.
-  const { settings, promptCache, imageInputCapability, writing } = await loadGeneration();
+  const { settings, promptCache, imageInputCapability, writing, llamaSlots } = await loadGeneration();
   if (signal.aborted) return null;
   const genuineAppend = appendTo !== null;
   if (prefill !== null) {
@@ -591,28 +591,28 @@ async function prepareContinuation(
     });
     if (handoff !== null) generationAdmission.rememberGenerationRecordHandoff(id, genId, handoff);
   };
-  // Load Image Object bytes only now: every local admission check above
-  // already passed, and each one gets verified against its own recorded
-  // metadata before it can reach a provider (image-input rollout plan).
-  // Distinct object ids only: the same Image Object can occur on more than
-  // one active story part, and loading it once still lets every occurrence
-  // reference the same bytes.
-  const activeImages = activeImageAttachments(continuation.prompt);
-  const imageBytes = activeImages.length === 0
-    ? undefined
-    : await loadActiveImageBytes(imageStore ?? null, id, activeImages);
-  // Declare before the provider sees any bytes, so
-  // server/story-provider-mutation.ts's `publishStarted` can read the ids
-  // back for the durable receipt and the pin that keeps them readable for
-  // the round trip (settled decision D7). Only the take's own newly
-  // resolved attachments matter here: an inherited attachment is already
-  // protected by the current manifest's own pin, and only a drafted one has
-  // a Draft Lease to remove after commit.
-  stories.declareImageResolution?.(
-    resolvedImages.attachments.map((attachment) => attachment.objectId),
-    resolvedImages.leaseIds
-  );
   const generate: PreparedContinuation["generate"] = async (signal, providerStarted) => {
+    // Load Image Object bytes only now: every local admission check above
+    // already passed, and each one gets verified against its own recorded
+    // metadata before it can reach a provider (image-input rollout plan).
+    // Distinct object ids only: the same Image Object can occur on more than
+    // one active story part, and loading it once still lets every occurrence
+    // reference the same bytes.
+    const activeImages = activeImageAttachments(continuation.prompt);
+    const imageBytes = activeImages.length === 0
+      ? undefined
+      : await loadActiveImageBytes(imageStore ?? null, id, activeImages);
+    // Declare before the provider sees any bytes, so
+    // server/story-provider-mutation.ts's `publishStarted` can read the ids
+    // back for the durable receipt and the pin that keeps them readable for
+    // the round trip (settled decision D7). Only the take's own newly
+    // resolved attachments matter here: an inherited attachment is already
+    // protected by the current manifest's own pin, and only a drafted one has
+    // a Draft Lease to remove after commit.
+    stories.declareImageResolution?.(
+      resolvedImages.attachments.map((attachment) => attachment.objectId),
+      resolvedImages.leaseIds
+    );
     let raw: string | null;
     try {
       // A Stop during leading whitespace must not save a prefix-only take.
@@ -670,7 +670,8 @@ async function prepareContinuation(
       // attach a truthful Generation Record instead of none at all — but only
       // when the provider layer captured something, which happens only once a
       // byte actually streamed (never for a stop before the first one).
-      rememberStoppedGenerationHandoff();
+      // Aborting a group after a sibling failure is not a user Stop.
+      if (body.advisorDirections === undefined) rememberStoppedGenerationHandoff();
       return null;
     }
     if (continuation.requiresEcho && continuationOutput?.matchedPrefix !== true) {
@@ -719,7 +720,7 @@ async function prepareContinuation(
       cancelled: signal
     };
   };
-  return { settings, intent, generate, rememberStoppedGenerationHandoff };
+  return { settings, llamaSlots, intent, generate, rememberStoppedGenerationHandoff };
 }
 
 export async function rewriteNode(

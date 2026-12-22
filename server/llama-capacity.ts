@@ -24,12 +24,14 @@ export function llamaModelContext(entry: Record<string, unknown>): number | null
 /** A router can serve several models. Never load a model to inspect it or
  * attribute one model's slots to a different model. */
 export async function readLlamaCapacity(
-  settings: GenerationSettings, signal?: AbortSignal
+  settings: GenerationSettings, signal?: AbortSignal, deadline?: AbortSignal
 ): Promise<LlamaCapacity | null> {
+  const requestSignal = signal && deadline ? AbortSignal.any([signal, deadline]) : signal ?? deadline;
   const read = async (url: string, allowPresetQuery = false) => {
     signal?.throwIfAborted();
+    if (deadline?.aborted) return null;
     try {
-      return await getProviderJson(settings, url, {}, { signal, allowPresetQuery });
+      return await getProviderJson(settings, url, {}, { signal: requestSignal, allowPresetQuery, timeoutMs: 30_000 });
     } catch {
       signal?.throwIfAborted();
       return null;
@@ -39,6 +41,7 @@ export async function readLlamaCapacity(
   if (!record(catalog) || !Array.isArray(catalog.data)) return null;
   const models = catalog.data.filter(record);
   const selected = models.find((entry) => entry.id === settings.model)
+    ?? models.find((entry) => settings.model && Array.isArray(entry.aliases) && entry.aliases.includes(settings.model))
     ?? (settings.model === "" && models.length === 1 ? models[0] : undefined);
   if (!selected || selected.owned_by !== "llamacpp" || typeof selected.id !== "string") return null;
   const fallback = llamaModelContext(selected);
@@ -58,9 +61,8 @@ export async function readLlamaCapacity(
 
 /** A slow or unreachable model server must not prevent opening a story. */
 export async function detectLlamaCapacity(settings: GenerationSettings, signal?: AbortSignal) {
-  const deadline = AbortSignal.timeout(1500);
   try {
-    return await readLlamaCapacity(settings, signal ? AbortSignal.any([deadline, signal]) : deadline);
+    return await readLlamaCapacity(settings, signal, AbortSignal.timeout(1500));
   } catch {
     signal?.throwIfAborted();
     return null;

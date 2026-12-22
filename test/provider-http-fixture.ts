@@ -61,7 +61,7 @@ export async function fakeModel(
   const server = createServer(async (request, response) => {
     try {
       if (request.method === "GET") {
-        const result = metadata?.(request.url ?? "");
+        const result = await metadata?.(request.url ?? "");
         if (result !== undefined) {
           response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
           return;

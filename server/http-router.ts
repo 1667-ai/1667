@@ -586,6 +586,10 @@ async function handleApi(
     && (sub === "continue" || sub === "continue-from-token" || sub === "continue-advisors")) {
     const body = await jsonBody();
     const images = parseWorkerContinueImages(body.images);
+    if ((sub === "continue-advisors" && body.alternative !== undefined)
+      || (sub !== "continue-advisors" && body.advisorDirections !== undefined)) {
+      throw new ServiceError(400, "Advisor directions require the continue-advisors route without a token alternative.");
+    }
     const alternative = sub === "continue-from-token" ? parseTokenAlternative(body.alternative) : undefined;
     return await streamResponse(request, response,
       (onDelta, signal, onReasoning) => mutate("continueStory", {

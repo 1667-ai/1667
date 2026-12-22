@@ -94,6 +94,7 @@ import {
 } from "./subscription-runtime.js";
 import { readSettingsView } from "./settings-v2-view-read.js";
 import { ActiveLlamaContext } from "./active-llama-context.js";
+import { detectLlamaCapacity } from "./llama-capacity.js";
 import {
   readSettingsRuntimeSnapshot,
   resolveSettingsRuntimeSnapshot,
@@ -252,11 +253,14 @@ export class SettingsV2Store {
    *  `resolveImageInputCapability`'s (shared/image-input-capabilities.ts) own
    *  no-override default agree, so a caller passes it straight through as
    *  `ImageInputContext.override`/`overrideTokenCeiling` with no translation. */
-  async loadRuntime(purpose: SettingsRoutePurpose = "default") {
+  async loadRuntime(purpose: SettingsRoutePurpose = "default", advisorSignal?: AbortSignal) {
     const snapshot = await readSettingsRuntimeSnapshot(this.dataDir, this.secretsDir);
     const runtime = resolveSettingsRuntimeSnapshot(snapshot, this.runtimeResolver, purpose);
-    this.llamaContext.apply(snapshot, runtime.route.modelId, runtime.settings);
-    return runtime;
+    // Recheck the same active route before admitting any advisor prompts.
+    const capacity = advisorSignal && runtime.providerRuntime.preset === "llama-cpp"
+      ? await detectLlamaCapacity(runtime.settings, advisorSignal) : null;
+    this.llamaContext.apply(snapshot, runtime.route.modelId, runtime.settings, capacity?.contextWindow);
+    return { ...runtime, ...(capacity && { llamaSlots: capacity.slots }) };
   }
 
   async loadEffective() {

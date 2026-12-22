@@ -17,10 +17,11 @@ export class ActiveLlamaContext {
   private windows = new Map<string, number>();
   private ticket = 0;
 
-  apply(snapshot: SettingsRuntimeSnapshot, modelId: string, settings: GenerationSettings): void {
-    if (this.revision !== effectiveSettingsStateRevision(snapshot.state)) return;
-    const detected = this.windows.get(modelId);
+  apply(snapshot: SettingsRuntimeSnapshot, modelId: string, settings: GenerationSettings, fresh?: number | null): void {
+    const sameRevision = this.revision === effectiveSettingsStateRevision(snapshot.state);
+    const detected = fresh ?? (sameRevision ? this.windows.get(modelId) : undefined);
     if (detected === undefined) return;
+    if (sameRevision && fresh) this.windows.set(modelId, fresh);
     const manual = settingsRuntimeSnapshotActiveDocument(snapshot).models[modelId]!.overrides.contextWindow;
     settings.contextWindow = Math.min(manual ?? detected, detected);
   }

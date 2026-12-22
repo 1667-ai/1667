@@ -1,6 +1,5 @@
 import type { GenerationSettings } from "../shared/types.js";
 import { GenerationResultError, ServiceError, timeoutProvenanceOf } from "./errors.js";
-import { detectLlamaCapacity } from "./llama-capacity.js";
 import { providerRuntimeFor } from "./provider-runtime.js";
 import type { ContinueStoryEffect } from "./story-provider-effect.js";
 import { prepareProviderStoryEffect } from "./story-provider-preparation.js";
@@ -9,6 +8,7 @@ type ProviderStart = () => void | Promise<void>;
 
 export interface PreparedContinuation {
   settings: GenerationSettings;
+  llamaSlots?: number;
   intent: unknown;
   generate: (signal: AbortSignal, start: ProviderStart) => Promise<ContinueStoryEffect | null>;
   rememberStoppedGenerationHandoff: () => void;
@@ -21,13 +21,11 @@ export async function generateAdvisorContinuations(
   signal: AbortSignal,
   providerStarted: ProviderStart
 ): Promise<ContinueStoryEffect | null> {
-  const { settings } = requests[0]!;
+  const { settings, llamaSlots } = requests[0]!;
   if (providerRuntimeFor(settings).preset !== "llama-cpp") {
     throw new ServiceError(409, "The prose provider changed. Reconnect before you retry.");
   }
-  // The server can restart with fewer slots while the writer edits the choices.
-  const capacity = await detectLlamaCapacity(settings, signal);
-  const width = Math.min(requests.length, capacity?.slots ?? 1);
+  const width = Math.min(requests.length, llamaSlots ?? 1);
   let started: Promise<void> | undefined;
   const start = () => started ??= Promise.resolve().then(providerStarted);
   const controller = new AbortController();

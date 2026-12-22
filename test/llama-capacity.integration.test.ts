@@ -10,12 +10,13 @@ import { currentDataFormatTestApp, fakeModel, modelSettings, providerTest, strea
 import { connectedState, createActionsForStore, storeOpenOn, toasts } from "./web-story-fixtures.js";
 
 async function connect(t: TestContext, reply: Parameters<typeof fakeModel>[1], manual?: number) {
-  const capacity = { size: 8192, slots: 1, props: true, model: "test-model" };
-  const model = await fakeModel(t, reply, undefined, (path) => {
+  const capacity = { size: 8192, slots: 1, props: true, delay: 0, model: "test-model", aliases: [] as string[] };
+  const model = await fakeModel(t, reply, undefined, async (path) => {
     if (path === "/v1/models") return { data: [{
-      id: capacity.model, owned_by: "llamacpp", meta: { n_ctx: capacity.size, n_ctx_train: 262144 }
+      id: capacity.model, aliases: capacity.aliases, owned_by: "llamacpp", meta: { n_ctx: capacity.size, n_ctx_train: 262144 }
     }] };
     if (path === "/props" && capacity.props) {
+      if (capacity.delay) await new Promise((resolve) => setTimeout(resolve, capacity.delay));
       return { default_generation_settings: { n_ctx: capacity.size }, total_slots: capacity.slots };
     }
   });
@@ -62,6 +63,18 @@ providerTest("llama.cpp discovery and reconnect follow the loaded slot even if p
   capacity.props = true;
   capacity.size = 2048;
   assert.equal((await api.probeContextWindow(target)).contextWindow, null);
+  capacity.aliases = ["test-model"];
+  assert.equal((await api.probeContextWindow(target)).contextWindow, 2048);
+});
+
+providerTest("slow properties preserve the catalog context without assuming parallel slots", async (t) => {
+  const { api, capacity } = await connect(t, () => assert.fail("unexpected generation"));
+  capacity.delay = 1900;
+  capacity.slots = 4;
+  const view = await api.getSettings();
+  assert.ok(view.editable);
+  assert.equal(view.effectiveProse.contextWindow, 8192);
+  assert.equal(view.effectiveProseSlots, undefined);
 });
 
 providerTest("llama.cpp limits the meter and admission, preserves manual settings and warns only above capacity", async (t) => {
@@ -100,6 +113,23 @@ providerTest("llama.cpp context rejection refreshes the web meter without resend
 });
 
 const directions = ["Hide the key.", "Break the lock.", "Open the window."];
+
+providerTest("the advisor group checks the current window before sending any prompt", async (t) => {
+  const { api, capacity, requests } = await connect(t, (_, response) => stream(response, ["The keeper waited."]));
+  capacity.slots = 2;
+  const view = await api.getSettings();
+  assert.ok(view.editable);
+  assert.equal(view.effectiveProseSlots, 2);
+  const { id } = await api.createStory("North Light");
+  capacity.size = 1024;
+  const target = { parentId: null, advisorDirections: ["go ".repeat(3000)] };
+  await assert.rejects(api.continueStory(id, directions[1]!, crypto.randomUUID(), target,
+    () => {}, new AbortController().signal), /context window/);
+  await assert.rejects(api.continueStory(id, directions[1]!, crypto.randomUUID(), {
+    ...target, alternative: { sourceId: "source", tokenIndex: 0, alternativeIndex: 1, token: "A" }
+  }, () => {}, new AbortController().signal), /without a token alternative/);
+  assert.equal(requests.length, 0);
+});
 
 for (const slots of [1, 2, 4]) {
   providerTest(`advisor continuations respect ${slots} llama.cpp slots and save in selection order`, async (t) => {
