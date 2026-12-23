@@ -86,20 +86,26 @@ titles, chapter summaries, and Facts yourself.
 
 ## Export the selected story line
 
-On macOS or Linux, run this command in the project:
+**Use `--format markdown` to share only the selected story line.**
+In version 0.12.0, Open Loom became the default format for `1667 export`.
+The `.openloom` file includes all takes, even those you did not select.
+It also includes directions and Facts.
+
+On macOS or Linux, run this command in the project.
 
 ```sh
-1667 export
+1667 export --format markdown
 ```
 
-On Windows, run this command in PowerShell:
+On Windows, run this command in PowerShell.
 
 ```powershell
-1667.exe export
+1667.exe export --format markdown
 ```
 
-1667 writes a Markdown file to the project root. The file contains the selected
-story line. It does not contain unselected takes.
+1667 writes a Markdown file (`.md`) to the project root. The file contains
+the story title, chapter headings, and selected prose. It omits unselected
+takes, directions, and Facts. Check the file for private text before you share it.
 
 Run the command again after you select different takes. 1667 writes the story
 line that is selected at that time.
