@@ -1,8 +1,7 @@
 name: Local model trial (temporary)
 
 on:
-  push:
-    branches: [local-model-trial]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -84,6 +83,7 @@ jobs:
         shell: bash
         run: |
           for home in "${LOCALAPPDATA:-/none}" "$HOME/.local/state"; do
+            [ -d "$home" ] || continue
             find "$home" -path '*local-model*' -name server.log 2>/dev/null | while read -r file; do
               echo "== $file"; head -c 6000 "$file"; echo; echo "…"; tail -c 3000 "$file"
             done

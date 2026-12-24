@@ -6,6 +6,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import type { Browser, Page } from "playwright-core";
+import { loadWebAssets } from "../src/web-assets.js";
 import { cleanupWebProcesses, scratchProject, spawnWeb } from "../test/web-e2e-fixture.js";
 import {
   afterAllHook,
@@ -131,6 +132,8 @@ async function screenshot(page: Page, name: string): Promise<void> {
 }
 
 test("one button downloads a model, runs it, and Continue writes with it, also after a restart", async () => {
+  // A source run that builds the page first loses its handler for Ctrl+C.
+  await loadWebAssets();
   const project = await scratchProject();
   const files = await downloads(path.dirname(project.dataDir));
   const env = { ...project.env, AI_1667_LOCAL_MODEL_CATALOG: files.catalog };
