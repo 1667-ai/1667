@@ -8,8 +8,8 @@ import { createInterface } from "node:readline";
 /** The wait for a line covers a cold start of PowerShell and its C# compiler. */
 const LINE_TIMEOUT_MS = 30_000;
 
-// The window is a hidden top-level window. A broadcast does not reach a
-// message-only window.
+// The read of Handle creates a hidden top-level window. A broadcast does not
+// reach a message-only window.
 const PROGRAM = String.raw`
 $ErrorActionPreference = 'Stop'
 Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
@@ -19,13 +19,6 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 public sealed class EnvironmentWindow : Form {
-  protected override void SetVisibleCore(bool visible) {
-    if (!IsHandleCreated) {
-      CreateHandle();
-      Console.WriteLine("ready");
-    }
-    base.SetVisibleCore(false);
-  }
   protected override void WndProc(ref Message message) {
     if (message.Msg == 0x001A &&
         Marshal.PtrToStringUni(message.LParam) == "Environment") {
@@ -39,7 +32,10 @@ public sealed class EnvironmentWindow : Form {
   }
 }
 "@
-[System.Windows.Forms.Application]::Run((New-Object EnvironmentWindow))
+$window = New-Object EnvironmentWindow
+[void]$window.Handle
+[Console]::WriteLine('ready')
+[System.Windows.Forms.Application]::Run()
 `;
 
 /**
