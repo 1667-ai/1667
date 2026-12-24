@@ -13,6 +13,13 @@ This file records notable changes to 1667. Product terms use the definitions in
 - **The Ollama provider no longer starts with the model name `llama3.2`.** If
   Ollama has one model, 1667 selects it. If Ollama has more than one model,
   select a model from the list.
+- **1667 gives a local model server time to read a long story.** Before, a
+  generation ended with an error if the server did not start its answer in 120
+  seconds. Ollama and llama.cpp start their answer only after they read the
+  full prompt, which can take longer on a slow computer. For a server on your
+  computer or on your network, 1667 now waits until the **total** deadline.
+- **1667 shows the thoughts of a model in Ollama.** Before, the page showed
+  "Waiting…" while the model wrote its thought.
 
 ## 0.12.1-beta.1 - 2026-12-24
 

@@ -71,3 +71,14 @@ export function requireProviderOutputWithinLimit(
 export function isProviderObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
+
+/** The thought text in one OpenAI-compatible stream choice. llama.cpp and
+ * DeepSeek name the field `reasoning_content`. Ollama and OpenRouter name it
+ * `reasoning`. */
+export function openAiReasoningText(choice: unknown): string | null {
+  const delta = isProviderObject(choice) && isProviderObject(choice.delta) ? choice.delta : null;
+  for (const text of [delta?.reasoning_content, delta?.reasoning]) {
+    if (typeof text === "string" && text.length > 0) return text;
+  }
+  return null;
+}

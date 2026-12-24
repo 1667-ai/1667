@@ -6,6 +6,11 @@ export interface ProviderFetchPolicy {
   readonly allowInsecurePrivateHttp?: boolean;
 }
 
+/** A model server on this computer or on the writer's own network. */
+export function isLocalModelServer(url: string): boolean {
+  return new URL(url).protocol === "http:" && classifyHttpHost(url) !== "other";
+}
+
 /** HTTPS stays on Fetch. Credentialless plain HTTP uses a fresh direct socket
  * pinned to the resolved peer. A model server on this computer needs no
  * setting; a private-LAN server needs the opt-in. */

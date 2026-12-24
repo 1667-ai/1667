@@ -19,6 +19,7 @@ import type { ImageInputCapabilityResolution } from "../shared/image-input-capab
 import { ProviderError } from "./errors.js";
 import {
   isProviderObject as isObject,
+  openAiReasoningText,
   parseProviderStreamEvent as parseEvent,
   requireProviderOutputWithinLimit as requireOutputWithinLimit
 } from "./provider-stream-output.js";
@@ -284,10 +285,8 @@ async function* streamOpenAiCompatible(
             const safe = outputRedactor.push(delta);
             if (safe.length > 0) yield safe;
           }
-          const reasoningDelta = isObject(choice) && isObject(choice.delta)
-            ? choice.delta.reasoning_content
-            : undefined;
-          if (typeof reasoningDelta === "string" && reasoningDelta.length > 0) {
+          const reasoningDelta = openAiReasoningText(choice);
+          if (reasoningDelta !== null) {
             await reasoning.push(reasoningDelta, openAiReasoningTokenCount(parsed));
           }
         }
@@ -556,7 +555,7 @@ function isOpenAiActivityEvent(data: string): boolean {
       : undefined;
     if (!isObject(choice) || !isObject(choice.delta)) return false;
     return hasNonEmptyString(choice.delta.content)
-      || hasNonEmptyString(choice.delta.reasoning_content);
+      || openAiReasoningText(choice) !== null;
   } catch {
     return false;
   }

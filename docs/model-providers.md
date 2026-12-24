@@ -1107,9 +1107,17 @@ The server computes its internal state for the whole prompt. It sends no
 stream output while it does this. A large prompt takes longer to prefill
 than a short prompt.
 
-The **headers** deadline always uses its configured Settings value. A model
-server that has not returned response headers within that time is usually
-unreachable or misconfigured. 1667 ends the generation quickly in this case.
+For an HTTPS server, the **headers** deadline uses its configured Settings
+value. A model server that has not returned response headers within that time
+is usually unreachable or misconfigured. 1667 ends the generation quickly in
+this case.
+
+The **headers** deadline does not apply to a generation from a plain HTTP
+server on your computer or on your network. Ollama and llama.cpp send no
+response headers until the first output token. Thus, their first answer
+includes the time to load the model and the full prefill. Only the **total**
+deadline ends this wait. If the server does not run, the connection fails and
+1667 shows the error quickly.
 
 A model server can finish prefill before it sends response headers, or after
 it sends them. 1667 cannot tell which side of that a given server is on. So
@@ -1124,11 +1132,12 @@ hardware.
 `firstTokenMs` field, and 1667 accepts it, but the value changes no request.
 Only the **total** deadline limits prefill.
 
-This design has one tradeoff. A generation that never receives response
-headers still ends at the **headers** deadline. A generation that receives
-headers and then produces no output still ends, but only at the **total**
-deadline. 1667 accepts this cost: a model server that fails right after it
-sends response headers goes undetected until the **total** deadline passes.
+This design has one tradeoff. A generation from an HTTPS server that never
+receives response headers still ends at the **headers** deadline. A generation
+that receives headers and then produces no output still ends, but only at the
+**total** deadline. 1667 accepts this cost: a model server that fails right
+after it sends response headers goes undetected until the **total** deadline
+passes.
 
 ## Connection security
 

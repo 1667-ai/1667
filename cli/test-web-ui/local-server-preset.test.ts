@@ -72,9 +72,13 @@ async function llamaServer(): Promise<{ baseUrl: string; tokenized: string[] }> 
   return { baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, tokenized };
 }
 
-/** An Ollama app with one downloaded model that is loaded. */
-async function ollamaServer(): Promise<{ baseUrl: string; prompts: string[] }> {
+/** An Ollama app with one downloaded model that is loaded. It answers in the
+ * order that Ollama 0.40 does: a thought in `reasoning`, then the prose. The
+ * prose waits for `finishThought`. */
+async function ollamaServer(): Promise<{ baseUrl: string; prompts: string[]; finishThought: () => void }> {
   const prompts: string[] = [];
+  let finishThought = (): void => {};
+  const thoughtFinished = new Promise<void>((resolve) => { finishThought = resolve; });
   const model = { name: "gemma4:latest", model: "gemma4:latest" };
   const server = createServer(async (request, response) => {
     const send = (body: unknown): void => {
@@ -88,6 +92,8 @@ async function ollamaServer(): Promise<{ baseUrl: string; prompts: string[] }> {
       for await (const chunk of request) raw += String(chunk);
       prompts.push(raw);
       response.writeHead(200, { "content-type": "text/event-stream" });
+      response.write(`data: ${JSON.stringify({ choices: [{ delta: { role: "assistant", content: "", reasoning: "A storm would raise the stakes." }, finish_reason: null }] })}\n\n`);
+      await thoughtFinished;
       response.end([
         `data: ${JSON.stringify({ choices: [{ delta: { content: "The lighthouse went dark at nine." }, finish_reason: null }] })}`,
         `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }] })}`,
@@ -101,7 +107,7 @@ async function ollamaServer(): Promise<{ baseUrl: string; prompts: string[] }> {
   });
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, prompts };
+  return { baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, prompts, finishThought };
 }
 
 async function chooseProvider(page: Page, label: string, baseUrl: string): Promise<void> {
@@ -210,6 +216,9 @@ test("a beginner picks Ollama, saves, and writes, with no other setting to chang
   await page.getByRole("textbox", { name: "What happens next?" }).fill("A lighthouse keeper sees a ship.");
   await screenshot(page, "ollama-compose");
   await page.keyboard.press("Enter");
+  await page.getByText("Thinking…").first().waitFor();
+  await screenshot(page, "ollama-thinking");
+  ollama.finishThought();
   await page.locator(".part", { hasText: "The lighthouse went dark at nine." }).waitFor();
   expect(ollama.prompts.at(-1)).toContain("A lighthouse keeper sees a ship.");
   await screenshot(page, "ollama-written");

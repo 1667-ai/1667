@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import type { ServerResponse } from "node:http";
+import test from "node:test";
 import { continueStory, rewriteNode } from "../server/generation-http.js";
 import {
   GenerationResultError,
@@ -222,6 +223,33 @@ providerTest("generation timeouts: a provider idle timeout keeps streamed prose 
   );
   assert.equal(story.nodes.length, 1);
   assert.equal(story.nodes[0]!.text, STORY_TEXT);
+});
+
+test("generation timeouts: a local server that reads the whole prompt before it sends headers still answers", async (t) => {
+  // Ollama and llama.cpp send no headers until the first output token.
+  const model = await fakeModel(t, async (_body, response) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.end([
+      `data: ${JSON.stringify({ choices: [{ delta: { content: "", reasoning: "Keep it quiet." }, finish_reason: null }] })}`,
+      `data: ${JSON.stringify({ choices: [{ delta: { content: "The door opened." }, finish_reason: "stop" }] })}`,
+      "data: [DONE]",
+      "",
+      ""
+    ].join("\n\n"));
+  });
+
+  const result = await streamModel(
+    timedSettings(model.baseUrl, {
+      assistantPrefill: "supported",
+      timeouts: { responseHeaderMs: 200, firstTokenMs: 200, idleMs: 5_000, totalMs: 15_000 }
+    }),
+    SIMPLE_PROMPT,
+    new AbortController().signal,
+    async () => {}
+  );
+
+  assert.equal(result, "The door opened.");
 });
 
 providerTest("generation timeouts: a provider total timeout carries provider-total provenance", async (t) => {
