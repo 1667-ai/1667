@@ -76,7 +76,7 @@ bun run test
 bun run build:standalone
 ```
 
-Run the frame performance gate separately:
+Run the frame performance gate from `tui/`.
 
 ```sh
 bun bench/perf.ts
@@ -94,10 +94,11 @@ The `gate` job passes only when the `static-checks`, `runtime-tests`, and
 `tui-tests` jobs pass. It does not include the `web-ui` jobs.
 CI does not run the frame performance gate.
 
-To run one third of the runtime tests, use this command from the repository root:
+Run one third of the runtime tests from the repository root.
+Use npm to supply the paths that the release tests need.
 
 ```sh
-node --import tsx --import ./test/setup.ts --test --test-shard=1/3 test/*.test.ts
+npm exec --offline --call="node --import tsx --import ./test/setup.ts --test --test-shard=1/3 test/*.test.ts"
 ```
 
 To run the browser tests in two processes, use this command from `cli/`:
