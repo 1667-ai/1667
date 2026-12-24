@@ -1,3 +1,4 @@
+import { changeCurrent } from "../../shared/fact-dependencies.js";
 import { factRows } from "./facts-model.js";
 import { mapCursorNodeId } from "./map-actions.js";
 import { createStoryViewModel, rowPart } from "./model.js";
@@ -51,6 +52,7 @@ function focusedStoryPartId(state: FactsAnchorState): string | null {
 export function factsPaletteContext(state: {
   facts: RuntimeState["facts"];
   factSuggestions?: RuntimeState["factSuggestions"];
+  factDependencies?: RuntimeState["factDependencies"];
   factSuggestionCount?: number;
   payload: RuntimeState["payload"];
   map?: RuntimeState["map"];
@@ -58,6 +60,7 @@ export function factsPaletteContext(state: {
   commands?: RuntimeState["commands"];
 }): {
   factSuggestionCount?: number;
+  hasFactChange?: boolean;
   factsPanel: boolean;
   factsDossier: boolean;
   factsFiltering: boolean;
@@ -71,9 +74,11 @@ export function factsPaletteContext(state: {
   const owner = state.commands?.returnMode ?? state.mode;
   const mapTree = owner === "MAP" && state.map?.view === "tree";
   const mapFactLens = mapTree && state.map?.factLensFactId != null;
-  const suggestions = state.factSuggestions === undefined
-    ? { factSuggestionCount: state.factSuggestionCount }
-    : { factSuggestionCount: state.factSuggestions.get(state.payload.id)?.changes.length ?? 0 };
+  const suggestions = {
+    hasFactChange: state.factDependencies && changeCurrent(state.factDependencies.change, state.payload),
+    factSuggestionCount: state.factSuggestions === undefined ? state.factSuggestionCount
+      : state.factSuggestions.get(state.payload.id)?.changes.length ?? 0
+  };
   const overlay = owner === "FACTS" ? state.facts : null;
   if (overlay === null) {
     return {

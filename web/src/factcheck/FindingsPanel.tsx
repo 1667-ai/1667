@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import type { StoryPayload } from "../../../shared/types.js";
+import { dependencyRewrite } from "../../../client/fact-dependencies.js";
+import { pushToast } from "../app/toasts.js";
 import { useAppContext } from "../app/context.js";
 import { useStore } from "../app/store.js";
 import { findingRows, runSummary, type FindingRow } from "./model.js";
@@ -25,10 +27,28 @@ export function FindingsPanel(
     return <p className="panel-empty">No Fact check yet. Use the palette (:) to check a chapter or the story line.</p>;
   }
   const rows = findingRows(findings.run, payload);
+  const dependent = "change" in findings.run;
+  async function rewrite(row: FindingRow) {
+    if (!row.dependency || row.status !== "current") return;
+    const target = await dependencyRewrite(row.dependency.change, row.dependency.part, payload);
+    const { story } = store.get();
+    if (!target || story.kind !== "loaded" || story.payload !== payload || store.get().factCheck.findings !== findings) {
+      return pushToast(store, "This finding is out of date. Check the Fact again.");
+    }
+    actions.story.focusPart(row.partId);
+    await actions.generation.rewrite({ partId: row.partId, ...target });
+  }
   return (
     <div className="findings-view">
+      {dependent && rows.length > 0 && (
+        <div className="dependency-heading">
+          <strong>{rows[0]!.factName}</strong>
+          <span>These parts may depend on the previous Fact State.</span>
+        </div>
+      )}
       <p className="findings-summary">
-        {rows.length === 0 ? "No contradictions found" : `${rows.length} ${rows.length === 1 ? "contradiction" : "contradictions"}`}
+        {dependent ? rows.length + (rows.length === 1 ? " dependent part" : " dependent parts")
+          : rows.length === 0 ? "No contradictions found" : `${rows.length} ${rows.length === 1 ? "contradiction" : "contradictions"}`}
         {" · "}{runSummary(findings.run)}
       </p>
       <ol className="panel-list" aria-label="Findings">
@@ -46,13 +66,25 @@ export function FindingsPanel(
               }}
             >
               <div className="panel-row-main">
-                <span className="panel-row-title">{row.factName}</span>
+                {!dependent && <span className="panel-row-title">{row.factName}</span>}
                 <q className="finding-quote">{row.quote}</q>
-                <span className="finding-statement">{row.statement}</span>
+                {!dependent && <span className="finding-statement">{row.statement}</span>}
                 <span className="panel-row-meta">
                   {row.partNumber === null ? "Not on this line" : `Part ${row.partNumber}`}
                   {row.status === "current" ? "" : ` · ${STATUS_LABEL[row.status]}`}
                 </span>
+                {row.dependency && row.status !== "stale" && (
+                  <button type="button" className="btn btn-small" onFocus={() => onCursor(index)} onClick={event => {
+                    event.stopPropagation();
+                    // The line switch can relabel this same button between clicks.
+                    if (event.detail > 1) return;
+                    onCursor(index);
+                    if (row.status === "off-line") actions.factCheck.select(row);
+                    else void rewrite(row);
+                  }}>
+                    {row.status === "off-line" ? "Open story line" : "Rewrite as new take"}
+                  </button>
+                )}
               </div>
             </li>
           );

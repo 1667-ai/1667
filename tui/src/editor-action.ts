@@ -149,9 +149,9 @@ export async function inlineEditorAction(
     }
     const stateId = editor.stateId;
     await context.backend.run("deleting Fact state", async (task) => {
-      const payload = await source.api.deleteFactState!(task.storyId, editor.target.factId!, stateId);
+      const payload = await source.api.deleteFactState!(task.storyId, editor.target.factId!, stateId, state.payload.aggregateVersion);
       if (!task.storyCurrent()) return;
-      adoptSameStoryPayload(state, payload, context.cache);
+      adoptSameStoryPayload(state, payload, context.cache, editor.target.factId);
       closeInlineEditor(state, editor, "Fact state deleted · receipt saved");
     });
     return;
@@ -564,14 +564,15 @@ async function saveFactEditor(
   const factId = target.factId;
   const creating = factId === null;
   await context.backend.run(creating ? "creating fact" : "saving fact", async (task) => {
+    const previousReview = state.factDependencies;
     const previousIds = new Set(state.payload.facts.map(({ id }) => id));
     const payload = creating
       ? await source.api.createFact(task.storyId, createBody)
       // budgetTokens must travel as an explicit null to clear a previously
       // set cap — an omitted (undefined) field means "leave it alone".
-      : await source.api.patchFact(task.storyId, factId, submittedPatch);
+      : await source.api.patchFact(task.storyId, factId, submittedPatch, state.payload.aggregateVersion);
     if (!task.storyCurrent()) return;
-    adoptSameStoryPayload(state, payload, context.cache);
+    adoptSameStoryPayload(state, payload, context.cache, factId);
     if (creating) {
       const created = payload.facts.find((candidate) => {
         const { id, tag, activation, keys, name } = candidate;
@@ -601,7 +602,9 @@ async function saveFactEditor(
       && editor.budget.text === submittedBudgetText
       && editor.composer.text === submitted.text;
     if (unchanged) {
-      closeInlineEditor(state, editor, creating ? "fact created" : "fact saved");
+      const hint = source.api.factDependencies && state.factDependencies !== previousReview
+        ? " · Ctrl+P find dependent parts" : "";
+      closeInlineEditor(state, editor, creating ? "fact created" : "fact saved" + hint);
       return;
     }
     editor.initialFact = submitted;
@@ -654,7 +657,7 @@ async function saveFactStateEditor(
     if (editor.stateCreating) {
       payload = await source.api.createFactState!(task.storyId, factId, editor.stateIsEnd === true
         ? { ends: true, anchorPartId, ...(metadataPatch === undefined ? {} : { metadata: metadataPatch }) }
-        : { text: validated.draft.text, anchorPartId, ...(metadataPatch === undefined ? {} : { metadata: metadataPatch }) });
+        : { text: validated.draft.text, anchorPartId, ...(metadataPatch === undefined ? {} : { metadata: metadataPatch }) }, payload.aggregateVersion);
     } else if (bodyChanged || anchorChanged) {
       if (stateIdBefore === undefined || stateIdBefore === null) return;
       payload = await source.api.patchFactState!(task.storyId, factId, stateIdBefore, {
@@ -663,16 +666,17 @@ async function saveFactStateEditor(
           : bodyChanged ? { text: validated.draft.text } : {}),
         ...(anchorChanged ? { anchorPartId } : {}),
         ...(metadataPatch === undefined ? {} : { metadata: metadataPatch })
-      });
+      }, payload.aggregateVersion);
     } else if (metadataPatch !== undefined) {
       // A state editor that changed only Fact metadata still uses the ordinary
       // Fact PATCH. The state endpoint requires a text, End State, or anchor
       // field; metadata plus a state field stays in the atomic branch above.
-      payload = await source.api.patchFact(task.storyId, factId, metadataPatch);
+      payload = await source.api.patchFact(task.storyId, factId, metadataPatch, payload.aggregateVersion);
     }
     if (!task.storyCurrent()) return;
+    const previousReview = state.factDependencies;
     const liveSnapshot = captureFactEditorSaveSnapshot(editor);
-    adoptSameStoryPayload(state, payload, context.cache);
+    adoptSameStoryPayload(state, payload, context.cache, factId);
     if (!task.storyCurrent()) return;
     if (state.editor !== editor) return;
     // Recovery may rebase an anchor-only or End-state edit while adopting the
@@ -739,7 +743,9 @@ async function saveFactStateEditor(
     editor.stateDeleteArmedId = null;
     editor.conflict = null;
     if (!newerEdits) {
-      closeInlineEditor(state, editor, "Fact state saved");
+      const hint = source.api.factDependencies && state.factDependencies !== previousReview
+        ? " · Ctrl+P find dependent parts" : "";
+      closeInlineEditor(state, editor, "Fact state saved" + hint);
       return;
     }
     state.toast = "Fact state saved · newer edits kept";

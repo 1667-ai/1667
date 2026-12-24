@@ -752,7 +752,7 @@ export async function composeAction(
     if (rewriteSession !== null) {
       await submitRewriteComposer(
         state, source, context, rewriteSession.prompt, rewriteSession.intent, instruction,
-        resolved.action === "send-as-take" ? "take" : undefined
+        resolved.action === "send-as-take" || rewriteSession.intent.dependency ? "take" : undefined
       );
       return;
     }

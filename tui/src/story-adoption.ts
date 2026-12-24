@@ -10,6 +10,7 @@ import {
 } from "./editor-reconciliation.js";
 import { globalEditor } from "./editor-scope.js";
 import { boundedFactSelection, factRows } from "./facts-model.js";
+import { retainedFactChange } from "../../shared/fact-dependencies.js";
 import { canonicalFactStates } from "../../shared/fact-state.js";
 import { createStoryViewModel, rowIndexForNode } from "./model.js";
 import { createPrunePlan, createUnusedTakesPrunePlan } from "./prune-model.js";
@@ -57,6 +58,17 @@ export function restoreStoryFocus(state: RuntimeState, focus: StoryFocus): Retur
   return view;
 }
 
+function reconcileFactReview(state: RuntimeState, payload: StoryPayload, savedFactId?: string | null) {
+  const previous = state.factDependencies?.change ?? null;
+  const change = retainedFactChange(state.payload, payload, previous, savedFactId);
+  if (change !== previous) {
+    state.factDependencies?.pending?.abort();
+    if (change) state.factDependencies = { change, cursor: 0 };
+    else delete state.factDependencies;
+    if (state.mode === "FACT-DEPENDENCIES") state.mode = "NAV";
+  }
+}
+
 /** Adopt an authoritative revision of the open story without reviving the
  * action's launch-time focus. This validity reconciliation is unconditional:
  * later input may move focus, but it may never leave an out-of-range index.
@@ -66,7 +78,8 @@ export function restoreStoryFocus(state: RuntimeState, focus: StoryFocus): Retur
 export function adoptSameStoryPayload(
   state: RuntimeState,
   payload: StoryPayload,
-  cache: ProseWrapCache
+  cache: ProseWrapCache,
+  savedFactId?: string | null
 ): ReturnType<typeof createStoryViewModel> {
   const focus = captureStoryFocus(state);
   const facts = state.facts;
@@ -106,6 +119,7 @@ export function adoptSameStoryPayload(
     : chapterRows[Math.max(0, Math.min(chapterRows.length - 1, chapters.cursor))] ?? null;
 
   reconcileWrapCache(cache, state.payload, payload);
+  reconcileFactReview(state, payload, savedFactId);
   // Active Aside, or the surface Placement retains while it owns the screen.
   const retainedAside = state.aside?.storyId === payload.id
     ? state.aside
@@ -547,6 +561,7 @@ export function adoptStoryState(state: RuntimeState, payload: StoryPayload, cach
   // Durably leave the previous story's position before replacing focus.
   flushReadingPositionPersist();
   reconcileWrapCache(cache, state.payload, payload);
+  reconcileFactReview(state, payload);
   state.payload = payload;
   // A story switch replaces the page buffer and its semantic cell map. The
   // next NAV frame must build a fresh projection for the new story.

@@ -74,6 +74,7 @@ export interface GenerationContinueRequest {
 /** A rewrite of a passage of one part: the range and the text it held when
  * the writer chose it, and the instruction (empty for a plain rewrite). */
 export interface GenerationRewriteRequest {
+  readonly destination?: "take";
   readonly partId: string;
   readonly start: number;
   readonly end: number;
@@ -84,6 +85,8 @@ export interface GenerationRewriteRequest {
 
 /** What a rewrite run targets, and the id its stopped text commits under. */
 interface RewriteRunTarget {
+  readonly destination?: "take";
+  readonly parentId: string | null;
   readonly mode: "rewrite";
   readonly nodeId: string;
   readonly start: number;
@@ -270,7 +273,11 @@ export function createGenerationActions(
    * (review fix #6: replaces the near-duplicate `publish`/`publishUnsaved`
    * pair, which built the same object twice with almost the same fields). */
   function project(run: ActiveRun): GenerationState {
-    const target = run.target;
+    // A whole-part rewrite can create a sibling. Present the new line while
+    // it streams, but keep the rewrite attempt for Stop and commit.
+    const target = run.target.mode === "rewrite" && run.target.destination === "take"
+      ? { mode: "take" as const, parentId: run.target.parentId }
+      : run.target;
     const shared = {
       genId: run.genId,
       storyId: run.storyId,
@@ -464,7 +471,8 @@ export function createGenerationActions(
     run.scheduler.cancel();
     // The rewrite finished, whether or not a Stop was also requested: it is
     // saved, and nothing else may be saved over it.
-    if (takeId !== null) return await landRewrite(run, "Selection rewritten in place.");
+    const message = target.destination === "take" ? "Rewritten as a new take." : "Selection rewritten in place.";
+    if (takeId !== null) return await landRewrite(run, message);
     if (run.controller.signal.aborted) return await settleStoppedRewrite(run, target, null);
     if (error === null) {
       // Not an abort and not an error: the request landed nothing.
@@ -473,7 +481,7 @@ export function createGenerationActions(
     }
     if (committed) {
       // Only the confirming reload failed; the text itself landed.
-      await landRewrite(run, "Selection rewritten in place.");
+      await landRewrite(run, message);
       return;
     }
     const code = apiErrorCode(error);
@@ -808,13 +816,16 @@ export function createGenerationActions(
       const connection = state.connection;
       const busy = runBusyToast(state, story.payload.id);
       if (activeRun !== null || busy !== null) return refuse(busy ?? STORY_LOCKED_TOAST);
-      const refusal = partActionRefusal(state, request.partId, "rewrite-selection");
+      const sibling = request.destination === "take";
+      const refusal = partActionRefusal(state, request.partId, sibling ? "retake" : "rewrite-selection");
       if (refusal !== null) return refuse(refusal);
       const resolved = resolveRewriteRange(story.payload, request.partId, request.start, request.end, request.expected);
       if ("error" in resolved) return refuse(resolved.error);
 
       const target: RewriteRunTarget = {
         mode: "rewrite",
+        destination: request.destination,
+        parentId: resolved.node.parentId,
         nodeId: request.partId,
         start: request.start,
         end: request.end,
@@ -827,7 +838,7 @@ export function createGenerationActions(
         storyId: story.payload.id,
         storyTitle: story.payload.title,
         target,
-        seamPathIndex: -1,
+        seamPathIndex: sibling ? story.payload.path.indexOf(resolved.node) - 1 : -1,
         instruction: request.instruction,
         focusAtStart: request.partId,
         draft,
@@ -847,7 +858,11 @@ export function createGenerationActions(
         const takeId = await run.api.rewriteNode(
           run.storyId,
           target.nodeId,
-          { start: target.start, end: target.end, instruction: request.instruction, expected: target.expected, attemptId: target.attemptId },
+          {
+            start: target.start, end: target.end, instruction: request.instruction,
+            expected: target.expected, attemptId: target.attemptId,
+            ...(target.destination ? { destination: target.destination } : {})
+          },
           (delta) => {
             if (!isCurrentRun(run) || !connectionCurrent(run)) return;
             appendBufferText(run.buffer, delta);
@@ -872,7 +887,8 @@ export function createGenerationActions(
             },
             // This run loads and adopts the confirming payload itself.
             onPayload: () => false
-          }
+          },
+          target.destination === "take" ? story.payload.aggregateVersion : undefined
         );
         await finishRewrite(run, target, takeId, null, committed);
       } catch (error) {

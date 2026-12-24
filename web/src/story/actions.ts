@@ -1,5 +1,6 @@
 import { apiErrorCode } from "../../../client/api-error.js";
 import type { StoryApi } from "../../../client/api.js";
+import { retainedFactChange } from "../../../shared/fact-dependencies.js";
 import { rowPart } from "../../../shared/manuscript-model.js";
 import { manuscriptModelOf } from "./manuscript-model.js";
 import { openingFocusIndex } from "../../../shared/reading-position.js";
@@ -99,6 +100,7 @@ export interface StoryActions {
       readonly focus?: AdoptFocus | null;
       readonly announcement?: string;
       readonly fromSettings?: boolean;
+      readonly factSave?: FactSave;
     }
   ): boolean;
   focusPart(partId: string): void;
@@ -152,6 +154,23 @@ function isCurrentStoryRoute(store: Store<AppState>, id: string): boolean {
 function isAtLeastVersion(candidate: StoryPayload, current: StoryPayload): boolean {
   if (candidate.aggregateVersion === undefined || current.aggregateVersion === undefined) return true;
   return storyAggregateVersionIsAtLeast(candidate.aggregateVersion, current.aggregateVersion);
+}
+
+interface FactSave {
+  readonly before: StoryPayload;
+  readonly factId: string | null;
+}
+
+function reconcileFactReview(state: AppState, payload: StoryPayload, save?: FactSave): AppState {
+  const { factCheck } = state;
+  const previous = factCheck.change ?? null;
+  const change = retainedFactChange(save?.before ?? payload, payload, previous, save?.factId);
+  if (change === previous) return state;
+  const findings = factCheck.findings;
+  return {
+    ...state,
+    factCheck: { ...factCheck, change, findings: findings && "change" in findings.run ? null : findings }
+  };
 }
 
 function currentLoadedStory(store: Store<AppState>, id: string): LoadedStoryState | null {
@@ -266,6 +285,7 @@ export function createStoryActions(
       // take switch already landed while this one was in flight.
       if (state.story.kind === "loaded" && state.story.payload.id === id
         && !isAtLeastVersion(payload, state.story.payload)) return state;
+      state = reconcileFactReview(state, payload);
       // A reload of the open story keeps a switch that is still in flight
       // (the map reloads on open while a switch may already be running). A
       // switch whose loop has ended owns nothing any more, so it is dropped.
@@ -374,8 +394,11 @@ export function createStoryActions(
       let applied = false;
       let moveFocusTo: string | null = null;
       store.set((state) => {
+        if (state.story.kind === "loaded" && state.story.payload.id === storyId
+          && !isAtLeastVersion(payload, state.story.payload)) return state;
+        // A confirmed save can finish after the writer leaves its story.
+        state = reconcileFactReview(state, payload, options?.factSave);
         if (state.story.kind !== "loaded" || state.story.payload.id !== storyId) return state;
-        if (!isAtLeastVersion(payload, state.story.payload)) return state;
         if (state.route.kind === "settings" && options?.fromSettings) {
           return { ...state, story: { ...state.story, payload } };
         }

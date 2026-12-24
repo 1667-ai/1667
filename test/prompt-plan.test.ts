@@ -354,7 +354,7 @@ test("dry-run rewrite reads the semantic selection, not delimiter-like source pr
   const selected = "real target has four words";
   const story = fixture(`${collision} Before ${selected}. After.`);
   const start = story.nodes[0]!.text.indexOf(selected);
-  const prompt = rewritePlan({
+  const { prompt, leftAnchor, rightAnchor, endMarker } = rewritePlan({
     story,
     facts: null,
     partId: story.nodes[0]!.id,
@@ -366,14 +366,13 @@ test("dry-run rewrite reads the semantic selection, not delimiter-like source pr
     authorBrief: "Voice.",
     tag: "rw-deadbeef",
     assistantPrefill: false
-  }).prompt;
+  });
   let output = "";
   for await (const delta of streamCompletion(dryRunSettings(), prompt, new AbortController().signal)) {
     output += delta;
   }
 
-  assert.match(output, /^placeholder prose from dry-run mode/);
-  assert.match(output, /\[\[end-rw-deadbeef\]\]$/);
+  assert.equal(output, leftAnchor + "placeholder prose from dry-run mode" + rightAnchor + endMarker);
 });
 
 function stable(

@@ -116,6 +116,10 @@ function logicalRequestBody(
     case "setAuthorsNote": return { note: input.note, depth: input.depth };
     case "setAuthorBrief": return { brief: input.brief };
     case "setStoryAdvisors": return { descriptions: input.descriptions };
+    case "factDependencies": return {
+      factId: input.factId, stateId: input.stateId, previous: input.previous,
+      expectedAggregateVersion: input.expectedAggregateVersion, planToken: input.planToken
+    };
     case "storyConcepts": return { scope: input.scope, partId: input.partId, reviewedVersion: input.reviewedVersion };
     case "compareTakes": return { pair: input.pair, reviewedVersion: input.reviewedVersion };
     case "suggestDirections": return { parentId: input.parentId, reviewedVersion: input.reviewedVersion };

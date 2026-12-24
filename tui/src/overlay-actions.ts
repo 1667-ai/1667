@@ -94,6 +94,7 @@ import {
   openGenerationRecordViewer
 } from "./generation-record-actions.js";
 import { factSuggestionAction, openFactSuggestions } from "./fact-suggestions.js";
+import { dependencyAction } from "./fact-dependencies.js";
 import { factConsistencyOverlayAction } from "./fact-consistency-runtime.js";
 import { factConsistencyRunAvailable } from "./fact-consistency-guard.js";
 import type { FactsOverlayState, RuntimeState } from "./state.js";
@@ -121,6 +122,10 @@ export async function handleOverlayAction(
   // dispatch tail call `navAction`, which invokes the app's quit callback.
   if (resolved.action === "quit") return false;
   if (resolved.action === "open-commands") {
+    if (state.mode === "FACT-DEPENDENCIES" && state.factDependencies?.pending) {
+      state.toast = "Checking dependent parts · Esc cancels";
+      return true;
+    }
     // Ctrl-P is a global escape hatch. Do not nest a second palette, and do
     // not clear any transient menu/editor that must be restored on Esc.
     if (state.mode === "COMMANDS" && state.commands !== null) return true;
@@ -264,6 +269,10 @@ export async function handleOverlayAction(
       state.facts.cursor = cursor;
     }
     state.mode = "FACTS";
+    return true;
+  }
+  if (state.mode === "FACT-DEPENDENCIES") {
+    await dependencyAction(resolved, state, source, context);
     return true;
   }
   if (state.mode === "FACT-SUGGESTIONS") {

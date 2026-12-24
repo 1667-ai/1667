@@ -17,11 +17,11 @@ export function factConsistencyRunInFlight(
 export function requestQuitForState(
   state: Pick<RuntimeState,
     "stream" | "abort" | "quitArmed" | "toast" | "chapterSummary"
-      | "payload" | "factConsistency" | "factConsistencyRunsInFlight" | "factSuggestionRequestsInFlight">,
+      | "payload" | "factConsistency" | "factConsistencyRunsInFlight" | "factSuggestionRequestsInFlight" | "factDependencies">,
   repaint: () => void,
   quit: () => void
 ): void {
-  const factCheckRunning = factConsistencyRunInFlight(state);
+  const factCheckRunning = factConsistencyRunInFlight(state) || !!state.factDependencies?.pending;
   const suggestionsRunning = (state.factSuggestionRequestsInFlight ?? 0) > 0;
   const foregroundIdle = state.stream === null && state.abort === null;
   if (foregroundIdle && !factCheckRunning && !suggestionsRunning) return quit();
@@ -37,6 +37,7 @@ export function requestQuitForState(
     repaint();
     return;
   }
+  state.factDependencies?.pending?.abort();
   state.abort?.controller.abort();
   quit();
 }
@@ -100,8 +101,10 @@ export function forgetFactConsistencyFailure(
 
 /** A run belongs to the story that started it, even when its panel is hidden. */
 export function factConsistencyCheckRunning(
-  state: Pick<RuntimeState, "payload" | "factConsistency" | "factConsistencyRunsInFlight">
+  state: Pick<RuntimeState, "payload" | "factConsistency" | "factConsistencyRunsInFlight" | "factDependencies">
 ): boolean {
+  const review = state.factDependencies;
+  if (review?.pending && review.plan && review.change.storyId === state.payload.id) return true;
   if (state.factConsistency?.surface.phase === "running"
     && state.factConsistency.input.storyId === state.payload.id) return true;
   for (const run of state.factConsistencyRunsInFlight ?? []) {
@@ -135,7 +138,8 @@ export function blockFactConsistencyCheck(
 
 /** Palette commands that start provider work covered by the same guard. */
 export function factConsistencyBlocksPaletteCommand(commandId: string): boolean {
-  return commandId === "summary"
+  return commandId === "find-dependent-parts"
+    || commandId === "summary"
     || commandId === "merge-takes"
     || commandId === "suggest-directions"
     || commandId === "autoname"

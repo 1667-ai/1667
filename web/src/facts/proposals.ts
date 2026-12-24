@@ -88,7 +88,9 @@ export function createProposalActions(store: Store<AppState>, deps: FactEditorAc
       knownStateIds: new Set(target.fact.states.map((item) => item.id))
     });
     update((facts) => ({ ...facts, busy: false }));
-    if (result.kind !== "unresolved" && result.payload !== null) deps.story.adoptPayload(storyId, result.payload);
+    if (result.kind !== "unresolved" && result.payload !== null) {
+      deps.story.adoptPayload(storyId, result.payload, result.kind === "saved" ? { factSave: { before: state.story.payload, factId } } : {});
+    }
     if (result.kind !== "saved") return pushToast(store, failureToast(result, "Saving the Fact State"));
     reject(proposal);
     pushToast(store, `Fact State saved at part ${target.partNumber}.`);

@@ -77,6 +77,7 @@ export function StoryPanel({ payload }: { readonly payload: StoryPayload }) {
   // selected chapter is the one being read.
   useEffect(() => {
     if (requested === null) return;
+    if (requested === "findings") setFindingCursor(0);
     if (requested === "chapters") {
       const story = store.get().story;
       const focusedId = story.kind === "loaded" ? effectiveFocusedPartId(story) : null;
@@ -129,6 +130,12 @@ export function StoryPanel({ payload }: { readonly payload: StoryPayload }) {
       handleAsideKey(event, { actions, close });
       return;
     }
+    // A held Enter must not confirm a plan or start a rewrite after a line switch.
+    if (event.key === "Enter" && event.repeat
+      && (view === "findings" || (view === "facts" && event.target instanceof HTMLButtonElement))) {
+      event.preventDefault();
+      return;
+    }
     if (view === "facts") {
       handleFactsKey(event, {
         actions, rows: factRows, cursor: factCursor, filterRef, editorOpen, picking, close,
@@ -145,6 +152,7 @@ export function StoryPanel({ payload }: { readonly payload: StoryPayload }) {
         close();
       } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
         setFindingCursor(Math.max(0, Math.min(rows.length - 1, index + (event.key === "ArrowDown" ? 1 : -1))));
       } else if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement)) {
         event.preventDefault();

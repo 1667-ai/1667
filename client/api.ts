@@ -1,3 +1,4 @@
+import type { FactDependencyReport, FactDependencyRequest } from "../shared/fact-dependencies.js";
 import type { TakeComparison, TakeMerge, TakePair } from "../shared/take-merge.js";
 import { ApiError, markExplicitMutationUnsent } from "./api-error.js";
 import type { StoryDirection } from "../shared/story-advisors.js";
@@ -267,14 +268,16 @@ export interface StoryApi {
   putBookmark(storyId: string, nodeId: string, name: string, status: TagStatus): Promise<StoryPayload>;
   deleteBookmark(storyId: string, nodeId: string): Promise<StoryPayload>;
   createFact(storyId: string, body: CreateFactsRequest): Promise<StoryPayload>;
-  patchFact(storyId: string, factId: string, body: FactPatch): Promise<StoryPayload>;
+  patchFact(storyId: string, factId: string, body: FactPatch, reviewedVersion?: StoryPayload["aggregateVersion"]): Promise<StoryPayload>;
   deleteFact(storyId: string, factId: string): Promise<StoryPayload>;
   /** Branch-scoped Fact State mutations. Optional for v1 embedders. */
   createFactState?(
     storyId: string, factId: string, body: FactStateInput, reviewedVersion?: StoryPayload["aggregateVersion"]
   ): Promise<StoryPayload>;
-  patchFactState?(storyId: string, factId: string, stateId: string, body: FactStatePatch): Promise<StoryPayload>;
-  deleteFactState?(storyId: string, factId: string, stateId: string): Promise<StoryPayload>;
+  patchFactState?(
+    storyId: string, factId: string, stateId: string, body: FactStatePatch, reviewedVersion?: StoryPayload["aggregateVersion"]
+  ): Promise<StoryPayload>;
+  deleteFactState?(storyId: string, factId: string, stateId: string, reviewedVersion?: StoryPayload["aggregateVersion"]): Promise<StoryPayload>;
   /** Move a Fact to a new position among the story's Facts — array order is
    *  emit order, so this is the Facts surface's "arrange" control. */
   reorderFact(storyId: string, factId: string, toIndex: number): Promise<StoryPayload>;
@@ -333,6 +336,7 @@ export interface StoryApi {
   releaseStoryImage(storyId: string, leaseId: string): Promise<void>;
   /** Older embedders can omit these operations. The live adapters expose
    * them with the matching worker. */
+  factDependencies?(input: FactDependencyRequest, signal?: AbortSignal): Promise<FactDependencyReport>;
   suggestFactStates?(input: FactStateProposalRequest): Promise<FactStateProposal[]>;
   planFactConsistency?(input: FactConsistencyInput): Promise<FactConsistencyPlan>;
   checkFactConsistency?(input: FactConsistencyCheckInput): Promise<FactConsistencyCheckResult>;
@@ -367,7 +371,8 @@ export interface StoryApi {
      * to record commitment one layer below where its own await resolves, so
      * a refresh that then rejects cannot hide a take that already landed. */
     onCommitted?: (takeId: string) => void,
-    callbacks?: StreamCallbacks
+    callbacks?: StreamCallbacks,
+    reviewedVersion?: StoryPayload["aggregateVersion"]
   ): Promise<string | null>;
   /** Settle a stopped or timed-out rewrite (issue #339): ask the backend to
    * commit the verified partial it stashed for this part. `streamedDigest`
