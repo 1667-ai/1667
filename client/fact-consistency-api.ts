@@ -1,3 +1,4 @@
+import type { FactDependencyReport } from "../shared/fact-dependencies.js";
 import type { StoryPayload } from "../shared/types.js";
 import type { FactStateProposal } from "../shared/fact-state-proposals.js";
 import {
@@ -39,6 +40,20 @@ export interface FactConsistencyApi {
   planFactConsistency(input: FactConsistencyInput): Promise<FactConsistencyPlan>;
   checkFactConsistency(input: FactConsistencyCheckInput): Promise<FactConsistencyCheckResult>;
   getFactConsistencyRun(storyId: string): Promise<FactConsistencyRun | null>;
+}
+
+export function decodeFactDependencyReport(value: unknown): FactDependencyReport {
+  const report = value as FactDependencyReport;
+  const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
+  if (typeof report?.planToken !== "string" || !/^[a-f0-9]{64}$/u.test(report.planToken)
+    || !count(report.partCount) || !count(report.requestCount) || !count(report.unchecked)
+    || !Array.isArray(report.findings) || report.unchecked + report.findings.length > report.partCount
+    || report.findings.some(row => typeof row?.partId !== "string" || !count(row.partNumber) || !row.partNumber
+      || typeof row.quote !== "string" || !row.quote || typeof row.textHash !== "string"
+      || !/^[a-f0-9]{64}$/u.test(row.textHash) || (row.updatedAt !== undefined && typeof row.updatedAt !== "string"))) {
+    throw new Error("Invalid Fact dependency report.");
+  }
+  return report;
 }
 
 export function decodeFactStateProposals(value: unknown): FactStateProposal[] {

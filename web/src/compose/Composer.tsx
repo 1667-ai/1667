@@ -5,6 +5,7 @@ import { imageInputRefusalMessage } from "../../../shared/image-input-runtime.js
 // The chips and the context meter load when they are first shown.
 const ImageChips = lazyView(() => import("../images/ImageChips.js"), "ImageChips", { floating: true });
 const ContextMeter = lazyView(() => import("../context/ContextMeter.js"), "ContextMeter", { floating: true });
+const NoModelNotice = lazyView(() => import("../context/ContextMeter.js"), "NoModelNotice", { floating: true });
 import { lazyView } from "../ui/LazyView.js";
 import { Icon, ICONS } from "../ui/icons.js";
 import { useRequestSignal } from "../ui/useRequestSignal.js";
@@ -181,6 +182,7 @@ export function Composer(
         />
         <div className="generation-bar-actions">{children}</div>
       </div>
+      <NoModelNotice />
     </div>
   );
 }

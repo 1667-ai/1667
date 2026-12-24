@@ -57,6 +57,8 @@ test("web --demo writes in the demo story without a project and writes no files"
   await composer.fill("let the unlit lantern answer");
   await composer.press("Enter");
   await page.getByText("The lantern flame bent toward the compass, though no door had opened.").waitFor();
+  // The demo shows how a model writes, so it does not ask for one.
+  expect(await page.getByRole("button", { name: "Connect a model" }).count()).toBe(0);
 
   await page.getByRole("button", { name: "Map (m)" }).click();
   await page.getByRole("button", { name: "Tree", exact: true }).click();

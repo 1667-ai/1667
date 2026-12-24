@@ -731,7 +731,7 @@ export class WorkerTransport {
 }
 
 function defaultGenerationDeadline(method: WorkerMethod): number {
-  return method === "checkFactConsistency"
+  return method === "checkFactConsistency" || method === "factDependencies"
     ? FACT_CONSISTENCY_OPERATION_DEADLINE_MS
     : WORKER_STREAM_DEADLINE_MS;
 }

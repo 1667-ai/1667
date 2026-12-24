@@ -30,6 +30,7 @@ const HTTP_OPERATION_LIFETIME_BY_METHOD = {
   loadStory: "local",
   planFactConsistency: "local",
   suggestFactStates: "generation",
+  factDependencies: "fact-consistency",
   checkFactConsistency: "fact-consistency",
   getFactConsistencyRun: "transfer",
   getUnknownOutcomeStatus: "local",
@@ -227,6 +228,7 @@ function httpWorkerMethod(httpMethod: string, path: string): WorkerMethod {
     if (httpMethod === "PATCH") return "renameStory";
     if (httpMethod === "DELETE") return "deleteStory";
   }
+  if (sub === "fact-dependencies" && parts.length === 5 && httpMethod === "POST") return "factDependencies";
   if (sub === "fact-state-proposals" && parts.length === 5 && httpMethod === "POST") {
     return "suggestFactStates";
   }

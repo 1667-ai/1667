@@ -16,7 +16,7 @@ export type CommandId =
   | "export" | "export-markdown" | "summary" | "tag-line"
   | "switch-story" | "rename-story" | "folder" | "autoname" | "import-card" | "import-archive"
   | "authors-note" | "author-brief" | "facts" | "new-fact" | "new-fact-from-here"
-  | "check-chapter-against-facts" | "check-story-line-against-facts" | "show-fact-findings" | "fact-state-suggestions"
+  | "check-chapter-against-facts" | "check-story-line-against-facts" | "show-fact-findings" | "fact-state-suggestions" | "find-dependent-parts"
   | "new-fact-from-selection" | "edit-fact" | "new-fact-state" | "end-fact-here"
   | "facts-open-selected" | "facts-filter" | "facts-cycle-tag" | "facts-clear-filter"
   | "facts-cycle-scope" | "facts-delete"
@@ -103,6 +103,7 @@ export interface CommandPaletteContext {
   hasFacts?: boolean;
   /** Absent when the backend cannot request or save proposals. */
   factSuggestionCount?: number;
+  hasFactChange?: boolean;
   /** This story advertises one latest persisted Fact consistency run. */
   hasFactConsistencyRun?: boolean;
   /** A story selection captured at palette open time can seed a new Fact. */
@@ -254,6 +255,7 @@ export function commandContext(
     hasStoryPart?: boolean;
     hasFacts?: boolean;
     factSuggestionCount?: number;
+    hasFactChange?: boolean;
     hasFactConsistencyRun?: boolean;
     hasStorySelection?: boolean;
     factEditor?: boolean;
@@ -284,6 +286,7 @@ export function commandContext(
     hasStoryPart: context.hasStoryPart ?? payload.path.length > 0,
     hasFacts: context.hasFacts ?? payload.facts.length > 0,
     factSuggestionCount: context.factSuggestionCount,
+    hasFactChange: context.hasFactChange,
     hasFactConsistencyRun: context.hasFactConsistencyRun ?? payload.hasFactConsistencyRun === true,
     hasStorySelection: context.hasStorySelection ?? false,
     factEditor: context.factEditor ?? false,
@@ -423,6 +426,7 @@ function suggestedCommands(context: CommandPaletteContext): CommandId[] {
   if (context.requestActive) return ["export"];
   if (context.connectionDown) return ["reconnect", "export"];
   return [
+    ...(context.hasFactChange ? ["find-dependent-parts" as const] : []),
     ...((context.factSuggestionCount ?? 0) > 0 ? ["fact-state-suggestions" as const] : []),
     ...(context.hasFactConsistencyRun
       ? ["show-fact-findings" as const]

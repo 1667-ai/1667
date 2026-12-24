@@ -30,3 +30,5 @@
 .composer-image-thumb { border-radius: var(--r-sm); height: var(--s-8); object-fit: cover; width: var(--s-8); }
 .composer-image-meta { color: var(--dim); font: var(--font-meta); }
 .composer-hint { color: var(--dim); font: var(--font-meta); white-space: nowrap; }
+.composer-no-model { align-items: center; color: var(--dim); display: flex; flex-wrap: wrap; font: var(--font-meta); gap: 0 var(--s-1); margin: 0; }
+.composer-no-model .btn { color: var(--accent); padding: 0 var(--s-1); }

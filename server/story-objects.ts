@@ -420,6 +420,15 @@ export class StoryObjectStore {
     return text;
   }
 
+  /** Inspect the revision size before reading chunks for a bounded scan. */
+  async readTextsWithinLimit(hashes: readonly ObjectHash[], limit: number): Promise<(string | null)[]> {
+    const cache = createStoryReadCache();
+    return await mapWithConcurrency(hashes, TEXT_IO_CONCURRENCY, async hash => {
+      const revision = await this.readRevision(hash, cache);
+      return revision.utf16Length > limit ? null : this.readText(hash, cache);
+    });
+  }
+
   async readTexts(hashes: readonly ObjectHash[], cache = createStoryReadCache()): Promise<string[]> {
     return await mapWithConcurrency(hashes, TEXT_IO_CONCURRENCY, (hash) => this.readText(hash, cache));
   }

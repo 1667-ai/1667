@@ -177,7 +177,7 @@ export function reconnect(store: Store<AppState>, onConnected: () => void): () =
 /** `1667 web --demo` prints its address with this query
  * (`cli/src/web-command.ts`). The page then runs the demo fixture and never
  * opens the bridge. */
-function isDemoPage(): boolean {
+export function isDemoPage(): boolean {
   return new URLSearchParams(location.search).has("demo");
 }
 

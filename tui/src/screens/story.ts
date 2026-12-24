@@ -157,6 +157,11 @@ function effectivePromptTokenCount(
   return record.count;
 }
 
+function composerPromptKind(state: StoryScreenState) {
+  const intent = state.retakePrompt?.intent;
+  return intent?.kind === "rewrite" && intent.dependency ? "rewrite-take" : intent?.kind ?? null;
+}
+
 export function renderStoryScreen(state: StoryScreenState, options: StoryScreenOptions): StoryScreenFrame {
   const { height } = options;
   const route = resolveStoryScreenRoute(state);
@@ -636,7 +641,7 @@ function renderPageComposer(state: StoryScreenState, view: StoryViewModel, width
     directingPart: composerPartNumber(state, view),
     caret: state.stream === null ? "focused" : "streaming",
     footerNotice: composerFooterNotice(state),
-    promptKind: state.retakePrompt?.intent.kind ?? null,
+    promptKind: composerPromptKind(state),
     scrollTop: state.composerScrollTop,
     focusDim: state.config.composeFocus === "on",
     narrow,
@@ -795,7 +800,7 @@ function renderFullscreenComposer(
     directingPart: composerPartNumber(state, view),
     caret: state.stream === null ? "focused" : "streaming",
     footerNotice: composerFooterNotice(state),
-    promptKind: state.retakePrompt?.intent.kind ?? null,
+    promptKind: composerPromptKind(state),
     scrollTop: state.composerScrollTop,
     focusDim: state.config.composeFocus === "on",
     narrow: width < 100,

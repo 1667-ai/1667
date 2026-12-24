@@ -194,6 +194,38 @@ When the switch is on, 1667 can send one extra utility request for each
 completed model take. This request can increase the cost. If no applicable
 Fact can receive a new Fact State at this part, 1667 skips the request.
 
+### Find dependent parts
+
+A dependent part is a story part that can depend on the previous Fact State.
+Give the Fact a Fact Name or keys. After you save a change to a Fact State,
+you can check all story lines for dependent parts.
+
+1. In the TUI, press `Ctrl+P`.
+2. Select **find dependent parts**. In the web UI, select **Find dependent parts** in the Facts panel.
+3. Review the number of matching parts and model requests.
+4. To start the check, press `y` in the TUI or select **Check** in the web UI.
+5. Read the quotes in the findings.
+
+1667 checks parts after the Anchor where the previous value changed.
+For a story-wide Fact State, the check includes the first part of each line.
+The check stops where a different Fact State takes effect.
+1667 sends a part to the model if the part contains the Fact Name.
+A primary key also selects a part if the secondary key conditions agree.
+The model can miss a dependency. Review each finding before you change the prose.
+
+In the TUI, use the arrow keys to select a finding.
+If the part is on another line, press `Enter` to open that line.
+Press `r` to rewrite the selected part as a new take.
+To return to the findings, select **find dependent parts** again.
+To check the parts again, press `p`. Review the new counts before you press `y`.
+
+In the web UI, select **Open story line** if necessary.
+Select **Rewrite as new take**. The original take stays in the story.
+
+The check uses the last Fact State change in this session.
+The findings stay in the app until you close it or replace the findings.
+The check does not replace the saved Fact consistency findings.
+
 ### Check prose against Facts
 
 Select a story part, and open the command palette. Select **check chapter
@@ -332,7 +364,7 @@ Memory section. Select a part number to read the source text.
 The chapter list shows **Memory only** if the request uses only short
 passages from that chapter. The Memory section includes their token count.
 
-The HTTP client and server must both use protocol 35. The Settings
+The HTTP client and server must both use protocol 36. The Settings
 response can include `effectiveProseImageTokenCeiling`. This field gives
 the image token limit for the active model during a change to Settings.
 If the field is absent, 1667 uses the model formula. A value of `null`

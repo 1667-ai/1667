@@ -198,6 +198,7 @@ test("case 3: End fact here ends the fact; it shows under Ended on that line", a
     const fact = (await seeded.api.loadStory(seeded.storyId)).facts[0]!;
     return fact.states.some((state) => "ends" in state && state.anchorPartId === seeded.c1);
   })).toBeTrue();
+  await panel(page).getByRole("button", { name: "Find dependent parts" }).waitFor();
   await panel(page).getByRole("button", { name: "Ended", exact: true }).click();
   await waitForCount(rows(page), 1);
   expect(await rows(page).first().textContent()).toContain("✕");

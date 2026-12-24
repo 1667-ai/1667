@@ -64,6 +64,7 @@ async function serveWith(
     port: 0,
     assets: new Map(),
     projectLabel: "/scratch/project",
+    projectName: "project",
     version: "0.11.3",
     readingPositions: { load: async () => ({}), set: () => undefined },
     updateNotice

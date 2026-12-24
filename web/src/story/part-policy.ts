@@ -206,6 +206,10 @@ export function partActionRefusal(state: AppState, partId: string, action: WebPa
       return editorBlocksChange(state, partId) ? EDITOR_OPEN_TOAST : null;
     case "write":
     case "edit": {
+      // Keyboard focus can still point to a part hidden by the streaming take.
+      const run = state.generation;
+      if (run.kind !== "idle" && run.storyId === storyId && run.mode === "take"
+        && story.payload.path.indexOf(node) > run.seamPathIndex) return PART_WRITING_TOAST;
       const editor = state.editor;
       if (editor !== null && inPartSlot(editor) && editor.base.id === partId) return null;
       return editor !== null && editorDirty(editor) ? EDITOR_OPEN_TOAST : null;
@@ -294,6 +298,6 @@ export function lineSwitchRefusal(state: AppState, plan: LineSwitch): string | n
   if (state.connection.kind !== "connected") return NOT_CONNECTED_TOAST;
   if (storyRunLocked(state, story.payload.id)) return lockedToast(state, story.payload.id);
   if (story.switching !== null) return PART_SWITCHING_TOAST;
-  if (!plan.extendsLeaf && editorBlocksChange(state, plan.anchorId)) return EDITOR_OPEN_TOAST;
-  return null;
+  return plan.extendsLeaf ? null
+    : generationEditorRefusal(state, { focusedPartId: plan.anchorId, instruction: "", retakeOf: plan.anchorId });
 }

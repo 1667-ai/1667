@@ -88,7 +88,7 @@ test("attaching and removing a web draft image changes history and Memory withou
     ...modelSettings("http://localhost"), model: "gpt-4o", contextWindow: 1_536, maxTokens: 512
   }, false);
   runtime.activeWriting = { ...runtime.activeWriting, defaultContinueDirection: "Where was the reef?" };
-  store.set((state) => ({ ...state, context: { ...state.context, runtime: { runtime, route: "prose" } } }));
+  store.set((state) => ({ ...state, context: { ...state.context, runtime: { runtime, route: "prose", noModel: false } } }));
   t.after(createContextActions(store).start());
   const setImages = (images: DraftImage[]) => store.set((state) => ({
     ...state,

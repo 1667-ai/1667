@@ -22,6 +22,12 @@ export interface InstallerArchiveHarness {
   readonly archivePath: string;
   readonly archiveName: string;
   readonly stem: string;
+  /** Publishes the archive and returns the path of a Shell Installer for it. */
+  prepare(
+    label: string,
+    writeArchive: (archivePath: string) => Promise<void>,
+    scriptMutator?: (body: string) => string
+  ): Promise<string>;
   run(
     label: string,
     writeArchive: (archivePath: string) => Promise<void>,
@@ -60,11 +66,11 @@ export async function createInstallerArchiveHarness(
   }
   const assetBaseUrl = `http://127.0.0.1:${address.port}`;
 
-  async function run(
+  async function prepare(
     runLabel: string,
     writeArchive: (path: string) => Promise<void>,
     scriptMutator?: (body: string) => string
-  ): Promise<{ readonly stdout: string; readonly prefix: string }> {
+  ): Promise<string> {
     await writeArchive(archivePath);
     const digests = await writePublishedArchives(
       path.join(root, `digests-${runLabel}`),
@@ -80,6 +86,15 @@ export async function createInstallerArchiveHarness(
     if (scriptMutator !== undefined) script = scriptMutator(script);
     const scriptPath = path.join(root, `install-${runLabel}.sh`);
     await writeFile(scriptPath, script, { mode: 0o755 });
+    return scriptPath;
+  }
+
+  async function run(
+    runLabel: string,
+    writeArchive: (path: string) => Promise<void>,
+    scriptMutator?: (body: string) => string
+  ): Promise<{ readonly stdout: string; readonly prefix: string }> {
+    const scriptPath = await prepare(runLabel, writeArchive, scriptMutator);
     const prefix = path.join(root, `prefix-${runLabel}`);
     await mkdir(prefix, { mode: 0o755 });
     await chmod(prefix, 0o755);
@@ -97,6 +112,7 @@ export async function createInstallerArchiveHarness(
     archivePath,
     archiveName,
     stem,
+    prepare,
     run,
     async reject(
       runLabel: string,

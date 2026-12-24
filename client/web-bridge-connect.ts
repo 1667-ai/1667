@@ -27,7 +27,10 @@ export interface WebBridgeStorage {
 }
 
 export interface WebBridgeStatus {
+  /** The path of the project root. */
   readonly project: string;
+  /** The name of the project for the writer. */
+  readonly projectName: string;
   readonly version: string;
   /** The background update check's result at the moment this tab connected,
    * so a page that already has an answer needs no second request. The check

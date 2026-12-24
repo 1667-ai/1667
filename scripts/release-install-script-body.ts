@@ -30,6 +30,7 @@ import {
 } from "./release-install-script-extract-lib.js";
 import { SHELL_INSTALLER_LOCK } from "./release-install-script-lock-lib.js";
 import { SHELL_INSTALLER_MANAGED } from "./release-install-script-managed-lib.js";
+import { SHELL_INSTALLER_PATH } from "./release-install-script-path-lib.js";
 import { SHELL_INSTALLER_PROBE } from "./release-install-script-probe-lib.js";
 import { SHELL_INSTALLER_HELPERS } from "./release-install-script-shell-lib.js";
 
@@ -175,6 +176,7 @@ ${input.digestLines}
     printf 'dry-run: would install 1667 %s (%s) for %s into %s\\n' \\
       "\$PRODUCT_VERSION" "\$INSTALL_CHANNEL" "\$target" "\$prefix"
     printf 'dry-run: archive %s/%s\\n' "\$ASSET_BASE" "\$archive"
+    update_user_path "\$prefix" 1
     return 0
   fi
 
@@ -205,6 +207,7 @@ ${input.digestLines}
         trap '' PIPE
         printf 'Recovered 1667 %s (%s) for %s at %s\\n' \\
           "\$PRODUCT_VERSION" "\$INSTALL_CHANNEL" "\$target" "\$executable"
+        update_user_path "\$prefix" 0
       ) || :
       return 0
       ;;
@@ -286,6 +289,7 @@ ${input.digestLines}
       trap '' PIPE
       printf '1667 %s (%s) is already installed at %s\\n' \
         "\$PRODUCT_VERSION" "\$INSTALL_CHANNEL" "\$executable"
+      update_user_path "\$prefix" 0
     ) || :
     return 0
   fi
@@ -369,12 +373,7 @@ ${input.digestLines}
     trap '' PIPE
     printf 'Installed 1667 %s (%s) for %s to %s\\n' \\
       "\$PRODUCT_VERSION" "\$INSTALL_CHANNEL" "\$target" "\$executable"
-    case ":\$PATH:" in
-      *":\$prefix:"*) ;;
-      *)
-        printf 'Add this directory to PATH:\\n  export PATH="%s:\$PATH"\\n' "\$prefix"
-        ;;
-    esac
+    update_user_path "\$prefix" 0
   ) || :
 }
 
@@ -387,6 +386,8 @@ usage() {
   printf -- 'This Installer runs the 1667 in the Install Root to read its version.\\n'
   printf -- '--force also accepts that executable when it fails the safety checks.\\n'
   printf 'It waives no checksum, attestation, or version check.\\n'
+  printf 'This Installer adds the Install Root to PATH in your zsh or bash profile.\\n'
+  printf 'Set AI_1667_SKIP_PATH_UPDATE=1 to keep the profile as it is.\\n'
 }
 
 cleanup_install() {
@@ -501,6 +502,7 @@ ${SHELL_INSTALLER_DURABLE}
 ${SHELL_INSTALLER_LOCK}
 ${SHELL_INSTALLER_HELPERS}
 ${SHELL_INSTALLER_MANAGED}
+${SHELL_INSTALLER_PATH}
 ${extract}
 ${SHELL_INSTALLER_PROBE}
 main "\$@"

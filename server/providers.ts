@@ -646,6 +646,12 @@ async function* streamDryRun(
     yield SAMPLE_DIRECTIONS.join("\n");
     return;
   }
+  if (prompt.operation === "fact-dependencies") {
+    const source = textBlocksOf(prompt).find(block => block.kind === "source")!;
+    const parts = JSON.parse(source.text) as { part: number }[];
+    yield JSON.stringify(parts.map(({ part }) => ({ part })));
+    return;
+  }
   if (prompt.operation === "fact-check" || prompt.operation === "fact-state-proposals") {
     if (outcome !== undefined) {
       outcome.finishReason = "stop";
@@ -791,9 +797,8 @@ function dryRunSummary(prompt: PromptPlan): string {
   ].join("\n");
 }
 
-/** The rewrite save path refuses output that doesn't end with the exact right
- *  boundary plus the end marker. Read both back out of the prompt so dry-run
- *  satisfies the same contract as a real model instead of always failing it.
+/** Echo both required boundaries and the end marker so the dry-run
+ *  follows the same contract as a real model.
  *  The stand-in matches the highlighted length: a one-word thesaurus tap must
  *  get a word back, not a fixed sentence spliced into the prose. */
 function dryRunRewrite(prompt: PromptPlan): string {
@@ -811,7 +816,8 @@ function dryRunRewrite(prompt: PromptPlan): string {
   const replacement = Array.from({ length: words }, (_, i) => standIn[i % standIn.length]).join(" ");
   if (marker === null) return replacement;
   const rightAnchor = new RegExp(`<${marker[1]}-right>([\\s\\S]*?)</${marker[1]}-right>`).exec(boundaryText)?.[1] ?? "";
-  return `${replacement}${rightAnchor}${marker[0]}`;
+  const leftAnchor = new RegExp(`<${marker[1]}-left>([\\s\\S]*?)</${marker[1]}-left>`).exec(boundaryText)?.[1] ?? "";
+  return `${leftAnchor}${replacement}${rightAnchor}${marker[0]}`;
 }
 
 function dryRunContinuation(instruction: string): string {

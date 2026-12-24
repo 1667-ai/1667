@@ -91,6 +91,9 @@ export interface WebServerOptions {
   readonly assets: ReadonlyMap<string, WebAsset>;
   /** The project root, shown once `/api/status` is authorized. */
   readonly projectLabel: string;
+  /** The name of the project for the writer: its folder, or a plain name for
+   * the machine-wide project, whose folder is a private one of the system. */
+  readonly projectName: string;
   readonly factProposalProject?: string;
   /** The running build's version, shown once `/api/status` is authorized. */
   readonly version: string;
@@ -138,6 +141,7 @@ export async function startWebServer(options: WebServerOptions): Promise<WebServ
     tokenBuffer: Buffer.from(token, "hex"),
     assets: options.assets,
     projectLabel: options.projectLabel,
+    projectName: options.projectName,
     factProposalProject: options.factProposalProject ?? options.projectLabel,
     version: options.version,
     readingPositions: options.readingPositions,
@@ -184,6 +188,7 @@ export interface RequestContext {
   readonly tokenBuffer: Buffer;
   readonly assets: ReadonlyMap<string, WebAsset>;
   readonly projectLabel: string;
+  readonly projectName: string;
   readonly factProposalProject: string;
   readonly version: string;
   readonly readingPositions: ReadingPositionsService;
@@ -222,6 +227,7 @@ const ROUTES: readonly Route[] = [
       contentType: "application/json; charset=utf-8",
       body: JSON.stringify({
         project: context.projectLabel,
+        projectName: context.projectName,
         version: context.version,
         // Read per request, not captured: the background update check
         // settles after this server is already serving.

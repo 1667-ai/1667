@@ -306,6 +306,9 @@ async function handleApi(
   })) {
     return;
   }
+  if (head === "stories" && id !== undefined && protectedRoute.method === "factDependencies") {
+    return sendJson(response, 200, await service.factDependencies({ ...await jsonBody(), storyId: id }, operation.signal));
+  }
   if (head === "stories" && id !== undefined && protectedRoute.method === "suggestFactStates") {
     const { partId, genId, expectedTextHash, expectedAggregateVersion } = await jsonBody();
     return sendJson(response, 200, await service.suggestFactStates(

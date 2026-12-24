@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useAppContext } from "../app/context.js";
 import { useStore } from "../app/store.js";
 import { Icon, ICONS } from "../ui/icons.js";
@@ -6,6 +6,7 @@ import { usePopover } from "../ui/usePopover.js";
 import type { DiscoveredModelV2 } from "../../../shared/settings-v2-types.js";
 import { SETTINGS_PROVIDER_CHOICES } from "../../../shared/settings-provider-choices.js";
 import type { WritingPromptFieldDefinition } from "../../../shared/settings-v5-writing.js";
+import { takeFirstSection } from "./first-section.js";
 import { currentProviderChoice, keyStatus } from "./model.js";
 import { targetIdentity } from "./model.js";
 import type { LoadedSettings } from "./state.js";
@@ -433,8 +434,12 @@ export function ModelRow({ loaded, disabled, dryRun }: {
 }
 
 export function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (takeFirstSection(title)) sectionRef.current?.scrollIntoView({ block: "start" });
+  }, [title]);
   return (
-    <section className="settings-section" aria-label={title} id={sectionAnchor(title)}>
+    <section ref={sectionRef} className="settings-section" aria-label={title} id={sectionAnchor(title)}>
       <h2 className="settings-heading">{title}</h2>
       {children}
     </section>

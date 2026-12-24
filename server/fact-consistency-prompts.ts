@@ -13,7 +13,7 @@ import {
   type FactConsistencyPartSelection
 } from "../shared/fact-consistency-types.js";
 import { ProviderError, ServiceError } from "./errors.js";
-import { attachProviderRuntime, providerRuntimeFor } from "./provider-runtime.js";
+import { attachProviderRuntime, factCheckRuntime, providerRuntimeFor } from "./provider-runtime.js";
 import type { FactConsistencyBatch } from "./fact-consistency-bounds.js";
 import { canonicalJson } from "./canonical-json.js";
 
@@ -27,15 +27,7 @@ export function factConsistencySettings(settings: GenerationSettings): Generatio
       ? null
       : Math.min(settings.temperature, FACT_CONSISTENCY_TEMPERATURE_CAP)
   };
-  return attachProviderRuntime(capped, {
-    ...runtime,
-    tokenProbabilities: null,
-    sampling: {
-      ...runtime.sampling,
-      phraseBias: [],
-      bannedStrings: []
-    }
-  }, true);
+  return attachProviderRuntime(capped, factCheckRuntime(runtime), true);
 }
 
 export function factConsistencyBatches(
@@ -92,6 +84,29 @@ export function factConsistencyBatchHash(
   return hash.digest("hex");
 }
 
+/** Include the connection policy and credential references, never the secret values. */
+export function factCheckConnection(settings: GenerationSettings) {
+  const runtime = providerRuntimeFor(settings);
+  return {
+    protocol: runtime.protocol ?? null,
+    preset: runtime.preset,
+    textPromptFormat: runtime.textPromptFormat ?? null,
+    splitThinkTags: runtime.splitThinkTags ?? false,
+    auth: runtime.auth,
+    headers: runtime.headers,
+    timeouts: runtime.timeouts,
+    allowInsecureHttp: runtime.allowInsecureHttp,
+    tokenProbabilities: runtime.tokenProbabilities,
+    effort: runtime.effort,
+    thinkingMode: runtime.thinkingMode ?? null,
+    reasoning: runtime.reasoning ?? null,
+    keepReasoning: runtime.keepReasoning ?? null,
+    continuationPromptLayout: runtime.continuationPromptLayout ?? null,
+    capabilities: runtime.capabilities,
+    sampling: runtime.sampling
+  };
+}
+
 /** Return the server-owned token that binds a paid check to its plan. The
  * descriptor includes the aggregate version, transformed utility settings,
  * selected prose and Fact States, and the exact batch membership. */
@@ -102,7 +117,6 @@ export function factConsistencyPlanToken(
   batches: readonly (readonly FactConsistencyBatch[] | null)[],
   settings: GenerationSettings
 ): string {
-  const runtime = providerRuntimeFor(settings);
   const descriptor = {
     aggregateVersion,
     request: {
@@ -111,22 +125,7 @@ export function factConsistencyPlanToken(
       scope: request.scope
     },
     settings,
-    runtime: {
-      protocol: runtime.protocol ?? null,
-      preset: runtime.preset,
-      textPromptFormat: runtime.textPromptFormat ?? null,
-      splitThinkTags: runtime.splitThinkTags ?? false,
-      auth: runtime.auth,
-      headers: runtime.headers,
-      timeouts: runtime.timeouts,
-      allowInsecureHttp: runtime.allowInsecureHttp,
-      tokenProbabilities: runtime.tokenProbabilities,
-      reasoning: runtime.reasoning ?? null,
-      keepReasoning: runtime.keepReasoning ?? null,
-      continuationPromptLayout: runtime.continuationPromptLayout ?? null,
-      capabilities: runtime.capabilities,
-      sampling: runtime.sampling
-    },
+    runtime: factCheckConnection(settings),
     parts: parts.map((part, index) => ({
       partId: part.partId,
       takeId: part.takeId,
