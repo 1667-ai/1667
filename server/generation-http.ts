@@ -864,6 +864,7 @@ export async function rewriteNode(
   const requireLeftAnchor = plan.leftAnchor.length > 0 && plan.prompt.turns.at(-1)?.role !== "assistant";
   const output = new AnchoredOutputFilter(plan.leftAnchor, plan.rightAnchor, plan.endMarker, requireLeftAnchor, {
     beforeTail: plan.beforeTail,
+    spaceAfterPrefix: plan.spaceAfterPrefix,
     anchorWrapTag: `${tag}-right`
   });
   const spliceReplacement = (streamed: string) => rewriteReplacement({
