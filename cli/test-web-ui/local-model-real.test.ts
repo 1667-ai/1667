@@ -56,7 +56,7 @@ async function write(page: Page, direction: string, index: number, name: string)
       first = Date.now() - sent;
       await shot(page, `${name}-streaming`);
     }
-    const idle = (await page.getByRole("button", { name: "Continue" }).count()) === 1;
+    const idle = (await page.getByRole("button", { name: "Continue", exact: true }).count()) === 1;
     if (first !== null && idle) break;
     if (Date.now() - sent > 900_000) throw new Error(`no part after 15 minutes: ${text}`);
   }

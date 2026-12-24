@@ -169,8 +169,9 @@ test("one button downloads a model, runs it, and Continue writes with it, also a
   expect(document.connections[model.connectionId]!.preset).toBe("llama-cpp");
   await page.context().close();
 
-  // The model stops with 1667 and starts with it.
-  web.child.kill("SIGTERM");
+  // The model stops with 1667 and starts with it. SIGINT is the Ctrl+C that
+  // `1667 web` names as the way to stop.
+  web.child.kill("SIGINT");
   expect({ ...await web.exit, stderr: web.stderrText() }).toEqual({ code: 0, signal: null, stderr: "" });
   expect(await answers(files.port)).toBeFalse();
   // A 1667 that is killed leaves its model behind. The next one replaces it.
