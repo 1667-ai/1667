@@ -431,12 +431,6 @@ export class WebBridgeTransport implements StoryWorkerTransport {
     this.socket.send(encodeBridgeMessage(message));
   }
 
-  private failOne(pending: PendingCall, error: Error): void {
-    pending.abortCleanup?.();
-    this.removePending(pending);
-    pending.reject(error);
-  }
-
   private failAll(error: Error): void {
     const pending = new Set([
       ...this.pendingByCall.values(),

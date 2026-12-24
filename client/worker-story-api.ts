@@ -9,7 +9,6 @@ import {
   storyAggregateVersionIsAtLeast,
   type StoryAggregateVersion
 } from "../shared/story-aggregate-version.js";
-import type { ProviderRecoveryContext } from "../shared/provider-recovery.js";
 import {
   requireTakeRevision,
   textHash,
@@ -22,9 +21,7 @@ import type { StoryPayload, StorySummary } from "../shared/types.js";
 import { normalizeMarkdownDefaultTitle } from "../shared/import-markdown-wire.js";
 import type { SaveSettingsCommand } from "../shared/settings-v2-types.js";
 import type {
-  AsideAskRequest,
   AsideAskResponse,
-  AsideReadRequest,
   AsideReadResponse,
   AsideLegacyReadResponse,
   AsideSessionMutationRequest,
