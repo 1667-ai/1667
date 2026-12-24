@@ -58,6 +58,7 @@ import { renderArchiveImportPanel } from "./archive-import-panel.js";
 import { renderImageAttachPanel } from "./image-attach-panel.js";
 import { renderProfileTransferPanel } from "./profile-transfer-panel.js";
 import { renderFactSuggestionsPanel } from "./fact-suggestions-panel.js";
+import { renderDependencies } from "./fact-dependencies.js";
 import { renderFactConsistencyPanel } from "./fact-consistency-panel.js";
 
 export { SETTINGS_FOOTER_ACTIONS } from "./settings-panel-footers.js";
@@ -143,6 +144,9 @@ export function renderPanels(
   // Route by its active mode before testing dormant panel state.
   if (state.mode === "COMMANDS" && state.commands !== null) {
     composition = renderCommands(dimPage(base), local, width, height);
+  }
+  else if (state.mode === "FACT-DEPENDENCIES" && local.factDependencies) {
+    composition = renderDependencies(base, local.factDependencies, local.payload, width, height);
   }
   else if (state.mode === "FACT-SUGGESTIONS") {
     const suggestions = local.factSuggestions?.get(local.payload.id);

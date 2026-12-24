@@ -1,0 +1,57 @@
+import { expect, test } from "bun:test";
+import { adoptSameStoryPayload, adoptStoryState } from "../src/story-adoption.js";
+import { withTerminal } from "./fact-state-suggestions-fixture.js";
+
+test("the Fact dependency panel checks both takes and rewrites only the selected one", async () => {
+  await withTerminal(async ({ api, state, id, press, cache, panel }) => {
+    const initial = await api.createNode(id, { parentId: null, text: "The gate was locked." });
+    const first = initial.path[0]!;
+    const forked = await api.createNode(id, { parentId: null, text: "The gate was bolted." });
+    adoptSameStoryPayload(state, forked, cache);
+    const saved = await api.patchFact(id, forked.facts[0]!.id, { text: "The gate is open." });
+    adoptSameStoryPayload(state, saved, cache, forked.facts[0]!.id);
+    const open = async () => {
+      await press("p", true);
+      for (const key of "dependent") await press(key);
+      await press("return");
+    };
+    await press("x");
+    await open();
+    expect(panel()).toContain("2 matching parts");
+    expect(panel()).toContain("1 model request");
+    await press("return");
+    expect(panel()).toContain("y check");
+    await press("y");
+    expect(panel()).toContain("The gate was locked.");
+    expect(panel()).toContain("The gate was bolted.");
+    expect(panel()).toContain("other line");
+    expect(await api.loadStory(id)).toEqual(saved);
+    await press("escape");
+    const other = await api.createStory("Another story");
+    adoptStoryState(state, other, cache);
+    adoptSameStoryPayload(state, await api.createNode(other.id, { parentId: null, text: "Elsewhere." }), cache);
+    adoptStoryState(state, await api.loadStory(id), cache);
+    await open();
+    expect(panel()).toContain("The gate was locked.");
+    await press("return");
+    expect(state.payload.path[0]!.id).toBe(first.id);
+    await press("return");
+    await press("return");
+    expect(panel()).toContain("rewrite as new take");
+    await press("p");
+    expect(panel()).toContain("y check");
+    await press("escape");
+    expect(panel()).toContain("The gate was locked.");
+    await press("p");
+    expect(panel()).toContain("y check");
+    await press("y");
+    expect(panel()).toContain("The gate was locked.");
+    const history = state.history.slice();
+    await press("r");
+    expect(state.history).toEqual(history);
+    const result = await api.loadStory(id);
+    expect(result.nodes).toHaveLength(3);
+    expect(result.path[0]!.id).not.toBe(first.id);
+    expect(result.nodes.find(node => node.id === first.id)?.preview).toBe(first.text);
+  });
+}, 30000);

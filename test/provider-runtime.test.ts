@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { factConsistencySettings } from "../server/fact-consistency-prompts.js";
 import test from "node:test";
 import { ProviderError } from "../server/errors.js";
 import {
@@ -148,10 +149,9 @@ test("stored bearer and named-header credentials resolve and enter redaction", (
       environment: {},
       storedSecrets: new Map([[auth.secretId, secret]])
     });
-    const resolved = resolveProviderHeaders(
-      attachProviderRuntime(baseSettings(), runtime),
-      {}
-    );
+    const settings = attachProviderRuntime(baseSettings(), runtime);
+    const resolved = resolveProviderHeaders(settings, {});
+    assert.deepEqual(resolveProviderHeaders(factConsistencySettings(settings), {}), resolved);
     assert.deepEqual(resolved.headers, expected);
     assert.deepEqual(resolved.secrets, [secret]);
     assert.equal(

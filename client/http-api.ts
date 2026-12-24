@@ -35,6 +35,7 @@ import {
 import { storyFieldApi } from "./api-story-fields.js";
 import {
   decodeFactConsistencyPlanResponse,
+  decodeFactDependencyReport,
   decodeFactStateProposals,
   decodeFactConsistencyCheckResponse,
   decodeFactConsistencyRunResponse
@@ -661,6 +662,10 @@ export function createApi(
       { partId, genId, expectedTextHash, expectedAggregateVersion },
       HTTP_GENERATION_REQUEST_TIMEOUT_MS
     ),
+    factDependencies: ({ storyId, ...body }, signal) => request(
+      "POST", `/api/stories/${storyId}/fact-dependencies`, decodeFactDependencyReport,
+      body, HTTP_FACT_CONSISTENCY_REQUEST_TIMEOUT_MS, undefined, signal
+    ),
     storyConcepts: async (storyId, scope, partId, signal, reviewedVersion) => request(
       "POST", `/api/stories/${storyId}/concepts`, decodeConceptReport,
       { scope, partId, reviewedVersion: requireTakeRevision(reviewedVersion) },
@@ -980,11 +985,11 @@ export function createApi(
       `/api/stories/${storyId}/facts`,
       body
     ),
-    patchFact: (storyId, factId, body) => mutateStoryPayload(
+    patchFact: (storyId, factId, body, reviewedVersion) => mutateStoryPayload(
       storyId,
       "PATCH",
       `/api/stories/${storyId}/facts/${factId}`,
-      body
+      body, HTTP_REQUEST_TIMEOUT_MS, undefined, reviewedVersion
     ),
     deleteFact: (storyId, factId) => mutateStoryPayload(
       storyId,
@@ -997,16 +1002,17 @@ export function createApi(
       `/api/stories/${storyId}/facts/${factId}/states`,
       body, HTTP_REQUEST_TIMEOUT_MS, undefined, reviewedVersion
     ),
-    patchFactState: (storyId, factId, stateId, body) => mutateStoryPayload(
+    patchFactState: (storyId, factId, stateId, body, reviewedVersion) => mutateStoryPayload(
       storyId,
       "PATCH",
       `/api/stories/${storyId}/facts/${factId}/states/${stateId}`,
-      body
+      body, HTTP_REQUEST_TIMEOUT_MS, undefined, reviewedVersion
     ),
-    deleteFactState: (storyId, factId, stateId) => mutateStoryPayload(
+    deleteFactState: (storyId, factId, stateId, reviewedVersion) => mutateStoryPayload(
       storyId,
       "DELETE",
-      `/api/stories/${storyId}/facts/${factId}/states/${stateId}`
+      `/api/stories/${storyId}/facts/${factId}/states/${stateId}`,
+      undefined, HTTP_REQUEST_TIMEOUT_MS, undefined, reviewedVersion
     ),
     reorderFact: (storyId, factId, toIndex) => mutateStoryPayload(
       storyId,
@@ -1144,14 +1150,15 @@ export function createApi(
       versions.rememberPayload(result.payload);
       return result;
     },
-    rewriteNode: async (storyId, nodeId, body, onDelta, signal, onCommitted, callbacks) => {
+    rewriteNode: async (storyId, nodeId, body, onDelta, signal, onCommitted, callbacks, reviewedVersion) => {
       const done = await stream(
         storyId,
         `/api/stories/${storyId}/nodes/${nodeId}/rewrite`,
         body,
         onDelta,
         signal,
-        callbacks
+        callbacks,
+        reviewedVersion
       );
       if (done === null) return null;
       if (typeof done.nodeId !== "string") throw new Error("The server did not return the rewritten take.");

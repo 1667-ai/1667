@@ -24,7 +24,7 @@ export function handleFactsKey(event: KeyboardEvent<HTMLElement>, context: Facts
   if (event.defaultPrevented || event.nativeEvent.isComposing) return;
   const target = event.target as HTMLElement;
   // A dialog (the delete confirm) has its own keys.
-  if (target.closest("dialog") !== null) return;
+  if (target.closest("dialog") !== null || (target instanceof HTMLButtonElement && event.key === "Enter")) return;
   const inFilter = target === filterRef.current;
   if (!inFilter && (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement)) {
     return;

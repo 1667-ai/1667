@@ -1,9 +1,10 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { Fragment, useEffect, useRef, type RefObject } from "react";
 import { FACT_SCOPE_FILTERS, factTags, type FactScopeFilter } from "../../../shared/fact-view.js";
 import type { StoryFact, StoryPayload } from "../../../shared/types.js";
 import { useAppContext } from "../app/context.js";
 import { useStore } from "../app/store.js";
 import { Icon, ICONS } from "../ui/icons.js";
+import { DependencyCheck } from "../factcheck/DependencyCheck.js";
 import { FactEditor } from "./FactEditor.js";
 import { FactRow } from "./FactRow.js";
 import { FactStateProposals } from "./FactStateProposals.js";
@@ -62,7 +63,12 @@ export function FactsPanel(
           <span className="facts-count">{payload.facts.length} {payload.facts.length === 1 ? "fact" : "facts"}</span>
           <FactsBudget payload={payload} />
         </div>
-        {pick === null && <FactStateProposals key={payload.id} payload={payload} />}
+        {pick === null && (
+          <Fragment key={payload.id}>
+            <DependencyCheck payload={payload} />
+            <FactStateProposals payload={payload} />
+          </Fragment>
+        )}
         <div className="facts-scopes" role="group" aria-label="Scope">
           {FACT_SCOPE_FILTERS.map((scope) => (
             <button

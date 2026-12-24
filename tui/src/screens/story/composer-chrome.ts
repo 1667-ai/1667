@@ -52,7 +52,7 @@ export function renderComposerTop(
 
 /** Which prompt session, if any, owns the composer — drives the send/escape
  *  wording. `null` is the persistent Direct composer. */
-export type ComposerPromptKind = "retake" | "rewrite" | null;
+export type ComposerPromptKind = "retake" | "rewrite" | "rewrite-take" | null;
 
 export function renderComposerFooter(
   indent: string,
@@ -126,6 +126,7 @@ function composerFooterKeys(
   const key = (token: string, action: KeyAction, rank = 0): HintItem =>
     hintItem([segment(token, "chrome", { kind: "action", action })], rank);
   const send = promptKind === "retake" ? "enter retakes with this prompt"
+    : promptKind === "rewrite-take" ? "enter rewrites as new take"
     : promptKind === "rewrite" ? "enter rewrites in place"
     : "enter send";
   const escape = fullscreen ? "esc inline" : promptKind !== null ? "esc cancels" : "esc nav";

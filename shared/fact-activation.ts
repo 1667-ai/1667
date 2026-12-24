@@ -102,25 +102,11 @@ function selectActiveFactsForSource(
         window(fact.scanDepth ?? DEFAULT_FACT_SCAN_PARTS),
         ...(round === 0 ? [] : [recursion])
       ].filter((item): item is FactScanSegment => item !== null);
-      const primary = matchAny(fact.keys, scans, budget);
+      const primary = matchFactKeys(fact, scans, budget);
       if (primary.state !== "matched") {
         if (primary.state === "unevaluated") unevaluated.add(fact.id);
         else keyedMiss.add(fact.id);
         continue;
-      }
-      const secondary = fact.secondaryKeys ?? [];
-      const mode = fact.secondaryMode ?? "and";
-      if (secondary.length > 0) {
-        const gate = matchAny(secondary, scans, budget);
-        if (gate.state === "unevaluated") {
-          unevaluated.add(fact.id);
-          continue;
-        }
-        const gateMatched = gate.state === "matched";
-        if (gateMatched !== (mode === "and")) {
-          keyedMiss.add(fact.id);
-          continue;
-        }
       }
       fresh.push(fact);
       active.add(fact.id);
@@ -130,7 +116,7 @@ function selectActiveFactsForSource(
         kind: primary.kind,
         key: primary.key,
         round,
-        gate: secondary.length === 0 ? null : mode,
+        gate: fact.secondaryKeys?.length ? fact.secondaryMode ?? "and" : null,
         ...traceState(fact)
       });
     }
@@ -184,6 +170,18 @@ function scopeFacts(
   }
   return { facts: inScope, outOfScope, ended };
 }
+export function matchFactKeys(
+  fact: Pick<StoryFact, "keys" | "secondaryKeys" | "secondaryMode">,
+  scans: readonly FactScanSegment[],
+  budget: FactPatternBudget
+): FactKeyMatch {
+  const primary = matchAny(fact.keys, scans, budget);
+  if (primary.state !== "matched" || !fact.secondaryKeys?.length) return primary;
+  const gate = matchAny(fact.secondaryKeys, scans, budget);
+  if (gate.state === "unevaluated") return gate;
+  return (gate.state === "matched") === (fact.secondaryMode !== "not") ? primary : { state: "not-matched" };
+}
+
 function matchAny(
   keys: readonly string[],
   scans: readonly FactScanSegment[],
@@ -206,10 +204,7 @@ function matchAny(
     if (scans.some((scan) => factPatternMatches(compiled, scan.text, budget, scan.before))) {
       return { state: "matched", kind: "regex", key };
     }
-    if (budget.exhausted) {
-      skipped = true;
-      break;
-    }
+    if (budget.exhausted) skipped = true;
   }
   return skipped ? { state: "unevaluated" } : { state: "not-matched" };
 }

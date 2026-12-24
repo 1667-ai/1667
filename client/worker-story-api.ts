@@ -432,10 +432,10 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       { storyId, body },
       { expectedAggregateVersion: await expectedVersion(storyId) }
     )),
-    patchFact: async (storyId, factId, body) => rememberPayload(await transport.call(
+    patchFact: async (storyId, factId, body, reviewedVersion) => rememberPayload(await transport.call(
       "patchFact",
       { storyId, factId, body },
-      { expectedAggregateVersion: await expectedVersion(storyId) }
+      { expectedAggregateVersion: reviewedVersion ?? await expectedVersion(storyId) }
     )),
     deleteFact: async (storyId, factId) => rememberPayload(await transport.call(
       "deleteFact",
@@ -447,15 +447,15 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       { storyId, factId, body },
       { expectedAggregateVersion: reviewedVersion ?? await expectedVersion(storyId) }
     )),
-    patchFactState: async (storyId, factId, stateId, body) => rememberPayload(await transport.call(
+    patchFactState: async (storyId, factId, stateId, body, reviewedVersion) => rememberPayload(await transport.call(
       "patchFactState",
       { storyId, factId, stateId, body },
-      { expectedAggregateVersion: await expectedVersion(storyId) }
+      { expectedAggregateVersion: reviewedVersion ?? await expectedVersion(storyId) }
     )),
-    deleteFactState: async (storyId, factId, stateId) => rememberPayload(await transport.call(
+    deleteFactState: async (storyId, factId, stateId, reviewedVersion) => rememberPayload(await transport.call(
       "deleteFactState",
       { storyId, factId, stateId },
-      { expectedAggregateVersion: await expectedVersion(storyId) }
+      { expectedAggregateVersion: reviewedVersion ?? await expectedVersion(storyId) }
     )),
     reorderFact: async (storyId, factId, toIndex) => rememberPayload(await transport.call(
       "reorderFact",
@@ -516,6 +516,10 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       await transport.call("getTakeLine", { storyId, nodeId }),
     // The decoders load before the call is sent: a paid check must never run
     // and then fail to read its own answer.
+    factDependencies: async (input, signal) => {
+      const decoders = await factConsistencyDecoders();
+      return decoders.decodeFactDependencyReport(await transport.call("factDependencies", input, { signal }));
+    },
     suggestFactStates: async (input) => {
       const decoders = await factConsistencyDecoders();
       return decoders.decodeFactStateProposals(await transport.call("suggestFactStates", input));
@@ -887,7 +891,7 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
           : { payload: rememberPayload(result.payload), droppedFacts: result.droppedFacts };
       });
     },
-    rewriteNode: async (storyId, nodeId, body, onDelta, signal, onCommitted, callbacks: StreamCallbacks = {}) => {
+    rewriteNode: async (storyId, nodeId, body, onDelta, signal, onCommitted, callbacks: StreamCallbacks = {}, reviewedVersion) => {
       const { onStopped, onReasoning, onReasoningStopped } = callbacks;
       return await runProviderMutation(storyId, async () => {
         const result = await transport.call(
@@ -899,7 +903,7 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
             ...(onReasoning === undefined ? {} : { onReasoning }),
             ...(onReasoningStopped === undefined ? {} : { onReasoningStopped }),
             signal,
-            expectedAggregateVersion: await expectedVersion(storyId)
+            expectedAggregateVersion: reviewedVersion ?? await expectedVersion(storyId)
           }
         );
         if (result !== null) {

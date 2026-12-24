@@ -179,7 +179,7 @@ export async function factSuggestionAction(
         text: change.text, anchorPartId: change.partId
       }, target.reviewedVersion);
       if (!task.storyCurrent()) return;
-      adoptSameStoryPayload(state, updated, context.cache);
+      adoptSameStoryPayload(state, updated, context.cache, change.factId);
       dismiss();
       report("Fact State saved at part " + target.partNumber);
     } catch (error) {

@@ -1,3 +1,4 @@
+import type { FactDependencyReport, FactDependencyRequest } from "./fact-dependencies.js";
 import type { TakeComparison, TakeMerge, TakePair } from "./take-merge.js";
 import type { StoryDirection } from "./story-advisors.js";
 import type {
@@ -99,7 +100,8 @@ export const PRE_ADVISORS_WORKER_PROTOCOL_VERSION = 16;
 export const PRE_TAKE_MERGE_WORKER_PROTOCOL_VERSION = 17;
 /** Last worker protocol before concept settings and passage analysis. */
 export const PRE_CONCEPTS_WORKER_PROTOCOL_VERSION = 18;
-export const WORKER_PROTOCOL_VERSION = 19;
+export const PRE_FACT_DEPENDENCIES_WORKER_PROTOCOL_VERSION = 19;
+export const WORKER_PROTOCOL_VERSION = 20;
 /** Exact provider recovery changes the status and acknowledgement inputs. */
 export const MUTATION_INPUT_PROTOCOL_VERSION = WORKER_PROTOCOL_VERSION;
 export const WORKER_BUILD_IDENTITY = AI_1667_BUILD_IDENTITY;
@@ -147,6 +149,7 @@ export function isCurrentWorkerInputProtocolVersion(
     || value === PRE_ADVISORS_WORKER_PROTOCOL_VERSION
     || value === PRE_TAKE_MERGE_WORKER_PROTOCOL_VERSION
     || value === PRE_CONCEPTS_WORKER_PROTOCOL_VERSION
+    || value === PRE_FACT_DEPENDENCIES_WORKER_PROTOCOL_VERSION
     || value === WORKER_PROTOCOL_VERSION;
 }
 
@@ -165,6 +168,7 @@ export interface WorkerMethodContract {
   searchStories: { input: SearchRequest; output: SearchResponse };
   createStory: { input: { title?: string }; output: StoryPayload };
   loadStory: { input: { id: string }; output: StoryPayload };
+  factDependencies: { input: FactDependencyRequest; output: FactDependencyReport };
   suggestFactStates: { input: FactStateProposalRequest; output: FactStateProposal[] };
   planFactConsistency: {
     input: { storyId: string; focusedPartId: string; scope: FactConsistencyScope };
@@ -494,6 +498,7 @@ export const GENERATION_METHODS: ReadonlySet<WorkerMethod> = new Set([
   "compareTakes",
   "summarizeChapter",
   "suggestFactStates",
+  "factDependencies",
   "checkFactConsistency"
 ]);
 
@@ -763,7 +768,7 @@ export type WorkerToMainMessage =
 
 const METHODS: ReadonlySet<string> = new Set<WorkerMethod>([
   "listStories", "listStoriesPage", "searchStories", "createStory", "loadStory",
-  "planFactConsistency", "checkFactConsistency", "getFactConsistencyRun", "suggestFactStates",
+  "planFactConsistency", "checkFactConsistency", "getFactConsistencyRun", "suggestFactStates", "factDependencies",
   "suggestDirections",
   "storyConcepts",
   "compareTakes",

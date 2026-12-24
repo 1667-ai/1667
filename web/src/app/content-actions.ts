@@ -5,7 +5,8 @@ import { createContextActions, type ContextActions } from "../context/actions.js
 import { createEditorActions, type EditorActions } from "../editor/actions.js";
 import { createFactActions, type FactActions } from "../facts/index.js";
 import { createImportActions, type ImportActions } from "../imports/actions.js";
-import { createFactCheckActions, type FactCheckActions } from "../factcheck/actions.js";
+import type { FactCheckActions, FactCheckActionDependencies } from "../factcheck/actions.js";
+import { catchAtBoundary, runAction } from "./toasts.js";
 import { createTakeMergeActions } from "../generation/take-merge.js";
 import { createDirectionActions } from "../generation/directions.js";
 import { createGenerationActions, type GenerationActions } from "../generation/actions.js";
@@ -46,6 +47,30 @@ function createLazySettings(store: Store<AppState>): LazySettingsActions {
       return (loaded as unknown as Record<string, unknown>)[key];
     }
   });
+}
+
+/** Only download the Fact check actions when the writer asks for a check
+ * or selects a finding. Do not apply a delayed command to another story. */
+function createLazyFactChecks(store: Store<AppState>, deps: FactCheckActionDependencies): FactCheckActions {
+  let loaded: FactCheckActions | undefined;
+  const invoke = (run: (actions: FactCheckActions) => void | Promise<void>) => {
+    const { story } = store.get();
+    return catchAtBoundary(() => runAction(store, "Fact check", async () => {
+      if (!loaded) {
+        const { createFactCheckActions } = await import("../factcheck/actions.js");
+        loaded ??= createFactCheckActions(store, deps);
+      }
+      if (store.get().story === story) await run(loaded);
+    }));
+  };
+  return {
+    start: scope => invoke(actions => actions.start(scope)),
+    show: () => invoke(actions => actions.show()),
+    select: row => { void invoke(actions => actions.select(row)); },
+    // Only a loaded check can open the confirmation.
+    cancel: () => loaded?.cancel(),
+    confirm: async () => loaded?.confirm()
+  };
 }
 
 export interface ContentActions {
@@ -114,7 +139,7 @@ export function createContentActions(
   const editor = createEditorActions(store, { story });
   const tags = createTagActions(store, { story });
   const chapters = createChapterActions(store, { story });
-  const factCheck = createFactCheckActions(store, { story, panel });
+  const factCheck = createLazyFactChecks(store, { story, panel });
   const aside = { ...createAsideActions(store, { story, panel }), ...createAsideUseActions(store, { story, compose, facts, panel }) };
   const imports = createImportActions(store, { story, library });
   const notes = createNotesActions(store, { story });

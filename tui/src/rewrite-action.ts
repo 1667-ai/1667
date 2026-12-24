@@ -1,3 +1,4 @@
+import { changeCurrent } from "../../shared/fact-dependencies.js";
 import { refreshRejectedContext } from "./runtime-settings.js";
 import { isDeepStrictEqual } from "node:util";
 import { requestFactSuggestions } from "./fact-suggestions.js";
@@ -100,8 +101,7 @@ export async function submitRewriteComposer(
   prompt: RetakePromptSession,
   intent: Extract<PromptIntent, { kind: "rewrite" }>,
   instruction: string,
-  /** Absent means "in-place" — the ordinary send. `"take"` only ever arrives
-   *  from the composer's second fixed key (story-actions.ts's composeAction). */
+  /** Ordinary sends default to in-place. Dependency rewrites always create a take. */
   destination?: RewriteDestination
 ): Promise<void> {
   const resolved = resolveRewriteRange(state.payload, prompt.nodeId, intent.start, intent.end, intent.expected);
@@ -110,8 +110,15 @@ export async function submitRewriteComposer(
     state.toast = resolved.error;
     return;
   }
+  // A restored dependency draft still refers to the whole part and the Fact
+  // as reviewed. A substring match alone would allow an appended take.
+  if (intent.dependency && (!state.payload.aggregateVersion || resolved.node.text !== intent.expected
+    || intent.dependency.change !== state.factDependencies?.change || !changeCurrent(intent.dependency.change, state.payload))) {
+    state.toast = "This finding is out of date. Check the Fact again.";
+    return;
+  }
   await context.backend.run("rewriting prose", async (task) => {
-    if (instruction.trim().length > 0) {
+    if (instruction !== intent.dependency?.instruction && instruction.trim().length > 0) {
       state.history.push(instruction);
       if (!state.demo) {
         source.config = recordHumanWords(source.config, humanWordsOf(instruction));
@@ -151,6 +158,8 @@ async function runSelectionRewrite(
 ): Promise<void> {
   const node = target.node;
   const reviewedFacts = state.payload.facts;
+  const intent = pendingDraft.kind === "retake" ? pendingDraft.retakePrompt.intent : null;
+  const reviewedVersion = intent?.kind === "rewrite" && intent.dependency ? state.payload.aggregateVersion : undefined;
   const controller = new AbortController();
   // Unlike generate(), this never re-checks state.abort: ActionRuntime.run
   // refuses a second task while state.backendTask is set, and this task
@@ -247,7 +256,8 @@ async function runSelectionRewrite(
           // that visible adoption happens.
           return false;
         }
-      }
+      },
+      reviewedVersion
     );
     if (controller.signal.aborted) {
       return await settleStoppedRewrite(
@@ -350,6 +360,7 @@ async function runSelectionRewrite(
       } else {
         restorePendingGenerationDraft(state, pendingDraft, task.interactionCurrent());
         state.toast = error instanceof Error ? error.message : String(error);
+        if (reviewedVersion) await reloadAfterStop(state, source, task.storyId, task.storyCurrent, context.cache);
         await refreshRejectedContext(state, source, error);
       }
     }

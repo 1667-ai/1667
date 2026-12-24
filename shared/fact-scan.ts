@@ -64,9 +64,9 @@ export function windowScanSegments(
 export function boundedSegment(parts: readonly string[], max = MAX_FACT_SCAN_UTF16): FactScanSegment | null {
   const source = parts.filter(hasFactScanText).join("\n\n");
   if (source.length === 0) return null;
-  if (source.length <= max) return segment(source, null);
+  if (source.length <= max) return factScanSegment(source, null);
   const start = suffixStart(source, source.length - max);
-  return segment(source.slice(start), scalarBefore(source, start));
+  return factScanSegment(source.slice(start), scalarBefore(source, start));
 }
 export function recursionScanSegment(texts: readonly string[]): FactScanSegment | null {
   return boundedSegment(fairShareTexts(texts, MAX_FACT_RECURSION_UTF16), MAX_FACT_RECURSION_UTF16);
@@ -171,7 +171,7 @@ function skipPartialWord(text: string, start: number): number {
   }
   return index;
 }
-function segment(text: string, before: string | null): FactScanSegment {
+export function factScanSegment(text: string, before: string | null): FactScanSegment {
   return { text: text.normalize("NFC"), folded: normalizeFactText(text), before };
 }
 function hasFactScanText(text: string): boolean {

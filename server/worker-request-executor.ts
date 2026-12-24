@@ -396,6 +396,8 @@ async function invokeReadOnly(
     case "searchStories": return await service.searchStories(input, signal);
     case "loadStory":
       return await service.loadStory(requireString(input.id, "id"));
+    case "factDependencies":
+      return await service.factDependencies(input, signal);
     case "suggestFactStates":
       return await service.suggestFactStates(input, signal);
     case "storyConcepts":

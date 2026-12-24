@@ -1,3 +1,5 @@
+import type { FactChange } from "../../../shared/fact-dependencies.js";
+import type { DependencyFindings } from "../../../client/fact-dependencies.js";
 import type { FactConsistencyPlan } from "../../../client/fact-consistency-api.js";
 import type { FactConsistencyRun, FactConsistencyScope } from "../../../shared/fact-consistency-contract.js";
 
@@ -26,10 +28,11 @@ export interface FactCheckRunning {
 
 export interface FactCheckFindings {
   readonly storyId: string;
-  readonly run: FactConsistencyRun;
+  readonly run: FactConsistencyRun | DependencyFindings;
 }
 
 export interface FactCheckState {
+  readonly change?: FactChange | null;
   readonly confirm: FactCheckConfirm | null;
   readonly running: FactCheckRunning | null;
   readonly findings: FactCheckFindings | null;

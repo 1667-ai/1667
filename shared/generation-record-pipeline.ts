@@ -111,6 +111,7 @@ const OPERATION_WORD: Readonly<Record<PromptOperation, string>> = {
   summary: "summary",
   aside: "aside",
   "fact-check": "Fact check",
+  "fact-dependencies": "Fact dependencies",
   "fact-state-proposals": "Fact State proposals"
 };
 

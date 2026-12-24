@@ -412,6 +412,31 @@ Fact consistency findings never enter Write prompts. Continue, Direct,
 Retake, Rewrite, title, and summary builders cannot read a Fact consistency
 run. Only the Fact consistency result reader can load its findings.
 
+## Find dependent parts
+
+A dependent part is a story part that can depend on the previous Fact State.
+The HTTP route is `POST /api/stories/:id/fact-dependencies`.
+The worker method is `factDependencies`.
+
+1. Send `factId`, `stateId`, `previous`, and `expectedAggregateVersion`.
+   For `previous`, supply the previous `anchorPartId` and `text`.
+   Use a null Anchor for a story-wide state.
+   Use null text for an End State.
+   For a new state, set `previous` to null.
+2. Show the writer the part count and the request count.
+3. After confirmation, send the same request with the returned `planToken`.
+
+The first request does not use a model. The second request uses the
+`utility` Generation Profile. Each model request contains the Fact Name,
+the previous and current values, and up to 12 matching parts.
+The server checks each part number against that request.
+If a quote is missing or incorrect, the server shows text from the start of the part.
+The `unchecked` count includes parts that exceed the model limits and parts in failed requests.
+The check does not change the story.
+
+For a Rewrite, the client checks the selected take against its text hash.
+The client sends the complete part and sets `destination` to `take`.
+
 ## Fact State proposals
 
 The TUI and the web UI can request Fact State proposals after Continue,
