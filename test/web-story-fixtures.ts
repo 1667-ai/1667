@@ -108,7 +108,7 @@ export function connectedState(api: StoryApi): ConnectionState {
   };
   return {
     kind: "connected",
-    status: { project: "test", version: "0.0.0" },
+    status: { project: "test", projectName: "test", version: "0.0.0" },
     api,
     dismissArchivedMutation: async () => undefined,
     readingPositions

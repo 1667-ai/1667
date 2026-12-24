@@ -41,7 +41,7 @@ function summary(id: string): StorySummary {
 function connectedState(api: Partial<StoryApi>): ConnectionState {
   return {
     kind: "connected",
-    status: { project: "test", version: "0.0.0" },
+    status: { project: "test", projectName: "test", version: "0.0.0" },
     api: api as unknown as StoryApi,
     dismissArchivedMutation: async () => undefined,
     readingPositions: {} as unknown as ReadingPositionSync

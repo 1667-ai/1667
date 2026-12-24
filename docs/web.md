@@ -49,6 +49,9 @@ Use these options to change the start:
 | `--port <n>` | Use this port. The default is a free port. |
 | `--no-open` | Do not open the browser. |
 
+The sidebar shows the name of the project folder. The machine-wide project has
+the name "My stories". Put the pointer on the name to see the full path.
+
 Press Ctrl+C to stop the command. The command closes the page and releases the
 project lock.
 
@@ -445,6 +448,11 @@ web UI handles. The web UI differs from the TUI in these ways:
   story, and its map.
 
 ## Settings and API keys
+
+A new project has no model. Until you connect one, Continue writes sample text.
+The composer shows a line that tells you this. Select "Connect a model" to open
+the Connection section of the settings. The line goes away when you save a
+provider.
 
 Open the settings and choose the provider. Type the API key in the API key
 field. Choose Save.

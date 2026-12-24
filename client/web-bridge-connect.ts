@@ -27,7 +27,10 @@ export interface WebBridgeStorage {
 }
 
 export interface WebBridgeStatus {
+  /** The path of the project root. */
   readonly project: string;
+  /** The name of the project for the writer. */
+  readonly projectName: string;
   readonly version: string;
   /** Whether the server's platform supports plain-HTTP local providers. The
    * server always sends it; it is optional so a test status can omit it. */

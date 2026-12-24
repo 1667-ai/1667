@@ -5,6 +5,17 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+- **The `1667` command works in each new terminal on macOS and Linux.** The
+  Shell Installer adds its directory to `PATH` in your zsh or bash profile. It
+  shows the name of each file that it changes. Before, a new Mac showed "command
+  not found". To keep your profile as it is, set `AI_1667_SKIP_PATH_UPDATE=1`
+  when you run the Shell Installer.
+- **The web UI tells you when no model is connected.** A new project writes
+  sample text until you connect a model. The composer now shows this. Select
+  **Connect a model** to open the Connection section of the settings.
+- **`1667 web --global` shows the project name "My stories".** Before, the sidebar
+  showed the name of a system folder.
+
 ## 0.12.1-beta.1 - 2026-12-24
 
 - **Use concept tags to find related passages.** Select **concept tags** in

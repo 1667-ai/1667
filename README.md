@@ -27,13 +27,28 @@ On macOS or Linux, use the Shell Installer:
 curl -fsSL https://1667.ai/install.sh | sh
 ```
 
+The Shell Installer puts 1667 in `~/.local/bin`. It adds this directory to
+`PATH` in your zsh or bash profile. It shows the name of each file that it
+changes. Open a new terminal. Then start 1667 with this command:
+
+```sh
+1667
+```
+
+To keep your shell profile as it is, install with this command:
+
+```sh
+curl -fsSL https://1667.ai/install.sh | AI_1667_SKIP_PATH_UPDATE=1 sh
+```
+
 On Windows x64, use the PowerShell Installer:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -c "irm https://1667.ai/install.ps1 | iex"
 ```
 
-After installation, open a new PowerShell window. Start 1667 with this command:
+After installation on Windows, open a new PowerShell window. Start 1667 with
+this command:
 
 ```powershell
 1667.exe

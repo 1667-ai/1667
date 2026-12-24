@@ -23,7 +23,7 @@ export function demoConnection(): Extract<ConnectionState, { kind: "connected" }
   };
   return {
     kind: "connected",
-    status: { project: "demo", version: "demo" },
+    status: { project: "demo", projectName: "demo", version: "demo" },
     api: demoStoryApi(createDemoController()),
     readingPositions: createReadingPositionSync(readingPositionsApi),
     // The demo never archives a mutation, so it has no recovery warning to
