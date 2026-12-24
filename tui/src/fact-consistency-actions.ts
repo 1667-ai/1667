@@ -14,6 +14,11 @@ export type FactConsistencySurface =
   | {
       readonly phase: "running";
       readonly preflight: FactConsistencyPreflight;
+      /** Finished model requests. Absent until the backend reports the first
+       * one; an HTTP backend reports none. */
+      readonly finishedRequests?: number;
+      /** The writer asked for a stop that the backend has not settled yet. */
+      readonly stopping?: boolean;
     }
   | {
       readonly phase: "results";
@@ -22,11 +27,12 @@ export type FactConsistencySurface =
       readonly cursor: number;
     };
 
-export type FactConsistencyKey = "up" | "down" | "enter" | "escape";
+export type FactConsistencyKey = "up" | "down" | "enter" | "escape" | "stop";
 
 export type FactConsistencyAction =
   | { readonly kind: "confirm" }
   | { readonly kind: "close" }
+  | { readonly kind: "stop" }
   | { readonly kind: "move"; readonly cursor: number }
   | { readonly kind: "open"; readonly partId: string }
   | { readonly kind: "none" };
@@ -71,6 +77,9 @@ export function factConsistencyKeyAction(
   key: FactConsistencyKey
 ): FactConsistencyTransition {
   if (key === "escape") return { surface, action: { kind: "close" } };
+  if (surface.phase === "running" && key === "stop") {
+    return { surface: { ...surface, stopping: true }, action: { kind: "stop" } };
+  }
   if (surface.phase === "confirm" && key === "enter") {
     return { surface: runningFactConsistency(surface.preflight), action: { kind: "confirm" } };
   }

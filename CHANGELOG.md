@@ -39,6 +39,11 @@ This file records notable changes to 1667. Product terms use the definitions in
   settings to `low`, `medium`, or `high`.
 - **1667 shows the thoughts of a model in Ollama.** Before, the page showed
   "Waiting…" while the model wrote its thought.
+- **A Fact consistency check shows its progress, and you can stop it.** Before,
+  the web UI and the terminal UI showed no progress, and you could not stop a
+  check. Now you see how many model requests are complete. In the web UI, choose
+  **Stop** or press `Esc`. In the terminal UI, press `x` in the panel of the
+  check. A stopped check saves no findings.
 - **The web UI downloads less before it opens.** The first download is 13 KB
   smaller. The list of keys and the context meter now load when you use them.
 

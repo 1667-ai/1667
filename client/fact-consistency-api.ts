@@ -38,7 +38,14 @@ export interface FactConsistencyCheckResult {
  * worker protocol rolls out. Live and demo adapters provide all three. */
 export interface FactConsistencyApi {
   planFactConsistency(input: FactConsistencyInput): Promise<FactConsistencyPlan>;
-  checkFactConsistency(input: FactConsistencyCheckInput): Promise<FactConsistencyCheckResult>;
+  /** `onProgress` gets the number of finished model requests, of the plan's
+   * `requestCount`. An aborted `signal` stops the check: it answers `null` and
+   * stores no findings. */
+  checkFactConsistency(
+    input: FactConsistencyCheckInput,
+    onProgress?: (finishedRequests: number) => void,
+    signal?: AbortSignal
+  ): Promise<FactConsistencyCheckResult | null>;
   getFactConsistencyRun(storyId: string): Promise<FactConsistencyRun | null>;
 }
 

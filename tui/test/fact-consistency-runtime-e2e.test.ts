@@ -106,6 +106,7 @@ test("keeps a newer same-story payload when a Fact response arrives late", async
     scope: "chapter",
     planToken
   });
+  if (oldResult === null) throw new Error("Fact check was stopped");
   const oldFindingPartId = oldResult.run.parts.find((part) => part.findings.length > 0)?.partId;
   if (oldFindingPartId === undefined) throw new Error("Fact check returned no finding part");
   const original = state.payload.path.find(({ id }) => id === oldFindingPartId);
@@ -208,7 +209,7 @@ test("keeps an existing Direct draft when Fact consistency is running", async ()
   expect(checks).toBe(1);
   expect(state.mode).toBe("COMPOSE");
   expect(state.composer.text).toBe("keep this draft");
-  expect(state.toast).toBe("Fact consistency check running · wait for it to finish");
+  expect(state.toast).toBe("Fact consistency check running · x in its panel stops it");
 
   pending.resolve(await check({
     storyId: state.payload.id,
@@ -289,7 +290,7 @@ test("keeps Aside readable while Fact consistency runs but blocks send and retak
 
   await press(key("r"));
   expect(retakes).toBe(0);
-  expect(state.toast).toBe("Fact consistency check running · wait for it to finish");
+  expect(state.toast).toBe("Fact consistency check running · x in its panel stops it");
 
   await press(key("tab"));
   if (state.aside === null) throw new Error("Aside did not open");
@@ -297,7 +298,7 @@ test("keeps Aside readable while Fact consistency runs but blocks send and retak
   await press(key("return"));
   expect(asks).toBe(0);
   expect(state.aside.composer.text).toBe("Can I ask while checking?");
-  expect(state.toast).toBe("Fact consistency check running · wait for it to finish");
+  expect(state.toast).toBe("Fact consistency check running · x in its panel stops it");
 
   pending.resolve(await check({
     storyId: state.payload.id,
@@ -527,4 +528,64 @@ test("retains a hidden failure for a visible retry", async () => {
   await press(key("return"));
   expect(attempts).toBe(2);
   expect(state.factConsistency?.surface.phase).toBe("results");
+});
+
+test("counts finished model requests, and x stops the check for the writer", async () => {
+  const source = demoAppSource();
+  const state = initialState(source, false);
+  const cache = createWrapCache<ProseStyle>();
+  let repaints = 0;
+  const repaint = () => { repaints += 1; };
+  const backend = new ActionRuntime(state, repaint);
+  source.api.planFactConsistency = async () => ({ partCount: 2, requestCount: 3, planToken });
+  let finish: (requests: number) => void = () => {};
+  let checks = 0;
+  source.api.checkFactConsistency = async (_input, onProgress, signal) => {
+    checks += 1;
+    finish = (requests) => onProgress?.(requests);
+    return await new Promise((resolve) => signal?.addEventListener("abort", () => resolve(null)));
+  };
+  // The provider start moves the story version, also when the check stops.
+  const load = source.api.loadStory;
+  const aggregateVersion = { kind: "v6" as const, revision: "9".padStart(20, "0") };
+  source.api.loadStory = async (id) => ({ ...await load(id), aggregateVersion });
+  const press = (event: KeyEvent) => handleKey(
+    event, state, source, cache, repaint, async () => undefined,
+    () => undefined, null, undefined, undefined, backend
+  );
+  const frame = () => frameText(renderStoryScreen(state, { width: 120, height: 30, wrapCache: cache }).lines);
+
+  await press(ctrlP());
+  await press(key("return"));
+  const running = press(key("return"));
+  expect(frame()).toContain("2 parts · 3 model requests in progress");
+  expect(frame()).toContain("x stop · esc close");
+
+  const before = repaints;
+  finish(1);
+  expect(repaints).toBeGreaterThan(before);
+  expect(frame()).toContain("1 of 3 model requests finished");
+
+  // Escape only hides the panel. The status line keeps the count.
+  await press(key("escape"));
+  expect(state.mode).toBe("NAV");
+  finish(2);
+  expect(frame()).toContain("working · Fact consistency 2/3");
+
+  await press(ctrlP());
+  await press(key("return"));
+  expect(frame()).toContain("2 of 3 model requests finished");
+  await press(key("x"));
+  await running;
+  expect(state.mode).toBe("NAV");
+  expect(state.toast).toBe("Fact consistency check stopped");
+  expect(state.payload.aggregateVersion).toEqual(aggregateVersion);
+  expect(frame()).not.toContain("working · Fact consistency");
+
+  // The story is free again: the same command plans a new check.
+  await press(ctrlP());
+  await press(key("return"));
+  expect(state.factConsistency?.surface.phase).toBe("confirm");
+  expect(checks).toBe(1);
+  backend.dispose();
 });

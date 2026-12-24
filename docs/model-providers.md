@@ -238,6 +238,13 @@ send one or more utility requests for each eligible selected take. 1667 uses
 more requests when it must split a large set of Fact States. It marks a story
 part as unchecked without a request when that story part alone does not fit.
 
+While the check runs, the panel shows how many model requests are complete. The
+count is not available when you connect to a backend with `--url`. Press `x` to
+stop the check. A stopped check saves no findings. The findings of the last
+complete check stay available. Press `Esc` to close the panel. The check then
+continues in the background. To stop it later, open the panel again from the
+command palette, and press `x`.
+
 The findings show the Fact Name, the exact prose quote, and the contradiction.
 Select a finding to open its story part. Press `f` to open the related Fact.
 A stale mark means that the checked take is no longer selected. It can also

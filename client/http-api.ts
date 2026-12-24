@@ -687,22 +687,31 @@ export function createApi(
       decodeFactConsistencyPlanResponse,
       { focusedPartId: input.focusedPartId, scope: input.scope }
     ),
-    checkFactConsistency: async (input) => runProviderMutation(input.storyId, async () => {
-      const result = await request(
-        "POST",
-        `/api/stories/${input.storyId}/fact-consistency/check`,
-        decodeFactConsistencyCheckResponse,
-        {
-          focusedPartId: input.focusedPartId,
-          scope: input.scope,
-          planToken: input.planToken
-        },
-        HTTP_FACT_CONSISTENCY_REQUEST_TIMEOUT_MS,
-        await expectedVersion(input.storyId)
-      );
-      versions.rememberPayload(result.payload);
-      return result;
-    }),
+    // This route answers once, so it reports no progress.
+    checkFactConsistency: async (input, _onProgress, signal) => {
+      try {
+        return await runProviderMutation(input.storyId, async () => {
+          const result = await request(
+            "POST",
+            `/api/stories/${input.storyId}/fact-consistency/check`,
+            decodeFactConsistencyCheckResponse,
+            {
+              focusedPartId: input.focusedPartId,
+              scope: input.scope,
+              planToken: input.planToken
+            },
+            HTTP_FACT_CONSISTENCY_REQUEST_TIMEOUT_MS,
+            await expectedVersion(input.storyId, signal),
+            signal
+          );
+          versions.rememberPayload(result.payload);
+          return result;
+        });
+      } catch (error) {
+        if (signal?.aborted === true) return null;
+        throw error;
+      }
+    },
     getFactConsistencyRun: (storyId) => request(
       "GET",
       `/api/stories/${storyId}/fact-consistency`,

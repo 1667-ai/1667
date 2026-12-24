@@ -14,10 +14,9 @@ import type { TokenProbabilityRecord } from "../shared/token-probabilities.js";
 import type { GenerationRecordSummary, ResolvedGenerationRecord } from "../shared/generation-record.js";
 import type { ReasoningRecord } from "../shared/reasoning.js";
 import type {
+  FactConsistencyApi,
   FactConsistencyInput,
-  FactConsistencyCheckInput,
-  FactConsistencyPlan,
-  FactConsistencyCheckResult
+  FactConsistencyPlan
 } from "./fact-consistency-api.js";
 import type {
   TagStatus,
@@ -339,7 +338,7 @@ export interface StoryApi {
   factDependencies?(input: FactDependencyRequest, signal?: AbortSignal): Promise<FactDependencyReport>;
   suggestFactStates?(input: FactStateProposalRequest): Promise<FactStateProposal[]>;
   planFactConsistency?(input: FactConsistencyInput): Promise<FactConsistencyPlan>;
-  checkFactConsistency?(input: FactConsistencyCheckInput): Promise<FactConsistencyCheckResult>;
+  checkFactConsistency?: FactConsistencyApi["checkFactConsistency"];
   getFactConsistencyRun?(storyId: string): Promise<import("../shared/fact-consistency-contract.js").FactConsistencyRun | null>;
 
   continueStory(
