@@ -83,7 +83,8 @@ export async function startProgramWithEnvironment(scratch: string): Promise<{
     await exited;
   };
   try {
-    await nextLine("its start");
+    const start = await nextLine("its start");
+    if (start !== "ready") throw new Error(`The program wrote: ${JSON.stringify(start)}`);
   } catch (error) {
     await stop();
     throw error;
