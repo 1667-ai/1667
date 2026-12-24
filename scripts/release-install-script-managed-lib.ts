@@ -241,7 +241,7 @@ canonical_managed_txn_bytes() {
   root=\$8
   target=\$9
   # Declared serializer contract: serializeInstallTransactionRecord in
-  # tui/src/install-transaction-record.ts. It writes phase as the final key.
+  # host/launcher/install-transaction-record.ts. It writes phase as the final key.
   printf '%s\\n' "{\\"kind\\":\\"managed\\",\\"schemaVersion\\":1,\\"operation\\":\\"\$operation\\",\\"channel\\":\\"\$channel\\",\\"updateChannel\\":\$update_channel,\\"activeVersion\\":\\"\$active_version\\",\\"candidateVersion\\":\\"\$candidate_version\\",\\"installationId\\":\\"\$installation_id\\",\\"installRoot\\":\\"\$root\\",\\"executable\\":\\"\$root/\$ACTIVE_FILE\\",\\"artifactTarget\\":\\"\$target\\",\\"phase\\":\\"\$phase\\"}"
 }
 

@@ -19,7 +19,7 @@ import {
   serializeInstallOwnershipRecord
 } from "../shared/install-ownership-record.js";
 import { INSTALL_TRANSACTION_FILE } from "../shared/install-layout.js";
-import { acquireInstallationLock } from "../tui/src/install-lock.js";
+import { acquireInstallationLock } from "../host/launcher/install-lock.js";
 import {
   canonicalTxnBytes,
   INSTALL_REPO,

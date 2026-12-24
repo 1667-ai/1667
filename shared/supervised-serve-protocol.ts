@@ -22,7 +22,6 @@ import {
 } from "./diagnostic-reference.js";
 export { isCredentialEnvironmentName } from "./credential-slot-policy.js";
 
-export const SUPERVISED_SERVE_PROTOCOL_VERSION = 1;
 export const SUPERVISED_SERVE_DESCRIPTOR_CAPACITY = 1_024;
 export const SUPERVISED_SERVE_IPC_MAX_BYTES = 256 * 1_024;
 

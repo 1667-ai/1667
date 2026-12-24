@@ -1,4 +1,3 @@
-import { httpCapabilityScopeForApiPath } from "../shared/http-capability-scope.js";
 import { parseCanonicalLoopbackOrigin } from "../shared/http-loopback-origin.js";
 import type { HttpFetch } from "./direct-loopback-http.js";
 import type { ReasoningDelta } from "./reasoning.js";
@@ -32,24 +31,7 @@ import {
   decodeGenerationRecordSummariesResponse,
   decodeGenerationRecordResponse,
 } from "./generation-record-response-decoders.js";
-import type {
-  SamplingBiasResolutionResult
-} from "../shared/sampling-capabilities.js";
-import type { SamplingPhraseBiasEntryV2 } from "../shared/settings-v2-types.js";
-import type { RemovedChapterBreak } from "./api-response-decoders.js";
 import { storyFieldApi } from "./api-story-fields.js";
-import type { LorebookImport } from "../shared/lorebook-entry.js";
-import type { CardImportPlan } from "../shared/card-import.js";
-import type { FactBudgetDrop } from "../shared/fact-budget.js";
-import type { TokenProbabilityRecord } from "../shared/token-probabilities.js";
-import type { GenerationRecordSummary, ResolvedGenerationRecord } from "../shared/generation-record.js";
-import type { ReasoningRecord } from "../shared/reasoning.js";
-import type {
-  FactConsistencyInput,
-  FactConsistencyCheckInput,
-  FactConsistencyPlan,
-  FactConsistencyCheckResult
-} from "./fact-consistency-api.js";
 import {
   decodeFactConsistencyPlanResponse,
   decodeFactStateProposals,
@@ -58,42 +40,15 @@ import {
 } from "./fact-consistency-api.js";
 
 import type {
-  TagStatus,
   TagRequest,
-  CreateFactsRequest,
-  CreateNodeRequest,
   DeleteNodeRequest,
-  FactPatch,
-  FactStateInput,
-  FactStatePatch,
-  GenerationSettings,
-  ModelServerCheckResult,
-  PasteStoryLineRequest,
-  PruneUnusedTakesRequest,
   ReorderFactRequest,
-  RewriteRequest,
-  StoryNode,
-  StoryMarkdownExport,
   StoryPayload,
   StorySummary,
-  SwitchRequest,
-  TakeFromCutRequest
+  SwitchRequest
 } from "../shared/types.js";
-import type {
-  DiscardPendingSettingsCommand,
-  ModelDiscoveryResultV2,
-  SaveSettingsCommand,
-  SettingsMutationResult,
-  SettingsView
-} from "../shared/settings-v2-types.js";
-import type { ProviderProbeTarget } from "../shared/provider-probe-route-v1.js";
-import type { ChatMessage } from "../shared/prompt-plan.js";
-import type { PromptTokenCount } from "../shared/tokenize-source.js";
 import {
   HTTP_FIDELITY_HEADER,
-  HTTP_API_PROTOCOL_VERSION,
-  HTTP_CLIENT_PROTOCOL_HEADER,
-  HTTP_SERVER_INSTANCE_HEADER,
   type HttpApiMetadata
 } from "../shared/http-protocol.js";
 import {
@@ -110,32 +65,21 @@ import {
 } from "../shared/http-operation-protocol.js";
 import { isWorkerMutationMethod } from "../shared/worker-protocol.js";
 import { resolveHttpApiRoute } from "../shared/http-operation-policy.js";
-import {
-  storyAggregateVersionIsAtLeast,
-  type StoryAggregateVersion
-} from "../shared/story-aggregate-version.js";
-import type { ProviderRecoveryContext } from "../shared/provider-recovery.js";
+import type { StoryAggregateVersion } from "../shared/story-aggregate-version.js";
 import type { StoryCatalogPage } from "../shared/story-catalog.js";
-import type { SearchRequest, SearchResponse } from "../shared/story-search.js";
 import { createFailureEnvelope } from "../shared/failure-envelope.js";
 import type {
-  AsideAskRequest,
   AsideAskResponse,
-  AsideRetakeRequest,
   AsideLegacyReadResponse,
   AsideReadRequest,
   AsideReadResponse,
-  AsideSessionMutationResponse,
-  AsideSessionTargetRequest,
-  AsideTurnMutationRequest
+  AsideSessionMutationResponse
 } from "../shared/aside-transport.js";
 import {
   parseAsideAskResponse,
   parseAsideLegacyReadResponse,
-  parseAsideReadResponse,
   parseAsideResponse,
-  parseAsideSessionMutationResponse,
-  parseAsideSessionResponse
+  parseAsideSessionMutationResponse
 } from "../shared/aside-transport-codec.js";
 import { HttpStoryVersions } from "./http-story-versions.js";
 import {
@@ -155,22 +99,7 @@ import { HttpApiConnection } from "./http-api-connection.js";
 import { importMethods } from "./api-import-methods.js";
 import { providerMethods } from "./api-provider-methods.js";
 import { imageMethods } from "./api-image-methods.js";
-import type {
-  DraftImageReference,
-  SourceImageMediaType,
-  StoryImageAttachment
-} from "../shared/image-attachment.js";
-import type {
-  AsideAskResult,
-  AsideStreamCallbacks,
-  ContinueTarget,
-  NarrowedSummaryPoint,
-  NovelAiStoryImportResult,
-  StoryApi,
-  StreamCallbacks,
-  SummaryStreamCallbacks
-} from "./api.js";
-import { requireTakeRevision, textHash } from "./api.js";
+import { requireTakeRevision, textHash, type StoryApi, type StreamCallbacks } from "./api.js";
 
 export interface HttpApiAccess {
   readonly authority: HttpListenerAuthority;
@@ -1358,27 +1287,11 @@ function asideReadWirePath(
   return `${path}?${query.toString()}`;
 }
 
-function decodeAsideSessionResponse(value: unknown): AsideAskResponse {
-  try {
-    return parseAsideSessionResponse(value);
-  } catch (error) {
-    throw new Error(error instanceof Error ? error.message : "The server returned an invalid Aside session.");
-  }
-}
-
 function decodeAsideLegacyReadResponse(value: unknown): AsideLegacyReadResponse {
   try {
     return parseAsideLegacyReadResponse(value);
   } catch (error) {
     throw new Error(error instanceof Error ? error.message : "The server returned an invalid Aside document.");
-  }
-}
-
-function decodeAsideReadResponse(value: unknown): AsideReadResponse {
-  try {
-    return parseAsideReadResponse(value);
-  } catch (error) {
-    throw new Error(error instanceof Error ? error.message : "The server returned an invalid Aside v2 read.");
   }
 }
 

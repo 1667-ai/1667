@@ -25,7 +25,7 @@ import type {
   StoryPayload
 } from "../shared/types.js";
 import { createApi } from "../tui/src/api.js";
-import { attachHttpServer } from "../tui/src/http-attach.js";
+import { attachHttpServer } from "../client/http-attach.js";
 import {
   API_PROTOCOL_HEADERS,
   fetchWithApiProtocol,

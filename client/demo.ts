@@ -51,7 +51,6 @@ import {
   buildSearchCorpus,
   createSearchScan,
   searchQueryIsRunnable,
-  type SearchHit,
   type SearchRequest,
   type SearchResponse
 } from "../shared/story-search.js";

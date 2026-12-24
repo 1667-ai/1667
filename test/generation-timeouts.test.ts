@@ -30,6 +30,7 @@ import { createGenerationRecord } from "../shared/generation-record.js";
 import { createHttpOperationLease } from "../shared/http-operation-lease.js";
 import { rewriteStreamDigest } from "../shared/rewrite-partial-contract.js";
 import { EMPTY_SAMPLING_V2 } from "../shared/settings-v2-types.js";
+import { stoppedGenerationSaveBody } from "../shared/stopped-generation.js";
 import type { GenerationSettings, Story } from "../shared/types.js";
 import type { PromptPlan } from "../shared/prompt-plan.js";
 import {
@@ -299,6 +300,7 @@ providerTest("a provider terminal without finish_reason survives a late Stop", a
 });
 
 providerTest("generation timeouts: an idle timeout after a rejected continuation echo is the rejection, not a timeout", async (t) => {
+  const streamed: string[] = [];
   const model = await fakeModel(t, (_body, response) => {
     // Never echoes the required left boundary, then stalls into the idle
     // deadline: a timeout masking an exact-echo rejection.
@@ -322,7 +324,7 @@ providerTest("generation timeouts: an idle timeout after a rejected continuation
       stubSettingsStore(timedSettings(model.baseUrl, { assistantPrefill: "unsupported" })),
       new PromptCacheRuntime(),
       new GenerationAdmissionRegistry(),
-      () => {},
+      (delta) => { streamed.push(delta); },
       new AbortController().signal
     ),
     (error: unknown) => {
@@ -334,14 +336,16 @@ providerTest("generation timeouts: an idle timeout after a rejected continuation
       return true;
     }
   );
+  assert.deepEqual(streamed, []);
   assert.equal(story.nodes.length, 1);
   assert.equal(story.nodes[0]!.text, STORY_TEXT);
 });
 
 providerTest("generation timeouts: Stop cannot settle a continuation after its exact echo was rejected", async (t) => {
   const controller = new AbortController();
+  const streamed: string[] = [];
   const model = await fakeModel(t, (_body, response) => {
-    stall(response, ["#".repeat(700)]);
+    stall(response, ["Oops", "!"]);
     setTimeout(() => controller.abort(), 150);
   });
   const { story, nodeId } = fixtureStory();
@@ -359,12 +363,14 @@ providerTest("generation timeouts: Stop cannot settle a continuation after its e
       stubSettingsStore(timedSettings(model.baseUrl, { assistantPrefill: "unsupported" })),
       new PromptCacheRuntime(),
       new GenerationAdmissionRegistry(),
-      () => {},
+      (delta) => { streamed.push(delta); },
       controller.signal
     ),
     (error: unknown) => error instanceof GenerationResultError
       && /did not continue from the exact final characters/.test(error.message)
   );
+  const target = { mode: "append" as const, appendTo: nodeId, expectedTextHash: sha256(STORY_TEXT) };
+  assert.equal(stoppedGenerationSaveBody(target, "stopped-rejected-gen", "", streamed.join("")), null);
   assert.equal(story.nodes[0]!.text, STORY_TEXT);
 });
 
@@ -802,39 +808,43 @@ providerTest("generation timeouts: a rewrite idle timeout stashes the partial fo
   ]);
 });
 
-providerTest("generation timeouts: an idle timeout after a rejected rewrite echo stashes nothing and keeps the rejection", async (t) => {
-  const model = await fakeModel(t, (_body, response) => {
-    // Never copies the required left boundary, then stalls into the idle
-    // deadline. The rejection must win and nothing may become committable.
-    stall(response, ["#".repeat(700)]);
-  });
-  const { story, nodeId, start, end } = fixtureStory();
-  const partials = new PartialRewriteStash();
+for (const opening of ["grey", "Something unrelated.", "#".repeat(700)]) {
+  providerTest(`generation timeouts: a rejected rewrite echo of ${opening.length} characters takes precedence over an idle timeout`, async (t) => {
+    const streamed: string[] = [];
+    const model = await fakeModel(t, (_body, response) => {
+      // Never copies the required left boundary, then stalls into the idle
+      // deadline. The rejection must win and nothing may become committable.
+      stall(response, [opening]);
+    });
+    const { story, nodeId, start, end } = fixtureStory();
+    const partials = new PartialRewriteStash();
 
-  await assert.rejects(
-    rewriteNode(
-      story.id,
-      nodeId,
-      { start, end, expected: SELECTION, instruction: "Make it grimmer.", attemptId: "rejected-attempt" },
-      refusingStories<"rewriteNode">(story),
-      stubSettingsStore(timedSettings(model.baseUrl, { assistantPrefill: "unsupported" })),
-      new PromptCacheRuntime(),
-      () => {},
-      new AbortController().signal,
-      "masked-rewrite-id",
-      "masked-take-id",
-      partials
-    ),
-    (error: unknown) => {
-      assert.ok(error instanceof GenerationResultError);
-      assert.match(error.message, /did not reconnect the replacement to the exact text before it/);
-      assert.equal(isTimeoutClassFailure(timeoutEnvelope(error)), false);
-      return true;
-    }
-  );
-  assert.equal(partials.get(story.id, nodeId, "rejected-attempt"), null);
-  assert.equal(story.nodes[0]!.text, STORY_TEXT);
-});
+    await assert.rejects(
+      rewriteNode(
+        story.id,
+        nodeId,
+        { start, end, expected: SELECTION, instruction: "Make it grimmer.", attemptId: "rejected-attempt" },
+        refusingStories<"rewriteNode">(story),
+        stubSettingsStore(timedSettings(model.baseUrl, { assistantPrefill: "unsupported" })),
+        new PromptCacheRuntime(),
+        (delta) => { streamed.push(delta); },
+        new AbortController().signal,
+        "masked-rewrite-id",
+        "masked-take-id",
+        partials
+      ),
+      (error: unknown) => {
+        assert.ok(error instanceof GenerationResultError);
+        assert.match(error.message, /did not reconnect the replacement to the exact text before it/);
+        assert.equal(isTimeoutClassFailure(timeoutEnvelope(error)), false);
+        return true;
+      }
+    );
+    assert.deepEqual(streamed, []);
+    assert.equal(partials.get(story.id, nodeId, "rejected-attempt"), null);
+    assert.equal(story.nodes[0]!.text, STORY_TEXT);
+  });
+}
 
 providerTest("generation timeouts: the operation lease deadline aborts with the typed TimeoutError the client stamps as operation-lease", async () => {
   const shutdown = new AbortController();

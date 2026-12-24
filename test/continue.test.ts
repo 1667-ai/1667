@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { sha256 } from "../server/story-format.js";
+import { BOUNDARY_ANCHOR_CHARACTERS } from "../shared/continuation-plan.js";
 import { firstFactText } from "../shared/fact-state.js";
 import type { StoryPayload } from "../shared/types.js";
 import { API_PROTOCOL_HEADERS, fetchWithApiProtocol } from "./http-test-client.js";
@@ -225,6 +226,22 @@ linuxTest("continue modes: append, default child, regenerate sibling, and genId 
   assert.equal(payload.nodes.filter((node) => node.parentId === null).length, 2, "regenerate is a root sibling take");
   assert.equal(payload.path.length, 1);
   assert.equal(payload.path[0]!.genId, "regen-root");
+});
+
+linuxTest("continue append accepts a boundary that starts with a space", async (t) => {
+  const base = await testApp(t, "1667-node-http-");
+  const created = await createStory(base, "Boundary");
+  const text = "Mist rose. The old bell rang twice at dawn";
+  assert.equal(text.at(-BOUNDARY_ANCHOR_CHARACTERS), " ");
+  const seeded = await json<StoryPayload>(`${base}/api/stories/${created.id}/nodes`, post({
+    parentId: null, text
+  }));
+  const response = await fetchWithApiProtocol(`${base}/api/stories/${created.id}/continue`, post({
+    appendTo: seeded.path[0]!.id, expectedTextHash: sha256(text), instruction: "", genId: "boundary-1"
+  }));
+  assert.match(await response.text(), /"type":"done"/);
+  const continued = (await getStory(base, created.id)).path[0]!.text;
+  assert.ok(continued.startsWith(text) && continued.length > text.length);
 });
 
 linuxTest("continue append rejects stale hashes and targets that are not the active leaf", async (t) => {

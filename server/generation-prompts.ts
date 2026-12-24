@@ -27,6 +27,8 @@ export interface RewritePlan {
    *  anchor ends. Lets the output filter accept a model that echoes more of the
    *  preceding text than the anchor it was asked for. */
   beforeTail: string;
+  /** Trimming the anchor must not erase the word break before the selection. */
+  spaceAfterPrefix: boolean;
   leadingWhitespace: string;
   trailingWhitespace: string;
 }
@@ -233,6 +235,7 @@ export function rewritePlan(options: {
     rightAnchor,
     endMarker,
     beforeTail: before.trimEnd().slice(-REWRITE_ECHO_CONTEXT_CHARACTERS),
+    spaceAfterPrefix: /\s$/u.test(before),
     leadingWhitespace,
     trailingWhitespace
   };
@@ -328,6 +331,7 @@ export function phraseRewritePlan(options: {
     rightAnchor: "",
     endMarker: "",
     beforeTail: "",
+    spaceAfterPrefix: false,
     leadingWhitespace,
     trailingWhitespace
   };

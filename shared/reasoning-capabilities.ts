@@ -12,17 +12,13 @@ import {
 } from "./sampling-capabilities.js";
 import { resolveTokenProbabilities } from "./token-probability-capabilities.js";
 import {
-  GENERATION_EFFORT_V4_VALUES,
-  THINKING_MODE_V4_VALUES,
   type GenerationEffortV4,
   type ThinkingModeV4
 } from "./settings-v4-types.js";
 import { promptCacheAdapter } from "./prompt-cache-capabilities.js";
 
-export const THINKING_MODE_VALUES = THINKING_MODE_V4_VALUES;
 export type ThinkingMode = ThinkingModeV4;
 
-export const REASONING_EFFORT_VALUES = GENERATION_EFFORT_V4_VALUES;
 export type ReasoningEffort = GenerationEffortV4;
 
 export type ReasoningAdapter =

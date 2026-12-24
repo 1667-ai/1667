@@ -13,7 +13,7 @@ import {
   platformPerformanceBudget
 } from "../../test/performance-budget.js";
 import { BackendRestartRequiredError } from "../src/worker-api.js";
-import { WorkerTransport } from "../src/worker-transport.js";
+import { WorkerTransport } from "../../host/worker-transport.js";
 import { FakeWorker, waitForRequest } from "./fixtures/fake-worker.js";
 
 // The publication deadline is armed the moment publication starts, so any test

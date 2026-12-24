@@ -231,10 +231,6 @@ export function asideSessionsFromResponse(
   return { sessions: hydratedSessions, anchors };
 }
 
-export function asideHopStrip(surface: AsideSessionSurfaceState): string {
-  return asideHopStripText(surface.anchors, surface.anchor);
-}
-
 function sessionCycler(surface: AsideSessionSurfaceState, includeTitle: boolean): string {
   const count = Math.max(1, surface.sessions.length);
   const index = Math.min(count, surface.sessionIndex + 1);

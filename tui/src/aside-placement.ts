@@ -377,7 +377,6 @@ export async function confirmPlacement(
 }
 
 export const PLACEMENT_STATUS_TEXT = "nothing is written until Enter";
-export const PLACEMENT_KEYLINE = "Up/Down where · Enter place · Esc back to Aside";
 /** Status while Placement owns the placing backend task. */
 export const PLACEMENT_PLACING_STATUS = "placing Side Note · wait";
 /** Keyline while input is locked; no Esc/arrow/Enter hints. */

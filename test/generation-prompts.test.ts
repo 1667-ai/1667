@@ -91,6 +91,60 @@ test("highlight regeneration bridges exact left and right character boundaries",
   assert.equal(text.slice(0, start) + replacement + text.slice(start + 2), "The latch was unlocked. Dawn found it open.");
 });
 
+function checkRewriteStream(
+  before: string, after: string, prefilled: boolean, echo: "anchor" | "all" | "none", replacement: string,
+  padding = ""
+): void {
+  const expected = "The old hall opened onto the street.";
+  const story = fixture(before + expected + after);
+  const plan = rewritePlan({
+    story, facts: null, partId: story.nodes[0]!.id,
+    start: before.length, end: before.length + expected.length, expected,
+    instruction: "Describe the entrance.", lengthTarget: "One sentence.",
+    authorBrief: "Rewrite precisely.", tag: "rw-opening", assistantPrefill: prefilled
+  });
+  const copied = echo === "none" ? "" : echo === "anchor" ? plan.leftAnchor : before.trimEnd();
+  const reply = padding + copied + replacement + plan.rightAnchor + plan.endMarker;
+  for (const chunks of [[reply], [padding, copied, reply.slice(padding.length + copied.length)], Array.from(reply)]) {
+    const filter = new AnchoredOutputFilter(plan.leftAnchor, plan.rightAnchor, plan.endMarker, !prefilled, plan);
+    const visible = chunks.map((chunk) => filter.push(chunk)).join("") + filter.finish();
+    assert.equal(visible, replacement);
+    assert.equal(filter.matchedPrefix, true);
+    assert.equal(filter.matchedContract, true);
+  }
+}
+
+test("a prefilled rewrite keeps the first word even when it starts like the indented anchor", () => {
+  for (const before of ["  The ", " The ", "The "]) {
+    checkRewriteStream(before, "", true, "none", " Theater doors opened.");
+    checkRewriteStream(before, "", true, "anchor", " Theater doors opened.");
+  }
+});
+
+test("a prefilled rewrite removes a longer copy of the preceding text across chunks", () => {
+  const before = "Earlier. The lantern still burned ";
+  checkRewriteStream(before, "", true, "all", " Dawn came.");
+  checkRewriteStream(before, "", true, "all", "brightly until dawn.");
+  checkRewriteStream(before, "", true, "anchor", "brightly until dawn.");
+});
+
+test("a word that includes a supplementary Unicode digit stays intact across chunks", () => {
+  checkRewriteStream(" A ", "", true, "none", " A𝟙 stood near the entrance.");
+});
+
+test("a required rewrite echo removes the full repeated passage across stream chunks", () => {
+  const before = "We ran. We ran. We ran. We ran. ";
+  checkRewriteStream(before, "", false, "anchor", " Dawn came.");
+  checkRewriteStream(before, "", false, "all", " Dawn came.");
+});
+
+test("an exact requested copy leaves the next repetition and the right boundary intact", () => {
+  const before = "Run! Run! Run! Run! Run! Run!";
+  checkRewriteStream(before, "!", false, "anchor", " Run");
+  checkRewriteStream(before, "", false, "anchor", " Run! Hide now.");
+  checkRewriteStream(before, "", false, "anchor", " Run! Hide now.", "\n");
+});
+
 test("whitespace around the seams is forgiven; the seams themselves stay exact", () => {
   const text = "The latch was unloXXed. Dawn found it open.";
   const start = text.indexOf("XX");

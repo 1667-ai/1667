@@ -23,7 +23,6 @@ import {
 import { shellInstallerBody } from "./release-install-script-body.js";
 import { powershellInstallerBody } from "./release-install-powershell-body.js";
 
-export const INSTALL_SCRIPT_CHANNELS = ["stable", "beta"] as const;
 export type InstallScriptChannel = InstallChannel;
 
 /**

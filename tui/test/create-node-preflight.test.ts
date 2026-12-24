@@ -17,7 +17,7 @@ import { isDefinitePlacementFailure } from "../src/aside-placement.js";
 import { createConnectionMonitor } from "../src/connection.js";
 import { demoAppSource } from "../src/demo.js";
 import { WorkerApiError } from "../src/worker-error.js";
-import { storyApiFromWorkerTransport } from "../src/worker-story-api.js";
+import { storyApiFromWorkerTransport } from "../../client/worker-story-api.js";
 import {
   createTestApi as createApi,
   testHttpMetadata as metadata,

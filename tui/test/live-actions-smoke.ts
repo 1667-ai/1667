@@ -1,5 +1,5 @@
 import { createApi } from "../src/api.js";
-import { attachHttpServer } from "../src/http-attach.js";
+import { attachHttpServer } from "../../client/http-attach.js";
 import { firstFactText } from "../../shared/fact-state.js";
 
 const [baseUrl] = process.argv.slice(2);

@@ -7,20 +7,14 @@ import type {
 } from "../shared/settings-v2-types.js";
 import { canonicalJson } from "./canonical-json.js";
 import { ServiceError } from "./errors.js";
-import type {
-  MutationCoordinatorRequest,
-  SettingsMutationTarget
-} from "./mutation-coordinator.js";
 import { hashPreparedMutationRecord } from "./mutation-ledger-codec.js";
 import type { UserMutationReceipt } from "./mutation-ledger-store.js";
 import type {
   CompletedMutationRecord,
-  MutationId,
   PreparedUserMutationRecord
 } from "./mutation-ledger-types.js";
 import {
-  hashSettingsStateV2,
-  parseSettingsDocumentV2
+  hashSettingsStateV2
 } from "./settings-v2-codec.js";
 import {
   validateProviderSecretValue
@@ -48,11 +42,6 @@ export function parseSaveSettingsCommandEnvelope(
     mutationId: stringValue(command.mutationId, "Mutation ID"),
     expectedStateGeneration: integerValue(command.expectedStateGeneration, "Expected state generation")
   };
-}
-
-export function parseSaveSettingsDocument(value: unknown): SettingsDocumentV2 {
-  const command = saveCommandRecord(value);
-  return parseSettingsDocumentV2(command.document);
 }
 
 export function parseSaveSettingsConnectionSecrets(
@@ -136,34 +125,6 @@ export function settingsMutationFingerprint(
     .digest("hex");
 }
 
-export function prepareSettingsMutation(
-  operation: SettingsMutationOperation,
-  request: MutationCoordinatorRequest<SettingsMutationTarget>,
-  current: SettingsStateV2,
-  next: SettingsStateV2,
-  preparedAt: string
-): PreparedUserMutationRecord {
-  return {
-    schema: 1,
-    kind: "prepared",
-    purpose: "mutation",
-    aggregateKey: "settings",
-    key: request.mutationId,
-    fingerprintHash: request.fingerprint,
-    method: operation.method,
-    oldStateHash: hashSettingsStateV2(current),
-    newStateHash: hashSettingsStateV2(next),
-    startedRecordHash: null,
-    result: {
-      kind: "settings",
-      settingsStateGeneration: next.stateGeneration,
-      activeSettingsRevision: next.activeRevision,
-      pendingSettingsRevision: next.pendingRevision
-    },
-    preparedAt
-  };
-}
-
 export function completeSettingsMutation(
   prepared: PreparedUserMutationRecord,
   completedAt: string
@@ -176,23 +137,6 @@ export function completeSettingsMutation(
     preparedRecordHash: hashPreparedMutationRecord(prepared),
     completedAt
   };
-}
-
-export function requireMatchingSettingsPrepared(
-  prepared: NonNullable<UserMutationReceipt["prepared"]>,
-  operation: SettingsMutationOperation,
-  mutationId: MutationId,
-  fingerprint: string
-): PreparedUserMutationRecord {
-  requireSettingsPrepared(prepared, mutationId);
-  if (prepared.method !== operation.method || prepared.fingerprintHash !== fingerprint) {
-    throw new ServiceError(
-      409,
-      "Mutation ID was already used for different settings input.",
-      "idempotency_conflict"
-    );
-  }
-  return prepared;
 }
 
 export function requireSettingsPrepared(

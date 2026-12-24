@@ -24,7 +24,7 @@ import {
   ExecutableProbeError,
   readReleaseExecutableIdentity
 } from "../shared/executable-probe.js";
-import { acquireInstallationLock } from "../tui/src/install-lock.js";
+import { acquireInstallationLock } from "../host/launcher/install-lock.js";
 import {
   assertProcessIsNotRunning,
   assertProcessIsReaped,

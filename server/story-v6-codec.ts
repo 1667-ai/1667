@@ -271,17 +271,6 @@ export function formatV8(manifest: StoryManifestV8): string {
   return text;
 }
 
-/** The Aside counterpart of `formatV8`, for the write path that builds a V10
- * envelope deliberately (`server/story-aggregate-session.ts`, Aside on). */
-export function formatV10(manifest: StoryManifestV10): string {
-  const text = canonicalJson(manifest);
-  const parsed = parseStoryManifestText(text, manifest.id);
-  if (parsed.kind !== "v10-live" && parsed.kind !== "v10-deleted") {
-    throw new StoryFormatError(`Expected a V${STORY_SCHEMA_VERSION_V10} story manifest`);
-  }
-  return text;
-}
-
 /** The v2 Aside-session counterpart of `formatV10`. */
 export function formatV12(manifest: StoryManifestV12): string {
   const text = canonicalJson(manifest);

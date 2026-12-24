@@ -17,6 +17,7 @@ export type { ReasoningConsumer, ReasoningStreamDelta } from "./providers.js";
 interface ModelOutputFilter {
   push(delta: string): string;
   finish(): string;
+  readonly prefixRejected?: boolean;
 }
 
 export type DeltaConsumer = (text: string) => void | Promise<void>;
@@ -79,6 +80,9 @@ export async function streamModel(
   const emit = async (delta: string) => {
     if (delta.length === 0) return;
     text += delta;
+    // Keep the response for the caller's boundary error. Stop can save
+    // anything delivered to a client, even after the server rejects it.
+    if (output?.prefixRejected) return;
     if (partialOutput !== undefined) partialOutput.text = text;
     await onDelta(delta);
   };

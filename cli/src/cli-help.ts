@@ -159,15 +159,17 @@ Options:
 
 export const WEB_HELP = `1667 web — write in a web browser
 
-Usage: 1667 web [--data <path>|--global] [--port <n>] [--no-open]
+Usage: 1667 web [--data <path>|--global|--demo] [--port <n>] [--no-open]
 
-1667 web opens the story project the same way the app does. It takes the
-project lock. The app, or another 1667 web, cannot open the project until
-you stop this command.
+By default, 1667 web opens the story project and takes the project lock.
+Other commands cannot open the project until you stop this command.
 
-1667 web serves the web UI on this computer only. It prints a URL with a
-private token. Open the URL in a browser. By default, the command opens the
-URL for you. Do not share the URL.
+1667 web serves the web UI on this computer only. By default, the command
+opens the URL in your browser. The URL for a project contains a private
+token. Do not share the URL.
+
+With --demo, the browser shows a sample story. The command opens no project.
+The demo URL has no token. If you reload the page, you lose your changes.
 
 The web UI has the Library and the story page. A story page has the
 manuscript and the composer. Use the composer to continue, direct, retake,
@@ -185,6 +187,7 @@ project. Read docs/web.md for more.
 Options:
   --data <path>  Open this project root instead of discovering one
   --global       Open the machine-wide project instead of a folder
+  --demo         Use the sample story without a project
   --port <n>     Loopback port (default: a free port)
   --no-open      Do not open the URL in a browser`;
 

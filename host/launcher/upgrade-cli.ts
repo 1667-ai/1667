@@ -21,7 +21,6 @@ import {
   DOWNGRADE_WARNING
 } from "./upgrade-apply.js";
 import type { PackageDownloadProgressHandler } from "./upgrade-download.js";
-import { createUpgradeProgressRenderer } from "./upgrade-progress.js";
 import {
   formatUpgradeApplyCommand,
   parseUpgradeArguments,
@@ -456,50 +455,6 @@ export function publicEnvelopeFromPlan(
     channel: plan.channel,
     method: "manual"
   });
-}
-
-export async function runProcessUpgrade(
-  argv: readonly string[],
-  fetcher?: RegistryFetch
-): Promise<void> {
-  const controller = new AbortController();
-  /** Conventional exit after signal: 128 + signo (INT=2 → 130, TERM=15 → 143). */
-  let signalExit: 130 | 143 | null = null;
-  const onSigInt = () => {
-    signalExit = 130;
-    controller.abort();
-  };
-  const onSigTerm = () => {
-    signalExit = 143;
-    controller.abort();
-  };
-  process.once("SIGINT", onSigInt);
-  process.once("SIGTERM", onSigTerm);
-  try {
-    const onDownloadProgress = process.stderr.isTTY
-      ? createUpgradeProgressRenderer((text) => {
-          process.stderr.write(text);
-        }, process.stderr.columns ?? 80)
-      : undefined;
-    const output = await executeUpgradeCli(argv, {
-      signal: controller.signal,
-      registry: new NpmUpgradeRegistry(fetcher),
-      fetcher,
-      defaultChannel: "stable",
-      onDownloadProgress,
-      onDowngradeWarning: (warning) => {
-        process.stderr.write(warning);
-      }
-    });
-    if (output.stdout.length > 0) process.stdout.write(output.stdout);
-    if (output.stderr.length > 0) process.stderr.write(output.stderr);
-    // Probe/download cleanup and lock release finished inside executeUpgradeCli.
-    // Signal-specific status wins over the generic interrupted exit 130.
-    process.exitCode = signalExit ?? output.exitCode;
-  } finally {
-    process.removeListener("SIGINT", onSigInt);
-    process.removeListener("SIGTERM", onSigTerm);
-  }
 }
 
 function renderUpgrade(

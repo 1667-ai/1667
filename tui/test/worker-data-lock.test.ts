@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import type { RuntimeDataDirectoryLock } from "../../server/runtime-data-directory.js";
-import { releaseOrRetainDataLock } from "../src/worker-data-lock.js";
+import { releaseOrRetainDataLock } from "../../host/worker-data-lock.js";
 import {
   BACKEND_RESTART_REQUIRED_EXIT_CODE,
   BackendRestartRequiredError

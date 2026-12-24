@@ -256,25 +256,6 @@ export async function removeSettingsSchema5UpgradeReceipts(dataDir: string): Pro
   await removePrivateFile(settingsSchema5UpgradeCompletedPath(dataDir), POLICY);
 }
 
-export function requireMatchingSettingsSchema5Upgrade(
-  prepared: SettingsSchema5UpgradeV1Prepared,
-  identity: SettingsSchema5UpgradeV1Identity
-): void {
-  if (
-    prepared.sourceSchemaVersion !== identity.sourceSchemaVersion
-    || prepared.sourceStateHash !== identity.sourceStateHash
-    || prepared.candidateStateHash !== identity.candidateStateHash
-    || prepared.mutationId !== identity.mutationId
-    || prepared.fingerprintHash !== identity.fingerprintHash
-  ) {
-    throw new ServiceError(
-      409,
-      "Settings schema-5 upgrade input changed after its receipt was prepared.",
-      "idempotency_conflict"
-    );
-  }
-}
-
 export function unmatchedSchema5NextError(): ServiceError {
   return new ServiceError(
     409,

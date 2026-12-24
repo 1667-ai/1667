@@ -62,26 +62,6 @@ export type RecoveryOutcome =
       readonly requestChannel: InstallChannel;
     };
 
-export function readTransactionRecord(
-  paths: ManagedInstallPaths
-): InstallTransactionRecord | null {
-  const text = readTransactionText(paths);
-  if (text === null) return null;
-  const record = parseInstallTransactionFileRecord(text);
-  switch (record.kind) {
-    case "managed":
-      return record;
-    case "shell-installer":
-      throw new Error(
-        "Transaction Record is a Shell Installer record, not a managed upgrade record"
-      );
-    default: {
-      const _exhaustive: never = record;
-      throw new Error(`Unhandled Transaction Record kind: ${String(_exhaustive)}`);
-    }
-  }
-}
-
 export function writeTransactionRecord(
   paths: ManagedInstallPaths,
   record: InstallTransactionRecord

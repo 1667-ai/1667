@@ -1,5 +1,4 @@
 import type { MutationCoordinatorRequest, SettingsMutationTarget } from "./mutation-coordinator.js";
-import { hashPreparedMutationRecord } from "./mutation-ledger-codec.js";
 import type { MutationLedgerStore } from "./mutation-ledger-store.js";
 import type { PreparedUserMutationRecord } from "./mutation-ledger-types.js";
 import {
@@ -38,7 +37,6 @@ import {
 } from "./settings-state-authority.js";
 import type { SettingsStateSlot } from "./settings-state-slot.js";
 import {
-  discardStagedSettingsState,
   publishStagedSettingsState
 } from "./settings-state-file.js";
 import { hashSettingsDocumentV5, hashSettingsStateV5, parseSettingsStateV5 } from "./settings-v5-codec.js";
@@ -187,22 +185,6 @@ export async function commitSettingsSaveV5(
     await removeSettingsPendingSecretsV1(ctx.dataDir);
   }
   return { prepared, settled };
-}
-
-export async function cleanupUncommittedSettingsSave(
-  ctx: SettingsV5SaveContext,
-  prepared: PreparedUserMutationRecord
-): Promise<void> {
-  const receipt = await ctx.ledger.loadUserReceipt("settings", prepared.key);
-  if (receipt.prepared !== null && receipt.completed === null
-    && hashPreparedMutationRecord(receipt.prepared) === hashPreparedMutationRecord(prepared)) {
-    await ctx.ledger.removeOrphanPreparedUserReceipt(
-      "settings",
-      prepared.key,
-      hashPreparedMutationRecord(prepared)
-    );
-  }
-  await discardStagedSettingsState(ctx.dataDir);
 }
 
 export function nextStateAfterMutation(

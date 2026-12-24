@@ -28,7 +28,7 @@ import {
   hostShellInstallerTarget,
   writePublishedArchives
 } from "./release-install-script-fixture.js";
-import { acquireInstallationLock } from "../tui/src/install-lock.js";
+import { acquireInstallationLock } from "../host/launcher/install-lock.js";
 
 type HangMode = "extract" | "decompress" | "checksum" | "size";
 

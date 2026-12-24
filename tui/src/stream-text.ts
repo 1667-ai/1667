@@ -112,17 +112,6 @@ export function attachReasoningPresentation(
   return reasoning.presentation ??= createTextPresentation({ onPresented });
 }
 
-export async function settleStreamPresentation(
-  stream: StreamView,
-  maxWaitMs?: number
-): Promise<boolean> {
-  const settled = await Promise.all([
-    stream.presentation?.settle(maxWaitMs) ?? Promise.resolve(true),
-    stream.reasoning?.presentation?.settle(maxWaitMs) ?? Promise.resolve(true)
-  ]);
-  return settled.every(Boolean);
-}
-
 export function disposeStreamPresentation(stream: StreamView): void {
   stream.presentation?.dispose();
   delete stream.presentation;

@@ -1,14 +1,12 @@
 import path from "node:path";
-import type { SettingsStateEnvelope } from "../shared/settings-v2-types.js";
-import type { CredentialBearingSettingsDocument } from "../shared/settings-credential-slots.js";
 import {
   SETTINGS_STATE_V2_FILE,
   SETTINGS_STATE_V2_NEXT_FILE
 } from "./data-directory-layout.js";
 import { MAX_SETTINGS_STATE_V5_BYTES } from "../shared/settings-v5-limits.js";
-import { formatSettingsStateV2Bytes, hashSettingsStateV2 } from "./settings-v2-codec.js";
-import { formatSettingsStateV3, hashSettingsStateV3 } from "./settings-v3-codec.js";
-import { formatSettingsStateV4Bytes, hashSettingsStateV4 } from "./settings-v4-codec.js";
+import { hashSettingsStateV2 } from "./settings-v2-codec.js";
+import { hashSettingsStateV3 } from "./settings-v3-codec.js";
+import { hashSettingsStateV4 } from "./settings-v4-codec.js";
 import { formatSettingsStateV5Bytes, hashSettingsStateV5 } from "./settings-v5-codec.js";
 import {
   convertSettingsStateV2ToV5,
@@ -55,15 +53,6 @@ export function hashSettingsStateSlot(slot: SettingsStateSlot): string {
   }
 }
 
-export function formatSettingsStateSlotBytes(slot: SettingsStateSlot): Uint8Array {
-  switch (slot.kind) {
-    case "v2": return formatSettingsStateV2Bytes(slot.state);
-    case "v3": return Buffer.from(formatSettingsStateV3(slot.state), "utf8");
-    case "v4": return formatSettingsStateV4Bytes(slot.state);
-    case "v5": return formatSettingsStateV5Bytes(slot.state);
-  }
-}
-
 export function convertSettingsStateSlotToV5(slot: SettingsStateSlot): SettingsStateV5 {
   switch (slot.kind) {
     case "v2": return convertSettingsStateV2ToV5(slot.state);
@@ -91,13 +80,6 @@ export async function stageSettingsStateBytes(
   await writePrivateSettingsFile(nextPath(dataDir), bytes, MAX_SETTINGS_STATE_V5_BYTES);
 }
 
-export async function stageSettingsStateSlot(
-  dataDir: string,
-  slot: SettingsStateSlot
-): Promise<void> {
-  await stageSettingsStateBytes(dataDir, formatSettingsStateSlotBytes(slot));
-}
-
 export async function stageSettingsStateV5(
   dataDir: string,
   state: SettingsStateV5
@@ -106,12 +88,6 @@ export async function stageSettingsStateV5(
 }
 
 export { discardStagedSettingsState };
-
-export function envelopeStateGeneration(
-  state: SettingsStateEnvelope<2 | 3 | 4 | 5, CredentialBearingSettingsDocument>
-): number {
-  return state.stateGeneration;
-}
 
 function currentPath(dataDir: string): string {
   return path.join(dataDir, SETTINGS_STATE_V2_FILE);

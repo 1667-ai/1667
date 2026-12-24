@@ -316,25 +316,6 @@ export function detectColorDepth(env: Record<string, string | undefined> = proce
  *  digits are the channel width some databases append (`-direct2`). */
 const TERMINFO_DIRECT_COLOR = /(?:^|-)direct\d*$/;
 
-/** Nearest xterm-256 index for a hex color (6×6×6 cube + gray ramp). */
-export function nearest256(hex: string): number {
-  const value = Number.parseInt(hex.slice(1), 16);
-  const r = (value >> 16) & 0xff, g = (value >> 8) & 0xff, b = value & 0xff;
-  const level = (channel: number) => channel < 48 ? 0 : channel < 115 ? 1 : Math.min(5, Math.round((channel - 35) / 40));
-  const cube = [r, g, b].map(level);
-  const cubeValue = (index: number) => index === 0 ? 0 : 55 + index * 40;
-  const cubeIndex = 16 + 36 * cube[0]! + 6 * cube[1]! + cube[2]!;
-  const cubeDistance = distance(r, g, b, cubeValue(cube[0]!), cubeValue(cube[1]!), cubeValue(cube[2]!));
-  const gray = Math.min(23, Math.max(0, Math.round((((r + g + b) / 3) - 8) / 10)));
-  const grayLevel = 8 + gray * 10;
-  const grayDistance = distance(r, g, b, grayLevel, grayLevel, grayLevel);
-  return grayDistance < cubeDistance ? 232 + gray : cubeIndex;
-}
-
-function distance(r1: number, g1: number, b1: number, r2: number, g2: number, b2: number): number {
-  return (r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2;
-}
-
 export function createPalette(theme: ThemeName = "lantern", depth = detectColorDepth()): Palette {
   const table = THEMES[theme];
   const indexed = THEMES_256[theme];

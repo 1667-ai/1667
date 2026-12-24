@@ -9,7 +9,6 @@ import {
   storyAggregateVersionIsAtLeast,
   type StoryAggregateVersion
 } from "../shared/story-aggregate-version.js";
-import type { ProviderRecoveryContext } from "../shared/provider-recovery.js";
 import {
   requireTakeRevision,
   textHash,
@@ -22,9 +21,7 @@ import type { StoryPayload, StorySummary } from "../shared/types.js";
 import { normalizeMarkdownDefaultTitle } from "../shared/import-markdown-wire.js";
 import type { SaveSettingsCommand } from "../shared/settings-v2-types.js";
 import type {
-  AsideAskRequest,
   AsideAskResponse,
-  AsideReadRequest,
   AsideReadResponse,
   AsideLegacyReadResponse,
   AsideSessionMutationRequest,
@@ -936,12 +933,11 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
             expectedAggregateVersion: await expectedVersion(storyId)
           }
         );
-        if (result !== null) {
+        // A caller without a payload callback owns the refresh. A refused
+        // read must not turn a confirmed save into a retry of the mutation.
+        if (result !== null && callbacks.onPayload !== undefined) {
           const payload = await transport.call("loadStory", { id: storyId });
-          if (callbacks.onPayload !== undefined
-            && callbacks.onPayload(payload) !== false) {
-            rememberPayload(payload);
-          }
+          if (callbacks.onPayload(payload) !== false) rememberPayload(payload);
         }
         return result;
       });

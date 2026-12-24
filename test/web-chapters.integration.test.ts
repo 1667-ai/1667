@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { storyApiFromWorkerTransport, type StoryWorkerTransport } from "../client/worker-story-api.js";
 import type { StoryPayload } from "../shared/types.js";
 import {
   STORY_ID,
@@ -151,6 +152,141 @@ test("a busy refusal after Stop is not retried", async () => {
   assert.ok(toasts(store).includes("Chapter One summary stopped."));
   assert.equal(store.get().chapters.summaryRun, null);
 });
+
+test("a busy line switch selects the saved summary without creating a second take", async () => {
+  let attempts = 0;
+  const { actions, store, fake } = open(PLAIN, {
+    loadStory: async () => PLAIN,
+    methods: {
+      createSummaryTake: async () => ({ nodeId: "summary", narrowedTo: null }),
+      switchLine: async (_storyId: string, nodeId: string) => {
+        if (++attempts === 1) throw plainFailure("resource_busy", "busy");
+        return linearPayload(["a", "b", "c", nodeId]);
+      }
+    }
+  });
+
+  await actions.chapters.summarizeLine();
+  assert.equal(attempts, 2);
+  assert.equal(fake.calls.filter((name) => name === "createSummaryTake").length, 1);
+  assert.equal(openPayload(store).path.at(-1)?.id, "summary");
+  assert.ok(toasts(store).includes("Summary take saved."));
+});
+
+test("a busy confirming read retries the read without generating another summary", async () => {
+  const version = { kind: "v6" as const, revision: "00000000000000000001" };
+  const next = { ...version, revision: "00000000000000000002" };
+  const switched = linearPayload(["a", "b", "c", "summary"]);
+  let creations = 0;
+  let refused = false;
+  const api = storyApiFromWorkerTransport({
+    call: async (method: string) => {
+      if (method === "createSummaryTake") {
+        creations++;
+        return { nodeId: "summary", narrowedTo: { nodeId: "b", offset: null } };
+      }
+      if (method === "loadStory") {
+        if (creations === 0) return { ...PLAIN, aggregateVersion: version };
+        if (!refused) {
+          refused = true;
+          throw plainFailure("resource_busy", "busy");
+        }
+        return { ...PLAIN, nodes: switched.nodes, aggregateVersion: next };
+      }
+      if (method === "switchLine") return switched;
+      throw new Error(method);
+    }
+  } as StoryWorkerTransport);
+  const store = storeOpenOn(await api.loadStory(STORY_ID), "b");
+  store.set((state) => ({ ...state, connection: connectedState(api) }));
+  const { actions } = createActionsForStore(store);
+
+  await actions.chapters.summarizeLine();
+  assert.equal(creations, 1);
+  assert.equal(openPayload(store).path.at(-1)?.id, "summary");
+  assert.ok(toasts(store).includes("Summary take saved. It covers less of the story than requested."));
+});
+
+test("a declined summary switch keeps the newer line and reports the inactive take", async () => {
+  const changed = linearPayload(["a", "b", "other"]);
+  const { actions, store } = open(PLAIN, {
+    loadStory: async () => changed,
+    methods: {
+      createSummaryTake: async () => ({ nodeId: "summary", narrowedTo: { nodeId: "b", offset: null } }),
+      switchLine: async () => changed
+    }
+  });
+  await actions.chapters.summarizeLine();
+  assert.equal(openPayload(store), changed);
+  assert.ok(toasts(store).includes("Summary take saved. It covers less of the story than requested. Check the map for the take."));
+});
+
+for (const refusal of ["resource_busy", "revision_conflict"]) {
+  test(`a saved summary keeps its coverage warning when line selection ends in ${refusal}`, async () => {
+    const saved = { ...PLAIN, nodes: linearPayload(["a", "b", "c", "summary"]).nodes };
+    const { actions, store, fake } = open(PLAIN, {
+      loadStory: async () => saved,
+      methods: {
+        createSummaryTake: async () => ({ nodeId: "summary", narrowedTo: { nodeId: "b", offset: null } }),
+        switchLine: async () => { throw plainFailure(refusal, "Cannot select this line."); }
+      }
+    });
+    await actions.chapters.summarizeLine();
+    assert.equal(fake.calls.filter((name) => name === "createSummaryTake").length, 1);
+    assert.equal(openPayload(store), saved);
+    assert.ok(toasts(store).includes("Summary take saved. It covers less of the story than requested. Check the map for the take."));
+    assert.ok(toasts(store).some((message) => refusal === "revision_conflict"
+      ? message.includes("reloaded") : message.includes("Cannot select this line.")));
+  });
+}
+
+test("Stop with no summary receipt reloads the story without claiming a saved take was dropped", async () => {
+  const pending = deferred<null>();
+  const saved = { ...PLAIN, nodes: linearPayload(["a", "b", "c", "summary"]).nodes };
+  const { actions, store, fake } = open(PLAIN, {
+    loadStory: async () => saved,
+    methods: { createSummaryTake: async () => pending.promise }
+  });
+
+  const run = actions.chapters.summarizeLine();
+  await waitFor(() => fake.calls.includes("createSummaryTake"));
+  assert.equal(actions.chapters.stopSummary(), true);
+  pending.resolve(null);
+  await run;
+  assert.equal(openPayload(store), saved);
+  assert.equal(fake.calls.includes("switchLine"), false);
+  assert.ok(toasts(store).includes("Summary stopped. Check the map for a saved take."));
+});
+
+for (const narrowedTo of [null, { nodeId: "b", offset: null }]) {
+  const coverage = narrowedTo === null ? "complete" : "shortened";
+  test(`Stop cancels a busy line switch and reports the saved ${coverage} summary`, async () => {
+    const first = deferred<StoryPayload>();
+    const switched = linearPayload(["a", "b", "c", "summary"]);
+    const saved = { ...PLAIN, nodes: switched.nodes };
+    let attempts = 0;
+    const { actions, store } = open(PLAIN, {
+      loadStory: async () => saved,
+      methods: {
+        createSummaryTake: async () => ({ nodeId: "summary", narrowedTo }),
+        switchLine: async () => ++attempts === 1 ? first.promise : switched
+      }
+    });
+
+    const run = actions.chapters.summarizeLine();
+    await waitFor(() => attempts === 1);
+    first.reject(plainFailure("resource_busy", "busy"));
+    assert.equal(actions.chapters.stopSummary(), true);
+    await run;
+    assert.equal(attempts, 1);
+    assert.equal(openPayload(store), saved);
+    const message = narrowedTo === null
+      ? "Summary take saved before stop."
+      : "Summary take saved before stop. It covers less of the story than requested.";
+    assert.ok(toasts(store).includes(message));
+    assert.equal(store.get().chapters.summaryRun, null);
+  });
+}
 
 test("a summary that arrives after Stop is kept and says it completed before the stop", async () => {
   const done = deferred<StoryPayload>();

@@ -47,7 +47,7 @@ export { parseSampling } from "../shared/settings-v2-sampling-validation.js";
  * `precomputedResolution`, when supplied, is used as-is instead of resolving
  * again here. This function is otherwise synchronous — every other caller
  * (document decode: server/settings-v2-codec.ts, server/settings-v2-state-
- * validation.ts, tui/src/api-response-decoders.ts) runs far more often than
+ * validation.ts, client/api-response-decoders.ts) runs far more often than
  * a save and must never make a network call — so it falls back to a local,
  * synchronous resolution when nothing is supplied. That local fallback
  * cannot check "llama-cpp" or "koboldcpp" (issue #311): both resolve

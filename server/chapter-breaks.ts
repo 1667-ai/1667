@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { ChapterBreak, Story, StoryNode } from "../shared/types.js";
 import { canonicalJson } from "./canonical-json.js";
 import { ServiceError as HttpError } from "./errors.js";
+import { storedTitle } from "./service-input.js";
 import {
   parseRestoredChapterBreak,
   parseRestoredChapterSummary
@@ -34,14 +35,14 @@ export function createChapterBreak(
   if (story.chapterBreaks.some((chapterBreak) => chapterBreak.parentPartId === parentPartId)) {
     throw new HttpError(409, "This seam already has a chapter break");
   }
-  const chapterBreak = { id, parentPartId, title: title.normalize("NFC"), createdAt: new Date().toISOString() };
+  const chapterBreak = { id, parentPartId, title: storedTitle(title), createdAt: new Date().toISOString() };
   story.chapterBreaks.push(chapterBreak);
   return chapterBreak;
 }
 
 export function renameChapterBreak(story: Story, breakId: string, title: string): ChapterBreak {
   const chapterBreak = requireChapterBreak(story, breakId);
-  chapterBreak.title = title.normalize("NFC");
+  chapterBreak.title = storedTitle(title);
   return chapterBreak;
 }
 
@@ -75,7 +76,7 @@ export function moveChapterBreak(story: Story, breakId: string, parentPartId: st
  * which is what it did before it could be named at all. */
 export function renameFirstChapter(story: Story, title: string): void {
   if (title === "") delete story.firstChapterTitle;
-  else story.firstChapterTitle = title.normalize("NFC");
+  else story.firstChapterTitle = storedTitle(title);
 }
 
 export function removeChapterBreak(story: Story, breakId: string): RemovedChapterBreak {

@@ -172,6 +172,3 @@ function resolvePackageBuildArtifactTarget(value: unknown): PackageBuildArtifact
   if (isBuiltArtifactTarget(value)) return value;
   throw new Error("Package build-manifest artifact target is invalid");
 }
-
-/** Alias kept for release pack call sites that still use the prior name. */
-export const createReleasePackageBuildManifest = createPackageBuildManifest;

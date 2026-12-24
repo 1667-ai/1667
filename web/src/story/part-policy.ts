@@ -9,7 +9,7 @@ import { appendingTo } from "../generation/state.js";
 import { editorDirty, inPartSlot } from "../editor/state.js";
 import { factEditorDirty, STATES_UNAVAILABLE_TOAST } from "../facts/state.js";
 import type { LineSwitch } from "./line-switch.js";
-import { effectiveFocusedPartId, type StoryState } from "./state.js";
+import { type StoryState } from "./state.js";
 import { NOT_CONNECTED_TOAST, SWITCHING_TOAST as PART_SWITCHING_TOAST } from "./story-policy.js";
 
 export { STORY_LOCKED_TOAST, UNSAVED_TOAST, NOT_CONNECTED_TOAST, PART_SWITCHING_TOAST };
@@ -296,10 +296,4 @@ export function lineSwitchRefusal(state: AppState, plan: LineSwitch): string | n
   if (story.switching !== null) return PART_SWITCHING_TOAST;
   if (!plan.extendsLeaf && editorBlocksChange(state, plan.anchorId)) return EDITOR_OPEN_TOAST;
   return null;
-}
-
-/** The part Space continues from: the focused part, or `null` on an empty
- * story. Exported so every caller derives it the same way. */
-export function focusedPartOf(state: AppState): string | null {
-  return state.story.kind === "loaded" ? effectiveFocusedPartId(state.story) : null;
 }

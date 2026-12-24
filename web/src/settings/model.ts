@@ -1,13 +1,11 @@
 import { isSubscriptionPresetV2, type SettingsPresetV2 } from "../../../shared/settings-v2-types.js";
 import {
-  selectableSettingsProviderChoices,
   settingsProviderChoice,
   type SettingsProviderChoice
 } from "../../../shared/settings-provider-choices.js";
 import type { ProviderProbeTarget } from "../../../shared/provider-probe-route-v1.js";
 import { settingsModelTargetFingerprint, settingsProviderProbeTarget } from "../../../shared/settings-provider-probe.js";
 import type { SettingsDocumentV5 } from "../../../shared/settings-v5-types.js";
-import { settingsDraftContextWindowIsManual } from "../../../shared/settings-save-document.js";
 import { isolateSettingsProfileModel } from "../../../shared/settings-profile-draft.js";
 import {
   applyStoredApiKeyEdit,
@@ -50,9 +48,6 @@ export interface SettingsEdit {
 export type EditResult =
   | { readonly edit: SettingsEdit }
   | { readonly error: string };
-
-/** The provider choices the picker lists, in the TUI's order. */
-export const PROVIDER_CHOICES = selectableSettingsProviderChoices();
 
 export function selectedPreset(draft: SettingsTextDraft): SettingsPresetV2 | undefined {
   if (draft.document === null || draft.selectedProfileId === null) return undefined;
@@ -337,8 +332,4 @@ export function canDiscoverModels(draft: SettingsTextDraft): boolean {
   } catch {
     return false;
   }
-}
-
-export function contextIsManual(draft: SettingsTextDraft): boolean {
-  return settingsDraftContextWindowIsManual(draft);
 }

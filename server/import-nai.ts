@@ -26,7 +26,8 @@ import {
 } from "../shared/authors-note.js";
 import {
   factsFromLorebook,
-  isSupportedNovelAiLorebookVersion
+  isSupportedNovelAiLorebookVersion,
+  novelAiLorebookVersionLabel
 } from "../shared/novelai-lorebook.js";
 import { factTextWithinLimit, truncateFactText } from "../shared/fact-limits.js";
 import {
@@ -159,7 +160,7 @@ export function extractFacts(
     // the embedded Lorebook degrades where a `.lorebook` file refuses.
     if (!isSupportedNovelAiLorebookVersion(lorebookRaw.lorebookVersion)) {
       fidelity.push(
-        `lorebook version ${String(lorebookRaw.lorebookVersion ?? "missing")} not read`
+        `lorebook version ${novelAiLorebookVersionLabel(lorebookRaw.lorebookVersion)} not read`
       );
     } else {
       try {

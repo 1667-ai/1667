@@ -276,14 +276,15 @@ test("case 5: h on a map row opens the records of that take, and Back returns to
   await part(page, "lighthouse stairs").click();
   await continueOnce(page, 3);
 
+  // Exact: the story title also contains "Map", and keys are held until the map loads.
   await page.keyboard.press("m");
-  await page.getByRole("heading", { name: "Map", level: 1 }).waitFor();
+  await page.getByRole("heading", { name: "Map", exact: true, level: 1 }).waitFor();
   await page.keyboard.press("h");
   await page.getByRole("heading", { name: "Generation records", level: 1 }).waitFor();
   await page.getByRole("list", { name: "Events" }).getByRole("listitem").first().waitFor();
   expect(await page.getByRole("list", { name: "Events" }).getByRole("listitem").count()).toBe(1);
   await page.goBack();
-  await page.getByRole("heading", { name: "Map", level: 1 }).waitFor();
+  await page.getByRole("heading", { name: "Map", exact: true, level: 1 }).waitFor();
   expect(await hash(page)).toBe(`#/story/${storyId}/map`);
 }, 90_000);
 

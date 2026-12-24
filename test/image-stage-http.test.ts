@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { attachHttpServer } from "../tui/src/http-attach.js";
+import { attachHttpServer } from "../client/http-attach.js";
 import { createApi } from "../tui/src/api.js";
 import { ApiHttpError } from "../tui/src/api-error.js";
 import {

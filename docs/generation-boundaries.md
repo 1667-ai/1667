@@ -14,17 +14,25 @@ replace the Continue, append, or Rewrite contracts. An empty Default Continue
 direction uses `Continue the story.` for a new empty Continue request. An
 empty Rewrite guidance adds no request block.
 
-Empty Continue is not a new user turn. On providers that support assistant
-prefill, the active passage remains the final assistant message so generation
-begins after its last character. Providers known to reject prefills receive a
-short exact left-boundary echo contract; 1667 verifies and removes the
-echo before saving.
+When Continue adds text to the active passage, 1667 uses an assistant
+prefill if the provider permits it. The model continues from the last
+character of the passage. Otherwise, 1667 asks the model to copy up to
+24 characters from the end of the passage first.
 
-A highlighted rewrite is an infill operation with two constraints. The request
-prefills or echoes a short exact left anchor, then requires the model to reproduce
-a short exact right anchor followed by a request-specific terminator. Streaming
-withholds that suffix. A missing required anchor rejects the generation and keeps
-the original passage unchanged.
+Rewrite can also require the model to copy the text before the selection.
+For both commands, 1667 checks the required copy against the original text.
+This check ignores spaces and line breaks at the start of both texts.
+1667 checks the opening before it sends new text to the app.
+1667 removes the copy before it saves the new text.
+For a Rewrite with an assistant prefill, 1667 checks for a copy of the
+full prefill, including its initial spaces. A one-word prefill can also
+start a longer word. For example, 1667 keeps "Theater" when the prefill
+is "The" and a space follows it in the story.
+
+If Rewrite requires a copy of the text after the selection, the model must
+put this copy after the new text. The request specifies an end marker.
+1667 removes the copy and the end marker from the text that you see.
+If a required copy is missing, 1667 keeps the original passage.
 
 ## Continue with advisor directions
 

@@ -18,7 +18,7 @@ import {
 } from "./http-api-fixture.js";
 import {
   MemoryHttpMutationIntentStore
-} from "../src/http-mutation-intents.js";
+} from "../../client/http-mutation-intents.js";
 import { DEMO_SETTINGS_DOCUMENT, DEMO_SETTINGS_VIEW } from "../src/demo.js";
 import { writingPromptSettingsFromAuthorBrief } from "../../shared/settings-v5-writing.js";
 import { HTTP_AUTHORIZATION_HEADER } from "../../shared/http-auth.js";

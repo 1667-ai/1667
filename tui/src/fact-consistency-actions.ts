@@ -92,13 +92,6 @@ export function factConsistencyKeyAction(
   return { surface, action: { kind: "none" } };
 }
 
-export function selectedFactConsistencyFinding(
-  run: FactConsistencyRun,
-  cursor: number
-): FactConsistencyFinding | null {
-  return run.findings[boundedCursor(run.findings, cursor)] ?? null;
-}
-
 function boundedCursor(findings: readonly FactConsistencyFinding[], cursor: number): number {
   if (findings.length === 0) return 0;
   return Math.max(0, Math.min(findings.length - 1, cursor));

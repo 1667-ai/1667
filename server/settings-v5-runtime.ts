@@ -5,7 +5,6 @@ import {
 import type { SettingsDocumentV5, SettingsStateV5 } from "../shared/settings-v5-types.js";
 import { continuationPromptLayoutForOptimization } from "../shared/continuation-prompt-optimization.js";
 import { resolveImageInputCapability } from "../shared/image-input-capabilities.js";
-import { convertSettingsDocumentV2ToV5 } from "./settings-v5-conversion.js";
 import { convertSettingsStateSlotToV5 } from "./settings-state-authority.js";
 import { shownSettingsDocumentV5, activeWritingFromSlot } from "./settings-working-document.js";
 import type { SettingsRuntimeResolver } from "./settings-runtime-resolver.js";
@@ -83,10 +82,4 @@ export function assertRuntimeDocumentSupportedV5(
   } catch (error) {
     throw invalidSettingsMutation(error);
   }
-}
-
-export function workingDocumentFromV2Shown(
-  document: Parameters<typeof convertSettingsDocumentV2ToV5>[0]
-): SettingsDocumentV5 {
-  return convertSettingsDocumentV2ToV5(document);
 }

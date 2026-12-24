@@ -1,3 +1,4 @@
+import { requireNode } from "../shared/story-node-delete.js";
 import { pathTo } from "../shared/story-tree.js";
 import type { Story } from "../shared/types.js";
 import type { AsideAnchor } from "../shared/aside-session.js";
@@ -122,6 +123,7 @@ export class ScopedProviderStoryRuntime<
 
   async hydratePath(story: Story, nodeId: string): Promise<void> {
     this.requireSameStory(story);
+    requireNode(story, nodeId);
     await hydrateStoryNodes(story, pathTo(story, nodeId).map((node) => node.id));
   }
 

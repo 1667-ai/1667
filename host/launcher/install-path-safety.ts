@@ -1,5 +1,4 @@
 import {
-  constants as fsConstants,
   statSync,
   type Stats
 } from "node:fs";
@@ -155,5 +154,3 @@ function assertNoOtherWriter(stats: Stats, label: string, file: string): void {
 function isNotFound(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
-
-export const OPEN_NOFOLLOW = fsConstants.O_NOFOLLOW ?? 0;

@@ -50,6 +50,8 @@ export class AnchoredOutputFilter {
   private suffixBuffer = "";
   private stopped = false;
   private readonly beforeTail: string;
+  private readonly minimumEchoLength: number;
+  private readonly preserveWordStart: boolean;
   private readonly contract: RegExp | null;
   private readonly trailingAnchor: RegExp | null;
   private readonly maxContractLength: number;
@@ -61,15 +63,17 @@ export class AnchoredOutputFilter {
     rightAnchor: string,
     endMarker: string,
     private readonly requirePrefix = false,
-    options: { beforeTail?: string; anchorWrapTag?: string } = {}
+    options: { beforeTail?: string; spaceAfterPrefix?: boolean; anchorWrapTag?: string } = {}
   ) {
     // The overlap rule needs text that ends exactly where the anchor ends;
     // anything else would misplace the boundary, so fall back to the anchor.
     this.beforeTail = options.beforeTail !== undefined && options.beforeTail.endsWith(echoedPrefix)
       ? options.beforeTail
       : echoedPrefix;
-    this.prefixDecided = echoedPrefix.length === 0;
-    this.matchedPrefix = !requirePrefix || echoedPrefix.length === 0;
+    this.minimumEchoLength = requirePrefix ? echoedPrefix.trimStart().length : echoedPrefix.length;
+    this.preserveWordStart = !requirePrefix && options.spaceAfterPrefix === true && /[\p{L}\p{M}\p{N}]$/u.test(echoedPrefix);
+    this.prefixDecided = this.minimumEchoLength === 0;
+    this.matchedPrefix = !requirePrefix || this.prefixDecided;
     const bridge = rightAnchor.length > 0 ? CONTRACT_WHITESPACE_BRIDGE : 0;
     const wrapTag = options.anchorWrapTag !== undefined && rightAnchor.length > 0 ? options.anchorWrapTag : null;
     const anchorPattern = wrapTag === null
@@ -91,58 +95,65 @@ export class AnchoredOutputFilter {
    *  stream ended while the echo was still buffering — is not a rejection;
    *  it emitted nothing. */
   get prefixRejected(): boolean {
-    return this.requirePrefix && this.prefixDecided && !this.matchedPrefix;
+    if (this.matchedPrefix) return false;
+    // At a timeout the entire opening may still be in the suffix buffer.
+    return this.prefixDecided || this.prefixLength(this.prefixBuffer + this.suffixBuffer, false) === 0;
   }
 
   push(delta: string): string {
-    if (this.stopped || delta.length === 0) return "";
-    let text = delta;
-    if (!this.prefixDecided) {
-      this.prefixBuffer += text;
-      // A model that opens with a stray newline before the echo still counts.
-      const candidate = this.prefixBuffer.replace(/^\s+/u, "");
-      if (candidate.startsWith(this.echoedPrefix)) {
-        this.matchedPrefix = true;
-        this.prefixDecided = true;
-        this.prefixBuffer = "";
-        text = candidate.slice(this.echoedPrefix.length);
-      } else if (this.echoedPrefix.startsWith(candidate)) {
-        return "";
-      } else if (this.requirePrefix && candidate.length < this.beforeTail.length) {
-        // The opening diverged from the anchor but may still be a longer echo
-        // of the preceding text; hold until there is enough to decide.
-        return "";
-      } else {
-        text = this.decidePrefix(candidate);
-      }
-    }
-    return this.pushSuffix(text);
+    // Reserve the right boundary first. It can complete another repetition
+    // of the left anchor, but it never belongs to the opening echo.
+    const text = this.pushSuffix(delta);
+    return this.pushPrefix(text, this.stopped);
   }
 
   finish(): string {
-    if (!this.prefixDecided) {
-      // A full exact echo would already have been decided by push(); what is
-      // left is either a partial echo or a held opening awaiting the overlap
-      // decision, and decidePrefix resolves both.
-      const pending = this.decidePrefix(this.prefixBuffer.replace(/^\s+/u, ""));
-      return this.pushSuffix(pending) + this.flushSuffix();
-    }
-    return this.flushSuffix();
+    return this.pushPrefix(this.flushSuffix(), true);
   }
 
-  /** The buffered opening is not an exact anchor echo. Accept it when it starts
-   *  with a longer run of the preceding text ending at the same boundary —
-   *  models often copy more context than the anchor they were asked for. */
-  private decidePrefix(candidate: string): string {
-    const buffered = this.prefixBuffer;
+  private pushPrefix(text: string, final: boolean): string {
+    if (this.prefixDecided || (!final && text.length === 0)) return text;
+    this.prefixBuffer += text;
+    const length = this.prefixLength(this.prefixBuffer, final);
+    if (length === undefined) return "";
+    const visible = this.prefixBuffer.slice(length);
     this.prefixBuffer = "";
     this.prefixDecided = true;
-    const overlap = longestBoundaryOverlap(this.beforeTail, candidate);
-    if (this.echoedPrefix.length > 0 && overlap >= this.echoedPrefix.length) {
-      this.matchedPrefix = true;
-      return candidate.slice(overlap);
+    this.matchedPrefix = !this.requirePrefix || length > 0;
+    return visible;
+  }
+
+  /** Undefined means the next chunk can still change the decision.
+   *  An exact copy takes precedence over a longer overlap: the writer
+   *  may have asked for the same phrase again. */
+  private prefixLength(opening: string, final: boolean): number | undefined {
+    const candidate = opening.trimStart();
+    const padding = opening.length - candidate.length;
+    // A provider can add whitespace before the verbatim copy. Preserve the
+    // anchor's own indentation when checking for that copy.
+    const exact = opening.indexOf(this.echoedPrefix);
+    let length: number;
+    if (exact >= 0 && exact <= padding) {
+      length = exact + this.echoedPrefix.length;
+    } else {
+      const start = this.beforeTail.indexOf(candidate);
+      // A match near the end cannot grow into a full anchor. Account for
+      // any indentation that was already removed from the candidate.
+      const remaining = this.beforeTail.length - start;
+      if (!final && start >= 0 && remaining > candidate.length
+        && remaining >= this.echoedPrefix.trimStart().length) return undefined;
+      const overlap = longestBoundaryOverlap(this.beforeTail, candidate);
+      if (overlap < this.minimumEchoLength) return 0;
+      length = padding + overlap;
     }
-    return buffered;
+    // "The" can start "Theater". A multiword copy is stronger evidence of
+    // an echo, even when the model omits the space the splice supplies.
+    if (this.preserveWordStart && !/\s/u.test(opening.slice(padding, length))) {
+      // The next character can occupy two UTF-16 code units.
+      if (!final && opening.length < length + 2) return undefined;
+      if (/^[\p{L}\p{M}\p{N}]/u.test(opening.slice(length))) return 0;
+    }
+    return length;
   }
 
   private pushSuffix(text: string): string {

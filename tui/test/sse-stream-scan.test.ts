@@ -4,7 +4,7 @@ import {
   testHttpMetadata as metadata,
   testStoryPayload as storyPayload
 } from "./http-api-fixture.js";
-import { streamFake } from "../src/fake-stream.js";
+import { streamFake } from "../../client/fake-stream.js";
 import {
   CONSOLE_REPORT,
   assertWithinBudget,

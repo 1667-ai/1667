@@ -1,6 +1,7 @@
 import type { SearchRequest } from "../shared/story-search.js";
 import { isRewriteStreamDigest } from "../shared/rewrite-partial-contract.js";
 import {
+  MAX_STORED_TITLE_CHARS,
   REWRITE_DESTINATIONS,
   type CreateNodeRequest,
   type EditNodeRequest,
@@ -12,7 +13,24 @@ import {
   type TakeFromCutRequest
 } from "../shared/types.js";
 import { ServiceError } from "./errors.js";
+import { hasUnpairedSurrogate, unicodeScalarLength } from "../shared/unicode.js";
 import { hasDefinedProperty, requireRecord, requireString, requireStringValue } from "./validation.js";
+
+/** A story or chapter title in its stored form. The storage codec has the same
+ * two limits, but a refusal there reaches the writer as an internal error. */
+export function storedTitle(title: string): string {
+  const stored = title.normalize("NFC");
+  if (hasUnpairedSurrogate(stored)) {
+    throw new ServiceError(400, "The title contains invalid Unicode");
+  }
+  if (unicodeScalarLength(stored, MAX_STORED_TITLE_CHARS) > MAX_STORED_TITLE_CHARS) {
+    throw new ServiceError(
+      400,
+      `The title must be at most ${MAX_STORED_TITLE_CHARS.toLocaleString("en-US")} characters`
+    );
+  }
+  return stored;
+}
 
 export function parseSwitchOptions(value: unknown): Omit<SwitchRequest, "nodeId"> {
   const body = requireRecord(value, "switch options");

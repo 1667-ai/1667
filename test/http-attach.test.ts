@@ -5,7 +5,7 @@ import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { startHttpListener } from "../server/http-listener.js";
 import { createApi } from "../tui/src/api.js";
-import { attachHttpServer } from "../tui/src/http-attach.js";
+import { attachHttpServer } from "../client/http-attach.js";
 import { resolveHttpAuthRecordPaths } from "../server/http-auth-record.js";
 import { runAuthShow } from "../cli/src/http-commands.js";
 import { HttpOperationClient } from "../shared/http-operation-client.js";

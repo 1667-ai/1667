@@ -41,7 +41,7 @@ import {
   type SearchResponse
 } from "../shared/story-search.js";
 import { StorySearchIndex } from "./story-search-index.js";
-import { parseSearchRequest } from "./service-input.js";
+import { parseSearchRequest, storedTitle } from "./service-input.js";
 import type { PasteStoryLineIds } from "./story-nodes.js";
 import {
   isServiceOwnedSettingsMutation,
@@ -224,6 +224,7 @@ export class StoryService extends StoryServiceRuntime {
     mutationRequest?: unknown
   ): Promise<StoryPayload> {
     this.ensureOpen();
+    const stored = storedTitle(title?.trim() ?? "") || "Untitled";
     if (mutationRequest !== undefined) {
       const committed = await this.storyCreations.run(
         mutationRequest,
@@ -232,7 +233,7 @@ export class StoryService extends StoryServiceRuntime {
           const now = new Date().toISOString();
           return {
             id: deterministicId,
-            title: title?.trim().normalize("NFC") || "Untitled",
+            title: stored,
             createdAt: now,
             updatedAt: now,
             nodes: [],
@@ -249,10 +250,7 @@ export class StoryService extends StoryServiceRuntime {
         revision: committed.result.storyRevision
       });
     }
-    return buildStoryPayload(await this.stories.create(
-      title?.trim().normalize("NFC") || "Untitled",
-      storyId
-    ));
+    return buildStoryPayload(await this.stories.create(stored, storyId));
   }
 
   async loadStory(id: string): Promise<StoryPayload> {

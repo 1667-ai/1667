@@ -18,8 +18,6 @@ export type UserMutationLedgerSegments =
   | readonly ["stories", string, "user", string, string, MutationId];
 
 export type InternalMutationLedgerSegments = readonly ["settings", "internal", string];
-export type MutationLedgerSegments = UserMutationLedgerSegments | InternalMutationLedgerSegments;
-
 export type MutationLedgerLocator =
   | {
       readonly kind: "user";
