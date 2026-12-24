@@ -10,6 +10,10 @@ This file records notable changes to 1667. Product terms use the definitions in
   shows the name of each file that it changes. Before, a new Mac showed "command
   not found". To keep your profile as it is, set `AI_1667_SKIP_PATH_UPDATE=1`
   when you run the Shell Installer.
+- **On Windows, `1667.exe` works in each new PowerShell window after
+  installation.** The PowerShell Installer now tells Windows that `PATH`
+  changed. Before, a window that you opened from the Start menu could miss
+  `1667.exe` until you signed in again.
 - **The web UI tells you when no model is connected.** A new project writes
   sample text until you connect a model. The composer now shows this. Select
   **Connect a model** to open the Connection section of the settings.
