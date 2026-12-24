@@ -1,3 +1,5 @@
+import { dependencyRows, type DependencyFindings } from "../../../client/fact-dependencies.js";
+import { dependencySummary, type DependentPart, type FactChange } from "../../../shared/fact-dependencies.js";
 import type { FactConsistencyRun } from "../../../shared/fact-consistency-contract.js";
 import { factName } from "../../../shared/fact-view.js";
 import { pathTo } from "../../../shared/story-tree.js";
@@ -10,6 +12,7 @@ export type FindingStatus = "current" | "off-line" | "stale";
 
 export interface FindingRow {
   readonly key: string;
+  readonly dependency?: { change: FactChange; part: DependentPart };
   readonly factName: string;
   readonly quote: string;
   readonly statement: string;
@@ -35,7 +38,15 @@ function statusOf(
 }
 
 /** The findings of a run, in the order the check found them. */
-export function findingRows(run: FactConsistencyRun, payload: StoryPayload): readonly FindingRow[] {
+export function findingRows(run: FactConsistencyRun | DependencyFindings, payload: StoryPayload): readonly FindingRow[] {
+  if ("change" in run) {
+    const name = factName(run.change.fact);
+    return dependencyRows(run, payload).map(({ part, status }) => ({
+      key: part.partId, factName: name, partId: part.partId, quote: part.quote,
+      statement: "", partNumber: part.partNumber,
+      status, dependency: { change: run.change, part }
+    }));
+  }
   const rows: FindingRow[] = [];
   const tree = { nodes: payload.nodes, activeRootId: payload.activeRootId };
   for (const part of run.parts) {
@@ -61,7 +72,8 @@ export function findingRows(run: FactConsistencyRun, payload: StoryPayload): rea
 }
 
 /** The one line under the findings: what the run left out. */
-export function runSummary(run: FactConsistencyRun): string {
+export function runSummary(run: FactConsistencyRun | DependencyFindings): string {
+  if ("report" in run) return dependencySummary(run.report);
   const unchecked = run.parts.filter((part) => part.uncheckedReason !== undefined).length;
   const checked = run.parts.length - unchecked;
   const bits = [`${checked} ${checked === 1 ? "part" : "parts"} checked`];

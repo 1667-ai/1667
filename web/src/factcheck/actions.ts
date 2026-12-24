@@ -14,7 +14,7 @@ import type { FactCheckState } from "./state.js";
 import type { FindingRow } from "./model.js";
 
 export interface FactCheckActionDependencies {
-  readonly story: Pick<StoryActions, "adoptPayload" | "focusPart">;
+  readonly story: Pick<StoryActions, "adoptPayload" | "focusPart" | "switchLine">;
   readonly panel: Pick<PanelActions, "open" | "close">;
 }
 
@@ -189,6 +189,10 @@ export function createFactCheckActions(store: Store<AppState>, deps: FactCheckAc
     select: (row) => {
       if (row.status === "stale") {
         pushToast(store, FINDING_STALE_TOAST);
+        return;
+      }
+      if (row.status === "off-line" && row.dependency) {
+        deps.story.switchLine(row.partId);
         return;
       }
       if (row.status === "off-line") {

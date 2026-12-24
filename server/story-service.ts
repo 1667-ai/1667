@@ -265,6 +265,11 @@ export class StoryService extends StoryServiceRuntime {
     );
   }
 
+  async factDependencies(input: unknown, signal: AbortSignal) {
+    this.ensureOpen();
+    return this.storyFactConsistency.dependenciesOfChange(input, signal);
+  }
+
   async suggestFactStates(input: unknown, signal: AbortSignal) {
     this.ensureOpen();
     return this.storyFactConsistency.suggest(input, signal);

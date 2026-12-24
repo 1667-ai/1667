@@ -780,6 +780,24 @@ export async function decodeStoryBundle(
   return { story, liveRevisions: cache.revisions, readCache: cache };
 }
 
+/** A scan can visit every line. Use a temporary revision cache for this
+ * group so the story does not retain the text of every inactive take. */
+export async function readStoryScanTexts(
+  story: Story, nodes: readonly StoryNode[], limit: number
+): Promise<(string | null)[]> {
+  const bundle = storyBundles.get(story);
+  const local = (node: StoryNode) => node.text.length > limit ? null : node.text;
+  if (!bundle) return nodes.map(local);
+  const revisions = nodes.filter(node => !isNodeTextHydrated(node)).map(node => {
+    const stored = bundle.storedById.get(node.id);
+    if (!stored) throw new StoryFormatError(`Unknown stored node: ${node.id}`);
+    return stored.revisionId;
+  });
+  const texts = await bundle.objects.readTextsWithinLimit(revisions, limit);
+  let index = 0;
+  return nodes.map(node => isNodeTextHydrated(node) ? local(node) : texts[index++]!);
+}
+
 export async function hydrateStoryNodes(story: Story, nodeIds: readonly string[]): Promise<void> {
   const bundle = storyBundles.get(story);
   if (bundle === undefined) return;

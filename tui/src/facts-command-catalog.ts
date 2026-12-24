@@ -21,6 +21,13 @@ export const FACT_COMMAND_DEFINITIONS: readonly PaletteCommand[] = [
     searchTerms: ["check story line", "fact consistency", "contradictions line"]
   },
   {
+    id: "find-dependent-parts", section: "story", name: "find dependent parts",
+    description: "check all story lines for uses of the previous Fact State",
+    blockedByLiveStream: true,
+    requires: context => context.hasFactChange === true && context.factEditor !== true,
+    searchTerms: ["changed Fact", "Fact dependencies", "dependent parts"]
+  },
+  {
     id: "show-fact-findings", section: "story", name: "show Fact findings",
     description: "reopen the latest Fact consistency findings",
     requires: (context) => context.hasFactConsistencyRun === true && context.factEditor !== true,

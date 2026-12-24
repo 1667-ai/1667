@@ -62,7 +62,9 @@ export function createdFact(payload: StoryPayload, input: FactInput, known: Read
     && firstFactText(fact) === input.text) ?? null;
 }
 
-export async function runFactSave(api: StoryApi, request: FactSaveRequest): Promise<StoryMutationOutcome<FactSaveValue>> {
+export async function runFactSave(
+  api: StoryApi, request: FactSaveRequest, reviewedVersion?: StoryPayload["aggregateVersion"]
+): Promise<StoryMutationOutcome<FactSaveValue>> {
   const { storyId } = request;
   switch (request.kind) {
     case "create":
@@ -82,7 +84,7 @@ export async function runFactSave(api: StoryApi, request: FactSaveRequest): Prom
       return await runStoryMutation<FactSaveValue>(
         api,
         storyId,
-        async () => ({ payload: await api.patchFact(storyId, request.factId, request.patch), factId: request.factId, stateId: null }),
+        async () => ({ payload: await api.patchFact(storyId, request.factId, request.patch, reviewedVersion), factId: request.factId, stateId: null }),
         (reloaded) => {
           const fact = reloaded.facts.find((candidate) => candidate.id === request.factId);
           return fact !== undefined && request.landed(fact) ? { factId: fact.id, stateId: null } : null;
@@ -93,7 +95,7 @@ export async function runFactSave(api: StoryApi, request: FactSaveRequest): Prom
         api,
         storyId,
         async () => ({
-          payload: await api.patchFactState!(storyId, request.factId, request.stateId, request.body),
+          payload: await api.patchFactState!(storyId, request.factId, request.stateId, request.body, reviewedVersion),
           factId: request.factId,
           stateId: request.stateId
         }),
@@ -107,7 +109,7 @@ export async function runFactSave(api: StoryApi, request: FactSaveRequest): Prom
         api,
         storyId,
         async () => {
-          const payload = await api.createFactState!(storyId, request.factId, request.body, request.reviewedVersion);
+          const payload = await api.createFactState!(storyId, request.factId, request.body, request.reviewedVersion ?? reviewedVersion);
           const fact = payload.facts.find((candidate) => candidate.id === request.factId);
           const made = fact === undefined ? undefined : newStateOf(fact, request.body, request.knownStateIds);
           return { payload, factId: request.factId, stateId: made?.id ?? null };

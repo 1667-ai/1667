@@ -80,7 +80,7 @@ export type KeyAction =
 export type AppMode = "NAV" | "COMPOSE" | "EDITOR" | "MAP" | "KEYS" | "TAG"
   | "LIBRARY" | "FACTS" | "COMMANDS" | "SUMMARY" | "SETTINGS" | "ACTIONS" | "CHAPTERS"
   | "SEARCH" | "REQUEST" | "CARD" | "ARCHIVE" | "IMAGE" | "LOG" | "PROBS" | "RECORD"
-  | "ASIDE" | "PLACE" | "FACT-CONSISTENCY" | "FACT-SUGGESTIONS";
+  | "ASIDE" | "PLACE" | "FACT-CONSISTENCY" | "FACT-SUGGESTIONS" | "FACT-DEPENDENCIES";
 
 // Compile-time-only drift guards: if `shared/reference-bindings.ts`'s table
 // ever grew an action or mode outside these unions, this fails to compile
@@ -742,6 +742,15 @@ export function resolveKey(key: KeyEvent, mode: AppMode, options: ResolveOptions
     if (key.name === "up") return { action: "focus-previous" };
     if (key.name === "pagedown") return { action: "scroll-down" };
     if (key.name === "pageup") return { action: "scroll-up" };
+    return { action: "none" };
+  }
+  if (mode === "FACT-DEPENDENCIES") {
+    if (key.name === "p" && !key.shift && !key.option && !key.super) return { action: "new-item" };
+    if (key.name === "y" && !key.shift && !key.option && !key.super) return { action: "apply" };
+    if (key.name === "r" && !key.shift && !key.option && !key.super) return { action: "send-as-take" };
+    if (key.name === "down") return { action: "focus-next" };
+    if (key.name === "up") return { action: "focus-previous" };
+    if (key.name === "return") return { action: "open-selected" };
     return { action: "none" };
   }
   if (mode === "FACT-CONSISTENCY") {

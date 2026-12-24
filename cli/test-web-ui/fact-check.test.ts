@@ -235,3 +235,76 @@ test("case 6: a finding whose part was deleted shows as out of date and Findings
   expect(await findingsPanel(page).getByText("Out of date").count()).toBe(1);
   expect(diagnostics.consoleErrors).toEqual([]);
 }, 90_000);
+
+test("a changed Fact finds other lines and rewrites a selected part as a sibling take", async () => {
+  const web = await spawnCheckWeb();
+  const { api, storyId, a1, c2, b2 } = await seed(web, false);
+  await api.createFact(storyId, { name: "part", text: "The part is lost.", anchorPartId: a1 });
+  let release: () => void = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let releaseCheck: () => void = () => {};
+  const checking = new Promise<void>(resolve => { releaseCheck = resolve; });
+  let holdCheck = false;
+  const page = await openStory(web, storyId, async target => {
+    await target.routeWebSocket(/\/bridge/, ws => {
+      const server = ws.connectToServer();
+      ws.onMessage(message => {
+        if (typeof message === "string" && message.includes('"rewriteNode"')) {
+          void held.then(() => server.send(message));
+        } else if (holdCheck && typeof message === "string" && message.includes('"factDependencies"')) {
+          void checking.then(() => server.send(message));
+        } else server.send(message);
+      });
+      server.onMessage(message => ws.send(message));
+    });
+  });
+  await part(page, "C1:").click();
+  await page.keyboard.press("f");
+  const facts = page.getByRole("complementary", { name: "Facts" });
+  await facts.getByRole("list", { name: "Facts" }).getByRole("listitem").first().click();
+  await facts.getByRole("textbox", { name: "Text" }).fill("The part is safe.");
+  await facts.getByRole("button", { name: "Save" }).click();
+  await facts.getByRole("button", { name: "Find dependent parts" }).focus();
+  await page.keyboard.down("Enter");
+  const dialog = page.getByRole("dialog", { name: "Find dependent parts" });
+  await dialog.getByText(/3 matching parts.*1 model request/).waitFor();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  expect(await dialog.getByRole("button", { name: "Check" }).isEnabled()).toBeTrue();
+  const current = await api.loadStory(storyId);
+  await api.patchFact(storyId, current.facts[0]!.id, { name: "Part" });
+  await dialog.getByRole("button", { name: "Check" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await facts.getByRole("button", { name: "Find dependent parts" }).click();
+  await dialog.getByText("Part", { exact: true }).waitFor();
+  await dialog.getByText(/3 matching parts.*1 model request/).waitFor();
+  holdCheck = true;
+  await dialog.getByRole("button", { name: "Check" }).press("Enter");
+  await dialog.getByText("Checking parts across all story lines…").waitFor();
+  expect(await dialog.evaluate(element => element.contains(document.activeElement))).toBeTrue();
+  await page.keyboard.press("Space");
+  releaseCheck();
+  const target = findingRows(page).filter({ hasText: "C2: the part that follows B2." });
+  await target.getByRole("button", { name: "Open story line" }).focus();
+  await page.keyboard.down("Enter");
+  await part(page, "C2:").waitFor();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await screenshot(page, "dependent-parts");
+  await target.getByRole("button", { name: "Rewrite as new take" }).focus();
+  await page.keyboard.press("ArrowUp");
+  expect(await findingsPanel(page).evaluate(panel => panel === document.activeElement)).toBeTrue();
+  const earlier = findingRows(page).filter({ hasText: "B2: a second take" });
+  await earlier.getByRole("button", { name: "Rewrite as new take" }).click();
+  await page.getByRole("article", { name: "Part 2, writing" }).waitFor();
+  expect(await part(page, "C2:").count()).toBe(0);
+  expect(await part(page, "A1:").count()).toBe(1);
+  release();
+  expect(await poll(async () => (await api.loadStory(storyId)).nodes.length === 7, 10000)).toBeTrue();
+  const saved = await api.loadStory(storyId);
+  expect(saved.nodes.find(node => node.id === c2)?.preview).toBe("C2: the part that follows B2.");
+  expect(saved.nodes.find(node => node.id === b2)?.preview).toBe("B2: a second take of the same part as B1.");
+  expect(saved.path.at(-1)?.parentId).toBe(a1);
+  expect(saved.path.at(-1)?.id).not.toBe(b2);
+  expect(await api.getFactConsistencyRun!(storyId)).toBeNull();
+}, 60_000);

@@ -35,6 +35,7 @@ export type MouseActionState = Pick<RuntimeState,
    *  carries it, and only snapshots are reconciled. */
   requestActive?: boolean;
   factSuggestionCount?: number;
+  factDependencies?: RuntimeState["factDependencies"];
 };
 
 /** Defer selectable story controls until a click proves it was not the start
@@ -212,6 +213,7 @@ export function captureMouseActionState(state: RuntimeState): MouseActionState {
     // the frame that drew it saw.
     connection: state.connection,
     requestActive: generationBusy(state) || state.summary !== null || state.chapterSummary != null,
+    factDependencies: state.factDependencies,
     factSuggestionCount: state.factSuggestions === undefined ? undefined
       : state.factSuggestions.get(state.payload.id)?.changes.length ?? 0,
     probs: state.probs === null ? null : { nodeId: state.probs.nodeId },

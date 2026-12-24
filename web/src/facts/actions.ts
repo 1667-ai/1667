@@ -272,11 +272,14 @@ export function createFactEditorActions(store: Store<AppState>, deps: FactEditor
     editor: FactEditor,
     token: number,
     built: Extract<Built, { kind: "request" }>,
+    before: StoryPayload,
     outcome: StoryMutationOutcome<FactSaveValue>
   ): void {
     const stillOpen = opened === token && store.get().facts.editor !== null;
     if (outcome.kind === "saved") {
-      if (!deps.story.adoptPayload(editor.storyId, outcome.payload, { announcement: built.announcement })) {
+      if (!deps.story.adoptPayload(editor.storyId, outcome.payload, {
+        announcement: built.announcement, factSave: { before, factId: editor.factId }
+      })) {
         pushToast(store, built.announcement);
       }
       if (!stillOpen) return;
@@ -383,10 +386,10 @@ export function createFactEditorActions(store: Store<AppState>, deps: FactEditor
         update((current) => ({ ...current, saving: false }));
         return;
       }
-      settle(editor, token, again, await runFactSave(api, again.request));
+      settle(editor, token, again, reloaded, await runFactSave(api, again.request, reloaded.aggregateVersion));
       return;
     }
-    settle(editor, token, built, await runFactSave(api, built.request));
+    settle(editor, token, built, loaded.payload, await runFactSave(api, built.request, loaded.payload.aggregateVersion));
   }
 
   return {

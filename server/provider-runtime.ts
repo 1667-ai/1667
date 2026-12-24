@@ -201,6 +201,17 @@ export function providerRuntimeFor(settings: GenerationSettings): ProviderRuntim
   return (settings as RuntimeSettings)[PROVIDER_RUNTIME] ?? legacyProviderRuntime(settings);
 }
 
+/** Sampling changes keep the same connection and its private credential bindings. */
+export function factCheckRuntime(runtime: ProviderRuntime): ProviderRuntime {
+  const derived: ProviderRuntime = {
+    ...runtime, tokenProbabilities: null,
+    sampling: { ...runtime.sampling, phraseBias: [], bannedStrings: [] }
+  };
+  const credentials = PROVIDER_CREDENTIALS.get(runtime);
+  if (credentials) PROVIDER_CREDENTIALS.set(derived, credentials);
+  return derived;
+}
+
 type LegacyProviderRuntime = ProviderRuntime & {
   readonly effort: GenerationEffortV2;
   readonly thinkingMode?: never;

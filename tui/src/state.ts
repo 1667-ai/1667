@@ -744,6 +744,7 @@ export interface OverlayState {
   connection: ConnectionState;
   /** Optional for predecessor embedders that do not expose Fact checks. */
   factConsistency?: FactConsistencyOverlayState | null;
+  factDependencies?: import("./fact-dependencies.js").DependencyReview;
   factSuggestions?: Map<string, import("./fact-suggestions.js").FactSuggestions>;
 }
 
@@ -936,7 +937,10 @@ export interface RetakePromptReturnState {
  *  offsets that may no longer describe the passage. */
 export type PromptIntent =
   | { kind: "retake" }
-  | { kind: "rewrite"; start: number; end: number; expected: string };
+  | {
+      kind: "rewrite"; start: number; end: number; expected: string;
+      dependency?: { change: import("../../shared/fact-dependencies.js").FactChange; instruction: string };
+    };
 
 /** One movable owner spanning prompt entry and its pending generation. The
  *  name predates the rewrite composer reusing this same machinery; `intent`

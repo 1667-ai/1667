@@ -54,8 +54,10 @@ export function createFactListActions(
   async function change(
     what: string,
     announcement: string,
-    run: (api: NonNullable<ReturnType<typeof connectedApi>>, storyId: string) => Promise<StoryMutationOutcome<object>>,
-    options: { readonly alreadyDone?: (error: unknown) => boolean } = {}
+    run: (
+      api: NonNullable<ReturnType<typeof connectedApi>>, storyId: string, version: StoryPayload["aggregateVersion"]
+    ) => Promise<StoryMutationOutcome<object>>,
+    options: { readonly alreadyDone?: (error: unknown) => boolean; readonly savedFactId?: string } = {}
   ): Promise<StoryPayload | null> {
     const state = store.get();
     const loaded = loadedStory(state);
@@ -67,7 +69,7 @@ export function createFactListActions(
       return null;
     }
     writeFacts((facts) => ({ ...facts, busy: true }));
-    const outcome = await run(api, loaded.storyId);
+    const outcome = await run(api, loaded.storyId, loaded.payload.aggregateVersion);
     writeFacts((facts) => ({ ...facts, busy: false }));
     let payload: StoryPayload | null = null;
     if (outcome.kind === "saved") payload = outcome.payload;
@@ -81,7 +83,9 @@ export function createFactListActions(
       }
       return null;
     }
-    if (!deps.story.adoptPayload(loaded.storyId, payload, { announcement })) pushToast(store, announcement);
+    const savedFactId = outcome.kind === "saved" ? options.savedFactId : undefined;
+    const factSave = savedFactId ? { before: loaded.payload, factId: savedFactId } : undefined;
+    if (!deps.story.adoptPayload(loaded.storyId, payload, { announcement, factSave })) pushToast(store, announcement);
     return payload;
   }
 
@@ -162,15 +166,15 @@ export function createFactListActions(
       const payload = await change(
         "Deleting the state",
         "Fact state deleted.",
-        (client, storyId) => runStoryMutation(
+        (client, storyId, version) => runStoryMutation(
           client, storyId,
-          async () => ({ payload: await client.deleteFactState!(storyId, factId, stateId) }),
+          async () => ({ payload: await client.deleteFactState!(storyId, factId, stateId, version) }),
           (reloaded) => {
             const fact = reloaded.facts.find((candidate) => candidate.id === factId);
             return fact === undefined || !canonicalFactStates(fact).some((state) => state.id === stateId) ? {} : null;
           }
         ),
-        { alreadyDone: (error) => apiErrorCode(error) === "not_found" }
+        { savedFactId: factId, alreadyDone: (error) => apiErrorCode(error) === "not_found" }
       );
       if (payload === null) return;
       const live = store.get().facts.editor;
@@ -209,14 +213,15 @@ export function createFactListActions(
       await change(
         "Ending the fact",
         "Fact ends here.",
-        (client, storyId) => runStoryMutation(
+        (client, storyId, version) => runStoryMutation(
           client, storyId,
-          async () => ({ payload: await client.createFactState!(storyId, factId, { ends: true, anchorPartId: pick.partId }) }),
+          async () => ({ payload: await client.createFactState!(storyId, factId, { ends: true, anchorPartId: pick.partId }, version) }),
           (reloaded) => {
             const fact = reloaded.facts.find((candidate) => candidate.id === factId);
             return fact !== undefined && canonicalFactStates(fact).some((state) => "ends" in state && state.anchorPartId === pick.partId) ? {} : null;
           }
-        )
+        ),
+        { savedFactId: factId }
       );
     }
   };
