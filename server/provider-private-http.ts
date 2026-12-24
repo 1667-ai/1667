@@ -17,8 +17,9 @@ export interface PinnedPrivateHttpPolicy {
   readonly allowPresetQuery?: boolean;
 }
 
-/** Credentialless private-LAN HTTP: resolve once, reject public answers, then
- * pin the exact peer address without proxying or connection pooling. */
+/** Credentialless plain HTTP to this computer or the private LAN: resolve once,
+ * reject public answers, then pin the exact peer address without proxying or
+ * connection pooling. */
 export async function pinnedPrivateHttpFetch(
   input: string | URL,
   init: RequestInit = {},
@@ -37,7 +38,7 @@ export async function pinnedPrivateHttpFetch(
     || url.href.includes("#")
   ) {
     throw new ProviderError(
-      "Private HTTP transport requires a canonical LAN host without credentials, query, or fragment."
+      "Plain HTTP requires a local or LAN host without credentials, query, or fragment."
     );
   }
   const headers = new Headers(init.headers);

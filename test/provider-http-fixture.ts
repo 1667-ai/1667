@@ -15,7 +15,6 @@ import {
   LEGACY_PREVIEW_DATA_MARKER_TEXT,
   writeInitialDataDirectoryFormat
 } from "../server/data-directory-format.js";
-import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import { formatGenerationSettingsV1 } from "../server/settings-v1-codec.js";
 import { applyBasicSettingsDraft } from "../shared/settings-basic-draft.js";
 import { createDurableMutationId } from "../shared/durable-mutation-id.js";
@@ -39,7 +38,7 @@ export function providerTest(
   name: string,
   body: (t: test.TestContext) => void | Promise<void>
 ): void {
-  if (process.platform !== "linux" || !ownedLoopbackHttpSupported()) {
+  if (process.platform !== "linux") {
     test.skip(name, body);
     return;
   }

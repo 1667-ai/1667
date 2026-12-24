@@ -7,7 +7,6 @@ import {
   buildOpenAiChatRequestBody
 } from "../server/provider-request-body.js";
 import { attachProviderRuntime } from "../server/provider-runtime.js";
-import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import {
   forgetRefusedTokenProbabilities,
   streamCompletion,
@@ -26,8 +25,6 @@ import type { GenerationSettings } from "../shared/types.js";
 // what reaches the wire, what the refusal retry does to it, and what the
 // stream capture reassembles from it. Phase 1's shared/token-probabilities.ts
 // and shared/token-probability-capabilities.ts have their own test file.
-
-const providerTest = ownedLoopbackHttpSupported() ? test : test.skip;
 
 const PROMPT: PromptPlan = {
   operation: "continue",
@@ -74,7 +71,7 @@ test("logprobs/top_logprobs are absent when the profile leaves the field unset",
   assert.equal("top_logprobs" in body, false);
 });
 
-providerTest("a 400 naming top_logprobs drops both fields, retries once, and still delivers prose — then never asks again for this model", async (t) => {
+test("a 400 naming top_logprobs drops both fields, retries once, and still delivers prose — then never asks again for this model", async (t) => {
   forgetRefusedTokenProbabilities();
   t.after(() => forgetRefusedTokenProbabilities());
   const requests: Array<Record<string, unknown>> = [];
@@ -109,7 +106,7 @@ providerTest("a 400 naming top_logprobs drops both fields, retries once, and sti
   assert.equal("top_logprobs" in requests[2]!, false);
 });
 
-providerTest("capture collects the same record whether logprobs arrive per delta or in one final chunk", async (t) => {
+test("capture collects the same record whether logprobs arrive per delta or in one final chunk", async (t) => {
   const perDelta = await startLogprobsServer(t, (write) => {
     write({ choices: [{ delta: { content: "Hello" }, logprobs: { content: [
       logprobsEntry("Hello", -0.1, [["Hello", -0.1], ["Hi", -1.2]])
@@ -155,7 +152,7 @@ providerTest("capture collects the same record whether logprobs arrive per delta
   assert.deepEqual(perDeltaCollector.record?.steps.map((step) => step.token), ["Hello", " world", "!"]);
 });
 
-providerTest("a malformed logprobs entry is skipped without failing the generation", async (t) => {
+test("a malformed logprobs entry is skipped without failing the generation", async (t) => {
   const server = await startLogprobsServer(t, (write) => {
     write({ choices: [{ delta: { content: "Hello" }, logprobs: { content: [
       logprobsEntry("Hello", -0.1, [["Hello", -0.1]]),
@@ -177,7 +174,7 @@ providerTest("a malformed logprobs entry is skipped without failing the generati
   assert.equal(collector.record?.steps[0]?.token, "Hello");
 });
 
-providerTest("capture stops at the step limit and marks the record truncated", async (t) => {
+test("capture stops at the step limit and marks the record truncated", async (t) => {
   const entries = Array.from({ length: MAX_TOKEN_PROBABILITY_STEPS + 5 }, (_unused, index) =>
     logprobsEntry(`t${index}`, -0.1, [[`t${index}`, -0.1]]));
   const server = await startLogprobsServer(t, (write) => {
@@ -194,7 +191,7 @@ providerTest("capture stops at the step limit and marks the record truncated", a
   assert.equal(collector.record?.truncated, true);
 });
 
-providerTest("a collector requested on a route that never sends logprobs stays null, not an empty record", async (t) => {
+test("a collector requested on a route that never sends logprobs stays null, not an empty record", async (t) => {
   const server = await startLogprobsServer(t, (write) => {
     write({ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] });
   });

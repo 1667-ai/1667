@@ -32,8 +32,7 @@ import {
 
 export type { ScalarMagnitude };
 import {
-  localProviderPresetsSupported,
-  selectableSettingsProviderChoices,
+  SETTINGS_PROVIDER_CHOICES,
   settingsProviderChoice
 } from "./settings-provider-choices.js";
 import { settingsModelChoices } from "./settings-model-discovery.js";
@@ -279,9 +278,8 @@ export function providerPositionDots(
   settings: GenerationSettings,
   textPreset: SettingsPresetV2 | undefined
 ): string {
-  const choices = selectableSettingsProviderChoices();
   const current = settingsProviderChoice(settings, textPreset);
-  return positionDots(choices.map((choice) => choice.id), current.id);
+  return positionDots(SETTINGS_PROVIDER_CHOICES.map((choice) => choice.id), current.id);
 }
 
 export function profilePositionDots(overlay: SettingsOverlayState): string {
@@ -352,14 +350,6 @@ export function modelRowValue(overlay: SettingsOverlayState): string {
     ? model.length === 0 ? "choose model" : settingsModelDisplayText(model)
     : settingsModelDisplayText(selected.name);
   return `‹ ${label} ›`;
-}
-
-function isPlainHttp(value: string): boolean {
-  try {
-    return new URL(value).protocol === "http:";
-  } catch {
-    return false;
-  }
 }
 
 export function settingsModelDisplayText(value: string): string {

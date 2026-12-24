@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { platformPerformanceBudget } from "../../test/performance-budget.js";
 import { DataDirectoryLock } from "../../server/data-directory-lock.js";
-import { ownedLoopbackHttpSupported } from "../../server/provider-fetch.js";
 import { createDurableMutationId } from "../../shared/durable-mutation-id.js";
 import {
   MAX_DELTA_BATCH_BYTES,
@@ -24,9 +23,6 @@ const PROVIDER_START_DEADLINE_MS = 1_000;
 
 describe("embedded worker deadlines", () => {
   test("reports a locally aborted stream mutation as uncertain", async () => {
-    // The provider-start fence needs the owned plaintext transport. Other
-    // release targets reject this fixture before the provider by design.
-    if (!ownedLoopbackHttpSupported()) return;
     const dataDir = await mkdtemp(path.join(tmpdir(), "1667-worker-deadline-"));
     const openResponses = new Set<ServerResponse>();
     const providerRequestWaiters: Array<() => void> = [];
@@ -221,7 +217,6 @@ describe("embedded worker deadlines", () => {
   }, 20_000);
 
   test("a deadline publishes a single oversized accepted delta before its error terminal", async () => {
-    if (!ownedLoopbackHttpSupported()) return;
     const dataDir = await mkdtemp(path.join(tmpdir(), "1667-worker-deadline-tail-"));
     const openResponses = new Set<ServerResponse>();
     let releaseProviderResponse!: (response: ServerResponse) => void;

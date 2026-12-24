@@ -10,7 +10,6 @@ import { GenerationAdmissionRegistry } from "../server/generation-admission.js";
 import { commitNode } from "../server/node-commit.js";
 import { LEGACY_PROMPT_CACHE_CONTEXT, PromptCacheRuntime } from "../server/provider-cache-policy.js";
 import { attachProviderRuntime } from "../server/provider-runtime.js";
-import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import { setAuthorsNote } from "../server/story-authors-note.js";
 import { StoryStore } from "../server/stories.js";
 import type { SettingsStore } from "../server/settings.js";
@@ -47,9 +46,7 @@ function stopAfterFirstDelta(controller: AbortController): {
   };
 }
 
-const stopFoldTest = ownedLoopbackHttpSupported() ? test : test.skip;
-
-stopFoldTest("a stopped continuation's stop-save record folds the Author's Note exactly as the provider request did", async (t) => {
+test("a stopped continuation's stop-save record folds the Author's Note exactly as the provider request did", async (t) => {
   let requestBody: Record<string, unknown> | null = null;
   const server = createServer(async (request, response) => {
     let raw = "";

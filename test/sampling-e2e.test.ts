@@ -7,7 +7,6 @@ import {
 } from "../shared/settings-v2-types.js";
 import { ServiceError } from "../server/errors.js";
 import { streamCompletion } from "../server/providers.js";
-import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import { providerRuntimeFor } from "../server/provider-runtime.js";
 import { SettingsStore } from "../server/settings.js";
 import { SAMPLING_BIAS_SAVE_PROBE_DEADLINE_MS } from "../server/settings-v2-store.js";
@@ -28,9 +27,7 @@ import {
   startProviderFixture
 } from "./sampling-e2e-fixtures.js";
 
-test("saved llama.cpp sampling survives activation and restart and reaches the wire", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("saved llama.cpp sampling survives activation and restart and reaches the wire", async (t) => {
   const fixture = await startProviderFixture(t);
   const dataDir = await initializedFormat2Directory(t, "1667-sampling-llama-e2e-");
   const first = new SettingsStore(dataDir, { now: () => FIXED_TIME });
@@ -113,9 +110,7 @@ test("saved llama.cpp sampling survives activation and restart and reaches the w
   });
 });
 
-test("saved KoboldCpp sampling with the new knobs reaches the wire", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("saved KoboldCpp sampling with the new knobs reaches the wire", async (t) => {
   const fixture = await startProviderFixture(t);
   const dataDir = await initializedFormat2Directory(t, "1667-sampling-koboldcpp-e2e-");
   const store = new SettingsStore(dataDir, { now: () => FIXED_TIME });
@@ -187,9 +182,7 @@ test("saved KoboldCpp sampling with the new knobs reaches the wire", {
 // settings save. The serializer and the panel each cover their half, but
 // every case above has Mirostat on, so this walks that state through a real
 // save, restart, and request.
-test("mirostat off with tau and eta configured omits all three mirostat fields on the wire", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("mirostat off with tau and eta configured omits all three mirostat fields on the wire", async (t) => {
   const fixture = await startProviderFixture(t);
   const dataDir = await initializedFormat2Directory(t, "1667-sampling-mirostat-off-e2e-");
   const store = new SettingsStore(dataDir, { now: () => FIXED_TIME });
@@ -221,9 +214,7 @@ test("mirostat off with tau and eta configured omits all three mirostat fields o
   assert.equal(body.seed, 42);
 });
 
-test("an LM Studio route with DRY configured refuses to save, naming the reason", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("an LM Studio route with DRY configured refuses to save, naming the reason", async (t) => {
   const fixture = await startProviderFixture(t);
   const dataDir = await initializedFormat2Directory(t, "1667-sampling-lm-studio-dry-e2e-");
   const store = new SettingsStore(dataDir, { now: () => FIXED_TIME });
@@ -240,9 +231,7 @@ test("an LM Studio route with DRY configured refuses to save, naming the reason"
   assert.deepEqual((await store.loadView()).document, before);
 });
 
-test("phrase bias and banned strings tokenize and merge into logit_bias, with explicit entries winning", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("phrase bias and banned strings tokenize and merge into logit_bias, with explicit entries winning", async (t) => {
   const fixture = await startProviderFixture(t);
   const dataDir = await initializedFormat2Directory(t, "1667-sampling-phrase-bias-e2e-");
   const store = new SettingsStore(dataDir, { now: () => FIXED_TIME });
@@ -297,9 +286,7 @@ test("phrase bias and banned strings tokenize and merge into logit_bias, with ex
 // drives the whole pipeline — save, load, generate — against a fixture
 // server that actually answers /tokenize, proving the resolved bias reaches
 // the real chat-completions wire body.
-test("llama.cpp phrase bias resolves through its own tokenize endpoint and reaches the wire", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("llama.cpp phrase bias resolves through its own tokenize endpoint and reaches the wire", async (t) => {
   const fixture = await startProviderFixture(t, { "whatever-this-server-calls-itself": LLAMA_CPP_FIXTURE_TOKENS });
   const dataDir = await initializedFormat2Directory(t, "1667-sampling-llama-tokenize-e2e-");
   const store = new SettingsStore(dataDir, { now: () => FIXED_TIME });
@@ -346,9 +333,7 @@ test("llama.cpp phrase bias resolves through its own tokenize endpoint and reach
 // models and requires an exact `model` match before it answers — a probe
 // that forgot to send the routed connection's own model could never pass
 // this test.
-test("llama.cpp tokenize probe sends the routed model, not just the text", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("llama.cpp tokenize probe sends the routed model, not just the text", async (t) => {
   const fixture = await startProviderFixture(t, {
     "qwen3-8b": LLAMA_CPP_FIXTURE_TOKENS,
     // A different vocabulary for the second model: if the probe ever sent
@@ -385,9 +370,7 @@ test("llama.cpp tokenize probe sends the routed model, not just the text", {
 // cleanly and only fail later, mid-generation, with the writer's only
 // feedback a failed request. Save-time validation must reach the same live
 // probe and reject it up front, leaving the active document untouched.
-test("llama.cpp save-time validation rejects a phrase the live server cannot resolve to one token per variant", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("llama.cpp save-time validation rejects a phrase the live server cannot resolve to one token per variant", async (t) => {
   const fixture = await startProviderFixture(t, {
     "e2e-model": { hydra: 601, " hydra": 602, Hydra: 603 }
   });
@@ -429,9 +412,7 @@ test("llama.cpp save-time validation rejects a phrase the live server cannot res
 // `settleTokenOwnership` itself, so the phraseBias entry now reports the
 // same "shadowed" message every token-merge preset already uses for the
 // identical contradiction, not a bespoke native-only message.
-test("KoboldCpp save-time validation rejects a phrase bias that contradicts a same-scope banned string", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("KoboldCpp save-time validation rejects a phrase bias that contradicts a same-scope banned string", async (t) => {
   const fixture = await startProviderFixture(t, undefined, { koboldTokenizeMap: KOBOLDCPP_FIXTURE_TOKENS });
   const dataDir = await initializedFormat2Directory(t, "1667-sampling-kobold-save-contradiction-");
   const store = new SettingsStore(dataDir, { now: () => FIXED_TIME });
@@ -503,7 +484,6 @@ function hangingSamplingDocument(origin: string) {
 // case — is the proof: if the deadline were not honored, this test would
 // hang and fail on its own timeout rather than on an assertion.
 test("the save-path bias probe honors its own deadline against a server that never answers", {
-  skip: !ownedLoopbackHttpSupported(),
   timeout: 8 * SAMPLING_BIAS_SAVE_PROBE_DEADLINE_MS
 }, async (t) => {
   assert.ok(SAMPLING_BIAS_SAVE_PROBE_DEADLINE_MS > 0 && SAMPLING_BIAS_SAVE_PROBE_DEADLINE_MS < 30_000);
@@ -530,7 +510,6 @@ test("the save-path bias probe honors its own deadline against a server that nev
 // short test timeout below (well under the deadline) is only reachable if
 // the abort actually cut the probe short.
 test("the save-path bias probe honors an aborted signal without waiting out its deadline", {
-  skip: !ownedLoopbackHttpSupported(),
   timeout: SAMPLING_BIAS_SAVE_PROBE_DEADLINE_MS
 }, async (t) => {
   const fixture = await startHangingTokenizeFixture(t);
@@ -549,9 +528,7 @@ test("the save-path bias probe honors an aborted signal without waiting out its 
   ]);
 });
 
-test("unset sampling knobs stay absent from an activated OpenAI request", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("unset sampling knobs stay absent from an activated OpenAI request", async (t) => {
   const fixture = await startProviderFixture(t);
   const dataDir = await initializedFormat2Directory(t, "1667-sampling-omit-e2e-");
   const store = new SettingsStore(dataDir, { now: () => FIXED_TIME });
@@ -592,9 +569,7 @@ test("Ollama rejects logit bias at save time without changing the active documen
   assert.deepEqual((await store.loadView()).document, before);
 });
 
-test("Anthropic lowering uses stop_sequences and does not emit OpenAI stop", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("Anthropic lowering uses stop_sequences and does not emit OpenAI stop", async (t) => {
   const fixture = await startProviderFixture(t);
   const dataDir = await initializedFormat2Directory(t, "1667-sampling-anthropic-e2e-");
   const store = new SettingsStore(dataDir, { now: () => FIXED_TIME });

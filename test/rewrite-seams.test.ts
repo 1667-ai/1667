@@ -3,7 +3,6 @@ import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 import { AnchoredOutputFilter, longestBoundaryOverlap, stripEchoedContext } from "../server/generation-prompts.js";
-import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import { attachProviderRuntime } from "../server/provider-runtime.js";
 import { streamCompletion } from "../server/providers.js";
 import type { PromptPlan } from "../shared/prompt-plan.js";
@@ -16,8 +15,6 @@ import type { GenerationSettings } from "../shared/types.js";
 
 const BEFORE = "The tavern keeper wiped the counter with a grey rag.";
 const ANCHOR = BEFORE.slice(-24); // "counter with a grey rag."
-const providerTest = ownedLoopbackHttpSupported() ? test : test.skip;
-
 function drain(filter: AnchoredOutputFilter, chunks: readonly string[], size = Infinity): string {
   let visible = "";
   for (const chunk of chunks) {
@@ -91,7 +88,7 @@ test("stripEchoedContext removes adjacent-story echoes at either end", () => {
   assert.equal(stripEchoedContext("counter-intuitively, rain", before, after), "counter-intuitively, rain");
 });
 
-providerTest("openai-compatible retries a 400 that names an unsupported parameter", async (t) => {
+test("openai-compatible retries a 400 that names an unsupported parameter", async (t) => {
   const requests: Array<Record<string, unknown>> = [];
   const server = createServer(async (request, response) => {
     let raw = "";
@@ -143,7 +140,7 @@ providerTest("openai-compatible retries a 400 that names an unsupported paramete
   assert.equal("reasoning_effort" in requests[2]!, false);
 });
 
-providerTest("openai-compatible retries never rewrite or remove explicit effort", async (t) => {
+test("openai-compatible retries never rewrite or remove explicit effort", async (t) => {
   const requests: Array<Record<string, unknown>> = [];
   const server = createServer(async (request, response) => {
     let raw = "";

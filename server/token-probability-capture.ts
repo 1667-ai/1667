@@ -10,6 +10,7 @@ import {
 } from "../shared/token-probabilities.js";
 import { hasUnpairedSurrogate, unicodeScalarLength } from "../shared/unicode.js";
 import { redactProviderSecrets } from "./provider-runtime.js";
+import { openAiReasoningText } from "./provider-stream-output.js";
 
 /**
  * The capture side of issue #291 phase 2: what server/providers.ts fills
@@ -357,7 +358,7 @@ export function createTokenProbabilityCapture(
       // A thought can quote the eventual prose. Its probabilities would
       // then match that prose before the actual output does.
       const delta = isObject(choice) && isObject(choice.delta) ? choice.delta : undefined;
-      if (typeof delta?.reasoning_content === "string" && delta.reasoning_content) {
+      if (openAiReasoningText(choice) !== null) {
         // llama.cpp can attach a buffered thought marker to the initial
         // role event. Once reasoning starts, no earlier step describes prose.
         if (lookupPieces && !prose && !sawReasoning) {
@@ -366,7 +367,7 @@ export function createTokenProbabilityCapture(
           pending = null;
         }
         sawReasoning = true;
-        if (!delta.content) return;
+        if (!delta?.content) return;
       }
       if (typeof delta?.content === "string") prose += delta.content;
       // OpenAI streams `logprobs.content` incrementally, one entry per

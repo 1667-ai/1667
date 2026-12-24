@@ -33,6 +33,7 @@ import {
 } from "../shared/settings-v2-types.js";
 import type { GenerationSettings } from "../shared/types.js";
 import type { StorySamplingBias } from "./sampling-phrase-bias.js";
+import { effectiveReasoningEffortSupport } from "../shared/generation-effort-capabilities.js";
 import { defaultConnectionTimeouts } from "../shared/settings-provider-defaults.js";
 import {
   validateProviderSecretValue
@@ -263,7 +264,10 @@ export function providerReasoningTarget(settings: GenerationSettings): Reasoning
     protocol,
     preset: runtime.preset,
     remoteModelId: settings.model,
-    reasoningEffort: runtime.capabilities.reasoningEffort,
+    reasoningEffort: effectiveReasoningEffortSupport(
+      runtime.preset,
+      runtime.capabilities.reasoningEffort
+    ),
     temperature: runtime.capabilities.temperature
   };
 }

@@ -1054,6 +1054,11 @@ from the prose of a take. 1667 never writes a thought into your story.
 A thought belongs to one take. If you change to a different take, 1667
 shows the thought of that take.
 
+With the **Ollama** provider, 1667 asks the model to write without a thought.
+A thought can take minutes on a computer without a fast GPU. To let the model
+think first, set **Effort** to `low`, `medium`, or `high`. If the model cannot
+think, Ollama then returns an error. Set **Effort** to `default` again.
+
 Most providers count the tokens of a thought against the same output
 limit as the prose. A long thought thus leaves less space for prose. If a
 model that thinks stops too early, increase **max tokens** in Settings.
@@ -1139,9 +1144,18 @@ The server computes its internal state for the whole prompt. It sends no
 stream output while it does this. A large prompt takes longer to prefill
 than a short prompt.
 
-The **headers** deadline always uses its configured Settings value. A model
-server that has not returned response headers within that time is usually
-unreachable or misconfigured. 1667 ends the generation quickly in this case.
+For an HTTPS server, the **headers** deadline uses its configured Settings
+value. A model server that has not returned response headers within that time
+is usually unreachable or misconfigured. 1667 ends the generation quickly in
+this case.
+
+For a plain HTTP server on your computer or on your network, 1667 does not
+apply the default **headers** value of 120 seconds. Ollama and llama.cpp send
+no response headers until the first output token. Thus, their first answer
+includes the time to load the model and the full prefill. Only the **total**
+deadline ends this wait. If you set a different **headers** value, 1667 applies
+it. If the server does not run, the connection fails and 1667 shows the error
+quickly.
 
 A model server can finish prefill before it sends response headers, or after
 it sends them. 1667 cannot tell which side of that a given server is on. So
@@ -1156,23 +1170,28 @@ hardware.
 `firstTokenMs` field, and 1667 accepts it, but the value changes no request.
 Only the **total** deadline limits prefill.
 
-This design has one tradeoff. A generation that never receives response
-headers still ends at the **headers** deadline. A generation that receives
-headers and then produces no output still ends, but only at the **total**
-deadline. 1667 accepts this cost: a model server that fails right after it
-sends response headers goes undetected until the **total** deadline passes.
+This design has one tradeoff. A generation from an HTTPS server that never
+receives response headers still ends at the **headers** deadline. A generation
+that receives headers and then produces no output still ends, but only at the
+**total** deadline. 1667 accepts this cost: a model server that fails right
+after it sends response headers goes undetected until the **total** deadline
+passes.
 
 ## Connection security
 
-Plain HTTP provider endpoints cannot use credentials. On Linux, a loopback
-endpoint also needs proof that the current user owns the exact socket.
+1667 permits plain HTTP to a model server on the same computer. No setting is
+necessary. The server can run under a different user account. For example, the
+Ollama service on Linux has its own account.
 
-The **insecure HTTP (LAN)** row appears only in Advanced view. See
-[Settings views](#settings-views).
+Plain HTTP provider endpoints cannot use credentials.
 
-A provider connection can permit plain HTTP on a private network. Set
-**insecure HTTP (LAN)** to `on` for that connection. 1667 resolves the host
-once. It requires a private-network address. It then pins the verified address.
+A provider connection can also permit plain HTTP on a private network. Set
+**plain HTTP** to `on` for that connection. 1667 resolves the host once. It
+requires a private-network address. It then pins the verified address.
+
+In the TUI, the **plain HTTP** row appears only in Advanced view. See
+[Settings views](#settings-views). In the web UI, the row also appears in the
+Simple view when the base URL is an HTTP address on another computer.
 
 Public hosts require HTTPS. All connections with credentials also require
 HTTPS.

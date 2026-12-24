@@ -48,7 +48,6 @@ function checker(): Checker {
 interface StatusBody {
   readonly project: string;
   readonly version: string;
-  readonly ownedLoopbackHttp: boolean;
   readonly update: { readonly pending: boolean; readonly notice: string | null };
 }
 
@@ -102,7 +101,6 @@ test("a notice the check publishes after startup reaches `/api/status`, "
   // The fields the page already depended on stay exactly where they were.
   expect(before.project).toBe("/scratch/project");
   expect(before.version).toBe("0.11.3");
-  expect(typeof before.ownedLoopbackHttp).toBe("boolean");
 
   check.publish("1667 0.12.0 available");
   const after = await web.status();

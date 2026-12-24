@@ -14,7 +14,6 @@ import {
 } from "./settings-scalar.js";
 import type { SettingsOverlayState, SettingsRowId } from "./state.js";
 import {
-  localProviderPresetsSupported,
   settingsProviderChoice
 } from "./settings-provider-choices.js";
 import {
@@ -125,10 +124,6 @@ export function settingsRows(
   const subscriptionHint = subscriptionPreset === null
     ? null
     : settingsSubscriptionLoginHint(subscriptionPreset, overlay.view.subscriptionAuth);
-  const insecureNeeded = providerChoice.plaintextDefaultRequiresOwnedLoopback === true
-    && !localProviderPresetsSupported()
-    && isPlainHttp(settings.baseUrl)
-    && settings.allowInsecureHttp !== true;
   const successorReadOnly = overlay.view.readOnlyReason === "successor-schema";
   const readOnlyMessage = settingsReadOnlyMessage(overlay.view.readOnlyReason);
   const cache = promptCacheSummaryParts(overlay.view, overlay.draft);
@@ -178,10 +173,7 @@ export function settingsRows(
       id: "provider", section: "connection", label: "provider",
       value: `‹ ${providerChoice.label} ›`,
       dots: providerPositionDots(settings, selectedPreset),
-      hint: insecureNeeded
-        ? ""
-        : subscriptionHint ?? "Selects the service that runs the model.",
-      ...(insecureNeeded ? { invalid: "Turn on plain HTTP to use this address." } : {})
+      hint: subscriptionHint ?? "Selects the service that runs the model."
     },
     {
       id: "text-prompt-format", section: "connection", label: "prompt format",
@@ -229,7 +221,7 @@ export function settingsRows(
       value: subscriptionPreset === null
         ? `[ ${settings.allowInsecureHttp === true ? "on" : "off"} ]`
         : "—",
-      hint: subscriptionHint ?? "Allows plain HTTP for a model service you control.",
+      hint: subscriptionHint ?? "Allows plain HTTP for a model service on your network.",
       ...(settingsPlanRowDisabled(overlay, "allow-insecure-http")
         ? { disabled: true as const }
         : {})
@@ -395,12 +387,4 @@ function routeRow(
         ? "Used to write and rewrite story prose."
         : "Used for summaries and other support tasks."
   };
-}
-
-function isPlainHttp(value: string): boolean {
-  try {
-    return new URL(value).protocol === "http:";
-  } catch {
-    return false;
-  }
 }

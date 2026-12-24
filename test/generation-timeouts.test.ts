@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import type { ServerResponse } from "node:http";
+import test from "node:test";
 import { continueStory, rewriteNode } from "../server/generation-http.js";
 import {
   GenerationResultError,
@@ -29,6 +30,7 @@ import {
 import { createGenerationRecord } from "../shared/generation-record.js";
 import { createHttpOperationLease } from "../shared/http-operation-lease.js";
 import { rewriteStreamDigest } from "../shared/rewrite-partial-contract.js";
+import { defaultConnectionTimeouts } from "../shared/settings-provider-defaults.js";
 import { EMPTY_SAMPLING_V2 } from "../shared/settings-v2-types.js";
 import { stoppedGenerationSaveBody } from "../shared/stopped-generation.js";
 import type { GenerationSettings, Story } from "../shared/types.js";
@@ -222,6 +224,34 @@ providerTest("generation timeouts: a provider idle timeout keeps streamed prose 
   );
   assert.equal(story.nodes.length, 1);
   assert.equal(story.nodes[0]!.text, STORY_TEXT);
+});
+
+test("generation timeouts: a local server that reads the whole prompt before it sends headers still answers", async (t) => {
+  // Ollama and llama.cpp send no headers until the first output token. The
+  // default headers deadline passes here while the server reads the prompt.
+  const timeouts = defaultConnectionTimeouts("openai-compatible");
+  const model = await fakeModel(t, async (_body, response) => {
+    t.mock.timers.tick(timeouts.responseHeaderMs + 1_000);
+    await new Promise((resolve) => setImmediate(resolve));
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.end([
+      `data: ${JSON.stringify({ choices: [{ delta: { content: "", reasoning: "Keep it quiet." }, finish_reason: null }] })}`,
+      `data: ${JSON.stringify({ choices: [{ delta: { content: "The door opened." }, finish_reason: "stop" }] })}`,
+      "data: [DONE]",
+      "",
+      ""
+    ].join("\n\n"));
+  });
+
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const result = await streamModel(
+    timedSettings(model.baseUrl, { assistantPrefill: "supported", timeouts }),
+    SIMPLE_PROMPT,
+    new AbortController().signal,
+    async () => {}
+  );
+
+  assert.equal(result, "The door opened.");
 });
 
 providerTest("generation timeouts: a provider total timeout carries provider-total provenance", async (t) => {

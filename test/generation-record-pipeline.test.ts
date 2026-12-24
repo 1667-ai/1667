@@ -9,7 +9,6 @@ import { continueStory } from "../server/generation-http.js";
 import { GenerationAdmissionRegistry } from "../server/generation-admission.js";
 import { LEGACY_PROMPT_CACHE_CONTEXT, PromptCacheRuntime } from "../server/provider-cache-policy.js";
 import { attachProviderRuntime } from "../server/provider-runtime.js";
-import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import { StoryObjectStore } from "../server/story-objects.js";
 import { sha256, type StoryManifestV5 } from "../server/story-format.js";
 import { StoryStore } from "../server/stories.js";
@@ -100,9 +99,7 @@ test("a continuation's Generation Record preserves the ordered, categorized pipe
   assert.equal(afterNoteEntry.parts[0]?.text, "Rain lashed the windows.");
 });
 
-const providerPipelineTest = ownedLoopbackHttpSupported() ? test : test.skip;
-
-providerPipelineTest("a nonofficial OpenAI record captures the provider-folded Author's Note and a full valid model id", async (t) => {
+test("a nonofficial OpenAI record captures the provider-folded Author's Note and a full valid model id", async (t) => {
   let requestBody: Record<string, unknown> | null = null;
   const server = createServer(async (request, response) => {
     let raw = "";

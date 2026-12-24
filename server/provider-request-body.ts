@@ -19,7 +19,10 @@ import {
   providerRuntimeFor
 } from "./provider-runtime.js";
 import { resolveTokenProbabilities } from "../shared/token-probability-capabilities.js";
-import { generationEffortAvailabilityForTarget } from "../shared/generation-effort-capabilities.js";
+import {
+  effectiveReasoningEffortSupport,
+  generationEffortAvailabilityForTarget
+} from "../shared/generation-effort-capabilities.js";
 import type { StorySamplingRequest } from "./sampling-phrase-bias.js";
 
 type TextContentBlock = Record<string, unknown> & {
@@ -91,12 +94,14 @@ export async function buildOpenAiChatRequestBody(
   applyTokenProbabilities(body, settings, reasoningPolicy);
   if (reasoningPolicy?.kind === "available") applyReasoningPolicy(body, reasoningPolicy);
   else applyGenerationEffort(body, settings, "openai");
-  // Gemma can spend the entire advisor request thinking. Ask llama.cpp
-  // templates for a direct answer unless the writer chose a reasoning policy.
-  if (prompt.operation === "directions") {
-    const runtime = providerRuntimeFor(settings);
-    if (runtime.preset === "llama-cpp" && runtime.effort === "default"
-      && (runtime.thinkingMode ?? "default") === "default") {
+  // Ask for a direct answer unless the writer chose a reasoning policy.
+  const runtime = providerRuntimeFor(settings);
+  if (runtime.effort === "default" && (runtime.thinkingMode ?? "default") === "default") {
+    // Ollama lets every model that can think do so. On a computer without a
+    // GPU, gemma4:12b then thought for three minutes before the first word.
+    if (runtime.preset === "ollama") body.reasoning_effort = "none";
+    // Gemma can spend the entire advisor request thinking.
+    if (runtime.preset === "llama-cpp" && prompt.operation === "directions") {
       body.chat_template_kwargs = { enable_thinking: false };
     }
   }
@@ -264,7 +269,10 @@ function applyGenerationEffort(
   const effort = legacyGenerationEffortFor(runtime);
   const effortAvailability = generationEffortAvailabilityForTarget({
     protocol: adapter === "anthropic" ? "anthropic-messages" : "openai-chat-completions",
-    reasoningEffort: runtime.capabilities.reasoningEffort
+    reasoningEffort: effectiveReasoningEffortSupport(
+      runtime.preset,
+      runtime.capabilities.reasoningEffort
+    )
   }, effort);
   if (effortAvailability.kind === "unavailable") {
     throw new ProviderError(effortAvailability.code === "model-unsupported"

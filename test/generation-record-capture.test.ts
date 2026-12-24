@@ -3,7 +3,6 @@ import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 import { attachProviderRuntime, resolveProviderHeaders } from "../server/provider-runtime.js";
-import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import {
   forgetRefusedSampling,
   forgetRefusedTokenProbabilities,
@@ -30,8 +29,6 @@ import type { GenerationSettings } from "../shared/types.js";
  * "construction", action "skipped-cached-refusal"). Mirrors the same
  * loopback-server pattern as test/token-probability-request.test.ts.
  */
-
-const providerTest = ownedLoopbackHttpSupported() ? test : test.skip;
 
 const PROMPT: PromptPlan = {
   operation: "continue",
@@ -84,7 +81,7 @@ test("effective settings include every safe scalar sampler and exclude structure
   ]);
 });
 
-providerTest("a 400 naming max_tokens is recorded as a retry-stage adjustment, not a cached skip", async (t) => {
+test("a 400 naming max_tokens is recorded as a retry-stage adjustment, not a cached skip", async (t) => {
   const requests: Array<Record<string, unknown>> = [];
   const server = createServer(async (request, response) => {
     let raw = "";
@@ -129,7 +126,7 @@ providerTest("a 400 naming max_tokens is recorded as a retry-stage adjustment, n
   assert.equal(added?.attempt, 0);
 });
 
-providerTest("a second request against a model that already refused logprobs records a construction-stage skip, not a retry", async (t) => {
+test("a second request against a model that already refused logprobs records a construction-stage skip, not a retry", async (t) => {
   forgetRefusedTokenProbabilities();
   t.after(() => forgetRefusedTokenProbabilities());
   const requests: Array<Record<string, unknown>> = [];
@@ -183,7 +180,7 @@ providerTest("a second request against a model that already refused logprobs rec
   assert.ok(skipped.some((adjustment) => adjustment.field === "top_logprobs" && adjustment.action === "skipped-cached-refusal"));
 });
 
-providerTest("a request that never asked for logprobs records no cached-skip adjustment for it", async (t) => {
+test("a request that never asked for logprobs records no cached-skip adjustment for it", async (t) => {
   forgetRefusedTokenProbabilities();
   t.after(() => forgetRefusedTokenProbabilities());
   const requests: Array<Record<string, unknown>> = [];
@@ -234,7 +231,7 @@ providerTest("a request that never asked for logprobs records no cached-skip adj
   assert.deepEqual(skipped, [], "a field this request never sent is not a skip worth recording");
 });
 
-providerTest("a request with no temperature set records no cached-skip adjustment for it", async (t) => {
+test("a request with no temperature set records no cached-skip adjustment for it", async (t) => {
   forgetRefusedSampling();
   t.after(() => forgetRefusedSampling());
   const requests: Array<Record<string, unknown>> = [];

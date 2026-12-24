@@ -32,8 +32,6 @@ import {
   settingsRowIsNonActionable
 } from "../src/settings-overlay-model.js";
 import {
-  localProviderPresetsSupported,
-  selectableSettingsProviderChoices,
   settingsProviderChoice,
   SETTINGS_PROVIDER_CHOICES,
   type SettingsProviderChoiceId
@@ -447,7 +445,7 @@ describe("inline settings menu", () => {
 
   test("local provider choices apply safe localhost defaults", async () => {
     const localChoices = SETTINGS_PROVIDER_CHOICES.filter(
-      (choice) => choice.plaintextDefaultRequiresOwnedLoopback === true
+      (choice) => choice.defaults.baseUrl.startsWith("http:")
     );
     expect(localChoices.map((choice) => ({
       label: choice.label,
@@ -462,7 +460,7 @@ describe("inline settings menu", () => {
       {
         label: "Ollama",
         baseUrl: "http://127.0.0.1:11434/v1",
-        model: "llama3.2"
+        model: ""
       },
       {
         label: "llama.cpp",
@@ -485,14 +483,6 @@ describe("inline settings menu", () => {
         model: ""
       }
     ]);
-    // A target without the account-ownership proof still offers these presets.
-    // They are reachable there through the insecure HTTP (local) opt-in, and
-    // hiding them said nothing about why a local model server had vanished.
-    expect(selectableSettingsProviderChoices(false).map((choice) => choice.label))
-      .toEqual(selectableSettingsProviderChoices(true).map((choice) => choice.label));
-    expect(selectableSettingsProviderChoices(false).some(
-      (choice) => choice.plaintextDefaultRequiresOwnedLoopback === true
-    )).toBeTrue();
 
     const { state, cache, press } = harness();
     await openSettings(press);
@@ -525,7 +515,7 @@ describe("inline settings menu", () => {
     await press(key("right"));
     expect(state.settings?.draft.generation).toMatchObject({
       baseUrl: "http://127.0.0.1:11434/v1",
-      model: "llama3.2"
+      model: ""
     });
     await press(key("right"));
     expect(state.settings?.draft.generation).toMatchObject({

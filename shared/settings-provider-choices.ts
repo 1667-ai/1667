@@ -25,9 +25,6 @@ export interface SettingsProviderChoice {
     GenerationSettings,
     "baseUrl" | "model" | "apiKeyEnv" | "contextWindow"
   >;
-  /** This choice's convenience URL can only be offered when the release target
-   * can prove ownership of a plaintext loopback listener. */
-  readonly plaintextDefaultRequiresOwnedLoopback?: true;
 }
 
 export const SETTINGS_PROVIDER_CHOICES: readonly SettingsProviderChoice[] = [
@@ -68,7 +65,6 @@ export const SETTINGS_PROVIDER_CHOICES: readonly SettingsProviderChoice[] = [
     id: "lm-studio",
     label: "LM Studio",
     provider: "openai-compatible",
-    plaintextDefaultRequiresOwnedLoopback: true,
     defaults: {
       baseUrl: "http://127.0.0.1:1234/v1",
       model: "",
@@ -80,10 +76,11 @@ export const SETTINGS_PROVIDER_CHOICES: readonly SettingsProviderChoice[] = [
     id: "ollama",
     label: "Ollama",
     provider: "openai-compatible",
-    plaintextDefaultRequiresOwnedLoopback: true,
     defaults: {
       baseUrl: "http://127.0.0.1:11434/v1",
-      model: "llama3.2",
+      // Ollama lists only the models that the writer downloaded, so no name
+      // is safe to seed here.
+      model: "",
       apiKeyEnv: null,
       contextWindow: null
     }
@@ -92,7 +89,6 @@ export const SETTINGS_PROVIDER_CHOICES: readonly SettingsProviderChoice[] = [
     id: "llama-cpp",
     label: "llama.cpp",
     provider: "openai-compatible",
-    plaintextDefaultRequiresOwnedLoopback: true,
     defaults: {
       baseUrl: "http://127.0.0.1:8080/v1",
       model: "",
@@ -104,7 +100,6 @@ export const SETTINGS_PROVIDER_CHOICES: readonly SettingsProviderChoice[] = [
     id: "koboldcpp",
     label: "KoboldCpp",
     provider: "openai-compatible",
-    plaintextDefaultRequiresOwnedLoopback: true,
     defaults: {
       baseUrl: "http://127.0.0.1:5001/v1",
       // KoboldCpp serves the model that the user loaded, and reports its
@@ -141,7 +136,6 @@ export const SETTINGS_PROVIDER_CHOICES: readonly SettingsProviderChoice[] = [
     id: "llama-cpp-text",
     label: "llama.cpp text",
     provider: "text-completion",
-    plaintextDefaultRequiresOwnedLoopback: true,
     defaults: {
       baseUrl: "http://127.0.0.1:8080/v1",
       model: "",
@@ -153,7 +147,6 @@ export const SETTINGS_PROVIDER_CHOICES: readonly SettingsProviderChoice[] = [
     id: "koboldcpp-text",
     label: "KoboldCpp text",
     provider: "text-completion",
-    plaintextDefaultRequiresOwnedLoopback: true,
     defaults: {
       baseUrl: "http://127.0.0.1:5001/v1",
       model: "",
@@ -184,18 +177,6 @@ export const SETTINGS_PROVIDER_CHOICES: readonly SettingsProviderChoice[] = [
     }
   }
 ];
-
-/** Every preset is offered on every target. A plaintext loopback default used
- * to be hidden where the account-ownership proof does not exist, which removed
- * LM Studio, Ollama, llama.cpp, and KoboldCpp from the picker on macOS and
- * Windows and said nothing about why. Those endpoints are reachable there now
- * through the same insecure-HTTP opt-in a LAN address takes, so the choice
- * belongs to the writer rather than to the platform. */
-export function selectableSettingsProviderChoices(
-  _localSupported = true
-): readonly SettingsProviderChoice[] {
-  return SETTINGS_PROVIDER_CHOICES;
-}
 
 /** The preset that a provider choice names. Null means that the preset
  * follows the URL. */
@@ -257,24 +238,12 @@ export function settingsProviderChoice(
 export function nextSettingsProviderChoice(
   settings: GenerationSettings,
   step: -1 | 1,
-  textPreset?: SettingsPresetV2,
-  localSupported = true
+  textPreset?: SettingsPresetV2
 ): SettingsProviderChoice {
   const current = settingsProviderChoice(settings, textPreset);
-  const selectable = new Set(
-    selectableSettingsProviderChoices(localSupported).map((choice) => choice.id)
-  );
-  const index = SETTINGS_PROVIDER_CHOICES.findIndex(
-    (choice) => choice.id === current.id
-  );
-  for (let offset = 1; offset <= SETTINGS_PROVIDER_CHOICES.length; offset += 1) {
-    const candidate = SETTINGS_PROVIDER_CHOICES[
-      (index + step * offset + SETTINGS_PROVIDER_CHOICES.length * 2)
-        % SETTINGS_PROVIDER_CHOICES.length
-    ]!;
-    if (selectable.has(candidate.id)) return candidate;
-  }
-  return current;
+  const count = SETTINGS_PROVIDER_CHOICES.length;
+  const index = SETTINGS_PROVIDER_CHOICES.indexOf(current);
+  return SETTINGS_PROVIDER_CHOICES[(index + step + count) % count]!;
 }
 
 function loopbackPort(value: string): string | null {

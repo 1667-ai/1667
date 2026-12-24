@@ -1,7 +1,8 @@
 import type { GenerationSettings } from "../shared/types.js";
 import type { TimeoutProvenance } from "../shared/failure-envelope.js";
+import { defaultConnectionTimeouts } from "../shared/settings-provider-defaults.js";
 import { ProviderError } from "./errors.js";
-import { providerFetch } from "./provider-fetch.js";
+import { isLocalModelServer, providerFetch } from "./provider-fetch.js";
 import {
   EVENT_HEADROOM_MULTIPLIER,
   maxSseEventBytesFor
@@ -81,21 +82,21 @@ export async function* providerSseEvents(
     // and that case must keep failing in seconds, not in the half hour the
     // first-token phase below now tolerates.
     //
-    // Accepted tradeoff (raised in review, not covered): a server that does
-    // not flush headers until it finishes prefilling would still be bound by
-    // this short deadline, and a legitimate prefill slower than the
-    // configured value would abort here. No observed server does this —
-    // KoboldCpp, the reference this program was built against, flushes
-    // headers immediately and prefills after, which the first-token phase
-    // below covers. Extending this deadline too, to cover a server nobody
-    // has seen, would mean an actually unreachable host takes the full total
-    // to report, which is exactly the failure this deadline exists to catch
-    // quickly.
-    setPhaseTimer(
-      runtime.timeouts.responseHeaderMs,
-      "Model server did not return response headers before the configured deadline.",
-      "provider-response-header"
-    );
+    // A local server is the exception. Ollama and llama.cpp send no headers
+    // until the first output token, so this wait includes the model load and
+    // the whole prefill. Ollama 0.40 with gemma4:12b took 155 seconds for a
+    // prompt of 2,000 words on a computer without a GPU. The default value is
+    // too short there, so only the total deadline applies. A value that the
+    // writer changed still applies. A local server that does not run fails
+    // quickly in any case, because the connection itself fails.
+    const defaultHeaderMs = defaultConnectionTimeouts(settings.provider).responseHeaderMs;
+    if (!isLocalModelServer(url) || runtime.timeouts.responseHeaderMs !== defaultHeaderMs) {
+      setPhaseTimer(
+        runtime.timeouts.responseHeaderMs,
+        "Model server did not return response headers before the configured deadline.",
+        "provider-response-header"
+      );
+    }
     let response: Response;
     try {
       response = await providerFetch(url, {

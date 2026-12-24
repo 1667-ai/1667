@@ -32,14 +32,11 @@ export interface WebBridgeStatus {
   /** The name of the project for the writer. */
   readonly projectName: string;
   readonly version: string;
-  /** Whether the server's platform supports plain-HTTP local providers. The
-   * server always sends it; it is optional so a test status can omit it. */
-  readonly ownedLoopbackHttp?: boolean;
   /** The background update check's result at the moment this tab connected,
    * so a page that already has an answer needs no second request. The check
    * usually settles later than this, which is what `update.pending` says;
    * `web/src/app/update-notice.ts` reads `/api/status` again while it does.
-   * Optional for the same reason as the field above. */
+   * Optional so a test status can omit it. */
   readonly update?: UpdateNoticeStatus;
 }
 

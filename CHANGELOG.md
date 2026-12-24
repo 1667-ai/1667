@@ -15,6 +15,26 @@ This file records notable changes to 1667. Product terms use the definitions in
   **Connect a model** to open the Connection section of the settings.
 - **`1667 web --global` shows the project name "My stories".** Before, the sidebar
   showed the name of a system folder.
+- **A model server on your computer works without the Plain HTTP setting.**
+  Before, macOS and Windows refused Ollama, LM Studio, llama.cpp, and KoboldCpp
+  until you turned on **Plain HTTP**. Linux refused a server that ran under a
+  different user account, such as the standard Ollama service. The setting now
+  applies only to a server on your network.
+- **The Ollama provider no longer starts with the model name `llama3.2`.** If
+  Ollama has one model, 1667 selects it. If Ollama has more than one model,
+  select a model from the list.
+- **1667 gives a local model server time to read a long story.** Before, a
+  generation ended with an error if the server did not start its answer in 120
+  seconds. Ollama and llama.cpp start their answer only after they read the
+  full prompt, which can take longer on a slow computer. For a server on your
+  computer or on your network, 1667 now waits until the **total** deadline. If
+  you set a different **headers** deadline, 1667 still applies it.
+- **A model in Ollama writes at once.** Before, a model that can think wrote a
+  thought before each story part. On a computer without a fast GPU, this took
+  minutes. To let the model think first, set **Effort** in **Advanced**
+  settings to `low`, `medium`, or `high`.
+- **1667 shows the thoughts of a model in Ollama.** Before, the page showed
+  "Waiting…" while the model wrote its thought.
 
 ## 0.12.1-beta.1 - 2026-12-24
 

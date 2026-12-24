@@ -205,9 +205,12 @@ export function effortHint(view: SettingsView, draft: SettingsTextDraft): string
       ? settingsReadOnlyMessage(view.readOnlyReason)
       : "Sets how much reasoning the model does before writing.";
   }
-  return (effortChoicesForDraft(draft) as readonly string[]).includes(effortOfDraft(draft))
-    ? "Sets how much reasoning the model does before writing."
-    : "This model does not support reasoning effort.";
+  if (!(effortChoicesForDraft(draft) as readonly string[]).includes(effortOfDraft(draft))) {
+    return "This model does not support reasoning effort.";
+  }
+  return resolveSettingsProfile(chosen.document, chosen.profileId).connection.preset === "ollama"
+    ? "Default writes at once. The other choices let the model think first."
+    : "Sets how much reasoning the model does before writing.";
 }
 
 // --- alternatives ----------------------------------------------------------
