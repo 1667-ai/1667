@@ -98,8 +98,12 @@ export async function startModelServer(options: ModelServerOptions): Promise<Mod
     // A thought costs minutes on a computer without a graphics card.
     "--reasoning", "off",
     "--no-ui",
-    "--offline"
-  ], { stdio: ["ignore", log, log], windowsHide: true });
+    "--offline",
+    // Without these two, every website in the browser could use the model and
+    // read the text that it holds.
+    "--cors-origins", "localhost",
+    "--no-slots"
+  ], { env: engineEnvironment(), stdio: ["ignore", log, log], windowsHide: true });
   closeSync(log);
 
   let ended = false;
@@ -111,11 +115,13 @@ export async function startModelServer(options: ModelServerOptions): Promise<Mod
   const stop = async (): Promise<void> => {
     stopping = true;
     await stopChild(child, exit, () => ended);
+    await rm(options.ownerFile, { force: true });
   };
 
   await writeFile(options.ownerFile, JSON.stringify({ owner: process.pid, server: child.pid }));
   const deadline = Date.now() + START_TIMEOUT_MS;
-  while (!await healthy(options.port)) {
+  // `ended` counts first: another program on the port can answer too.
+  while (ended || !await healthy(options.port)) {
     if (options.signal.aborted || ended || Date.now() > deadline) {
       await stop();
       options.signal.throwIfAborted();
@@ -180,8 +186,18 @@ async function lastLogLine(logFile: string): Promise<string> {
   return line === undefined ? "It wrote no message." : `It wrote: ${line.slice(0, 300)}`;
 }
 
+/** The engine needs no key of the writer, and its own `LLAMA_` variables
+ * would change the options above. The rest stays, for the graphics drivers. */
+function engineEnvironment(): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(process.env).filter(
+    ([name]) => !/^(?:LLAMA|GGML|HF)_|KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/iu.test(name)
+  ));
+}
+
 async function run(program: string, args: readonly string[]): Promise<string> {
-  const child = spawn(program, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  const child = spawn(program, args, {
+    env: engineEnvironment(), stdio: ["ignore", "pipe", "pipe"], windowsHide: true
+  });
   let stdout = "";
   let stderr = "";
   child.stdout.on("data", (chunk: Buffer) => { stdout += chunk.toString("utf8"); });

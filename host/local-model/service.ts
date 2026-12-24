@@ -97,7 +97,7 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     // A second `1667 web` shares the server of the first one. A server whose
     // 1667 was killed has nobody to stop it, so this run replaces it.
     let running = await servedModel(catalog.port);
-    if (running !== null && await stopAbandonedServer(ownerFile)) running = null;
+    if (catalog.models.some(({ id }) => id === running) && await stopAbandonedServer(ownerFile)) running = null;
     if (running !== null && running !== model.id) {
       throw new Error(`Another program uses port ${catalog.port}. Close it, then try again.`);
     }
