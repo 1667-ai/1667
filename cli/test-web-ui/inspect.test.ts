@@ -3,7 +3,6 @@ import type { Browser, Locator, Page } from "playwright-core";
 import { createDurableMutationId } from "../../shared/durable-mutation-id.js";
 import type { StoryApi } from "../../client/api.js";
 import { DRY_RUN_WORD_DELAY_VARIABLE } from "../../server/providers.js";
-import { ownedLoopbackHttpSupported } from "../../server/provider-fetch.js";
 import { setTokenRoute, tokenProvider } from "../../test/token-continuation-fixture.js";
 import { cleanupWebProcesses, scratchProject, spawnWeb, type ReadyWeb } from "../test/web-e2e-fixture.js";
 import {
@@ -208,7 +207,6 @@ test("case 3: with 5 alternatives, l shows the token; the arrows move tokens and
 }, 120_000);
 
 test("choosing an alternative opens a sibling and keeps the original line available", async () => {
-  if (!ownedLoopbackHttpSupported()) return;
   const provider = await tokenProvider();
   try {
     const web = await spawnInspectWeb();

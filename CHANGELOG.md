@@ -5,6 +5,15 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+- **A model server on your computer works without the Plain HTTP setting.**
+  Before, macOS and Windows refused Ollama, LM Studio, llama.cpp, and KoboldCpp
+  until you turned on **Plain HTTP**. Linux refused a server that ran under a
+  different user account, such as the standard Ollama service. The setting now
+  applies only to a server on your network.
+- **The Ollama provider no longer starts with the model name `llama3.2`.** If
+  Ollama has one model, 1667 selects it. If Ollama has more than one model,
+  select a model from the list.
+
 ## 0.12.1-beta.1 - 2026-12-24
 
 - **Use concept tags to find related passages.** Select **concept tags** in

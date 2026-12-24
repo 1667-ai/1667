@@ -210,16 +210,13 @@ function SettingsForm({ loaded, advanced }: { readonly loaded: LoadedSettings; r
   const refusedContext = loaded.invalid.context;
   const concepts = draft.document?.concepts;
   const conceptError = conceptSettingsError(concepts);
-  // A server on plain HTTP needs this opt-in on a system that cannot prove who
-  // owns a local port (and for any address that is not local). The row shows
-  // only for such an address, so the simple view stays short.
-  const ownedLoopbackHttp = useStore(store, (state) => (
-    state.connection.kind === "connected" && state.connection.status.ownedLoopbackHttp === true
-  ));
-  const plainHttp = !dryRun && draft.generation.baseUrl.startsWith("http:");
-  const plainHttpHint = ownedLoopbackHttp && isLoopbackUrl(draft.generation.baseUrl)
-    ? "Not needed for a local address on this system."
-    : "Allows plain HTTP for a server you control. Turn it on for a local or LAN server.";
+  // Only a server elsewhere on the network needs this opt-in. The simple view
+  // shows the row for such an address only, so a local server needs no thought.
+  const localServer = isLoopbackUrl(draft.generation.baseUrl);
+  const plainHttp = !dryRun && draft.generation.baseUrl.startsWith("http:") && !localServer;
+  const plainHttpHint = localServer
+    ? "Not needed for a server on this computer."
+    : "Allows plain HTTP for a server on your own network.";
 
   const prompts = WRITING_PROMPT_FIELD_DEFINITIONS.filter((definition) => advanced || definition.view === "simple");
   const storyId = settingsStory();

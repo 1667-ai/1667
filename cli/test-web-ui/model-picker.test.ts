@@ -4,7 +4,6 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Browser, Page } from "playwright-core";
 import type { StoryApi } from "../../client/api.js";
-import { ownedLoopbackHttpSupported } from "../../server/provider-fetch.js";
 import { cleanupWebProcesses, scratchProject, spawnWeb } from "../test/web-e2e-fixture.js";
 import {
   afterAllHook,
@@ -53,9 +52,6 @@ async function openPicker(models: string[], discoveryReady: Promise<void> = Prom
   await page.getByLabel("Base URL", { exact: true }).fill(
     `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`
   );
-  if (!ownedLoopbackHttpSupported()) {
-    await page.getByRole("group", { name: "Plain HTTP" }).getByRole("button", { name: "On" }).click();
-  }
   return { api, page, model, catalog };
 }
 

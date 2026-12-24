@@ -8,7 +8,6 @@ import {
   type ServerResponse
 } from "node:http";
 import { listenLoopback } from "../server/loopback-listen.js";
-import { ownedLoopbackHttpSupportedOn } from "../shared/provider-transport-capability.js";
 import type { ReadingPositions } from "../shared/reading-position.js";
 import { factProposalPreferenceRoute } from "./web-fact-proposal-preference.js";
 import type { UpdateNoticeStatus } from "../shared/update-notice.js";
@@ -224,12 +223,6 @@ const ROUTES: readonly Route[] = [
       body: JSON.stringify({
         project: context.projectLabel,
         version: context.version,
-        // The server's platform decides whether plain-HTTP local providers
-        // are supported, so the browser reads it here, not from its own.
-        ownedLoopbackHttp: ownedLoopbackHttpSupportedOn(
-          process.platform,
-          typeof process.getuid === "function"
-        ),
         // Read per request, not captured: the background update check
         // settles after this server is already serving.
         update: context.updateNotice.read()

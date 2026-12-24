@@ -10,7 +10,6 @@ import type { Locator, Page } from "playwright-core";
 import type { StoryApi } from "../../client/api.js";
 import { createDurableMutationId } from "../../shared/durable-mutation-id.js";
 import { DRY_RUN_WORD_DELAY_VARIABLE } from "../../server/providers.js";
-import { ownedLoopbackHttpSupported } from "../../server/provider-fetch.js";
 import { cleanupWebProcesses, scratchProject, spawnWeb, type ReadyWeb } from "../test/web-e2e-fixture.js";
 import {
   afterAllHook,
@@ -173,9 +172,6 @@ async function configureFakeServer(page: Page, fake: FakeServer): Promise<void> 
   await page.getByRole("button", { name: /^Provider/ }).click();
   await page.getByRole("menuitemradio", { name: "OpenAI-compatible", exact: true }).click();
   await page.getByLabel("Base URL", { exact: true }).fill(fake.baseUrl);
-  if (fake.baseUrl.startsWith("http:") && !ownedLoopbackHttpSupported()) {
-    await page.getByRole("group", { name: "Plain HTTP" }).getByRole("button", { name: "On" }).click();
-  }
   await page.getByRole("combobox", { name: "Model" }).click();
   await page.getByRole("option", { name: /^fake-model-a/ }).click();
 }

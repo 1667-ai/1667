@@ -3,7 +3,6 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { buildOpenAiChatRequestBody } from "../server/provider-request-body.js";
-import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import { providerRuntimeFor } from "../server/provider-runtime.js";
 import { ProviderError } from "../server/errors.js";
 import { streamCompletion } from "../server/providers.js";
@@ -256,7 +255,7 @@ test("schema 4 plaintext policy survives the real view and response decoder into
   const plainHttpRow = settingsRows(overlay, config)
     .find((row) => row.id === "allow-insecure-http");
   assert.equal(plainHttpRow?.value, "[ on ]");
-  assert.equal(plainHttpRow?.hint, "Allows plain HTTP for a model service you control.");
+  assert.equal(plainHttpRow?.hint, "Allows plain HTTP for a model service on your network.");
 
   const invalidWire = {
     ...wire,
@@ -348,15 +347,7 @@ test("schema 4 keyless loopback HTTP opens before request transport admission", 
   const store = new SettingsV2Store(dataDir, { now: () => FIXED_TIME });
   await assert.doesNotReject(store.init());
 
-  if (ownedLoopbackHttpSupported()) {
-    await assert.doesNotReject(store.loadRuntime());
-  } else {
-    await assert.rejects(
-      store.loadRuntime(),
-      (error) => error instanceof Error
-        && error.message === "Plain HTTP provider requests are unavailable on this release target; configure an authenticated HTTPS endpoint."
-    );
-  }
+  await assert.doesNotReject(store.loadRuntime());
 });
 
 test("schema 4 route fallback and explicit purpose keep runtime, cache, image, and view data aligned", async (t) => {

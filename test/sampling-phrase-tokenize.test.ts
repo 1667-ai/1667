@@ -12,7 +12,6 @@ import { EMPTY_SAMPLING_V2, type SamplingSettingsV2 } from "../shared/settings-v
 import { providerProbeRouteFromDocument } from "../shared/provider-probe-route-v1.js";
 import type { GenerationSettings } from "../shared/types.js";
 import { ServiceError } from "../server/errors.js";
-import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import { attachProviderRuntime, type ProviderRuntime } from "../server/provider-runtime.js";
 import { resolveSamplingBiasForSettings } from "../server/sampling-phrase-bias.js";
 import { INITIAL_SETTINGS_DOCUMENT_V2 } from "../server/settings-v2-default.js";
@@ -319,9 +318,7 @@ test("resolveSamplingBias reports the tokenizer as unavailable for a model with 
 // the probe failed and every phrase and banned string reported
 // tokenizer-unavailable on an otherwise reachable, correctly configured
 // server. The fix must omit `model` for a blank name instead.
-test("resolveSamplingBias resolves llama.cpp phrase bias when the routed model name is blank", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("resolveSamplingBias resolves llama.cpp phrase bias when the routed model name is blank", async (t) => {
   const fixture = await startProviderFixture(
     t,
     { "whatever-this-server-has-loaded": LLAMA_CPP_FIXTURE_TOKENS },
@@ -386,9 +383,7 @@ test("resolveSamplingBias resolves llama.cpp phrase bias when the routed model n
 // KoboldCpp's `/api/extra/tokencount` and `/v1/chat/completions` wire
 // shapes, not a real KoboldCpp server's behavior (see the KoboldCppFixtureTokenizeMap
 // and assertBannedTokensBodyShape comments in that file).
-test("resolveSamplingBias resolves KoboldCpp phrase bias through the tokencount probe, and reports a banned string as native", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("resolveSamplingBias resolves KoboldCpp phrase bias through the tokencount probe, and reports a banned string as native", async (t) => {
   const fixture = await startProviderFixture(t, undefined, { koboldTokenizeMap: KOBOLDCPP_FIXTURE_TOKENS });
   const service = StoryService.withoutDiagnostics({
     dataDir: await temporaryDataDirectory(t, "1667-resolve-bias-kobold-")
@@ -461,9 +456,7 @@ test("resolveSamplingBias resolves KoboldCpp phrase bias through the tokencount 
 // It asserts 1667's own assumption about the wire shape (a build that
 // prepends one constant BOS token to every response), not a real KoboldCpp
 // server's behavior.
-test("resolveSamplingBias strips a KoboldCpp build's calibrated BOS prefix so a single-token phrase resolves, while a genuinely multi-token one still rejects", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("resolveSamplingBias strips a KoboldCpp build's calibrated BOS prefix so a single-token phrase resolves, while a genuinely multi-token one still rejects", async (t) => {
   const fixture = await startProviderFixture(t, undefined, {
     koboldTokenizeMap: {
       ...KOBOLDCPP_FIXTURE_TOKENS,
@@ -522,9 +515,7 @@ test("resolveSamplingBias strips a KoboldCpp build's calibrated BOS prefix so a 
 // never approximated as free or as single-token. This fixture's map has no
 // entries at all, so every surface variant of the configured phrase comes
 // back as exactly the prefix and nothing else.
-test("resolveSamplingBias rejects a KoboldCpp phrase whose stripped IDs are empty, not silently zero-cost", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("resolveSamplingBias rejects a KoboldCpp phrase whose stripped IDs are empty, not silently zero-cost", async (t) => {
   const fixture = await startProviderFixture(t, undefined, {
     koboldTokenizeMap: {},
     koboldBosPrefix: [1, 2]
@@ -562,9 +553,7 @@ test("resolveSamplingBias rejects a KoboldCpp phrase whose stripped IDs are empt
 // 1667's own synthetic assumption-check (see its comment in
 // test/sampling-e2e-fixtures.ts) — no known KoboldCpp build answers
 // inconsistently this way.
-test("resolveSamplingBias reports tokenizer-unavailable when a KoboldCpp phrase's IDs do not actually start with the calibrated prefix", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("resolveSamplingBias reports tokenizer-unavailable when a KoboldCpp phrase's IDs do not actually start with the calibrated prefix", async (t) => {
   const fixture = await startProviderFixture(t, undefined, {
     koboldTokenizeMap: KOBOLDCPP_FIXTURE_TOKENS,
     koboldBosPrefix: [1],
@@ -631,9 +620,7 @@ test("resolveSamplingBias reports the KoboldCpp tokenizer as unavailable when th
 // scope, once for the story scope, so the rule is shown to be about
 // matching scope, not about the profile specifically. The genuine
 // cross-scope case (no contradiction) is the next test below.
-test("resolveSamplingBias blocks (via the phraseBias row) a KoboldCpp phrase bias that contradicts a same-scope banned string", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("resolveSamplingBias blocks (via the phraseBias row) a KoboldCpp phrase bias that contradicts a same-scope banned string", async (t) => {
   // "dragon" needs its own real single-token mapping, distinct from a text
   // this fixture's vocabulary simply does not have — an unmapped nonempty
   // text now answers "failed" (issue #311 review, second pass, finding E:
@@ -705,9 +692,7 @@ test("resolveSamplingBias blocks (via the phraseBias row) a KoboldCpp phrase bia
 // variants include "Ember" and " Ember", which are exactly two of
 // bannedStrings "Ember"'s variants too. Both sides must be variant-expanded
 // for the check to catch every case the token-merge presets would.
-test("resolveSamplingBias blocks (via the phraseBias row) a phrase bias that contradicts a same-scope banned string in a different letter case", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("resolveSamplingBias blocks (via the phraseBias row) a phrase bias that contradicts a same-scope banned string in a different letter case", async (t) => {
   const fixture = await startProviderFixture(t, undefined, { koboldTokenizeMap: KOBOLDCPP_FIXTURE_TOKENS });
   const service = StoryService.withoutDiagnostics({
     dataDir: await temporaryDataDirectory(t, "1667-resolve-bias-kobold-contradiction-case-")
@@ -745,9 +730,7 @@ test("resolveSamplingBias blocks (via the phraseBias row) a phrase bias that con
 // to "overridden" and its own weight is excluded from `logit_bias` (issue
 // #311 review, third pass, finding G) — exactly the split the token-merge
 // presets already produce for the identical pairing.
-test("resolveSamplingBias overrides (not blocks) a KoboldCpp phrase bias when a different scope's banned string wins the same word", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("resolveSamplingBias overrides (not blocks) a KoboldCpp phrase bias when a different scope's banned string wins the same word", async (t) => {
   const fixture = await startProviderFixture(t, undefined, { koboldTokenizeMap: KOBOLDCPP_FIXTURE_TOKENS });
   const service = StoryService.withoutDiagnostics({
     dataDir: await temporaryDataDirectory(t, "1667-resolve-bias-kobold-cross-scope-")
@@ -791,9 +774,7 @@ test("resolveSamplingBias overrides (not blocks) a KoboldCpp phrase bias when a 
 // wins — its phrase bias stays "resolved" and reaches `logit_bias` — and
 // the profile's banned string is downgraded to "overridden" and dropped
 // from `banned_tokens`.
-test("resolveSamplingBias overrides (not blocks) a KoboldCpp banned string when a different scope's phrase bias wins the same word", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("resolveSamplingBias overrides (not blocks) a KoboldCpp banned string when a different scope's phrase bias wins the same word", async (t) => {
   const fixture = await startProviderFixture(t, undefined, { koboldTokenizeMap: KOBOLDCPP_FIXTURE_TOKENS });
   const service = StoryService.withoutDiagnostics({
     dataDir: await temporaryDataDirectory(t, "1667-resolve-bias-kobold-cross-scope-reverse-")
@@ -845,9 +826,7 @@ test("resolveSamplingBias overrides (not blocks) a KoboldCpp banned string when 
 // because the story phrase's own -100 is exactly what is there — the
 // profile entry, by contrast, genuinely lost its own +5 and must not
 // reappear.
-test("resolveSamplingBias keeps a story phrase bias's own tokens in logit_bias even when a native banned string also wins them", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("resolveSamplingBias keeps a story phrase bias's own tokens in logit_bias even when a native banned string also wins them", async (t) => {
   const fixture = await startProviderFixture(t, undefined, { koboldTokenizeMap: KOBOLDCPP_FIXTURE_TOKENS });
   const service = StoryService.withoutDiagnostics({
     dataDir: await temporaryDataDirectory(t, "1667-resolve-bias-kobold-agreeing-write-")
@@ -903,9 +882,7 @@ test("resolveSamplingBias keeps a story phrase bias's own tokens in logit_bias e
 // silently deleting the writer's lowercase-form bias the banned string
 // never touched. The fix intersects on the specific overlapping variant
 // texts, so only 603/604 are contested — 601/602 must survive untouched.
-test("resolveSamplingBias keeps a phrase bias's lowercase tokens when only its capitalized form collides with a native banned string", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("resolveSamplingBias keeps a phrase bias's lowercase tokens when only its capitalized form collides with a native banned string", async (t) => {
   const fixture = await startProviderFixture(t, undefined, { koboldTokenizeMap: KOBOLDCPP_FIXTURE_TOKENS });
   const service = StoryService.withoutDiagnostics({
     dataDir: await temporaryDataDirectory(t, "1667-resolve-bias-kobold-partial-collision-")
@@ -966,9 +943,7 @@ test("resolveSamplingBias keeps a phrase bias's lowercase tokens when only its c
 // the guarded phrase with a real-looking single token, proving the more
 // important half of the guarantee: the guard wins regardless of what the
 // server actually answers, not merely when the server is never asked.
-test("resolveSamplingBias rejects a KoboldCpp phrase spelling special-token syntax, even when the server would have resolved it", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("resolveSamplingBias rejects a KoboldCpp phrase spelling special-token syntax, even when the server would have resolved it", async (t) => {
   const fixture = await startProviderFixture(t, undefined, {
     koboldTokenizeMap: {
       ...KOBOLDCPP_FIXTURE_TOKENS,
@@ -1019,9 +994,7 @@ test("resolveSamplingBias rejects a KoboldCpp phrase spelling special-token synt
 // too: ordinary prose, a bracketed word that names neither Mistral marker,
 // and angle brackets that do not form one contiguous marker must still
 // resolve normally.
-test("resolveSamplingBias rejects Gemma's end-of-turn marker and the rest of the bare-angle special-token family on KoboldCpp", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("resolveSamplingBias rejects Gemma's end-of-turn marker and the rest of the bare-angle special-token family on KoboldCpp", async (t) => {
   const bareAngleVariants = (phrase: string): Record<string, number> => ({
     [phrase]: 900,
     [` ${phrase}`]: 901
@@ -1108,9 +1081,7 @@ test("resolveSamplingBias rejects Gemma's end-of-turn marker and the rest of the
 // with the fan-out bug, every one of the 8 would be requested (each worker
 // pops and probes its own single text before any could observe the first
 // failure); fixed, only the very first ever reaches the network.
-test("a KoboldCpp server that stops answering after calibration pays one timeout, not one per fanned-out variant", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("a KoboldCpp server that stops answering after calibration pays one timeout, not one per fanned-out variant", async (t) => {
   let nonEmptyRequests = 0;
   const server = createServer((request, response) => {
     void (async () => {

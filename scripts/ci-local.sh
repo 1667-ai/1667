@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 # The same gates CI runs, on every target this machine can reach.
 #
-# Runs every gate on every target this machine can reach. Linux runs in Docker
-# because it is the only way to exercise the plain-HTTP loopback provider
-# suites: ownedLoopbackHttpSupportedOn is Linux-only, so roughly thirty tests
-# skip silently on macOS and Windows and are never otherwise executed.
+# Runs every gate on every target this machine can reach. Linux runs in Docker.
 #
 # This local script does not reach windows-x64. Hosted CI tests that target on
 # its native runner. darwin-x64 is held from publication, and no CI builds it.

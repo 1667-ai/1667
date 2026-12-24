@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import {
   providerRuntimeFor,
   resolveProviderHeaders
@@ -409,15 +408,13 @@ test("recover-only maintenance leaves staged settings untouched", async (t) => {
   assert.equal(view.effective.provider, "dry-run");
 });
 
-test("migrated plaintext presets use owned loopback only on supported targets", async (t) => {
+test("migrated plaintext local presets reach the provider without an opt-in", async (t) => {
   const cases = [
     ["lm-studio", "http://127.0.0.1:1234/v1"],
     ["ollama", "http://127.0.0.1:11434/v1"],
     ["llama-cpp", "http://127.0.0.1:8080/v1"],
     ["koboldcpp", "http://127.0.0.1:5001/v1"]
   ] as const;
-  const remediation =
-    "Plain HTTP provider requests are unavailable on this release target; configure an authenticated HTTPS endpoint.";
 
   for (const [preset, baseUrl] of cases) {
     const dataDir = await initializedFormat2Directory(
@@ -455,11 +452,7 @@ test("migrated plaintext presets use owned loopback only on supported targets", 
     assert.equal(view.pendingRevision, null);
     assert.equal(view.effective.baseUrl, baseUrl);
     assert.equal(view.document.connections["migrated:connection"]?.preset, preset);
-    assert.equal(
-      providerWorkCalls,
-      ownedLoopbackHttpSupported() ? 1 : 0,
-      "only supported owned-loopback targets validate the provider"
-    );
+    assert.equal(providerWorkCalls, 1);
 
     const edited = {
       ...view.document,
@@ -476,19 +469,8 @@ test("migrated plaintext presets use owned loopback only on supported targets", 
     assert.equal(saved.pendingSettingsRevision, null);
     assert.equal((await restarted.loadView()).effective.systemPrompt, `Edited ${preset} settings.`);
 
-    if (ownedLoopbackHttpSupported()) {
-      await assert.doesNotReject(restarted.loadGeneration());
-      await assert.doesNotReject(restarted.assertProviderProbeSupported(view.effective));
-    } else {
-      await assert.rejects(
-        restarted.loadGeneration(),
-        (error) => error instanceof Error && error.message === remediation
-      );
-      await assert.rejects(
-        restarted.assertProviderProbeSupported(view.effective),
-        (error) => error instanceof Error && error.message === remediation
-      );
-    }
+    await assert.doesNotReject(restarted.loadGeneration());
+    await assert.doesNotReject(restarted.assertProviderProbeSupported(view.effective));
   }
 });
 

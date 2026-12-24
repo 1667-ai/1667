@@ -4,7 +4,6 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 import { probeContextWindow, probeKoboldCppTokenize } from "../server/context-probe.js";
-import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import {
   attachProviderRuntime,
   type ProviderRuntime
@@ -81,9 +80,7 @@ test("llama.cpp router context probes select the exact HTTPS model", async (t) =
   }), 32_768);
 });
 
-test("plaintext llama.cpp context probing uses its modeled query selector", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("plaintext llama.cpp context probing uses its modeled query selector", async (t) => {
   const server = createServer((request, response) => {
     response.setHeader("content-type", "application/json");
     if (request.url === "/v1/models") {
@@ -111,9 +108,7 @@ test("plaintext llama.cpp context probing uses its modeled query selector", {
   }), 16_384);
 });
 
-test("legacy loopback settings probe backend metadata on a custom port", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("legacy loopback settings probe backend metadata on a custom port", async (t) => {
   const server = createServer((request, response) => {
     response.setHeader("content-type", "application/json");
     if (request.url === "/v1/models") {

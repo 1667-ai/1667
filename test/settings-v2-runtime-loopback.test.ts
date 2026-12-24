@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { providerRequestTransportAvailable } from "../server/settings-v2-runtime.js";
 import { attachProviderRuntime } from "../server/provider-runtime.js";
-import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import { validateSettingsDocumentV2 } from "../server/settings-v2-validation.js";
 import { INITIAL_SETTINGS_DOCUMENT_V2 } from "../server/settings-v2-default.js";
 import { applyBasicSettingsDraft, basicSettingsFromDocument } from "../shared/settings-basic-draft.js";
@@ -12,7 +11,7 @@ import type { GenerationSettings } from "../shared/types.js";
 /** A model server on this machine must not be harder to reach than the same
  * server on the network. Every layer between the draft and the transport has
  * to agree about that, or the provider is offered and then refused. */
-test("the insecure-HTTP opt-in reaches loopback through every layer", () => {
+test("a plain-HTTP server on this computer needs no opt-in, and a stored one stays valid", () => {
   const draft: GenerationSettings = {
     ...basicSettingsFromDocument(INITIAL_SETTINGS_DOCUMENT_V2),
     provider: "openai-compatible",
@@ -28,13 +27,13 @@ test("the insecure-HTTP opt-in reaches loopback through every layer", () => {
   // 2. The document validates rather than being refused at save.
   assert.doesNotThrow(() => validateSettingsDocumentV2(document));
 
-  // 3. Runtime admission lets the request through on a target with no proof.
+  // 3. Runtime admission lets the request through.
   const settings = attachProviderRuntime({ ...draft }, runtime(true), true);
   assert.equal(providerRequestTransportAvailable(settings), true);
 
-  // Without the opt-in it still depends on the proof, exactly as before.
+  // The same server is admitted without the opt-in.
   const bare = attachProviderRuntime({ ...draft, allowInsecureHttp: false }, runtime(false), true);
-  assert.equal(providerRequestTransportAvailable(bare), ownedLoopbackHttpSupported());
+  assert.equal(providerRequestTransportAvailable(bare), true);
 });
 
 function runtime(allowInsecureHttp: boolean) {

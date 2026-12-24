@@ -122,7 +122,7 @@ export async function cycleSettingsRow(
     } else if (row === "allow-insecure-http") {
       const enabled = cycleAllowInsecureHttp(overlay);
       state.toast =
-        `insecure HTTP (LAN) · ${enabled ? "on" : "off"} · s saves settings`;
+        `plain HTTP · ${enabled ? "on" : "off"} · s saves settings`;
     } else if (row === "model") {
       const model = cycleSettingsModel(overlay, step);
       if (model !== null) {

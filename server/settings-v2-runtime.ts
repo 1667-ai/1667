@@ -7,7 +7,6 @@ import {
 } from "../shared/settings-v2-types.js";
 import type { GenerationSettings } from "../shared/types.js";
 import { checkModelServer } from "./server-check.js";
-import { ownedLoopbackHttpSupported } from "./provider-fetch.js";
 import { providerRuntimeFor } from "./provider-runtime.js";
 import { projectEffectiveGeneration } from "./settings-v2-conversion.js";
 import type { SettingsRuntimeResolver } from "./settings-runtime-resolver.js";
@@ -117,7 +116,7 @@ export function assertRuntimeDocumentSupported(
 }
 
 export const PLAINTEXT_PROVIDER_HTTPS_REMEDIATION =
-  "Plain HTTP provider requests are unavailable on this release target; configure an authenticated HTTPS endpoint.";
+  "This address uses plain HTTP. For a server on your own network, turn on Plain HTTP in Settings and remove the API key. For any other server, use an HTTPS address.";
 
 /** Plaintext settings remain valid configuration so migration and editing do
  * not lose local-provider details. Only provider execution is unavailable. */
@@ -136,9 +135,6 @@ export function providerRequestTransportAvailable(
       url.protocol === "http:"
       && keyless
       && hostClass === "loopback"
-      // The proof runs where it exists. Where it does not, the explicit
-      // opt-in stands in for it, exactly as it does for a LAN address.
-      && (ownedLoopbackHttpSupported() || runtime.allowInsecureHttp)
     )
     || (
       url.protocol === "http:"

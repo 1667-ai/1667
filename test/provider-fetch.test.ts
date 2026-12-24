@@ -4,8 +4,6 @@ import { isIP, type AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
 import test from "node:test";
 import {
-  ownedLoopbackFetch,
-  ownedLoopbackHttpSupported,
   providerFetch,
   providerFetchWithPresetQuery
 } from "../server/provider-fetch.js";
@@ -16,9 +14,7 @@ import {
 import { streamCompletion } from "../server/providers.js";
 import type { PromptPlan } from "../shared/prompt-plan.js";
 
-test("owned loopback HTTP verifies the exact current-account socket", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("plain HTTP reaches a server on this computer without an opt-in", async (t) => {
   let requests = 0;
   const server = createServer((request, response) => {
     requests += 1;
@@ -36,9 +32,7 @@ test("owned loopback HTTP verifies the exact current-account socket", {
   assert.equal(requests, 1);
 });
 
-test("owned loopback HTTP permits an explicitly composed preset query", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("local plain HTTP permits an explicitly composed preset query", async (t) => {
   const server = createServer((request, response) => {
     assert.equal(
       request.url,
@@ -60,9 +54,7 @@ test("owned loopback HTTP permits an explicitly composed preset query", {
   });
 });
 
-test("owned loopback HTTP keeps source cancellation through response-body reads", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("local plain HTTP keeps source cancellation through response-body reads", async (t) => {
   const server = createServer((_request, response) => {
     response.writeHead(200, { "content-type": "application/json" });
     response.write('{"data":');
@@ -79,51 +71,7 @@ test("owned loopback HTTP keeps source cancellation through response-body reads"
   await assert.rejects(body, /caller canceled the body read|aborted/i);
 });
 
-test("owned loopback HTTP closes a different-account socket before HTTP bytes", {
-  skip: typeof process.getuid !== "function"
-}, async (t) => {
-  let requests = 0;
-  const server = createServer((_request, response) => {
-    requests += 1;
-    response.end();
-  });
-  const origin = await listen(t, server);
-
-  await assert.rejects(
-    ownedLoopbackFetch(
-      `${origin}/v1/models`,
-      {},
-      async () => process.getuid!() + 1
-    ),
-    /different account/
-  );
-  await new Promise<void>((resolve) => setImmediate(resolve));
-  assert.equal(requests, 0);
-});
-
-test("owned loopback HTTP tolerates transient owner-table mismatch but requires two proofs", {
-  skip: typeof process.getuid !== "function"
-}, async (t) => {
-  let requests = 0;
-  let lookups = 0;
-  const server = createServer((_request, response) => {
-    requests += 1;
-    response.end("ready");
-  });
-  const origin = await listen(t, server);
-  const uid = process.getuid!();
-
-  const response = await ownedLoopbackFetch(origin, {}, async () => {
-    lookups += 1;
-    return lookups === 1 ? uid + 1 : uid;
-  });
-
-  assert.equal(await response.text(), "ready");
-  assert.equal(lookups, 3);
-  assert.equal(requests, 1);
-});
-
-test("owned loopback HTTP rejects credentials before opening a request", async () => {
+test("local plain HTTP rejects credentials before opening a request", async () => {
   const cases = [
     {
       url: "http://127.0.0.1:1/v1/models",
@@ -143,29 +91,23 @@ test("owned loopback HTTP rejects credentials before opening a request", async (
     {
       url: "http://127.0.0.1:1/v1/models?token=secret",
       init: {},
-      message: /cannot contain credentials, a query, or a fragment/
+      message: /without credentials, query, or fragment/
     },
     {
       url: "http://127.0.0.1:1/v1/models?",
       init: {},
-      message: /cannot contain credentials, a query, or a fragment/
+      message: /without credentials, query, or fragment/
     }
   ] as const;
   for (const fixture of cases) {
     await assert.rejects(
-      ownedLoopbackFetch(
-        fixture.url,
-        fixture.init,
-        async () => process.getuid?.() ?? 0
-      ),
+      providerFetch(fixture.url, fixture.init),
       fixture.message
     );
   }
 });
 
-test("provider requests never follow redirects", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("provider requests never follow redirects", async (t) => {
   let redirectedRequests = 0;
   const server = createServer((request, response) => {
     if (request.url === "/redirected") redirectedRequests += 1;
@@ -180,9 +122,7 @@ test("provider requests never follow redirects", {
   assert.equal(redirectedRequests, 0);
 });
 
-test("owned loopback HTTP rejects protocol upgrades instead of hanging", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("local plain HTTP rejects protocol upgrades instead of hanging", async (t) => {
   const server = createServer((_request, response) => {
     response.writeHead(101, {
       connection: "upgrade",
@@ -221,7 +161,7 @@ test("private-LAN HTTP requires opt-in and pins the numeric peer", async (t) => 
   const port = (server.address() as AddressInfo).port;
   const url = `http://${address}:${port}/v1/models`;
 
-  await assert.rejects(providerFetch(url), /require a loopback endpoint/);
+  await assert.rejects(providerFetch(url), /Turn on Plain HTTP in Settings/);
   assert.equal(requests, 0);
 
   const response = await providerFetch(url, {}, { allowInsecurePrivateHttp: true });
@@ -265,9 +205,7 @@ test("LAN hostname pinning rejects unscoped link-local DNS answers", () => {
   assert.equal(isLanPeerAddress("127.0.0.1"), true);
 });
 
-test("keyless owned-loopback generation streams through the provider adapter", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("keyless local generation streams through the provider adapter", async (t) => {
   const server = createServer((request, response) => {
     assert.equal(request.method, "POST");
     assert.equal(request.url, "/v1/chat/completions");

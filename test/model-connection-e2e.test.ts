@@ -8,7 +8,6 @@ import {
 } from "../shared/continuation-plan.js";
 import type { PromptPlan } from "../shared/prompt-plan.js";
 import { discoverProviderModels } from "../server/model-discovery.js";
-import { ownedLoopbackHttpSupported } from "../server/provider-fetch.js";
 import { attachProviderRuntime } from "../server/provider-runtime.js";
 import { streamCompletion } from "../server/providers.js";
 import { SettingsStore } from "../server/settings.js";
@@ -35,9 +34,7 @@ const PROMPT: PromptPlan = {
   }]
 };
 
-test("saved KoboldCpp localhost HTTP discovers, streams, and survives restart", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("saved KoboldCpp localhost HTTP discovers, streams, and survives restart", async (t) => {
   let generations = 0;
   const server = createServer((request, response) => {
     if (request.method === "GET" && request.url === "/v1/models") {
@@ -107,9 +104,7 @@ test("saved KoboldCpp localhost HTTP discovers, streams, and survives restart", 
   assert.equal(generations, 2);
 });
 
-test("llama.cpp Chat Completions sends the v0.8.0 continuation request", {
-  skip: !ownedLoopbackHttpSupported()
-}, async (t) => {
+test("llama.cpp Chat Completions sends the v0.8.0 continuation request", async (t) => {
   const requests: Record<string, unknown>[] = [];
   const server = createServer(async (request, response) => {
     requests.push(JSON.parse(await requestText(request)) as Record<string, unknown>);

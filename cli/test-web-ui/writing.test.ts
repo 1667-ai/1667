@@ -7,7 +7,6 @@ import path from "node:path";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import type { Browser, Locator, Page } from "playwright-core";
 import { DRY_RUN_WORD_DELAY_VARIABLE } from "../../server/providers.js";
-import { ownedLoopbackHttpSupported } from "../../server/provider-fetch.js";
 import { cleanupWebProcesses, scratchProject, spawnWeb, type ReadyWeb } from "../test/web-e2e-fixture.js";
 import {
   afterAllHook,
@@ -368,9 +367,6 @@ test("case 6: attach image: not offered on a route that cannot take one; on one 
   await page.getByRole("button", { name: /^Provider/ }).click();
   await page.getByRole("menuitemradio", { name: "OpenAI-compatible", exact: true }).click();
   await page.getByLabel("Base URL", { exact: true }).fill(fake.baseUrl);
-  if (!ownedLoopbackHttpSupported()) {
-    await page.getByRole("group", { name: "Plain HTTP" }).getByRole("button", { name: "On" }).click();
-  }
   await page.getByText(/1 model listed/).waitFor();
   expect(await page.getByRole("combobox", { name: "Model" }).inputValue()).toBe("gpt-4o");
   await page.keyboard.press("ControlOrMeta+s");

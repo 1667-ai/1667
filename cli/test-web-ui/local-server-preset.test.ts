@@ -4,7 +4,6 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Browser, Page } from "playwright-core";
 import type { StoryApi } from "../../client/api.js";
-import { ownedLoopbackHttpSupported } from "../../server/provider-fetch.js";
 import { cleanupWebProcesses, scratchProject, spawnWeb } from "../test/web-e2e-fixture.js";
 import {
   afterAllHook,
@@ -73,13 +72,42 @@ async function llamaServer(): Promise<{ baseUrl: string; tokenized: string[] }> 
   return { baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, tokenized };
 }
 
+/** An Ollama app with one downloaded model that is loaded. */
+async function ollamaServer(): Promise<{ baseUrl: string; prompts: string[] }> {
+  const prompts: string[] = [];
+  const model = { name: "gemma4:latest", model: "gemma4:latest" };
+  const server = createServer(async (request, response) => {
+    const send = (body: unknown): void => {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(body));
+    };
+    if (request.url === "/api/tags") return send({ models: [model] });
+    if (request.url === "/api/ps") return send({ models: [{ ...model, context_length: 16_384 }] });
+    if (request.method === "POST" && request.url === "/v1/chat/completions") {
+      let raw = "";
+      for await (const chunk of request) raw += String(chunk);
+      prompts.push(raw);
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.end([
+        `data: ${JSON.stringify({ choices: [{ delta: { content: "The lighthouse went dark at nine." }, finish_reason: null }] })}`,
+        `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }] })}`,
+        "data: [DONE]",
+        "",
+        ""
+      ].join("\n\n"));
+      return;
+    }
+    response.writeHead(404).end();
+  });
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return { baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, prompts };
+}
+
 async function chooseProvider(page: Page, label: string, baseUrl: string): Promise<void> {
   await page.getByRole("button", { name: /^Provider/ }).click();
   await page.getByRole("menuitemradio", { name: label, exact: true }).click();
   await page.getByLabel("Base URL", { exact: true }).fill(baseUrl);
-  if (!ownedLoopbackHttpSupported()) {
-    await page.getByRole("group", { name: "Plain HTTP" }).getByRole("button", { name: "On" }).click();
-  }
   await page.getByText(/1 model listed/).waitFor();
 }
 
@@ -142,4 +170,47 @@ test("a local server keeps its provider on another port, so its banned strings s
   await page.getByText(/banned strings is unavailable · not supported by provider/).waitFor();
   expect((await savedRoute(api)).connection.preset).toBe("llama-cpp");
   await screenshot(page, "generic-refused");
+}, 90_000);
+
+test("a beginner picks Ollama, saves, and writes, with no other setting to change", async () => {
+  const ollama = await ollamaServer();
+  const project = await scratchProject();
+  const web = await spawnWeb(["--data", project.dataDir, "--port", "0", "--no-open"], project.env);
+  const api = await openInspectionApi(web);
+  browser ??= await launchChrome();
+  const page = await openTestPage(browser, { viewport: { width: 1280, height: 900 } });
+  page.setDefaultTimeout(8_000);
+  await page.goto(web.url);
+  await page.getByRole("button", { name: /^Settings \(,\)/ }).click();
+
+  // The test server cannot take Ollama's own port, so only the address differs
+  // from what a writer does. An address on the network is the one case that
+  // still asks about plain HTTP.
+  const plainHttp = page.getByRole("group", { name: "Plain HTTP" });
+  await page.getByRole("button", { name: /^Provider/ }).click();
+  await page.getByRole("menuitemradio", { name: "Ollama", exact: true }).click();
+  expect(await page.getByLabel("Base URL", { exact: true }).inputValue()).toBe("http://127.0.0.1:11434/v1");
+  expect(await plainHttp.count()).toBe(0);
+  await page.getByLabel("Base URL", { exact: true }).fill("http://192.168.1.50:11434/v1");
+  await plainHttp.waitFor();
+  await page.getByLabel("Base URL", { exact: true }).fill(ollama.baseUrl);
+  await plainHttp.waitFor({ state: "detached" });
+
+  await page.getByText(/1 model listed/).waitFor();
+  expect(await page.getByRole("combobox", { name: "Model" }).inputValue()).toBe("gemma4:latest");
+  await page.getByText(/The server reports 16,384 tokens/).waitFor();
+  await screenshot(page, "ollama");
+  await save(page);
+  const route = await savedRoute(api);
+  expect(route.connection.preset).toBe("ollama");
+  expect(route.connection.allowInsecureHttp).toBeUndefined();
+
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "New story" }).click();
+  await page.getByRole("textbox", { name: "What happens next?" }).fill("A lighthouse keeper sees a ship.");
+  await screenshot(page, "ollama-compose");
+  await page.keyboard.press("Enter");
+  await page.locator(".part", { hasText: "The lighthouse went dark at nine." }).waitFor();
+  expect(ollama.prompts.at(-1)).toContain("A lighthouse keeper sees a ship.");
+  await screenshot(page, "ollama-written");
 }, 90_000);

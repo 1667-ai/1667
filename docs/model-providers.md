@@ -1132,15 +1132,19 @@ sends response headers goes undetected until the **total** deadline passes.
 
 ## Connection security
 
-Plain HTTP provider endpoints cannot use credentials. On Linux, a loopback
-endpoint also needs proof that the current user owns the exact socket.
+1667 permits plain HTTP to a model server on the same computer. No setting is
+necessary. The server can run under a different user account. For example, the
+Ollama service on Linux has its own account.
 
-The **insecure HTTP (LAN)** row appears only in Advanced view. See
-[Settings views](#settings-views).
+Plain HTTP provider endpoints cannot use credentials.
 
-A provider connection can permit plain HTTP on a private network. Set
-**insecure HTTP (LAN)** to `on` for that connection. 1667 resolves the host
-once. It requires a private-network address. It then pins the verified address.
+A provider connection can also permit plain HTTP on a private network. Set
+**plain HTTP** to `on` for that connection. 1667 resolves the host once. It
+requires a private-network address. It then pins the verified address.
+
+In the TUI, the **plain HTTP** row appears only in Advanced view. See
+[Settings views](#settings-views). In the web UI, the row also appears in the
+Simple view when the base URL is an HTTP address on another computer.
 
 Public hosts require HTTPS. All connections with credentials also require
 HTTPS.

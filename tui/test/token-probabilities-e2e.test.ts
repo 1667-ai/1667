@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { KeyEvent } from "@opentui/core";
 import { createDurableMutationId } from "../../shared/durable-mutation-id.js";
-import { ownedLoopbackHttpSupported } from "../../server/provider-fetch.js";
 import { setTokenRoute, tokenProvider } from "../../test/token-continuation-fixture.js";
 import { handleKey, initialState } from "../src/app.js";
 import { requestGenerationStop } from "../src/generation-action.js";
@@ -96,7 +95,6 @@ function appSource(api: WorkerStoryApi["api"], settingsView: Awaited<ReturnType<
 }
 
 test("Enter continues from the selected alternative and leaves the original take available", async () => {
-  if (!ownedLoopbackHttpSupported()) return;
   let arrived!: () => void;
   const pending = new Promise<void>((resolve) => { arrived = resolve; });
   const provider = await tokenProvider(arrived);
@@ -177,7 +175,6 @@ test("Enter continues from the selected alternative and leaves the original take
 }, 30_000);
 
 test("Stop leaves the viewer closed when the refreshed take has changed", async () => {
-  if (!ownedLoopbackHttpSupported()) return;
   let arrived!: () => void;
   const pending = new Promise<void>((resolve) => { arrived = resolve; });
   const provider = await tokenProvider(arrived);
