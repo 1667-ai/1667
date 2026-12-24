@@ -20,7 +20,7 @@ import {
   hostShellInstallerTarget,
   writePublishedArchives
 } from "./release-install-script-fixture.js";
-import { acquireInstallationLock } from "../tui/src/install-lock.js";
+import { acquireInstallationLock } from "../host/launcher/install-lock.js";
 
 test("generated installer INT during download exits 130 without ownership", async (t) => {
   const homeScratch = path.join(homedir(), ".cache", "1667-tests");

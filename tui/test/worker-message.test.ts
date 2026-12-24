@@ -5,7 +5,7 @@ import {
   WORKER_PROTOCOL_VERSION,
   type WorkerOperationId
 } from "../../shared/worker-protocol.js";
-import { decodeWorkerMessage } from "../src/worker-message.js";
+import { decodeWorkerMessage } from "../../host/worker-message.js";
 
 const WORKER_INSTANCE_ID = "1".repeat(32);
 const OPERATION_ID: WorkerOperationId = Object.freeze({

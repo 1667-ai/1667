@@ -12,10 +12,6 @@ import {
   SUBSCRIPTION_SECRET_IDS
 } from "./provider-secret-store.js";
 import { validateProviderSecretValue } from "../shared/provider-secret-value.js";
-import {
-  SUBSCRIPTION_PROTOCOLS,
-  type SubscriptionProtocol
-} from "./subscription-protocol.js";
 
 export type SubscriptionProviderId = "openai-codex" | "anthropic";
 
@@ -59,21 +55,6 @@ export function createSubscriptionCredentialStore(
   secretsDir: string
 ): CredentialStore {
   return new FileSubscriptionCredentialStore(secretsDir);
-}
-
-/** Read-only mapping used by adapter tests and status surfaces. */
-export function subscriptionSecretId(providerId: string): string | undefined {
-  return isSubscriptionProviderId(providerId)
-    ? SUBSCRIPTION_SECRET_IDS[providerId]
-    : undefined;
-}
-
-export function subscriptionProviderForProtocolId(
-  protocol: SubscriptionProtocol
-): SubscriptionProviderId {
-  return protocol === SUBSCRIPTION_PROTOCOLS.chatgpt
-    ? "openai-codex"
-    : "anthropic";
 }
 
 class FileSubscriptionCredentialStore implements CredentialStore {

@@ -25,7 +25,7 @@ import {
   INSTALL_TRANSACTION_FILE
 } from "../shared/install-layout.js";
 import { INSTALL_OWNERSHIP_FILE } from "../shared/install-ownership-record.js";
-import { acquireInstallationLock } from "../tui/src/install-lock.js";
+import { acquireInstallationLock } from "../host/launcher/install-lock.js";
 import {
   INSTALL_REPO,
   INSTALL_VERSION,

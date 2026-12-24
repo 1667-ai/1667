@@ -14,6 +14,7 @@ import {
   encodeStoryBundle,
   hydrateStoryNodes
 } from "./story-codec.js";
+import { requireNode } from "../shared/story-node-delete.js";
 import { pathTo } from "../shared/story-tree.js";
 import {
   liveObjectIds,
@@ -289,6 +290,7 @@ export class StoryAggregateSession {
   }
 
   async hydratePath(story: Story, nodeId: string): Promise<void> {
+    requireNode(story, nodeId);
     await hydrateStoryNodes(story, pathTo(story, nodeId).map((node) => node.id));
   }
 

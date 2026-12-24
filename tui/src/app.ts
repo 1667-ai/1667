@@ -29,7 +29,6 @@ import { createStoryViewModel, lastPartRowIndex, rowIndexForPathIndex } from "./
 import { resolveApparatusKey } from "./apparatus-key.js";
 import { chapterWord } from "../../shared/chapter-labels.js";
 import { openingFocusIndex, readingPartIdFor, type ReadingPositions } from "./reading-position.js";
-import { bindLiveReadingPositionState } from "./reading-position-persist.js";
 import { handleOverlayAction } from "./overlay-actions.js";
 import { createNoticeLog, recordSessionNotices } from "./notice-log.js";
 import { announceRelease } from "./release-announcement.js";
@@ -962,7 +961,6 @@ export function initialState(source: AppSource, renderMode: boolean): RuntimeSta
     promptTokenCount: null,
     generationRoute: generationRouteKey(source.settingsView.effectiveProse)
   };
-  bindLiveReadingPositionState(state);
   return state;
 }
 

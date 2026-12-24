@@ -75,7 +75,7 @@ export interface ResolveSamplingBiasInput {
  * that used to write its own `?? []` pair over two optional fields —
  * `storySamplingBias` below (a real `Story`'s own fields), the
  * `resolveSamplingBias` worker method (server/story-service.ts), and its
- * demo-mode counterpart (tui/src/demo-token-ids.ts) — shares this one
+ * demo-mode counterpart (client/demo-token-ids.ts) — shares this one
  * defaulting instead. */
 export function normalizeStorySamplingBias(
   phraseBias: readonly SamplingPhraseBiasEntryV2[] | undefined,
@@ -254,7 +254,7 @@ export function resolveSamplingLogitBias(
   // M): enforced here, in the one merge function every caller with a preset
   // in hand shares — a real request, save-time validation, and the TUI's
   // demo-mode preview alike (`demoResolveSamplingBias`,
-  // tui/src/demo-token-ids.ts) — rather than inside the live-probe layer
+  // client/demo-token-ids.ts) — rather than inside the live-probe layer
   // demo never goes through. That was the actual defect: the guard, added
   // two rounds ago, lived inside `liveProbeVariantTokenizer`
   // (server/sampling-phrase-bias.ts), which only the real KoboldCpp request

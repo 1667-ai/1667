@@ -33,7 +33,7 @@ import {
   hostShellInstallerTarget,
   writePublishedArchives
 } from "./release-install-script-fixture.js";
-import { acquireInstallationLock } from "../tui/src/install-lock.js";
+import { acquireInstallationLock } from "../host/launcher/install-lock.js";
 
 test("fresh install refuses stale previous before download and preserves bytes", async (t) => {
   const homeScratch = path.join(homedir(), ".cache", "1667-tests");

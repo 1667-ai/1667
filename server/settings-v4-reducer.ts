@@ -5,8 +5,6 @@ import {
   parseSettingsStateV4
 } from "./settings-v4-codec.js";
 import {
-  isExactSettingsActivationSuccessorFor,
-  recoverSettingsState,
   recoveryEventForSettingsState,
   reduceSettingsState,
   type SettingsStateEvent,
@@ -30,15 +28,4 @@ export function reduceSettingsStateV4(
 
 export function recoveryEventForSettingsStateV4(state: SettingsStateV4): SettingsStateV4Event | null {
   return recoveryEventForSettingsState(state);
-}
-
-export function recoverSettingsStateV4(input: SettingsStateV4): SettingsStateV4 {
-  return recoverSettingsState(SCHEMA, input);
-}
-
-export function isExactSettingsActivationSuccessorV4(
-  input: SettingsStateV4,
-  candidate: SettingsStateV4
-): boolean {
-  return isExactSettingsActivationSuccessorFor(SCHEMA, input, candidate);
 }

@@ -149,10 +149,12 @@ export function createSummaryActions(
         });
       });
       if (result === null || mine.signal.aborted) throw new DOMException("stopped", "AbortError");
-      const switched = await api.switchLine(storyId, result.nodeId, {
+      const expectedLineFingerprint = await fingerprint;
+      // The take is saved: a busy refusal here must not leave it off the line.
+      const switched = await retryWhenBusy(() => api.switchLine(storyId, result.nodeId, {
         stopAtNode: true,
-        expectedLineFingerprint: await fingerprint
-      });
+        expectedLineFingerprint
+      }));
       const message = result.narrowedTo === null
         ? "Summary take saved."
         : "Summary take saved. It covers less of the story than requested.";

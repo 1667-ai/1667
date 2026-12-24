@@ -83,12 +83,6 @@ export function requireUInt53(value: unknown, label: string): number {
   return value;
 }
 
-export function requireUInt32(value: unknown, label: string): number {
-  const parsed = requireUInt53(value, label);
-  if (parsed > 0xffff_ffff) throw new MutationLedgerFormatError(`${label} must be at most 4294967295`);
-  return parsed;
-}
-
 export function requireUInt64String(
   value: unknown,
   label: string,

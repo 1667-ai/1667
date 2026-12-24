@@ -40,10 +40,6 @@ export function factEditorName(editor: FactEditorSession): string | undefined {
   return name.length === 0 ? undefined : name;
 }
 
-export function factEditorNameLabel(editor: FactEditorSession): string {
-  return factEditorName(editor)?.replace(/[\r\n\u2028\u2029]+/gu, "↵") ?? "none";
-}
-
 export function factEditorChanged(editor: FactEditorSession): boolean {
   return factEditorStateChanged(editor)
     || factEditorMetadataChanged(editor);

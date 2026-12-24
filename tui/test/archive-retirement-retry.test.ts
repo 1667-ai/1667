@@ -4,7 +4,7 @@ import {
 } from "../../server/mutation-outbox.js";
 import {
   WorkerTransport
-} from "../src/worker-transport.js";
+} from "../../host/worker-transport.js";
 import {
   FakeWorker
 } from "./fixtures/fake-worker.js";

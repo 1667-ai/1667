@@ -50,6 +50,9 @@ export class AnchoredOutputFilter {
   private suffixBuffer = "";
   private stopped = false;
   private readonly beforeTail: string;
+  /** The echo to find. `push` drops the whitespace that opens a reply, so the
+   *  whitespace that opens the anchor is not part of the comparison. */
+  private readonly echo: string;
   private readonly contract: RegExp | null;
   private readonly trailingAnchor: RegExp | null;
   private readonly maxContractLength: number;
@@ -57,7 +60,7 @@ export class AnchoredOutputFilter {
   matchedPrefix: boolean;
 
   constructor(
-    private readonly echoedPrefix: string,
+    echoedPrefix: string,
     rightAnchor: string,
     endMarker: string,
     private readonly requirePrefix = false,
@@ -68,8 +71,9 @@ export class AnchoredOutputFilter {
     this.beforeTail = options.beforeTail !== undefined && options.beforeTail.endsWith(echoedPrefix)
       ? options.beforeTail
       : echoedPrefix;
-    this.prefixDecided = echoedPrefix.length === 0;
-    this.matchedPrefix = !requirePrefix || echoedPrefix.length === 0;
+    this.echo = echoedPrefix.trimStart();
+    this.prefixDecided = this.echo.length === 0;
+    this.matchedPrefix = !requirePrefix || this.echo.length === 0;
     const bridge = rightAnchor.length > 0 ? CONTRACT_WHITESPACE_BRIDGE : 0;
     const wrapTag = options.anchorWrapTag !== undefined && rightAnchor.length > 0 ? options.anchorWrapTag : null;
     const anchorPattern = wrapTag === null
@@ -101,12 +105,12 @@ export class AnchoredOutputFilter {
       this.prefixBuffer += text;
       // A model that opens with a stray newline before the echo still counts.
       const candidate = this.prefixBuffer.replace(/^\s+/u, "");
-      if (candidate.startsWith(this.echoedPrefix)) {
+      if (candidate.startsWith(this.echo)) {
         this.matchedPrefix = true;
         this.prefixDecided = true;
         this.prefixBuffer = "";
-        text = candidate.slice(this.echoedPrefix.length);
-      } else if (this.echoedPrefix.startsWith(candidate)) {
+        text = candidate.slice(this.echo.length);
+      } else if (this.echo.startsWith(candidate)) {
         return "";
       } else if (this.requirePrefix && candidate.length < this.beforeTail.length) {
         // The opening diverged from the anchor but may still be a longer echo
@@ -138,7 +142,7 @@ export class AnchoredOutputFilter {
     this.prefixBuffer = "";
     this.prefixDecided = true;
     const overlap = longestBoundaryOverlap(this.beforeTail, candidate);
-    if (this.echoedPrefix.length > 0 && overlap >= this.echoedPrefix.length) {
+    if (this.echo.length > 0 && overlap >= this.echo.length) {
       this.matchedPrefix = true;
       return candidate.slice(overlap);
     }

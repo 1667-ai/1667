@@ -2,7 +2,7 @@ import { access, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   PrivateHttpMutationIntentStore
-} from "../../src/http-mutation-intents.js";
+} from "../../../client/http-mutation-intents.js";
 
 const [root, index = "unknown", action = "claim"] = process.argv.slice(2);
 if (root === undefined) throw new Error("Missing private state root");

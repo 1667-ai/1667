@@ -11,7 +11,6 @@ import { AsideDocumentError } from "./aside-core.js";
 import { assertAsideAnchor, type AsideAnchor } from "./aside-anchor.js";
 import { hasUnpairedSurrogate, unicodeScalarLength } from "./unicode.js";
 import type {
-  AsideAskInput,
   AsideAskRequest,
   AsideAskRequestValue,
   AsideAskResponse,
@@ -21,9 +20,7 @@ import type {
   AsideReadRequest,
   AsideReadResponse,
   AsideResponseValue,
-  AsideRetakeInput,
   AsideRetakeRequest,
-  AsideSessionMutationInput,
   AsideSessionMutationRequest,
   AsideSessionMutationResponse,
   AsideSessionResponse,
@@ -298,11 +295,6 @@ export function parseAsideAskBody(
   return parseAsideAskRequestValue({ ...body, storyId });
 }
 
-export function asideAskInput(request: AsideAskRequest): AsideAskInput {
-  const { storyId: _storyId, ...input } = request;
-  return input;
-}
-
 export function parseAsideSessionMutationRequest(
   value: unknown
 ): AsideSessionMutationRequest {
@@ -322,13 +314,6 @@ export function parseAsideSessionMutationRequest(
     anchor,
     turnIndex: parseTurnIndex(entry.turnIndex)
   };
-}
-
-export function asideSessionMutationInput(
-  request: AsideSessionMutationRequest
-): AsideSessionMutationInput {
-  const { storyId: _storyId, ...input } = request;
-  return input;
 }
 
 export function parseAsideSessionMutationBody(
@@ -354,11 +339,6 @@ export function parseAsideRetakeRequest(value: unknown): AsideRetakeRequest {
     turnIndex: parseTurnIndex(entry.turnIndex),
     ...(question === undefined ? {} : { question })
   };
-}
-
-export function asideRetakeInput(request: AsideRetakeRequest): AsideRetakeInput {
-  const { storyId: _storyId, ...input } = request;
-  return input;
 }
 
 export function parseAsideRetakeBody(

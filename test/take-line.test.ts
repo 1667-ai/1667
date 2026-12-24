@@ -8,7 +8,7 @@ import { StoryStore } from "../server/stories.js";
 import { switchToNode } from "../shared/story-tree.js";
 import { ApiHttpError } from "../tui/src/api-error.js";
 import { createApi } from "../tui/src/api.js";
-import { attachHttpServer } from "../tui/src/http-attach.js";
+import { attachHttpServer } from "../client/http-attach.js";
 import { testApp } from "./story-server-fixture.js";
 
 /**

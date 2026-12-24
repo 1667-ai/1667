@@ -82,9 +82,31 @@ Run the frame performance gate separately:
 bun bench/perf.ts
 ```
 
-The `gate` job runs the full runtime, TUI, and CLI tests on Linux x64.
-The `web-ui` job runs the browser tests on Linux x64.
+CI runs the full test suites in parallel jobs on Linux x64:
+
+- The `static-checks` job checks the prompts and the types. It also runs the CLI
+  tests.
+- The three `runtime-tests` jobs divide the runtime tests.
+- The `tui-tests` job runs the TUI tests.
+- The three `web-ui` jobs divide the browser tests.
+
+The `gate` job passes only when the `static-checks`, `runtime-tests`, and
+`tui-tests` jobs pass. It does not include the `web-ui` jobs.
 CI does not run the frame performance gate.
+
+To run one third of the runtime tests, use this command from the repository root:
+
+```sh
+node --import tsx --import ./test/setup.ts --test --test-shard=1/3 test/*.test.ts
+```
+
+To run the browser tests in two processes, use this command from `cli/`:
+
+```sh
+bun run test:web-ui --parallel=2
+```
+
+The `--parallel` option requires Bun 1.4.0 or later.
 
 Each package job builds and tests the standalone executable on its target platform.
 CI does not build or test macOS x64, because the release does not publish that target.

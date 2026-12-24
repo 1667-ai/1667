@@ -58,6 +58,9 @@ export function buildStandaloneProduct<Result>(
     // executable's `__AI_1667_WEB_ASSETS__` define means that code path
     // never runs) into the executable.
     external: ["koffi", "vite"],
+    // The program and its worker both load the server and its WASM payloads.
+    // Shared chunks hold one copy of each instead of two.
+    splitting: options.entrypoints.length > 1,
     // Bun 1.4.0 can fold pi-ai's "node:" + "fs" into "node:fsfs" in the
     // combined worker bundle when it minifies identifiers.
     minify: { syntax: true, identifiers: false, whitespace: true }

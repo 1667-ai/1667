@@ -422,22 +422,8 @@ export function summaryPruneLockedNodeIds(
   return new Set(pathTo(index.tree, lock.nodeId).map((node) => node.id));
 }
 
-export function summaryLocksAppend(
-  lock: SummaryTakeLock | null,
-  storyId: string,
-  lastNodeId: string
-): boolean {
-  return lock !== null && lock.storyId === storyId && lock.nodeId === lastNodeId && lock.offset === null;
-}
-
 export function summaryExtendsCurrentLeaf(lock: SummaryTakeLock, previousLeafId: string | null): boolean {
   return lock.offset === null && previousLeafId === lock.nodeId;
-}
-
-export function deletionCopy(total: number): string {
-  const below = total - 1;
-  if (below === 0) return "Delete this take? 1 part total, gone for good.";
-  return `Delete this take and the ${below} ${below === 1 ? "part" : "parts"} beneath it? ${total} parts total, gone for good.`;
 }
 
 export function pathLength(index: StoryIndex, nodeId: string): number {

@@ -17,7 +17,7 @@ import { createWrapCache, type ProseStyle } from "../src/wrap.js";
  * dry-run provider fabricates a short synthetic reasoning burst ahead of its
  * prose (server/providers.ts's `streamDryRun`), and this exercises the whole
  * spine a user's stream actually takes — worker IPC's sequenced delta
- * channel, `tui/src/worker-transport.ts`'s routing, and
+ * channel, `host/worker-transport.ts`'s routing, and
  * `appendStreamReasoning` — landing on `state.stream.reasoning`, structurally
  * apart from `state.stream.text`. No rendering is exercised; this is the
  * model layer a renderer would read from.

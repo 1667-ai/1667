@@ -5,9 +5,7 @@ import { INITIAL_SETTINGS_DOCUMENT_V5_HASH } from "./settings-v5-initial-vectors
 import {
   settingsStateEnvelopeBytes,
   effectiveSettingsStateRevision,
-  settingsStateRelation,
   validateSettingsState,
-  type SettingsStateRelation,
   type SettingsStateSchema
 } from "./settings-state-validation.js";
 import { validateSettingsDocumentV5, type SettingsValidationOptions } from "./settings-v5-validation.js";
@@ -25,12 +23,6 @@ export function validateSettingsStateV5(
   options: SettingsValidationOptions = {}
 ): SettingsStateV5 {
   return validateSettingsState(value, SETTINGS_STATE_V5_SCHEMA, options);
-}
-
-export type SettingsStateRelationV5 = SettingsStateRelation;
-
-export function settingsStateRelationV5(state: SettingsStateV5): SettingsStateRelationV5 {
-  return settingsStateRelation(state);
 }
 
 export function activeSettingsDocumentV5(state: SettingsStateV5): SettingsDocumentV5 {

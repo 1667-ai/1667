@@ -129,13 +129,6 @@ export function appendingTo(state: GenerationState, storyId: string): string | n
   return state.kind !== "idle" && state.storyId === storyId ? state.appendTo : null;
 }
 
-/** The story id a running/settling/unsaved generation targets, or `null`
- *  while idle — the one field every route needs to decide whether "a
- *  generation is happening, and where" without switching on `kind` itself. */
-export function generationStoryId(state: GenerationState): string | null {
-  return state.kind === "idle" ? null : state.storyId;
-}
-
 /** The read-only projection of a running/settling/unsaved generation that
  * `Manuscript`/`PartCard`/`StreamingPart` need to render it in place —
  * derived fresh from `GenerationState` by whichever caller has the matching

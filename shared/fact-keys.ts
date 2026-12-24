@@ -5,10 +5,6 @@ import {
 } from "./fact-metadata.js";
 import { compileFactPattern } from "./fact-pattern.js";
 
-/** A slash pattern must have a closing unescaped slash. `/home/user` remains literal. */
-export function isRegexKey(value: string): boolean {
-  return splitRegexKey(value) !== null;
-}
 export function splitRegexKey(
   value: string
 ): { source: string; flags: string } | null {
@@ -113,7 +109,4 @@ export function splitFactKeyLine(value: string): string[] {
   }
   entries.push(value.slice(start).trim());
   return entries;
-}
-export function formatFactKeyLine(keys: readonly string[]): string {
-  return keys.join(", ");
 }

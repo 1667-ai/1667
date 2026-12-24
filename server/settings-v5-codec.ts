@@ -13,7 +13,6 @@ import {
   assertSettingsDocumentSize,
   assertSettingsStateSize,
   deepFreezeSettings,
-  decodeSettingsBytes,
   encodeSettingsText,
   settingsCodecError
 } from "./settings-codec-shared.js";
@@ -30,18 +29,6 @@ export function parseSettingsDocumentV5(
   } catch (error) {
     throw settingsCodecError("Settings document is invalid", error);
   }
-}
-
-export function parseSettingsDocumentV5Bytes(
-  bytes: Uint8Array,
-  options: SettingsValidationOptions = {}
-): SettingsDocumentV5 {
-  if (bytes.byteLength > MAX_SETTINGS_DOCUMENT_V5_BYTES) {
-    throw new SettingsFormatError(
-      `Settings document exceeds its ${MAX_SETTINGS_DOCUMENT_V5_BYTES}-byte size limit`
-    );
-  }
-  return parseSettingsDocumentV5Text(decodeSettingsBytes(bytes, "settings document"), options);
 }
 
 export function parseSettingsDocumentV5Text(
@@ -93,16 +80,6 @@ export function parseSettingsStateV5(
   } catch (error) {
     throw settingsCodecError("Settings state is invalid", error);
   }
-}
-
-export function parseSettingsStateV5Bytes(
-  bytes: Uint8Array,
-  options: SettingsValidationOptions = {}
-): SettingsStateV5 {
-  if (bytes.byteLength > MAX_SETTINGS_STATE_V5_BYTES) {
-    throw new SettingsFormatError(`Settings state exceeds its ${MAX_SETTINGS_STATE_V5_BYTES}-byte size limit`);
-  }
-  return parseSettingsStateV5Text(decodeSettingsBytes(bytes, "settings state"), options);
 }
 
 export function parseSettingsStateV5Text(

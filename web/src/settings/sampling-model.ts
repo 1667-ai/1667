@@ -17,7 +17,6 @@ import {
   validateSamplingSettings
 } from "../../../shared/sampling-validation-policy.js";
 import {
-  samplingScalarDisplay,
   type SamplingListPanel,
   type SamplingScalarKnob
 } from "../../../shared/sampling-row-presentation.js";
@@ -43,10 +42,6 @@ export const SAMPLING_LISTS: readonly {
   { panel: "banned-strings", knob: "bannedStrings", label: "Banned strings", help: "One per line. The model does not write them." },
   { panel: "dry-breakers", knob: "dryBreakers", label: "DRY breakers", help: "One per line. They end a repeated sequence." }
 ];
-
-export function samplingOf(draft: SettingsTextDraft): SamplingSettingsV2 {
-  return draft.sampling;
-}
 
 function validate(sampling: SamplingSettingsV2): string | null {
   try {
@@ -77,10 +72,6 @@ export function applySamplingScalar(edit: SettingsEdit, knob: SamplingScalarKnob
 export function samplingScalarText(draft: SettingsTextDraft, knob: SamplingScalarKnob): string {
   const value = draft.sampling[knob];
   return value === null ? "" : String(value);
-}
-
-export function samplingScalarShown(draft: SettingsTextDraft, knob: SamplingScalarKnob): string {
-  return samplingScalarDisplay(knob, draft.sampling[knob]);
 }
 
 export function samplingListText(draft: SettingsTextDraft, panel: SamplingListPanel): string {

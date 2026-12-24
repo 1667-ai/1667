@@ -1,7 +1,6 @@
 import { parseSemVer, isSemVer } from "../shared/semver.js";
 import {
   PUBLISHED_ARTIFACT_TARGETS,
-  PUBLISHED_PACKAGE_COUNT,
   RELEASE_LAUNCHER_PACKAGE,
   releaseTargetForArtifact
 } from "../shared/release-targets.js";
@@ -55,26 +54,6 @@ export function expectedGitHubReleaseAssetNames(version: string): readonly strin
     ...expectedNpmTarballNames(version),
     ...archives
   ].sort());
-}
-
-/**
- * Exact nested publication directory file count after preflight.
- * The count comes from the current release target and Installer policy.
- */
-export function expectedPublicationFileCount(version: string): number {
-  return expectedGitHubReleaseAssetNames(version).length - 1; // no checksums.txt in publication
-}
-
-/**
- * Exact file count retained under dist/packages after the launcher job
- * (no artifact-manifest files, no checksums.txt).
- */
-export function expectedLauncherPackageFileCount(version: string): number {
-  // tarballs + observations + sboms + archives + installers
-  const installerCount = expectedInstallerNames(version).length;
-  const platformCount = PUBLISHED_ARTIFACT_TARGETS.length;
-  return PUBLISHED_PACKAGE_COUNT + platformCount + PUBLISHED_PACKAGE_COUNT
-    + platformCount + installerCount;
 }
 
 export function expectedInstallerNames(version: string): readonly string[] {

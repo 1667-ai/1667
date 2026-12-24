@@ -1,6 +1,5 @@
 import type {
   GenerationProfileV2,
-  ModelCapabilitiesV3,
   ModelConnectionV2,
   ModelDefinitionV3,
   SettingsStateEnvelope,
@@ -54,9 +53,6 @@ export type GenerationEffortV4 = (typeof GENERATION_EFFORT_V4_VALUES)[number];
 
 export const THINKING_MODE_V4_VALUES = ["default", "on", "off"] as const;
 export type ThinkingModeV4 = (typeof THINKING_MODE_V4_VALUES)[number];
-
-/** Schema 4's model capability record is schema 3's record, unchanged. */
-export type ModelCapabilitiesV4 = ModelCapabilitiesV3;
 
 /** Schema 4's model definition is schema 3's definition, unchanged. */
 export type ModelDefinitionV4 = ModelDefinitionV3;

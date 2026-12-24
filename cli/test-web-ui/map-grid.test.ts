@@ -201,11 +201,14 @@ test("case 1: the grid shows a tile for each part, group chips dim the rest, the
   expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Story grid");
   expect(await page.evaluate(() => location.hash)).toMatch(/\/map$/);
 
-  // An arrow moves the cursor to another tile.
+  // An arrow moves the cursor to another tile. The part ids place the tiles,
+  // so the first tile can be at any edge. Each ArrowLeft goes at least one
+  // column left: this many presses reach the left edge, which always has a
+  // tile to its right.
+  for (let step = 0; step < seeded.total; step += 1) await page.keyboard.press("ArrowLeft");
   const before = await selectedTile(page).getAttribute("aria-label");
   expect(before).not.toBeNull();
   await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowDown");
   expect(await poll(async () => (await selectedTile(page).getAttribute("aria-label")) !== before)).toBeTrue();
 
   // `l` opens the take under the cursor in the path view.

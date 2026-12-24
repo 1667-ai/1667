@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { createApi } from "../src/api.js";
-import { storyApiFromWorkerTransport } from "../src/worker-story-api.js";
+import { storyApiFromWorkerTransport } from "../../client/worker-story-api.js";
 import { demoAppSource } from "../src/demo.js";
 import {
   testHttpAccess,

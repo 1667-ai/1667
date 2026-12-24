@@ -85,8 +85,6 @@ export const STORY_ASIDE_SESSION_SCHEMA_VERSION = 11;
 /** The branch-scoped Fact States content payload. It keeps the V11 root and
  * node shape, and replaces each flat Fact revision with bounded states. */
 export const STORY_FACT_STATE_SCHEMA_VERSION = 13;
-/** Alias kept for callers that name content versions by their number. */
-export const STORY_SCHEMA_VERSION_V13 = STORY_FACT_STATE_SCHEMA_VERSION;
 export const REVISION_FORMAT = "1667-text-revision";
 export const STORYTAVERN_REVISION_FORMAT = "storytavern-text-revision";
 export const REVISION_SCHEMA_VERSION = 1;

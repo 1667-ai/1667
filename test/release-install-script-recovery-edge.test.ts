@@ -23,7 +23,7 @@ import {
   parseInstallOwnershipRecordText
 } from "../shared/install-ownership-record.js";
 import type { BuiltArtifactTarget } from "../shared/release-targets.js";
-import { serializeInstallTransactionRecord } from "../tui/src/install-transaction-record.js";
+import { serializeInstallTransactionRecord } from "../host/launcher/install-transaction-record.js";
 import {
   INSTALL_PRE_VERSION,
   INSTALL_REPO,

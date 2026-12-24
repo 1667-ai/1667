@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createFailureEnvelope } from "../../shared/failure-envelope.js";
 import { demoAppSource } from "../src/demo.js";
 import { WorkerApiError } from "../src/worker-error.js";
-import { storyApiFromWorkerTransport } from "../src/worker-story-api.js";
+import { storyApiFromWorkerTransport } from "../../client/worker-story-api.js";
 
 test("catalog summaries cannot regress a newer held Q revision", async () => {
   const source = demoAppSource();

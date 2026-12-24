@@ -1,6 +1,5 @@
 import type {
   GenerationProfileV2,
-  ModelCapabilitiesV3,
   ModelConnectionV2,
   ModelDefinitionV3,
   SettingsStateEnvelope,
@@ -88,9 +87,6 @@ export {
   MAX_WRITING_PROMPT_SCALARS
 } from "./settings-v5-limits.js";
 
-/** Schema 5's model capability record is schema 3's record, unchanged. */
-export type ModelCapabilitiesV5 = ModelCapabilitiesV3;
-
 /** Schema 5's model definition is schema 3's definition, unchanged. */
 export type ModelDefinitionV5 = ModelDefinitionV3;
 
@@ -122,5 +118,4 @@ export function selectSettingsRouteV5(
 ): SelectedSettingsRouteV5 {
   return selectSettingsRoute(document, purpose);
 }
-
 

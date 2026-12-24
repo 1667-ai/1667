@@ -3,12 +3,6 @@ export interface StoryViewportIntent {
   viewScrollDelta: number;
 }
 
-/** True once the reader has left semantic focus-following, including while a
- * relative move still awaits the next complete viewport derivation. */
-export function isStoryViewportPinned(state: StoryViewportIntent): boolean {
-  return state.viewScroll !== null || state.viewScrollDelta !== 0;
-}
-
 /** Follow semantic focus; any unpainted relative-scroll intent is obsolete. */
 export function followStoryViewport(state: StoryViewportIntent): void {
   state.viewScroll = null;
