@@ -27,7 +27,8 @@ This file records notable changes to 1667. Product terms use the definitions in
   generation ended with an error if the server did not start its answer in 120
   seconds. Ollama and llama.cpp start their answer only after they read the
   full prompt, which can take longer on a slow computer. For a server on your
-  computer or on your network, 1667 now waits until the **total** deadline.
+  computer or on your network, 1667 now waits until the **total** deadline. If
+  you set a different **headers** deadline, 1667 still applies it.
 - **A model in Ollama writes at once.** Before, a model that can think wrote a
   thought before each story part. On a computer without a fast GPU, this took
   minutes. To let the model think first, set **Effort** in **Advanced**

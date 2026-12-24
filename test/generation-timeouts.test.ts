@@ -30,6 +30,7 @@ import {
 import { createGenerationRecord } from "../shared/generation-record.js";
 import { createHttpOperationLease } from "../shared/http-operation-lease.js";
 import { rewriteStreamDigest } from "../shared/rewrite-partial-contract.js";
+import { defaultConnectionTimeouts } from "../shared/settings-provider-defaults.js";
 import { EMPTY_SAMPLING_V2 } from "../shared/settings-v2-types.js";
 import { stoppedGenerationSaveBody } from "../shared/stopped-generation.js";
 import type { GenerationSettings, Story } from "../shared/types.js";
@@ -226,9 +227,12 @@ providerTest("generation timeouts: a provider idle timeout keeps streamed prose 
 });
 
 test("generation timeouts: a local server that reads the whole prompt before it sends headers still answers", async (t) => {
-  // Ollama and llama.cpp send no headers until the first output token.
+  // Ollama and llama.cpp send no headers until the first output token. The
+  // default headers deadline passes here while the server reads the prompt.
+  const timeouts = defaultConnectionTimeouts("openai-compatible");
   const model = await fakeModel(t, async (_body, response) => {
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    t.mock.timers.tick(timeouts.responseHeaderMs + 1_000);
+    await new Promise((resolve) => setImmediate(resolve));
     response.writeHead(200, { "content-type": "text/event-stream" });
     response.end([
       `data: ${JSON.stringify({ choices: [{ delta: { content: "", reasoning: "Keep it quiet." }, finish_reason: null }] })}`,
@@ -239,11 +243,9 @@ test("generation timeouts: a local server that reads the whole prompt before it 
     ].join("\n\n"));
   });
 
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const result = await streamModel(
-    timedSettings(model.baseUrl, {
-      assistantPrefill: "supported",
-      timeouts: { responseHeaderMs: 200, firstTokenMs: 200, idleMs: 5_000, totalMs: 15_000 }
-    }),
+    timedSettings(model.baseUrl, { assistantPrefill: "supported", timeouts }),
     SIMPLE_PROMPT,
     new AbortController().signal,
     async () => {}

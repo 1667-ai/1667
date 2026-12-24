@@ -1149,12 +1149,13 @@ value. A model server that has not returned response headers within that time
 is usually unreachable or misconfigured. 1667 ends the generation quickly in
 this case.
 
-The **headers** deadline does not apply to a generation from a plain HTTP
-server on your computer or on your network. Ollama and llama.cpp send no
-response headers until the first output token. Thus, their first answer
+For a plain HTTP server on your computer or on your network, 1667 does not
+apply the default **headers** value of 120 seconds. Ollama and llama.cpp send
+no response headers until the first output token. Thus, their first answer
 includes the time to load the model and the full prefill. Only the **total**
-deadline ends this wait. If the server does not run, the connection fails and
-1667 shows the error quickly.
+deadline ends this wait. If you set a different **headers** value, 1667 applies
+it. If the server does not run, the connection fails and 1667 shows the error
+quickly.
 
 A model server can finish prefill before it sends response headers, or after
 it sends them. 1667 cannot tell which side of that a given server is on. So

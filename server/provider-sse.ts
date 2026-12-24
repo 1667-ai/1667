@@ -1,5 +1,6 @@
 import type { GenerationSettings } from "../shared/types.js";
 import type { TimeoutProvenance } from "../shared/failure-envelope.js";
+import { defaultConnectionTimeouts } from "../shared/settings-provider-defaults.js";
 import { ProviderError } from "./errors.js";
 import { isLocalModelServer, providerFetch } from "./provider-fetch.js";
 import {
@@ -84,10 +85,12 @@ export async function* providerSseEvents(
     // A local server is the exception. Ollama and llama.cpp send no headers
     // until the first output token, so this wait includes the model load and
     // the whole prefill. Ollama 0.40 with gemma4:12b took 155 seconds for a
-    // prompt of 2,000 words on a computer without a GPU. Only the total
-    // deadline applies there. A local server that does not run still fails
-    // quickly, because the connection itself fails.
-    if (!isLocalModelServer(url)) {
+    // prompt of 2,000 words on a computer without a GPU. The default value is
+    // too short there, so only the total deadline applies. A value that the
+    // writer changed still applies. A local server that does not run fails
+    // quickly in any case, because the connection itself fails.
+    const defaultHeaderMs = defaultConnectionTimeouts(settings.provider).responseHeaderMs;
+    if (!isLocalModelServer(url) || runtime.timeouts.responseHeaderMs !== defaultHeaderMs) {
       setPhaseTimer(
         runtime.timeouts.responseHeaderMs,
         "Model server did not return response headers before the configured deadline.",
