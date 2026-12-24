@@ -71,6 +71,8 @@ export const SETTINGS_COMMAND_CATALOG = {
     name: "split thoughts",
     description: "keep provider reasoning separate from story prose"
   },
+  "concept-url": { name: "concept endpoint", description: "edit the UCE-Gemma endpoint URL" },
+  "concept-enabled": { name: "enable concept tags", description: "allow analysis on request" },
   "base-url": { name: "base URL", description: "edit the model service address" },
   "allow-insecure-http": {
     name: "plain HTTP",

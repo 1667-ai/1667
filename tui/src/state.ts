@@ -247,6 +247,8 @@ export type SettingsRowId =
   | "provider"
   | "text-prompt-format"
   | "split-think-tags"
+  | "concept-url"
+  | "concept-enabled"
   | "base-url"
   | "allow-insecure-http"
   | "api-key"

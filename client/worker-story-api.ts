@@ -1,3 +1,4 @@
+import { decodeConceptReport } from "../shared/concept-tags.js";
 import type {
   WorkerInput,
   WorkerMethod,
@@ -253,6 +254,13 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
     setStoryAdvisors: async (storyId, descriptions) => rememberPayload(await transport.call(
       "setStoryAdvisors", { storyId, descriptions }, { expectedAggregateVersion: await expectedVersion(storyId) }
     )),
+    storyConcepts: async (storyId, scope, partId, signal, reviewedVersion) => {
+      const result = await transport.call("storyConcepts", {
+        storyId, scope, ...(partId === undefined ? {} : { partId }), reviewedVersion: requireTakeRevision(reviewedVersion)
+      }, { signal });
+      signal.throwIfAborted();
+      return decodeConceptReport(result);
+    },
     compareTakes: async (storyId, pair, signal, reviewedVersion) => {
       const result = await transport.call("compareTakes", {
         storyId, pair, reviewedVersion: requireTakeRevision(reviewedVersion)

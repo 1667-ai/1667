@@ -238,6 +238,18 @@ replay the previous run keeps that run live. Object cleanup can remove the run
 after its receipt is no longer retained. A run does not contain raw provider
 output or a model Thought.
 
+### Saved concept tags
+
+1667 saves [concept tags](model-providers.md#use-concept-tags) in `concepts.json` in the story directory.
+A sealed vault seals this file.
+The file contains labels, scores, passage positions, model information, and a text hash for each take.
+It contains no copy of the prose.
+After an edit, 1667 ignores tags if the text hash does not match.
+When you delete the story, 1667 removes this file during cleanup.
+The maximum size of the file is 8 MiB.
+If the concept tags exceed this limit during import, 1667 still imports the story.
+It gives a warning and keeps the tags only in the original Open Loom file.
+
 ## Project lock
 
 One writer can own a project. An advisory lock on `.1667/lock` enforces this
@@ -306,7 +318,25 @@ In the web UI, you can also drop the file on the Library.
 1667 reads the [Open Loom 2.0 draft and the independent 2.1 draft](https://github.com/1667-ai/openloom).
 It writes version 2.0 when the file needs no 2.1 fields.
 It uses version 2.1 for data such as token probabilities.
+Both versions can contain saved concept tags.
+1667 uses `extensions["ai.1667"].concepts` on each node.
+1667 reads this field on import.
+It keeps the concept tags separate from bookmarks and `meta.tags`.
+The extension contains no concept endpoint.
+Other applications can ignore the extension.
+
+The `textHash` field contains the SHA-256 hash of the UTF-8 take text.
+Passage positions count UTF-16 code units from the start of that text.
+They exclude the paragraph break that 1667 adds between takes.
+The first position is 0. The `end` position is outside the passage.
+
 The maximum file size is 20 MB.
+1667 also checks the size of shared passages on each story line.
+If new tags exceed the limit, 1667 gives a warning and omits the new tags.
+If the file still exceeds the limit, 1667 tries again without concept tags.
+If only the tags changed, 1667 can export the original file.
+It also does this for a later Open Loom version that it can only read.
+
 Use `1667 export --format markdown` for the selected prose and chapter headings.
 The Markdown file omits directions and alternative takes.
 

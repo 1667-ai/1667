@@ -1,5 +1,7 @@
 import { openStoryScalarEditor } from "./editor-open.js";
 import { openTakeMerge } from "./take-merge.js";
+import { openConceptTags } from "./concept-tags.js";
+import { abortPendingSearch } from "./search-request.js";
 import { openDirections } from "./story-directions.js";
 import { type CommandId, type PaletteCommand } from "./command-model.js";
 import { connectionFailed, connectionSucceeded } from "./connection.js";
@@ -122,7 +124,7 @@ const MAP_COMMAND_ACTIONS: Partial<Record<CommandId, ResolvedKey["action"]>> = {
 
 /** Commands that replace the surface which opened the global palette. */
 const PALETTE_DESTINATION_COMMANDS: ReadonlySet<CommandId> = new Set([
-  "merge-takes", "suggest-directions", "story-advisors",
+  "concept-tags", "merge-takes", "suggest-directions", "story-advisors",
   "facts", "new-fact", "new-fact-from-here", "new-fact-from-selection", "edit-fact",
   "new-fact-state", "end-fact-here", "token-probabilities",
   "generation-records", "tag-line", "authors-note", "author-brief", "facts-budget",
@@ -161,19 +163,20 @@ export async function runPaletteCommand(
     return;
   }
   const dormantOwner = capturePaletteOwner(state, returnMode);
-  if (returnMode === "SETTINGS"
+  const draftOwner = returnMode === "REQUEST" ? state.request?.returnMode ?? returnMode : returnMode;
+  if (draftOwner === "SETTINGS"
     && settingsPaletteHasUnsavedWork(state)
     && (command.settingsTarget !== undefined || PALETTE_DESTINATION_COMMANDS.has(command.id))) {
     state.commands = null;
-    state.mode = "SETTINGS";
+    state.mode = returnMode;
     state.toast = "save or cancel Settings changes first";
     return;
   }
   if ((command.settingsTarget !== undefined || PALETTE_DESTINATION_COMMANDS.has(command.id))
     // Direct resumes the retained composer and retires only a suspended
     // retake. It is safe even when that Direct composer has text.
-    && !(command.id === "direct-take" && returnMode === "COMPOSE")
-    && paletteOwnerHasUnsavedInput(state, returnMode)) {
+    && !(command.id === "direct-take" && draftOwner === "COMPOSE")
+    && paletteOwnerHasUnsavedInput(state, draftOwner)) {
     state.commands = null;
     state.mode = returnMode;
     state.toast = "finish or cancel current input first";
@@ -229,11 +232,11 @@ export async function runPaletteCommand(
 
   // The palette may suspend a dirty editor, but a second command must not
   // replace its draft. Fact-editor commands use the existing reducer below.
-  if (returnMode === "EDITOR"
+  if (draftOwner === "EDITOR"
     && !command.id.startsWith("fact-editor-")
     && (command.settingsTarget !== undefined || PALETTE_DESTINATION_COMMANDS.has(command.id))) {
     state.commands = null;
-    state.mode = "EDITOR";
+    state.mode = returnMode;
     state.toast = "close the current editor before running this command";
     return;
   }
@@ -301,6 +304,12 @@ export async function runPaletteCommand(
   // A command that does not open another surface returns to its exact owner.
   // Surface-changing commands below select their own mode as needed.
   state.mode = returnMode;
+  // Stop sending prose before a new destination starts asynchronous work.
+  // The request viewer can itself have suspended the concept list.
+  if (state.search?.concepts && (returnMode === "SEARCH" || state.request?.returnMode === "SEARCH")
+    && (command.settingsTarget !== undefined || PALETTE_DESTINATION_COMMANDS.has(command.id))) {
+    abortPendingSearch(state.search);
+  }
   if (command.id === "fact-state-suggestions") {
     await openFactSuggestions(state, source);
   }
@@ -375,6 +384,7 @@ export async function runPaletteCommand(
   }
   else if (command.id === "authors-note") openAuthorsNoteEditor(state);
   else if (command.id === "story-advisors") openStoryScalarEditor(state, "story-advisors");
+  else if (command.id === "concept-tags") await openConceptTags(state, source, paletteOpeningPartId(state), context.repaint);
   else if (command.id === "merge-takes") openTakeMerge(state, paletteOpeningPartId(state));
   else if (command.id === "suggest-directions") {
     const parentId = paletteOpeningPartId(state);

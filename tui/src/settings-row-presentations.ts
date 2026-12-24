@@ -81,7 +81,8 @@ export const SETTINGS_SECTIONS = [
   { id: "model", label: "model" },
   { id: "generation", label: "generation" },
   { id: "story", label: "story" },
-  { id: "routing", label: "routing" }
+  { id: "routing", label: "routing" },
+  { id: "concepts", label: "concept tags" }
 ] as const;
 
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
@@ -320,7 +321,19 @@ export function settingsRows(
     },
     routeRow("default-route", "default", overlay, "default"),
     routeRow("prose-route", "prose", overlay, "prose"),
-    routeRow("utility-route", "utility", overlay, "utility")
+    routeRow("utility-route", "utility", overlay, "utility"),
+    {
+      id: "concept-url", section: "concepts", label: "concept URL",
+      value: overlay.draft.document?.concepts?.url ?? "—",
+      hint: "Full URL, e.g. http://127.0.0.1:8767/v1/concepts. Clear to remove."
+    },
+    {
+      id: "concept-enabled", section: "concepts", label: "concept tags",
+      value: overlay.draft.document?.concepts ? `[ ${overlay.draft.document.concepts.enabled ? "on" : "off"} ]` : "off",
+      hint: overlay.draft.document?.concepts
+        ? "Allows sending prose on request, including local HTTP. Use the concept tags command."
+        : "Set a concept endpoint first."
+    }
   ];
   // settingsRowIds is the one canonical visibility list — subscription and
   // view-mode filtering both live there, so the rendered rows and the

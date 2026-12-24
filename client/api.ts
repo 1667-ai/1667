@@ -179,6 +179,10 @@ export interface StoryApi {
   setAuthorsNote(storyId: string, note: string, depth?: number): Promise<StoryPayload>;
   setAuthorBrief(storyId: string, brief: string): Promise<StoryPayload>;
   setStoryAdvisors(storyId: string, descriptions: string): Promise<StoryPayload>;
+  storyConcepts?(
+    storyId: string, scope: import("../shared/concept-tags.js").ConceptScope, partId: string | undefined,
+    signal: AbortSignal, reviewedVersion: StoryPayload["aggregateVersion"]
+  ): Promise<import("../shared/concept-tags.js").ConceptReport>;
   compareTakes(
     storyId: string, pair: TakePair, signal: AbortSignal, reviewedVersion: StoryPayload["aggregateVersion"]
   ): Promise<TakeComparison>;

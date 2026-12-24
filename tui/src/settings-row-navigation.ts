@@ -49,7 +49,9 @@ export const SETTINGS_ROW_IDS = [
   "keep-thoughts",
   "default-route",
   "prose-route",
-  "utility-route"
+  "utility-route",
+  "concept-url",
+  "concept-enabled"
 ] as const satisfies readonly SettingsRowId[];
 
 /** URL, plain-HTTP, and API-key controls do not apply to fixed subscription
@@ -122,6 +124,7 @@ export function settingsRowCycles(row: SettingsRowId): boolean {
     || row === "provider"
     || row === "text-prompt-format"
     || row === "split-think-tags"
+    || row === "concept-enabled"
     || row === "allow-insecure-http"
     || row === "profile"
     || row === "effort"
@@ -145,6 +148,7 @@ export function settingsRowIsNonActionable(
   overlay: SettingsOverlayState,
   row: SettingsRowId
 ): boolean {
+  if (row === "concept-enabled" && !overlay.draft.document?.concepts) return true;
   if (row === "image-input" || settingsPlanRowDisabled(overlay, row)) return true;
   if (!overlay.view.editable && !settingsRowIsLocal(row)) return true;
   if (row === "token-probabilities" && !tokenProbabilitiesRowHasArrows(overlay)) return true;

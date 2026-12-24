@@ -1,3 +1,4 @@
+import { conceptSettingsError, editConceptSettings } from "../../shared/concept-settings.js";
 import {
   type SettingsPresetV2,
   type SettingsView
@@ -290,6 +291,15 @@ export function applySettingsRowEdit(
     if (result !== null) return { kind: "error", message: result };
     overlay.edit = null;
     if (!settingsDraftChanged(overlay)) overlay.conflict = null;
+    return { kind: "draft" };
+  }
+  if (edit.row === "concept-url") {
+    const next = editConceptSettings(overlay.draft, value);
+    const error = conceptSettingsError(next.document?.concepts);
+    if (error) return { kind: "error", message: error };
+    if (next.document?.concepts?.url !== overlay.draft.document?.concepts?.url) replaceSettingsDraft(overlay, next);
+    overlay.edit = null;
+    overlay.result = null;
     return { kind: "draft" };
   }
   if (edit.row === "allow-insecure-http") {

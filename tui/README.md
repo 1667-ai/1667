@@ -26,6 +26,12 @@ Use the arrow keys to move between story parts and sibling takes. Press
 command palette is already open, `Ctrl+P` keeps it open. Press `?` for the
 complete key reference.
 
+Select **concept tags** in the command palette.
+Type to filter the list. Press `Enter` on a tag to see the passages.
+Press `Enter` on a passage to go to its part.
+Press `Escape` to close the list.
+See [Use concept tags](../docs/model-providers.md#use-concept-tags) to enable analysis in Settings.
+
 The command palette provides contextual Fact workflows. It shows the Fact
 commands that apply to the current surface, such as opening Facts, adding a
 Fact State, editing a Fact, and using the Map Fact lens.

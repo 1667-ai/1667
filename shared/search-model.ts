@@ -33,6 +33,7 @@ export const SEARCH_DEBOUNCE_MS = 150;
 /** Everything the search navigator renders from. Hits arrive from the backend;
  * grouping, ordering and folding are decided here. */
 export interface SearchState {
+  concepts?: { report: import("./concept-tags.js").ConceptReport; focused: string | null; expanded: string | null };
   query: string;
   scope: SearchScope;
   caseSensitive: boolean;

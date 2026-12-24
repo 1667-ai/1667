@@ -1,4 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { sha256 } from "../../server/story-format.js";
+import { STANDALONE_ENTRY } from "./web-e2e-fixture.js";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -42,6 +46,36 @@ test("import refuses a directory that is not a project rather than making one", 
   expect(error).toMatch(/not a 1667 story project yet/u);
   expect(error).toContain("nowhere to import");
 });
+
+test("an Open Loom import shows saved concepts offline only in the terminal concept list", async () => {
+  const root = await project(true);
+  const file = path.join(root, "chapel.openloom");
+  const text = "The chapel rang.";
+  const concepts = {
+    model: "uce-gemma", revision: "sample", textHash: sha256(text),
+    passages: [{ start: 0, end: text.length, concepts: [{ id: 8, label: "Bells", score: 0.96 }] }]
+  };
+  await writeFile(file, JSON.stringify({
+    format: "open-loom", version: "2.0",
+    trees: [{
+      id: "tree", title: "Chapel", rootNodeIds: ["one"], currentNodeId: "one", edges: [],
+      nodes: { one: {
+        id: "one", author: { role: "human" }, content: [{ type: "text", text }],
+        extensions: { "ai.1667": { concepts } }
+      } }
+    }]
+  }));
+  await withExitCode(() => runStoryImport([file, "--data", root], sink(), sink()));
+  const render = async (keys: string) => (await promisify(execFile)(process.execPath, [
+    STANDALONE_ENTRY, "--data", root, "--render-once", "--size=96x24", ...(keys ? ["--keys", keys] : [])
+  ], { env: { ...process.env, AI_1667_STATE: path.join(root, "machine"), AI_1667_NO_UPDATE_CHECK: "1" } })).stdout;
+  const prose = await render("");
+  expect(prose).toContain(text);
+  expect(prose).not.toContain("Bells");
+  const tags = await render(":concept tags\r\r");
+  expect(tags).toContain("Bells");
+  expect(tags).toContain(text);
+}, 30_000);
 
 test("import reads a SillyTavern chat into one new story", async () => {
   const root = await project(true);

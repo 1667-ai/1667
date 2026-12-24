@@ -57,7 +57,7 @@ export function createApp(initialTheme: ThemeMode | null, initialPalette: string
       disposeConnection = connect(store, onConnected);
       const stopContext = actions.context.start();
       const stopRouting = listenForRouteChanges((route) => {
-        store.set((state) => ({ ...state, route }));
+        store.set((state) => ({ ...state, route, overlay: state.overlay === "concepts" ? null : state.overlay }));
       });
       const onVisible = (): void => {
         if (document.visibilityState !== "visible") return;

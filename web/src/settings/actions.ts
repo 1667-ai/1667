@@ -1,3 +1,4 @@
+import { editConceptSettings } from "../../../shared/concept-settings.js";
 import { apiErrorCode } from "../../../client/api-error.js";
 import type { StoryApi } from "../../../client/api.js";
 import { createDurableMutationId } from "../../../shared/durable-mutation-id.js";
@@ -88,6 +89,7 @@ export interface SettingsActions {
   reloadIfClean(): void;
   retryLoad(): void;
   chooseProvider(id: SettingsProviderChoiceId): void;
+  setConceptSettings(url: string, enabled?: boolean): void;
   setBaseUrl(text: string): void;
   setAllowInsecureHttp(on: boolean): void;
   setApiKey(value: string): void;
@@ -647,6 +649,9 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
       setInvalid("api-key", null);
       patch((state) => ({ ...state, keyEpoch: state.keyEpoch + 1 }));
     },
+    setConceptSettings: (url, enabled) => applyEdit(edit => ({
+      ...edit, draft: editConceptSettings(edit.draft, url, enabled)
+    })),
     setBaseUrl: (text) => applyEdit((edit) => applyBaseUrl(edit, text)),
     setAllowInsecureHttp: (on) => applyEdit((edit) => applyAllowInsecureHttp(edit, on)),
     setApiKey: (value) => {

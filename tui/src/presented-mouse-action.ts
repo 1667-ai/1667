@@ -373,6 +373,7 @@ function listRowIdentity(state: MouseActionState, index: number | undefined): st
 function searchRowIdentity(state: MouseActionState, index: number): string | null {
   const search = state.search;
   if (search === null) return null;
+  if (search.concepts) return requestRowIdentity(state, index);
   const model = searchRows(search, state.payload);
   const row = selectedSearchRow(model, index);
   if (row === null) return null;

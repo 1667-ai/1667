@@ -12,7 +12,7 @@ import {
 
 export type CommandSectionId = "suggested" | "story" | "take" | "view" | "system" | "settings";
 export type CommandId =
-  | "merge-takes" | "suggest-directions" | "story-advisors"
+  | "concept-tags" | "merge-takes" | "suggest-directions" | "story-advisors"
   | "export" | "export-markdown" | "summary" | "tag-line"
   | "switch-story" | "rename-story" | "folder" | "autoname" | "import-card" | "import-archive"
   | "authors-note" | "author-brief" | "facts" | "new-fact" | "new-fact-from-here"
@@ -219,6 +219,7 @@ const COMMANDS: readonly PaletteCommand[] = [
   { id: "tags", section: "view", name: "tag manager", description: "inspect or delete remembered leaves" },
   { id: "chapters", section: "view", name: "chapters", description: "open the chapter table and context meter", shortcut: "c" },
   { id: "chapter", section: "view", name: "chapter: end here", description: "end the current chapter after this leaf", shortcut: "C", mutating: true },
+  { id: "concept-tags", section: "view", name: "concept tags", description: "browse saved tags or analyze prose" },
   { id: "prompts", section: "view", name: "toggle directions", description: "show or hide directions above each part", shortcut: "p" },
   { id: "next-request", section: "view", name: "next request", description: "inspect the exact next model request", shortcut: "⌃r" },
   {

@@ -1,3 +1,4 @@
+import { editConceptSettings } from "../../shared/concept-settings.js";
 import type { SettingsView } from "../../shared/settings-v2-types.js";
 import type { GenerationSettings } from "../../shared/types.js";
 import { samplingSettingsEqual } from "../../shared/sampling-capabilities.js";
@@ -311,6 +312,8 @@ export function draftRowEditValue(
   if (isConnectionTimeoutRow(row)) return connectionTimeoutEditValueForDraft(row, draft);
   const settings = draft.generation;
   if (row === "provider") return settings.provider;
+  if (row === "concept-url") return draft.document?.concepts?.url ?? "";
+  if (row === "concept-enabled") return draft.document?.concepts?.enabled ? "on" : "off";
   if (row === "base-url") return settings.baseUrl;
   if (row === "model") return settings.model;
   if (row === "api-key") return "";
@@ -351,6 +354,7 @@ function draftWithActiveEdit(
       ? null
       : settingsTextDraftForDocument(renamed, draft.selectedProfileId);
   }
+  if (row === "concept-url") return editConceptSettings(draft, edit.composer.text.trim());
   if (row === "api-key" || row === "allow-insecure-http") {
     return edit.composer.text === edit.initialText() ? draft : null;
   }

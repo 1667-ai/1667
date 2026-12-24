@@ -1,3 +1,4 @@
+import { storyConcepts } from "./story-concepts.js";
 import { deriveChapters } from "../shared/chapters.js";
 import {
   escapeStoryMarkdownProse,
@@ -435,6 +436,12 @@ export class StoryService extends StoryServiceRuntime {
 
   async setStoryAdvisors(id: string, descriptions: string, mutationRequest?: unknown): Promise<StoryPayload> {
     return await this.storyLocal.setStoryAdvisors(id, descriptions, mutationRequest);
+  }
+
+  async storyConcepts(id: string, scope: unknown, partId: unknown, reviewedVersion: unknown, signal: AbortSignal) {
+    this.ensureOpen();
+    return storyConcepts(this.stories, this.dataDirectoryAuthorityPath, () => this.settings.loadConceptSettings(),
+      id, scope, partId, reviewedVersion, signal);
   }
 
   async compareTakes(id: string, pair: unknown, reviewedVersion: unknown, signal: AbortSignal) {

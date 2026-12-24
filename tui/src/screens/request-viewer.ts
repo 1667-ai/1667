@@ -59,6 +59,11 @@ export function renderRequestViewerScreen(
   count: PromptTokenCount | null = null
 ) {
   const frame = renderRequestViewer(state, context, estimate, request, width, height, count);
+  if (state.toast && frame.lines.length >= 2) {
+    const row = frame.lines.length - 2;
+    frame.lines[row] = fitLine([segment(truncate(" " + state.toast, width), "focus / accent")], width);
+    frame.hitRows[row] = null;
+  }
   return {
     lines: state.connection.down
       ? renderConnectionBanner(frame.lines, { ...state, hitRows: frame.hitRows }, width, deadlines)

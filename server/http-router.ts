@@ -455,6 +455,10 @@ async function handleApi(
       storyId: id, descriptions: requireStringValue(body.descriptions, "descriptions")
     }));
   }
+  if (head === "stories" && id !== undefined && sub === "concepts" && method === "POST") {
+    const { scope, partId, reviewedVersion } = await jsonBody();
+    return sendJson(response, 200, await service.storyConcepts(id, scope, partId, reviewedVersion, operation.signal));
+  }
   if (head === "stories" && id !== undefined && sub === "compare-takes" && method === "POST") {
     const { pair, reviewedVersion } = await jsonBody();
     return sendJson(response, 200, await service.compareTakes(id, pair, reviewedVersion, operation.signal));

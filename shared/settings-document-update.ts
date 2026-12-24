@@ -22,7 +22,7 @@ export function updateSettingsDocumentV5(
   patch: SettingsDocumentV5Patch
 ): SettingsDocumentV5 {
   return {
-    schemaVersion: 5,
+    ...document,
     connections: patch.connections ?? document.connections,
     models: patch.models ?? document.models,
     profiles: patch.profiles ?? document.profiles,

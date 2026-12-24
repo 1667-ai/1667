@@ -20,6 +20,10 @@ export function abortPendingSearch(search: SearchState): void {
 /** Retire the results of a query when its context has been replaced. */
 export function retireSearch(search: SearchState): void {
   abortPendingSearch(search);
+  if (search.concepts) {
+    search.concepts.report = { enabled: false, passages: [] };
+    search.error = "Story changed · reopen concept tags";
+  }
   search.response = null;
   search.cursor = 0;
 }

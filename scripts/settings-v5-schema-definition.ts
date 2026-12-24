@@ -70,6 +70,7 @@ export function settingsV5Schema(): Schema {
     additionalProperties: false,
     properties: {
       schemaVersion: { const: 5 },
+      concepts: closed({ url: boundedString(4096, 1), enabled: { type: "boolean" } }),
       connections: { $ref: "#/$defs/Connections" },
       models: { $ref: "#/$defs/ModelsV5" },
       profiles: { $ref: "#/$defs/ProfilesV5" },

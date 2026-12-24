@@ -1,3 +1,5 @@
+import { conceptRows } from "../../shared/concept-rows.js";
+import { loadConceptTags } from "./concept-tags.js";
 import type { SearchHit } from "../../shared/story-search.js";
 import type { StoryPayload } from "../../shared/types.js";
 import { canonicalFactStates } from "../../shared/fact-state.js";
@@ -29,6 +31,7 @@ import {
 import type { RuntimeState } from "./state.js";
 
 export function openSearch(state: RuntimeState, source: AppSource): void {
+  if (state.search) abortPendingSearch(state.search);
   state.search = createSearchState(source.stories);
   state.mode = "SEARCH";
 }
@@ -51,7 +54,30 @@ export async function searchAction(
     const next = applyTextKey(search.query, resolved);
     if (next !== null && next !== search.query) {
       search.query = next;
-      runSearch(state, search, source, context.repaint);
+      if (search.concepts) search.cursor = 0;
+      else runSearch(state, search, source, context.repaint);
+    }
+    return;
+  }
+  if (search.concepts) {
+    const model = search.concepts;
+    const rows = conceptRows(model.report, state.payload, model.focused, search.query, model.expanded);
+    if (resolved.action === "focus-next" || resolved.action === "focus-previous") {
+      search.cursor = boundedSearchCursor(search.cursor + (resolved.action === "focus-next" ? 1 : -1), rows.length);
+    } else if (resolved.action === "focus-index") {
+      search.cursor = boundedSearchCursor(resolved.index ?? search.cursor, rows.length);
+    } else if ((resolved.action === "apply" || resolved.action === "open-selected") && !search.pending) {
+      const row = rows[search.cursor];
+      if (row?.kind === "analyze") {
+        const pending = loadConceptTags(state, search, source, row.scope, context.repaint);
+        if (state.renderOnce) await pending;
+      }
+      if (row?.kind === "tag") {
+        model.expanded = row.label === model.expanded ? null : row.label;
+        search.cursor = conceptRows(model.report, state.payload, model.focused, search.query, model.expanded)
+          .findIndex(item => item.kind === "tag" && item.label === row.label);
+      }
+      if (row?.kind === "passage") await openSearchHit(row.hit, state, search, source, context);
     }
     return;
   }

@@ -15,6 +15,7 @@ import {
 import type { StoryAggregateVersion } from "../shared/story-aggregate-version.js";
 import { BoundedLruMap } from "../shared/bounded-lru-map.js";
 import { ServiceError as HttpError } from "./errors.js";
+import { removeConceptIndex } from "./concept-index.js";
 import { removeOpenLoomSource } from "./openloom-source.js";
 import { mapWithConcurrency } from "./concurrency.js";
 import {
@@ -764,6 +765,14 @@ export class StoryStore {
     });
   }
 
+  /** Check a long-running request without loading the manuscript again. */
+  async currentAggregateVersion(id: string): Promise<StoryAggregateVersion | null> {
+    return this.withIo(id, async () => {
+      const slot = await this.resolveUnlocked(id);
+      return slot.kind === "legacy" ? null : aggregateVersionFromSlot(slot);
+    });
+  }
+
   async loadVersioned(id: string, options?: { requireIdleProvider?: boolean }): Promise<{
     story: Story;
     aggregateVersion: StoryAggregateVersion | null;
@@ -1371,6 +1380,7 @@ export class StoryStore {
         // document. Retire it only after the committed tombstone is visible.
         if ("manifest" in slot && slot.kind !== "v5" && slot.manifest.kind === "deleted") {
           await removeOpenLoomSource(bundleDir);
+          await removeConceptIndex(bundleDir);
         }
         const pinned = this.providerSnapshotPins.get(id);
         const undoGenerationRecords = this.liveGenerationRecordIds(id);
