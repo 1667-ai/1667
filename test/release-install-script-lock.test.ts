@@ -28,7 +28,7 @@ import {
   execFileAsync,
   hostShellInstallerTarget
 } from "./release-install-script-fixture.js";
-import { acquireInstallationLock } from "../tui/src/install-lock.js";
+import { acquireInstallationLock } from "../host/launcher/install-lock.js";
 
 async function makeRoot(label: string): Promise<string> {
   const homeScratch = path.join(homedir(), ".cache", "1667-tests");

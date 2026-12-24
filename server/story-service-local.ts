@@ -21,7 +21,8 @@ import {
   parsePasteStoryLine,
   parsePruneUnusedTakes,
   parseSwitchOptions,
-  parseTakeFromCut
+  parseTakeFromCut,
+  storedTitle
 } from "./service-input.js";
 import type { PartialRewriteStash } from "./rewrite-partial.js";
 import { applyProviderStoryEffect } from "./story-provider-effect.js";
@@ -98,7 +99,7 @@ export class StoryServiceLocal {
     mutationRequest?: unknown
   ): Promise<StoryPayload> {
     this.dependencies.ensureOpen();
-    const normalized = title.trim().normalize("NFC");
+    const normalized = storedTitle(title.trim());
     if (mutationRequest === undefined) {
       mutationRequest = await mintActivatedStoryMutationRequest(
         this.dependencies.stories,

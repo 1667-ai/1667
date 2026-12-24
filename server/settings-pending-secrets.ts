@@ -1,7 +1,5 @@
-import { createHash } from "node:crypto";
 import path from "node:path";
 import { canonicalJson } from "./canonical-json.js";
-import { ServiceError } from "./errors.js";
 import type { Hash256, MutationId } from "./mutation-ledger-types.js";
 import {
   requireHash256,
@@ -65,20 +63,6 @@ export function parseSettingsPendingSecretsV1(value: unknown): SettingsPendingSe
   });
 }
 
-export function settingsPendingSecretsV1Identity(
-  record: SettingsPendingSecretsV1
-): Hash256 {
-  return createHash("sha256")
-    .update("settings-pending-secrets-v1\0", "utf8")
-    .update(canonicalJson({
-      sourceStateHash: record.sourceStateHash,
-      mutationId: record.mutationId,
-      candidateHash: record.candidateHash,
-      mintedSecretIds: record.mintedSecretIds
-    }), "utf8")
-    .digest("hex");
-}
-
 export async function readSettingsPendingSecretsV1(
   dataDir: string
 ): Promise<SettingsPendingSecretsV1 | null> {
@@ -104,24 +88,6 @@ export async function writeSettingsPendingSecretsV1(
 
 export async function removeSettingsPendingSecretsV1(dataDir: string): Promise<void> {
   await removePrivateFile(settingsPendingSecretsPath(dataDir), POLICY);
-}
-
-export function requireMatchingPendingSecrets(
-  record: SettingsPendingSecretsV1,
-  expected: Omit<SettingsPendingSecretsV1, "schema" | "kind">
-): void {
-  if (
-    record.sourceStateHash !== expected.sourceStateHash
-    || record.mutationId !== expected.mutationId
-    || record.candidateHash !== expected.candidateHash
-    || canonicalJson(record.mintedSecretIds) !== canonicalJson(expected.mintedSecretIds)
-  ) {
-    throw new ServiceError(
-      409,
-      "Settings pending-secret ownership does not match this mutation.",
-      "mutation_outcome_unknown"
-    );
-  }
 }
 
 function parseMintedSecretIds(value: unknown): readonly string[] {

@@ -648,7 +648,7 @@ async function settleStoppedGeneration(
   const substantive = streamHasSubstantiveText(stream);
   const text = stream.append || stream.tokenViewer ? stream.text : streamTrimmedText(stream);
   // A story-mutation gate rejects every other mutating call while a
-  // recovery warning is outstanding (tui/src/worker-transport.ts's
+  // recovery warning is outstanding (host/worker-transport.ts's
   // `beginCall`) — including this one, if a deadline (or any other stopped
   // generation) happens to land while an unrelated warning is still
   // unresolved. This commit is exactly the kind of mutation

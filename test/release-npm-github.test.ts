@@ -21,7 +21,9 @@ import {
 } from "../scripts/release-github-assets.js";
 import {
   expectedGitHubReleaseAssetNames,
-  expectedInstallerNames
+  expectedInstallerNames,
+  expectedLauncherPackageFileCount,
+  expectedPublicationFileCount
 } from "../scripts/release-publication-assets.js";
 import {
   publishOrVerifyGitHubRelease,
@@ -340,6 +342,22 @@ test("GitHub release publication verifies contents after the immutable transitio
     publishOrVerifyGitHubRelease(options),
     /title or notes do not match/u
   );
+});
+
+test("the release attestation counts match the files retained at each stage", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "1667-release-counts-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const version of [VERSION, PRE_VERSION]) {
+    const assets = path.join(root, version);
+    await mkdir(assets);
+    await writeReleaseAssetFixture(assets, version, REPOSITORY);
+    const published = await readdir(assets);
+    const packages = published.filter((name) => name !== "checksums.txt" && !name.startsWith("artifact-manifest."));
+    const retained = [...packages, "artifact-manifest.json", "artifact-manifest.sha256"];
+    assert.equal(expectedLauncherPackageFileCount(version), packages.length);
+    assert.equal(expectedPublicationFileCount(version), retained.length);
+    assert.deepEqual(published.sort(), [...retained, "checksums.txt"].sort());
+  }
 });
 
 test("GitHub release verification binds installers to channel digests and rejects prerelease stable", async (t) => {

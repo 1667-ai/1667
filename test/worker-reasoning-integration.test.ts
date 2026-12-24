@@ -100,7 +100,7 @@ test("a live worker streams dry-run reasoning as its own sequenced delta channel
     assert.ok(!reasoningText.includes(proseText.trim()));
 
     // One shared monotonic sequence across both channels — the transport's
-    // strict `expectedSequence` contract (tui/src/worker-transport.ts) relies
+    // strict `expectedSequence` contract (host/worker-transport.ts) relies
     // on exactly this: 0, 1, 2, ... with no gaps and no repeats regardless of
     // which channel produced a given message.
     const sequences = posted.map((entry) => entry.sequence).sort((a, b) => a - b);

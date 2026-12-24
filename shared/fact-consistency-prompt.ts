@@ -110,5 +110,3 @@ export function factConsistencyPrompt(
   const user: PromptTurn = { role: "user", blocks: [source, request, completion] };
   return { operation: "fact-check", turns: [system, user] };
 }
-
-export const FACT_CONSISTENCY_PROMPT_CONTRACT = FACT_CONSISTENCY_CONTRACT;

@@ -11,7 +11,7 @@ import {
   HTTP_SERVER_PROOF_HEADER,
   HTTP_SERVER_PROOF_PATH
 } from "../shared/http-server-proof.js";
-import { createDirectLoopbackFetch } from "../tui/src/direct-loopback-http.js";
+import { createDirectLoopbackFetch } from "../client/direct-loopback-http.js";
 
 test("direct loopback transport proves the exact connection before secrets", async (t) => {
   let record!: HttpAuthRecord;

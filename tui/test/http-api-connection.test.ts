@@ -4,7 +4,7 @@ import {
   type HttpListenerBinding,
   type OperationFetch
 } from "../../shared/http-listener-authority.js";
-import { HttpApiConnection } from "../src/http-api-connection.js";
+import { HttpApiConnection } from "../../client/http-api-connection.js";
 import {
   testHttpMetadata
 } from "./http-api-fixture.js";

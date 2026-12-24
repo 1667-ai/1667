@@ -266,15 +266,6 @@ function capabilitiesForModelIdentityChange(
     : capabilities;
 }
 
-export function settingsDocumentSupportsBasicEditor(document: SettingsDocumentV2): boolean {
-  try {
-    resolveSettingsProfile(document, document.routing.default);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** Project the active default route back into the legacy/basic editor shape. */
 export function basicSettingsFromDocument(
   document: SettingsDocumentV2 | SettingsDocumentV5,

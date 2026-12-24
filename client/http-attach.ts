@@ -25,7 +25,6 @@ import {
 } from "./http-mutation-intents.js";
 import {
   HttpListenerAuthority,
-  type HttpListenerBinding,
   type HttpListenerReplacementOutcome
 } from "../shared/http-listener-authority.js";
 

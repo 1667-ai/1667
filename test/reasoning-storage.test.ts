@@ -19,7 +19,7 @@ import { EMPTY_SAMPLING_V2 } from "../shared/settings-v2-types.js";
 import type { GenerationSettings } from "../shared/types.js";
 import { ApiHttpError } from "../tui/src/api-error.js";
 import { createApi } from "../tui/src/api.js";
-import { attachHttpServer } from "../tui/src/http-attach.js";
+import { attachHttpServer } from "../client/http-attach.js";
 import { testApp } from "./story-server-fixture.js";
 
 /**

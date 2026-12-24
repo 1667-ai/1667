@@ -5,14 +5,9 @@ import type { StoryAggregateVersion } from "./story-aggregate-version.js";
 import type { WorkerMethod } from "./worker-protocol.js";
 import { FACT_CONSISTENCY_OPERATION_DEADLINE_MS } from "./fact-consistency-contract.js";
 
-export const HTTP_OPERATION_SESSION_HEADER = "x-1667-operation-session";
 export const HTTP_OPERATION_TICKET_HEADER = "x-1667-operation-ticket";
-export const HTTP_OPERATION_MUTATION_ID_HEADER = "x-1667-mutation-id";
-
 export const HTTP_OPERATION_SESSION_PATH = "/api/operations/sessions";
 export const HTTP_OPERATION_RESERVATION_PATH = "/api/operations/reservations";
-export const HTTP_OPERATION_CONTROL_PREFIX = "/api/operations/";
-
 export const HTTP_OPERATION_START_DEADLINE_MS = 5_000;
 export const HTTP_OPERATION_CANCEL_GRACE_MS = 2_000;
 export const HTTP_OPERATION_TERMINAL_RETENTION_MS = 5 * 60_000;

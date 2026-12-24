@@ -53,7 +53,6 @@ import type {
   AsideAskRequest,
   AsideAskResponse,
   AsideRetakeRequest,
-  AsideLegacyReadResponse,
   AsideReadRequest,
   AsideReadResponse,
   AsideSessionMutationResponse,

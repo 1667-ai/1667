@@ -363,6 +363,10 @@ test("case 9: R opens retake mode filled with the old direction; the new directi
 
   await part(page, "B:").click();
   await page.keyboard.press("Shift+R");
+  // The box puts its caret at the end one task after it opens. Timers run in
+  // order, so this waits for that task. `fill` selects the text and then
+  // types: a caret move between the two would keep the old direction.
+  await page.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
   await retakeBox.fill("Go right.");
   await page.keyboard.press("Enter");
   await waitForCount(page.locator(".part-streaming"), 1);

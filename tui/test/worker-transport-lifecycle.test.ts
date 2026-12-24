@@ -19,7 +19,7 @@ import {
   createWorkerStoryApi
 } from "../src/worker-api.js";
 import { PendingRequestRegistry } from "../src/worker-pending.js";
-import { WorkerTransport } from "../src/worker-transport.js";
+import { WorkerTransport } from "../../host/worker-transport.js";
 import {
   FakeWorker,
   TEST_WORKER_INSTANCE_ID,

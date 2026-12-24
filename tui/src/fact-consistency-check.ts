@@ -4,7 +4,6 @@ import {
   type FactConsistencyScope as BackendFactConsistencyScope
 } from "../../shared/fact-consistency-types.js";
 import {
-  factConsistencyLine as sharedFactConsistencyLine,
   selectFactConsistencyStructure,
   type FactConsistencySelectionInput
 } from "../../shared/fact-consistency.js";
@@ -64,18 +63,6 @@ export interface FactConsistencyPreflight {
   readonly requestCountExact?: boolean;
 }
 
-/** Return the selected take's branch. The normal Story view only contains the
- * active line, while MAP/PROBS/RECORD can point at any prose take. */
-export function factConsistencyLineForPart(
-  payload: StoryPayload,
-  focusedPartId: string
-): readonly NodeStub[] {
-  return sharedFactConsistencyLine(
-    factConsistencyStory(payload),
-    focusedPartId
-  );
-}
-
 function factConsistencyStory(payload: StoryPayload): FactConsistencySelectionInput<NodeStub>["story"] {
   return {
     nodes: payload.nodes,
@@ -96,17 +83,6 @@ function selectionForPart(
     focusedPartId,
     scope: scope === "line" ? "story-line" : "chapter"
   });
-}
-
-/** Select the chapter or story line that the backend will inspect. This uses
- * only structural stubs and Fact anchor ids, so an off-active take needs no
- * fabricated prose or provider metadata in the local view. */
-export function factConsistencySelectionForPart(
-  payload: StoryPayload,
-  focusedPartId: string,
-  scope: FactConsistencyScope
-): readonly NodeStub[] {
-  return selectionForPart(payload, focusedPartId, scope).parts;
 }
 
 /** Build the preflight for a MAP/PROBS/RECORD selection without asking the

@@ -5,6 +5,21 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+- **Continue and Rewrite no longer fail at some word boundaries.** Before, 1667
+  could refuse a correct answer from the model and show "The model did not
+  continue from the exact final characters". This occurred when the last
+  24 characters before the new text started with a space.
+- **The web UI shows a new summary take on the story line.** Before, a busy
+  server could refuse the change to the new take. 1667 saved the summary, but
+  the story line did not show it. The web UI now tries again.
+- **You can import a NovelAI file that has an incorrect Lorebook version.** Before,
+  some incorrect values stopped the import with an internal error. 1667 now
+  imports the story and reports that it did not read the Lorebook.
+- **A title that is too long now shows a clear message.** Before, 1667 showed
+  an internal error for a title of more than 4,096 characters.
+- **The standalone executable is smaller.** On Linux x64, the size decreases from
+  147 MB to 134 MB.
+
 ## 0.12.0 - 2026-12-22
 
 - **Open Loom is the default export format.** The file includes all takes,

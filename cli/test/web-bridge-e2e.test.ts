@@ -15,6 +15,7 @@ import {
   WebBridgeTransport
 } from "../../client/web-bridge-transport.js";
 import { storyApiFromWorkerTransport } from "../../client/worker-story-api.js";
+import { DRY_RUN_WORD_DELAY_VARIABLE } from "../../server/providers.js";
 import {
   WEB_BRIDGE_SUBPROTOCOL,
   WEB_BRIDGE_TOKEN_PREFIX
@@ -265,7 +266,12 @@ test("askAsideV2 streams its reasoning phase and answer deltas, and the session 
 
 test("aborting askAsideV2 while it is still thinking settles null and saves nothing", async () => {
   const project = await scratchProject();
-  const web = await spawnWeb(["--data", project.dataDir, "--port", "0", "--no-open"], project.env);
+  // At the default pace the thinking phase lasts about 60 ms. On a busy machine
+  // the abort then arrives after the answer starts, and the answer is kept.
+  const web = await spawnWeb(["--data", project.dataDir, "--port", "0", "--no-open"], {
+    ...project.env,
+    [DRY_RUN_WORD_DELAY_VARIABLE]: "1000"
+  });
   const transport = await openBridge(web);
   try {
     const api = storyApiFromWorkerTransport(transport);

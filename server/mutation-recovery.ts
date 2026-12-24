@@ -1,8 +1,5 @@
-import type { Story, StoryPayload } from "../shared/types.js";
 import { DiagnosticServiceError, ServiceError } from "./errors.js";
-import { buildStoryPayload } from "./story-payload.js";
 import { StoryDurabilityError } from "./story-lifecycle.js";
-import type { StoryStore } from "./stories.js";
 
 /**
  * Canonical mapping for a durability loss inside a mutation commit: the write
@@ -15,16 +12,6 @@ export function unknownOutcomeFromDurabilityFailure(
   return error instanceof StoryDurabilityError
     ? mutationOutcomeUnknown({ diagnosticCause: error })
     : null;
-}
-
-export async function reconcileStoryMutation(
-  stories: StoryStore,
-  storyId: string,
-  matches: (story: Story) => boolean | Promise<boolean>
-): Promise<StoryPayload> {
-  const story = await stories.loadForMutation(storyId);
-  if (await matches(story)) return buildStoryPayload(story);
-  throw mutationOutcomeUnknown();
 }
 
 export function mutationOutcomeUnknown(

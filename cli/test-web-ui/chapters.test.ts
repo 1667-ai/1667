@@ -352,6 +352,9 @@ test("case 10: c opens the chapters panel; its keys move, jump, rename, summariz
   await page.keyboard.type(" act");
   await page.keyboard.press("Enter");
   expect(await poll(async () => (await seeded.api.loadStory(seeded.storyId)).chapterBreaks[0]!.title === "Second act")).toBeTrue();
+  // The server has the title before the field closes. Until then the field
+  // still takes the keys.
+  await page.getByRole("textbox", { name: "Chapter title" }).waitFor({ state: "detached" });
 
   await page.keyboard.press("ArrowUp");
   await waitForAttribute(rows.nth(0), "aria-current", "true");

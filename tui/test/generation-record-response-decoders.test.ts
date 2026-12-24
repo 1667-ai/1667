@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { GENERATION_RECORD_FORMAT, GENERATION_RECORD_SCHEMA_VERSION } from "../../shared/generation-record.js";
-import { decodeGenerationRecordResponse } from "../src/generation-record-response-decoders.js";
+import { decodeGenerationRecordResponse } from "../../client/generation-record-response-decoders.js";
 
 /**
  * A non-finite effective-field value (`Infinity`, `NaN`) can never survive a

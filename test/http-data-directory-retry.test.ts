@@ -19,7 +19,7 @@ import {
 } from "../server/http-listener.js";
 import { StoryService } from "../server/story-service.js";
 import { createApi } from "../tui/src/api.js";
-import { attachHttpServer } from "../tui/src/http-attach.js";
+import { attachHttpServer } from "../client/http-attach.js";
 import {
   closeServer,
   listen,

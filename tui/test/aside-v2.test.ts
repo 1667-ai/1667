@@ -37,7 +37,7 @@ import { frameText, plainLine, visibleWidth } from "../src/screens/story/frame.j
 import { createStoryViewModel, rowIndexForNode } from "../src/model.js";
 import { createWrapCache, type ProseStyle } from "../src/wrap.js";
 import type { StoryApi } from "../src/api.js";
-import { storyApiFromWorkerTransport } from "../src/worker-story-api.js";
+import { storyApiFromWorkerTransport } from "../../client/worker-story-api.js";
 
 function session(turns: AsideSessionView["turns"]): AsideSessionView {
   return {

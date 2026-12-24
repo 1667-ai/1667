@@ -29,6 +29,15 @@ export function isSupportedNovelAiLorebookVersion(
     && SUPPORTED_LOREBOOK_VERSIONS.some((version) => version === value);
 }
 
+/** An unread version as a message can print it. A file can hold any JSON value
+ * here, and an object with its own `toString` key throws when it becomes text. */
+export function novelAiLorebookVersionLabel(value: unknown): string {
+  if (value === undefined || value === null) return "missing";
+  return typeof value === "number" || typeof value === "string"
+    ? String(value)
+    : "unknown";
+}
+
 /** Read a `.lorebook` file: JSON, or JSON inside a PNG text chunk. */
 export function parseLorebookArchive(bytes: Uint8Array): unknown {
   if (bytes.byteLength === 0) {
@@ -75,7 +84,7 @@ export function entriesFromNovelAiLorebook(value: unknown): LorebookRead {
   }
   if (!isSupportedNovelAiLorebookVersion(value.lorebookVersion)) {
     throw new Error(
-      `unsupported lorebookVersion ${value.lorebookVersion ?? "missing"}`
+      `unsupported lorebookVersion ${novelAiLorebookVersionLabel(value.lorebookVersion)}`
         + " · expected a NovelAI lorebook or a SillyTavern World Info file"
     );
   }

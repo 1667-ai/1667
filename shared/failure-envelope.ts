@@ -261,27 +261,6 @@ export function decodeHttpFailurePayload(
   );
 }
 
-export function isFailureEnvelope(value: unknown): value is FailureEnvelope {
-  if (value === null || typeof value !== "object") return false;
-  const failure = value as Partial<FailureEnvelope>;
-  if (!isFailureCode(failure.code)
-    || !validFailureString(failure.message, MAX_FAILURE_MESSAGE_LENGTH)
-    || !isFailureStatus(failure.status)
-    || ("timeout" in failure && !isTimeoutProvenance(failure.timeout))) {
-    return false;
-  }
-  if (failure.kind === "plain") {
-    return hasExactKeys(value, ["kind", "code", "message", "status"], ["timeout"]);
-  }
-  return failure.kind === "diagnostic"
-    && isDiagnosticReference(failure.diagnosticRef)
-    && hasExactKeys(
-      value,
-      ["kind", "code", "message", "status", "diagnosticRef"],
-      ["timeout"]
-    );
-}
-
 export function diagnosticReferenceFromFailure(
   failure: CompatibleHttpFailureEnvelope
 ): DiagnosticReference | null {

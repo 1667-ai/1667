@@ -42,12 +42,6 @@ export function updateSettingsWritingField(
   });
 }
 
-export function settingsProfileEffort(
-  profile: GenerationProfileV5
-): GenerationEffortV2 | GenerationEffortV4 {
-  return profile.generationReasoning.effort;
-}
-
 export function withSettingsProfileEffort(
   profile: GenerationProfileV5,
   effort: GenerationEffortV2 | GenerationEffortV4

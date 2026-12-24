@@ -15,7 +15,7 @@ import {
   INSTALL_TRANSACTION_FILE
 } from "../shared/install-layout.js";
 import type { BuiltArtifactTarget } from "../shared/release-targets.js";
-import { serializeInstallTransactionRecord } from "../tui/src/install-transaction-record.js";
+import { serializeInstallTransactionRecord } from "../host/launcher/install-transaction-record.js";
 import {
   INSTALL_PRE_VERSION,
   INSTALL_REPO,

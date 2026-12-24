@@ -45,11 +45,18 @@ Use these options to change the start:
 | --- | --- |
 | `--data <path>` | Open this project root. |
 | `--global` | Open the machine-wide project. |
+| `--demo` | Use the sample story without a project. |
 | `--port <n>` | Use this port. The default is a free port. |
 | `--no-open` | Do not open the browser. |
 
 Press Ctrl+C to stop the command. The command closes the page and releases the
 project lock.
+
+### Use the sample story
+
+Run `1667 web --demo`. Do not use `--data` or `--global` with `--demo`.
+The command opens no project. The URL ends in `/?demo` and has no token.
+The browser keeps your changes only until you reload or close the page.
 
 ## Keep the web UI private
 
@@ -72,7 +79,7 @@ has a wrong Host header or a foreign Origin header.
 
 ## The project lock
 
-`1667 web` takes the project lock for as long as it runs. The TUI, `1667 serve`,
+When `1667 web` opens a project, it takes the project lock. The TUI, `1667 serve`,
 and a second `1667 web` cannot open the same project at this time. They stop
 with an error that names the process that holds the lock.
 
@@ -220,7 +227,13 @@ story:
 
 These palette commands change the story:
 
-- "summary take" writes a summary of the whole story line as a new take.
+- "summary take" saves a summary as a new take. Then the web UI selects
+  the new take. If the server is busy, the web UI repeats only the step
+  that failed. If the story line changed, check the map for the saved take.
+  Select "Stop" to cancel the next attempt. The saved take stays in the map.
+  If you stop before you see a confirmation, check the map for the take.
+  If the summary covers less of the story than you requested, the web UI
+  tells you when it confirms the save.
 - "prune drafts & discarded" deletes the drafts and the discarded takes.
 - "attach image" opens a file chooser. The composer sends the image with your
   next request. The composer also has an Attach image button. The button works

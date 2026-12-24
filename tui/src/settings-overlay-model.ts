@@ -117,7 +117,6 @@ export {
  *  revision. One list backs every "is this row local?" test in the overlay,
  *  instead of each site naming the local rows by hand. */
 
-
 export {
   reconcileSettingsOverlay,
   sameGenerationSettings,
@@ -406,13 +405,6 @@ export function applyWritingPromptDraft(
   if (sameSettingsDraft(overlay.draft, overlay.base)) overlay.conflict = null;
   overlay.result = null;
   return null;
-}
-
-export function applySystemPromptDraft(
-  overlay: SettingsOverlayState,
-  systemPrompt: string
-): void {
-  applyWritingPromptDraft(overlay, "defaultAuthorBrief", systemPrompt);
 }
 
 /** Local-only rows live in the user config; every other row edits a

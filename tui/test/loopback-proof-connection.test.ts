@@ -7,7 +7,7 @@ import {
   HTTP_SERVER_PROOF_PATH
 } from "../../shared/http-server-proof.js";
 import type { HttpAuthRecord } from "../../shared/http-auth.js";
-import { createDirectLoopbackFetch } from "../src/direct-loopback-http.js";
+import { createDirectLoopbackFetch } from "../../client/direct-loopback-http.js";
 
 /**
  * This suite exists because it runs under bun, where `node:http` exposes no

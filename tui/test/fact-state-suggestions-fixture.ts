@@ -10,7 +10,7 @@ import { ActionRuntime } from "../src/action-runtime.js";
 import { createApi } from "../src/api.js";
 import { handleKey, initialState } from "../src/app.js";
 import { demoAppSource } from "../src/demo.js";
-import { attachHttpServer } from "../src/http-attach.js";
+import { attachHttpServer } from "../../client/http-attach.js";
 import { renderStoryScreen } from "../src/screens/story.js";
 import { frameText } from "../src/screens/story/frame.js";
 import { currentPartActions, openActions } from "../src/story-actions.js";

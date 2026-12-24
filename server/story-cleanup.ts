@@ -1,11 +1,10 @@
-import { readFile, readdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
   requireDurableCommit,
   unlinkDurable,
   writeDurableAtomic
 } from "./story-lifecycle.js";
-import { isStoryId } from "./story-v5-strict.js";
 
 export const CLEANUP_MARKER_FILENAME = ".1667-cleanup-needed";
 export const STORY_CLEANUP_IO_CONCURRENCY = 2;
@@ -156,17 +155,6 @@ export async function clearCleanupPending(bundleDir: string, storyId: string): P
   } catch (error) {
     if (!isErrorCode(error, "ENOENT")) throw error;
   }
-}
-
-export async function pendingCleanupStoryIds(root: string): Promise<string[]> {
-  const entries = await readdir(root, { withFileTypes: true });
-  const ids: string[] = [];
-  // Sequential marker probes bound startup descriptors regardless of library size.
-  for (const entry of entries) {
-    if (!entry.isDirectory() || !isStoryId(entry.name)) continue;
-    if (await cleanupPending(path.join(root, entry.name))) ids.push(entry.name);
-  }
-  return ids;
 }
 
 function isErrorCode(error: unknown, code: string): boolean {

@@ -3,7 +3,7 @@ import { createApi } from "../src/api.js";
 import {
   storyApiFromWorkerTransport,
   type StoryWorkerTransport
-} from "../src/worker-story-api.js";
+} from "../../client/worker-story-api.js";
 import {
   testHttpAccess,
   testHttpMetadata,

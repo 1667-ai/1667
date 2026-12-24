@@ -35,7 +35,7 @@ interface ChannelState {
  *  reasoning and story prose into one `text` field. It shares everything
  *  else with prose — the single monotonic `sequence` counter, the
  *  `unacknowledged` bookkeeping, and the credit window — so the transport's
- *  ack/backpressure contract (`tui/src/worker-transport.ts`'s strict
+ *  ack/backpressure contract (`host/worker-transport.ts`'s strict
  *  `expectedSequence` check) never has to know there are two channels. */
 export class WorkerDeltaBatcher {
   private readonly channels: Record<Channel, ChannelState>;

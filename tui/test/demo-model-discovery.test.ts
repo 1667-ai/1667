@@ -6,7 +6,7 @@ import { selectSettingsRoute } from "../../shared/settings-route.js";
 import {
   discoverDemoModels,
   type DemoSubscriptionCatalogs
-} from "../src/demo-model-discovery.js";
+} from "../../client/demo-model-discovery.js";
 
 test("demo discovery resolves one non-default route for provider and source", async () => {
   const document = {

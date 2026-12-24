@@ -17,7 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   PrivateHttpMutationIntentStore
-} from "../src/http-mutation-intents.js";
+} from "../../client/http-mutation-intents.js";
 
 const roots: string[] = [];
 const DATA_DIRECTORY_A = "aa".repeat(32);

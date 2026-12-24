@@ -6,10 +6,6 @@ export const SUBSCRIPTION_PROTOCOLS = Object.freeze({
   claude: "anthropic-subscription-messages"
 } as const);
 
-// Compatibility alias for the credential-store seam while its owner updates
-// imports. The type and guard are owned by shared/settings-v2-types.ts.
-export type SubscriptionProtocol = SubscriptionProtocolV2;
-
 export function subscriptionProviderForProtocol(
   value: SubscriptionProtocolV2
 ): "openai-codex" | "anthropic" {

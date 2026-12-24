@@ -1,5 +1,5 @@
 import { createApi } from "../src/api.js";
-import { attachHttpServer } from "../src/http-attach.js";
+import { attachHttpServer } from "../../client/http-attach.js";
 
 const [baseUrl, storyId] = process.argv.slice(2);
 if (baseUrl === undefined || storyId === undefined) throw new Error("usage: bun test/live-smoke.ts <url> <story-id>");

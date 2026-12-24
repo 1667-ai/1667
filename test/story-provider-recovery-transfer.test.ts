@@ -38,7 +38,7 @@ import {
 } from "../shared/worker-protocol.js";
 import {
   decodeWorkerMessage
-} from "../tui/src/worker-message.js";
+} from "../host/worker-message.js";
 import {
   requestFor,
   setup,

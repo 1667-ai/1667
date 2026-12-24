@@ -19,7 +19,7 @@ import { initialState } from "../src/app.js";
  * by committing it through `createNode` with its own `genId`
  * (`settleStoppedGeneration`, tui/src/generation-action.ts). That commit is a
  * mutating worker call, and `WorkerTransport.beginCall`
- * (tui/src/worker-transport.ts) refuses every mutating call while a recovery
+ * (host/worker-transport.ts) refuses every mutating call while a recovery
  * warning is outstanding — including this one, since a clean worker stream
  * deadline is itself published as exactly such a warning
  * (worker-terminal.ts's uncertain-mutation branch archives the interrupted

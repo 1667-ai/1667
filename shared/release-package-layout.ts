@@ -41,8 +41,6 @@ export const RELEASE_PACKAGE_LICENSE_FILE_DIGESTS = Object.freeze({
 });
 
 export const MAX_RELEASE_SBOM_BYTES = 8 * 1024 * 1024;
-export const MAX_RELEASE_LAUNCHER_BYTES = 128 * 1024;
-
 export type TarballEntry = Readonly<{
   path: string;
   type: "file" | "directory";

@@ -5,7 +5,6 @@ import {
   type ResolvedProject
 } from "../server/project-discovery.js";
 import {
-  createProjectTier,
   initializeProject as initializeProjectDirectory
 } from "../server/project-discovery.js";
 import {
@@ -74,11 +73,6 @@ export function requireExistingProject(
 /** Initialize a project directory. The operation has no terminal behavior. */
 export async function initializeProject(cwd: string): Promise<ResolvedProject> {
   return await initializeProjectDirectory(cwd);
-}
-
-/** Create the project tier for an explicit project selection. */
-export async function createProject(dataDirectory: string): Promise<void> {
-  await createProjectTier(dataDirectory);
 }
 
 /** Adopt machine state into a project without adding CLI output. */

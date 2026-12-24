@@ -16,7 +16,7 @@ import {
   createWorkerStoryApi,
   WorkerApiError
 } from "../src/worker-api.js";
-import { isWorkerMessage } from "../src/worker-message.js";
+import { isWorkerMessage } from "../../host/worker-message.js";
 import { createFailureEnvelope } from "../../shared/failure-envelope.js";
 import {
   platformPerformanceBudget

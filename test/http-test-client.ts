@@ -157,16 +157,6 @@ export async function rememberServerInstance(metadata: unknown, origin: string):
   });
 }
 
-export function withApiProtocol(init: RequestInit = {}): RequestInit {
-  const headers = new Headers(init.headers);
-  headers.set(HTTP_CLIENT_PROTOCOL_HEADER, String(HTTP_API_PROTOCOL_VERSION));
-  const serverInstanceId = API_PROTOCOL_HEADERS[HTTP_SERVER_INSTANCE_HEADER];
-  if (serverInstanceId !== undefined) headers.set(HTTP_SERVER_INSTANCE_HEADER, serverInstanceId);
-  const authorization = API_PROTOCOL_HEADERS[HTTP_AUTHORIZATION_HEADER];
-  if (authorization !== undefined) headers.set(HTTP_AUTHORIZATION_HEADER, authorization);
-  return { ...init, headers };
-}
-
 export async function fetchWithApiProtocol(
   url: string,
   init: RequestInit = {}
