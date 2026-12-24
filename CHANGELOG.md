@@ -5,6 +5,18 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.12.1-beta.1 - 2026-12-24
+
+- **Use concept tags to find related passages.** Select **concept tags** in
+  the command palette. Select a tag to see the passages. You can read saved
+  tags offline. Open Loom files can include these tags.
+- **Analysis is off by default.** To get new tags, set the concept endpoint
+  in **Advanced** settings. Enable concept tags. When you request analysis,
+  1667 sends the selected prose to UCE-Gemma. **Analyze all takes** includes
+  prose from other story lines.
+- **Before you return to 0.12.0, clear the concept endpoint.** Save Settings
+  in the beta. Version 0.12.0 cannot read a Settings file that contains a
+  concept endpoint.
 - **Continue and Rewrite no longer fail at some word boundaries.** Before, 1667
   could refuse a correct answer from the model and show "The model did not
   continue from the exact final characters". This occurred when the last
