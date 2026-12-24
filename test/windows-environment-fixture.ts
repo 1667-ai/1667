@@ -19,6 +19,13 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 public sealed class EnvironmentWindow : Form {
+  public static void Run() {
+    EnvironmentWindow window = new EnvironmentWindow();
+    if (window.Handle == IntPtr.Zero) throw new InvalidOperationException();
+    Console.WriteLine("ready");
+    Application.Run();
+    GC.KeepAlive(window);
+  }
   protected override void WndProc(ref Message message) {
     if (message.Msg == 0x001A &&
         Marshal.PtrToStringUni(message.LParam) == "Environment") {
@@ -32,10 +39,7 @@ public sealed class EnvironmentWindow : Form {
   }
 }
 "@
-$window = New-Object EnvironmentWindow
-[void]$window.Handle
-[Console]::WriteLine('ready')
-[System.Windows.Forms.Application]::Run()
+[EnvironmentWindow]::Run()
 `;
 
 /**
