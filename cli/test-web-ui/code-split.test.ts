@@ -172,6 +172,15 @@ test("keys typed while a view downloads are not lost, and do not act on the stor
   await page.getByRole("dialog", { name: "Notice log" }).waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("dialog", { name: "Notice log" }).waitFor({ state: "detached" });
+
+  // Esc closes a view that is still downloading: it must not open later.
+  const downloaded = page.waitForResponse(/\/assets\/KeysDialog-/);
+  await page.keyboard.press("?");
+  await page.keyboard.press("Escape");
+  await downloaded;
+  await page.keyboard.press("m");
+  await page.getByRole("listbox", { name: "Story map" }).waitFor();
+  expect(await page.getByRole("dialog", { name: "Keyboard shortcuts" }).count()).toBe(0);
 }, 120_000);
 
 const slowChunks = async (page: Page): Promise<void> => {

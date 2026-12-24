@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { pushKeyLayer } from "../app/keymap.js";
 import { useAppContext } from "../app/context.js";
 import { useStore } from "../app/store.js";
@@ -23,7 +23,9 @@ export function Overlays({ openLibrary }: { readonly openLibrary: () => void }) 
   const { store, actions } = useAppContext();
   const overlay = useStore(store, (state) => state.overlay);
 
-  useEffect(() => {
+  // A layout effect runs before the effects of the views below, so the layer of a
+  // view that still downloads goes on top, and Esc closes that view too.
+  useLayoutEffect(() => {
     if (overlay === null) return;
     return pushKeyLayer({ resolve: () => null, handle: () => false, claimsEscape: true });
   }, [overlay]);
