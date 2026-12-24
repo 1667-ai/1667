@@ -10,6 +10,9 @@ export const FACT_CONSISTENCY_HASH_PATTERN = /^[a-f0-9]{64}$/u;
  * contain many requests and must not inherit the ordinary 30-minute prose
  * deadline. */
 export const FACT_CONSISTENCY_OPERATION_DEADLINE_MS = 24 * 60 * 60_000;
+/** A running check streams one mark for each finished model request. The
+ * transport can join deltas, so a reader counts marks, not deltas. */
+export const FACT_CONSISTENCY_PROGRESS_MARK = ".";
 /** Two MiB leaves room for bounded unchecked reasons on a 5,000-part line
  * while keeping each content-addressed run finite. */
 export const MAX_FACT_CONSISTENCY_RUN_BYTES = 2 * 1024 * 1024;

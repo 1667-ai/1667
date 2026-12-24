@@ -71,6 +71,8 @@ export interface FactConsistencyCheckOptions {
   /** Exact run leaf to use while the inner provider receipt recovers. */
   readonly replayRunHash?: string;
   readonly providerStarted?: () => void | Promise<void>;
+  /** Called once for each model request that finished, also when it failed. */
+  readonly requestFinished?: () => void;
   readonly bindIntent?: (settings: GenerationSettings, context: unknown) => void | Promise<void>;
   /** Persist the compact run identity before the story manifest publishes. */
   readonly recordRun?: (run: FactConsistencyRun) => void | Promise<void>;
@@ -231,7 +233,8 @@ export class StoryServiceFactConsistency {
                 ensureStarted,
                 providerSignal,
                 () => { completedProviderResponses += 1; },
-                (error) => { firstProviderError ??= error; }
+                (error) => { firstProviderError ??= error; },
+                () => options.requestFinished?.()
               )
             );
             providerSignal.throwIfAborted();
@@ -549,7 +552,8 @@ async function checkPart(
   providerStarted: () => Promise<void>,
   signal: AbortSignal,
   providerResponseCompleted: () => void,
-  providerError: (error: unknown) => void
+  providerError: (error: unknown) => void,
+  requestFinished: () => void
 ): Promise<FactConsistencyRunPart> {
   if (batches === null) {
     return {
@@ -624,9 +628,12 @@ async function checkPart(
         budget.usedBytes += bytes;
       }
     } catch (error) {
-      if (signal.aborted) throw error;
+      // The reason, not the error: a provider can report a stop as a failure.
+      signal.throwIfAborted();
       if (!responseCompleted) providerError(error);
       uncheckedReason ??= providerFailureReason();
+    } finally {
+      requestFinished();
     }
   }
   return {

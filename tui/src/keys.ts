@@ -75,7 +75,7 @@ export type KeyAction =
   | "open-probs" | "next-part" | "open-text-actions" | "import-profile" | "open-records"
   | "toggle-view-mode" | "cycle-state" | "cycle-fact-scope" | "convert-state" | "reanchor-state"
   | "delete-state" | "open-state-anchor" | "new-state" | "end-state" | "clear-filter"
-  | "toggle-fact-diff";
+  | "toggle-fact-diff" | "stop-fact-check";
 
 export type AppMode = "NAV" | "COMPOSE" | "EDITOR" | "MAP" | "KEYS" | "TAG"
   | "LIBRARY" | "FACTS" | "COMMANDS" | "SUMMARY" | "SETTINGS" | "ACTIONS" | "CHAPTERS"
@@ -758,6 +758,7 @@ export function resolveKey(key: KeyEvent, mode: AppMode, options: ResolveOptions
     if (key.name === "up") return { action: "focus-previous" };
     if (key.name === "return") return { action: "open-selected" };
     if (key.name === "f") return { action: "open-facts" };
+    if (key.name === "x") return { action: "stop-fact-check" };
     return { action: "none" };
   }
   // The reference can outgrow a short terminal, so it scrolls with the same

@@ -1,5 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import type { Browser, Locator, Page } from "playwright-core";
+import { createServer } from "node:http";
+import { sendSteps, setTokenRoute, step } from "../../test/token-continuation-fixture.js";
 import { cleanupWebProcesses, scratchProject, spawnWeb, type ReadyWeb } from "../test/web-e2e-fixture.js";
 import {
   afterAllHook,
@@ -87,6 +89,41 @@ async function runCommand(page: Page, query: string): Promise<void> {
   await palette(page).waitFor({ state: "detached" });
 }
 
+interface HeldRequest {
+  readonly answer: () => void;
+  /** The backend closed the connection before the answer. */
+  readonly dropped: () => boolean;
+}
+
+/** A loopback provider that holds each Fact check request, and writes prose at once. */
+async function heldFactProvider(): Promise<{ baseUrl: string; held: HeldRequest[]; close: () => void }> {
+  const held: HeldRequest[] = [];
+  const server = createServer(async (request, response) => {
+    if (request.method !== "POST" || !request.url?.endsWith("/chat/completions")) {
+      response.writeHead(404).end();
+      return;
+    }
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    const marker = /\[\[fact-consistency-complete-[a-f0-9]+\]\]/u.exec(body)?.[0];
+    if (marker === undefined) {
+      sendSteps(response, "The moon rose.", [step("The moon rose.", " A")]);
+      return;
+    }
+    let dropped = false;
+    response.on("close", () => { dropped = !response.writableEnded; });
+    const answer = `NONE\n${marker}`;
+    held.push({ answer: () => sendSteps(response, answer, [step(answer, " A")]), dropped: () => dropped });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (address === null || typeof address === "string") throw new Error("Expected a test port");
+  return {
+    baseUrl: `http://127.0.0.1:${address.port}/v1`, held,
+    close: () => { server.close(); server.closeAllConnections(); }
+  };
+}
+
 test("case 1: the plan shows the part and request counts; Cancel runs nothing", async () => {
   const web = await spawnCheckWeb();
   const seeded = await seed(web, true);
@@ -155,39 +192,53 @@ test("case 3: after a reload, show Fact findings is under Suggested and opens th
   expect(await findingRows(page).count()).toBe(3);
 }, 90_000);
 
-test("case 4: while the check runs, Continue is refused", async () => {
-  const web = await spawnCheckWeb();
-  const seeded = await seed(web, true);
-  // Holds the check's request until the test lets it through.
-  let release: () => void = () => {};
-  const held = new Promise<void>((resolve) => { release = resolve; });
-  let sent = false;
-  const page = await openStory(web, seeded.storyId, async (target) => {
-    await target.routeWebSocket(/\/bridge/, (ws) => {
-      const server = ws.connectToServer();
-      ws.onMessage((message) => {
-        if (typeof message === "string" && message.includes("\"checkFactConsistency\"")) {
-          sent = true;
-          void held.then(() => server.send(message));
-        } else server.send(message);
-      });
-      server.onMessage((message) => ws.send(message));
-    });
-  });
+test("case 4: a running check counts its requests, refuses Continue, and stops on Stop and on Esc", async () => {
+  const provider = await heldFactProvider();
+  try {
+    const web = await spawnCheckWeb();
+    const seeded = await seed(web, true);
+    await setTokenRoute(seeded.api, provider.baseUrl);
+    const page = await openStory(web, seeded.storyId);
+    const startCheck = async (): Promise<void> => {
+      await runCommand(page, "check chapter");
+      await page.getByRole("dialog", { name: "Check chapter against Facts" }).getByRole("button", { name: "Check" }).click();
+    };
 
-  await runCommand(page, "check chapter");
-  await page.getByRole("dialog", { name: "Check chapter against Facts" }).getByRole("button", { name: "Check" }).click();
-  expect(await poll(async () => sent)).toBeTrue();
+    await startCheck();
+    await page.getByText("Checking Facts… 0 of 3 requests").waitFor();
+    expect(await poll(async () => provider.held.length === 3)).toBeTrue();
+    await part(page, "C1:").click();
+    await page.keyboard.press("Space");
+    await page.getByText("Checking Facts… Esc stops it first.").first().waitFor();
 
-  await part(page, "C1:").click();
-  await page.keyboard.press("Space");
-  await page.getByText("Checking Facts… Wait for it.").first().waitFor();
-  expect(await page.getByRole("button", { name: "Stop" }).count()).toBe(0);
+    provider.held[0]!.answer();
+    await page.getByText("Checking Facts… 1 of 3 requests").waitFor();
+    await screenshot(page, "10h-running");
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await page.getByText("Fact check stopped.").first().waitFor();
+    expect(await poll(async () => provider.held.filter((request) => request.dropped()).length === 2)).toBeTrue();
+    expect(await seeded.api.getFactConsistencyRun!(seeded.storyId)).toBeNull();
+    expect(await findingsPanel(page).count()).toBe(0);
 
-  release();
-  await findingRows(page).first().waitFor();
-  const story = await seeded.api.loadStory(seeded.storyId);
-  expect(story.path.map((node) => node.id)).toEqual([seeded.a1, seeded.b1, seeded.c1]);
+    // The stopped check holds nothing: the story takes new prose.
+    await part(page, "C1:").click();
+    await page.keyboard.press("Space");
+    await part(page, "The moon rose.").waitFor();
+    expect(await poll(async () => (await seeded.api.loadStory(seeded.storyId)).path.at(-1)!.text.endsWith("The moon rose."))).toBeTrue();
+
+    // Esc stops it from the Library, where the bar names the story.
+    await page.getByRole("button", { name: "Continue", exact: true }).waitFor();
+    await startCheck();
+    await page.evaluate(() => { location.hash = "#/"; });
+    await page.getByText("Checking Facts in Forked Story… 0 of 3 requests").waitFor();
+    await screenshot(page, "10h-running-library");
+    await page.keyboard.press("Escape");
+    await page.getByText("Checking Facts in Forked Story").waitFor({ state: "detached" });
+    expect(await poll(async () => provider.held.slice(3).every((request) => request.dropped()))).toBeTrue();
+    expect(await seeded.api.getFactConsistencyRun!(seeded.storyId)).toBeNull();
+  } finally {
+    provider.close();
+  }
 }, 90_000);
 
 test("case 5: a story with no Facts does not offer the check commands", async () => {

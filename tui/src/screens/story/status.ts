@@ -122,10 +122,14 @@ export function renderStatus(
     : summaryStage === null
       ? `working · ch ${state.chapterSummary.chapterNumber}${summaryCancel}`
       : `ch ${state.chapterSummary.chapterNumber} · ${summaryStage}${summaryCancel}`;
-  const factConsistencyStatus = state.factConsistency?.surface.phase === "running"
-    && state.factConsistency.input.storyId === state.payload.id
-    ? "working · Fact consistency"
+  const factCheck = state.factConsistency?.input.storyId === state.payload.id
+    ? state.factConsistency.surface
     : null;
+  const factConsistencyStatus = factCheck?.phase !== "running" ? null
+    : factCheck.stopping === true ? "working · Fact consistency · stopping"
+    : factCheck.finishedRequests === undefined || factCheck.preflight.requestCount === undefined
+    ? "working · Fact consistency"
+    : `working · Fact consistency ${factCheck.finishedRequests}/${factCheck.preflight.requestCount}`;
   const backendStatus = summaryStatus === null
     ? state.backendTask !== null
       ? `working · ${truncate(state.backendTask.label, narrow ? 18 : 28)}`

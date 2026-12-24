@@ -25,6 +25,8 @@ export interface FactCheckActions {
   cancel(): void;
   /** Check on the confirmation. */
   confirm(): Promise<void>;
+  /** The bar's Stop, and Esc. True when a check was running. */
+  stop(): boolean;
   /** The palette's "show Fact findings": loads the last run and opens the Findings view. */
   show(): Promise<void>;
   /** A finding was chosen: focuses its part when it is on the line being read. */
@@ -34,6 +36,7 @@ export interface FactCheckActions {
 export const FACT_CHECK_UNAVAILABLE_TOAST = "Fact consistency is not available in this backend.";
 export const FACT_CHECK_NO_PART_TOAST = "Select a story part before checking Facts.";
 export const FACT_CHECK_NOTHING_TOAST = "Nothing to check.";
+export const FACT_CHECK_STOPPED_TOAST = "Fact check stopped.";
 export const FACT_FINDINGS_NONE_TOAST = "Fact findings are not available.";
 export const FINDING_STALE_TOAST = "This finding is out of date. The part has changed.";
 export const FINDING_OFF_LINE_TOAST = "This finding is on another story line. Switch to that line in the map.";
@@ -48,6 +51,7 @@ function loadedStory(state: AppState): Loaded | null {
 
 export function createFactCheckActions(store: Store<AppState>, deps: FactCheckActionDependencies): FactCheckActions {
   let serial = 0;
+  let controller: AbortController | null = null;
 
   const write = (update: (check: FactCheckState) => FactCheckState): void =>
     store.set((state) => {
@@ -128,22 +132,34 @@ export function createFactCheckActions(store: Store<AppState>, deps: FactCheckAc
     const api = state.connection.api;
     const { storyId, focusedPartId, scope, plan } = pending;
     const storyTitle = state.story.kind === "loaded" && state.story.payload.id === storyId ? state.story.payload.title : "this story";
-    write((check) => ({ ...check, confirm: null, running: { storyId, storyTitle } }));
+    const mine = new AbortController();
+    controller = mine;
+    const total = plan.requestCount;
+    write((check) => ({ ...check, confirm: null, running: { storyId, storyTitle, phase: "running", finished: 0, total } }));
+    const progress = (finished: number): void => write((check) => (
+      check.running === null ? check : { ...check, running: { ...check.running, finished: Math.min(finished, total) } }
+    ));
     // A lost answer is not checked against a reload: the run is stored by the
     // backend, so "show Fact findings" finds it if it did finish.
     const outcome = await runStoryMutation<{ readonly run: FactConsistencyRun }>(
       api,
       storyId,
       async () => {
-        const result = await api.checkFactConsistency!({ storyId, focusedPartId, scope, planToken: plan.planToken });
+        // A retry after the writer pressed Stop would start the check again.
+        mine.signal.throwIfAborted();
+        const result = await api.checkFactConsistency!(
+          { storyId, focusedPartId, scope, planToken: plan.planToken }, progress, mine.signal
+        );
+        if (result === null) throw new DOMException("stopped", "AbortError");
         return { payload: result.payload, run: result.run };
       },
       () => null
     );
+    controller = null;
     write((check) => ({ ...check, running: null }));
     if (outcome.kind !== "saved") {
       if (outcome.kind !== "unresolved" && outcome.payload !== null) deps.story.adoptPayload(storyId, outcome.payload);
-      pushToast(store, failureToast(outcome, "Checking Facts"));
+      pushToast(store, mine.signal.aborted ? FACT_CHECK_STOPPED_TOAST : failureToast(outcome, "Checking Facts"));
       return;
     }
     const { run } = outcome.value;
@@ -185,6 +201,13 @@ export function createFactCheckActions(store: Store<AppState>, deps: FactCheckAc
     start,
     cancel: () => write((check) => (check.confirm === null ? check : { ...check, confirm: null })),
     confirm,
+    stop: () => {
+      const { running } = store.get().factCheck;
+      if (running?.phase !== "running" || controller === null) return false;
+      write((check) => ({ ...check, running: { ...running, phase: "stopping" } }));
+      controller.abort();
+      return true;
+    },
     show,
     select: (row) => {
       if (row.status === "stale") {

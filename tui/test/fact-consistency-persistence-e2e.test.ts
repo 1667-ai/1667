@@ -237,6 +237,7 @@ test("reattaches a failed run after returning from another story", async () => {
   const focusedPartId = state.payload.path[0]!.id;
   const check = source.api.checkFactConsistency!;
   const persisted = await check({ storyId, focusedPartId, scope: "chapter", planToken });
+  if (persisted === null) throw new Error("Fact check was stopped");
   const pending = deferred<Awaited<ReturnType<typeof check>>>();
   source.api.checkFactConsistency = async () => pending.promise;
   const press = pressFor(state, source, cache, backend);

@@ -53,7 +53,7 @@ export function renderFactConsistencyPanel(
       ? "esc cancel"
       : surface.failure === undefined ? "↵ check · esc cancel" : "↵ plan again · esc cancel"
     : surface.phase === "running"
-      ? "esc close"
+      ? surface.stopping === true ? "esc close" : "x stop · esc close"
       : findingFooter(surface, payload);
   const titleBase = `fact consistency · ${factConsistencyScopeLabel(surface.preflight.scope)}`;
   const title = surface.phase !== "results"
@@ -115,9 +115,24 @@ function runningContent(
   const scope = factConsistencyScopeLabel(surface.preflight.scope);
   return [
     [raisedSegment(`  checking ${scope} against Facts…`, "context facts")],
-    [raisedSegment(`  ${surface.preflight.eligiblePartCount} parts · requests in progress`, "prose")],
-    ...wrapLabel("  Escape closes this view; the read-only run will settle safely", width)
+    ...wrapLabel(
+      `  ${quantityLabel(surface.preflight.eligiblePartCount, "part")} · ${runningProgressLabel(surface)}`,
+      width,
+      "prose"
+    ),
+    ...wrapLabel("  Escape closes this view; the check continues in the background", width)
   ];
+}
+
+function runningProgressLabel(
+  surface: Extract<FactConsistencySurface, { phase: "running" }>
+): string {
+  if (surface.stopping === true) return "stopping…";
+  const total = surface.preflight.requestCount;
+  if (total === undefined) return "model requests in progress";
+  return surface.finishedRequests === undefined
+    ? `${quantityLabel(total, "model request")} in progress`
+    : `${surface.finishedRequests} of ${quantityLabel(total, "model request")} finished`;
 }
 
 function resultsContent(

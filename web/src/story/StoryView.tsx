@@ -72,6 +72,7 @@ export function StoryView(
   const typewriter = useStore(store, (state) => state.reading.typewriter);
   const generation = useStore(store, (state) => state.generation);
   const summaryRun = useStore(store, (state) => state.chapters.summaryRun);
+  const factCheck = useStore(store, (state) => state.factCheck.running);
   // Only a panel the writer opened holds keys while it downloads; a restored dock never does.
   const panelAsked = useStore(store, (state) => state.panel.view !== null);
   const panelWanted = useStore(store, (state) => state.panel.view !== null || state.panel.factsDocked
@@ -287,7 +288,7 @@ export function StoryView(
           </div>
         </div>
         <div ref={barRef} className={`generation-bar generation-bar-compose${generation.kind === "unsaved" ? " generation-bar-unsaved" : ""}`}>
-          <Composer storyId={storyId} status={generationStatusText(generation, storyId, summaryRun)}>
+          <Composer storyId={storyId} status={generationStatusText(generation, storyId, summaryRun, factCheck)}>
             <GenerationButtons onContinue={() => { if (actions.compose.submit(storyId)) focusCurrentPart(); }} />
           </Composer>
         </div>

@@ -13,7 +13,10 @@ import {
 } from "../shared/fact-consistency-types.js";
 import { createDurableMutationId } from "../shared/durable-mutation-id.js";
 import { MAX_FACT_CONSISTENCY_PROVIDER_REQUESTS } from "../server/fact-consistency-bounds.js";
+import { createApi } from "../client/http-api.js";
+import { attachHttpServer } from "../client/http-attach.js";
 import {
+  currentDataFormatTestApp,
   fakeModel,
   modelSettings,
   providerTest,
@@ -73,6 +76,39 @@ providerTest("Fact consistency requires the confirmed plan and rejects plan drif
     }
   );
   assert.equal(model.requests.length, 0);
+});
+
+providerTest("an HTTP client stops a Fact check, and the story takes the next change", async (t) => {
+  let arrived!: () => void;
+  const requested = new Promise<void>((resolve) => { arrived = resolve; });
+  let dropped!: () => void;
+  const providerDropped = new Promise<void>((resolve) => { dropped = resolve; });
+  const model = await fakeModel(t, (_body, response) => {
+    // The provider gives no answer. Only a stop can end this request.
+    response.on("close", dropped);
+    arrived();
+  });
+  const base = await currentDataFormatTestApp(t, modelSettings(model.baseUrl), "1667-fact-check-stop-");
+  const connection = await attachHttpServer(base);
+  t.after(() => connection.dispose());
+  const api = createApi(base, undefined, connection);
+  const { id } = await api.createStory("The bridge");
+  const root = (await api.createNode(id, { parentId: null, text: "The bridge fell." })).path[0]!.id;
+  await api.createFact(id, { name: "Bridge", text: "It stands." });
+  const input = { storyId: id, focusedPartId: root, scope: "chapter" as const };
+  const plan = await api.planFactConsistency!(input);
+  const stop = new AbortController();
+  const checking = api.checkFactConsistency!({ ...input, planToken: plan.planToken }, () => {}, stop.signal);
+  await requested;
+  stop.abort();
+  assert.equal(await checking, null);
+  await providerDropped;
+
+  assert.equal(await api.getFactConsistencyRun!(id), null);
+  const story = await api.loadStory(id);
+  assert.notEqual(story.hasFactConsistencyRun, true);
+  const next = await api.createNode(id, { parentId: root, text: "Mira swam." });
+  assert.equal(next.path.at(-1)!.text, "Mira swam.");
 });
 
 providerTest("Fact consistency splits whole Fact States and keeps one run", async (t) => {

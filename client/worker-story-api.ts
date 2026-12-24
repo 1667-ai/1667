@@ -528,15 +528,17 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
       const decoders = await factConsistencyDecoders();
       return decoders.decodeFactConsistencyPlanResponse(await transport.call("planFactConsistency", input));
     },
-    checkFactConsistency: async (input) => {
+    checkFactConsistency: async (input, onProgress, signal) => {
       const decoders = await factConsistencyDecoders();
-      const result = decoders.decodeFactConsistencyCheckResponse(
-        await transport.call(
-          "checkFactConsistency",
-          input,
-          { expectedAggregateVersion: await expectedVersion(input.storyId) }
-        )
-      );
+      let finished = 0;
+      const value = await transport.call("checkFactConsistency", input, {
+        expectedAggregateVersion: await expectedVersion(input.storyId, signal),
+        // One mark for each finished request; the transport can join them.
+        onDelta: (marks) => onProgress?.(finished += marks.length),
+        ...(signal === undefined ? {} : { signal })
+      });
+      if (value === null) return null;
+      const result = decoders.decodeFactConsistencyCheckResponse(value);
       rememberPayload(result.payload);
       return result;
     },

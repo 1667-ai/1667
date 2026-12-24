@@ -229,6 +229,9 @@ export async function factConsistencyOverlayAction(
       }
       state.mode = overlay.returnMode;
       return true;
+    case "stop":
+      overlay.controller?.abort();
+      return true;
     case "move":
     case "none":
       return true;
@@ -388,11 +391,17 @@ async function runFactConsistencyCheck(
   forgetFactConsistencyFailure(state, input.storyId, overlay);
   const runsInFlight = state.factConsistencyRunsInFlight ??= new Set();
   runsInFlight.add(overlay);
+  const controller = new AbortController();
+  overlay.controller = controller;
   try {
     const result = await factConsistencyApi(source).checkFactConsistency({
       ...input,
       planToken: input.planToken ?? ""
-    });
+    }, (finishedRequests) => {
+      if (overlay.surface.phase !== "running") return;
+      overlay.surface = { ...overlay.surface, finishedRequests };
+      if (state.factConsistency === overlay) context.repaint();
+    }, controller.signal);
     // A story switch retires this story-bound overlay. Keep the late result
     // persisted in the backend, but never adopt its payload into the new
     // story or leave a running marker that blocks a later reopen.
@@ -402,6 +411,10 @@ async function runFactConsistencyCheck(
       if (state.payload.id !== input.storyId && state.factConsistency === overlay) {
         state.factConsistency = null;
       }
+      return;
+    }
+    if (result === null) {
+      await settleStoppedFactConsistencyCheck(state, source, context, overlay);
       return;
     }
     const panelVisible = state.mode === "FACT-CONSISTENCY";
@@ -439,7 +452,28 @@ async function runFactConsistencyCheck(
     }
   } finally {
     runsInFlight.delete(overlay);
+    delete overlay.controller;
   }
+}
+
+/** A stopped check stores no findings, but its provider start moved the story
+ * version. Take the current story before the writer's next change. */
+async function settleStoppedFactConsistencyCheck(
+  state: RuntimeState,
+  source: AppSource,
+  context: ActionContext,
+  overlay: FactConsistencyOverlayState
+): Promise<void> {
+  const payload = await source.api.loadStory(overlay.input.storyId).catch(() => null);
+  if (state.factConsistency !== overlay) return;
+  if (state.payload.id === overlay.input.storyId
+    && payload !== null
+    && factResponseIsCurrentOrNewer(state.payload, payload)) {
+    adoptSameStoryPayload(state, payload, context.cache);
+  }
+  if (state.mode === "FACT-CONSISTENCY") state.mode = overlay.returnMode;
+  state.factConsistency = null;
+  state.toast = "Fact consistency check stopped";
 }
 
 function restoreFactFindingMapCursor(
@@ -471,6 +505,7 @@ function factConsistencyKey(resolved: ResolvedKey): FactConsistencyKey | null {
   if (resolved.action === "focus-next") return "down";
   if (resolved.action === "focus-previous") return "up";
   if (resolved.action === "open-selected") return "enter";
+  if (resolved.action === "stop-fact-check") return "stop";
   return null;
 }
 

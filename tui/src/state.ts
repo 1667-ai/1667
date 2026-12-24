@@ -456,6 +456,8 @@ export interface FactConsistencyOverlayState {
   /** The last exact-plan attempt failed or was refused. Enter retries the
    * plan before it can start provider work. */
   planFailure?: string;
+  /** Owns the provider run while the surface is running. */
+  controller?: AbortController;
   /** The owning story was deleted while the provider request was in flight. */
   storyDeleted?: boolean;
 }
