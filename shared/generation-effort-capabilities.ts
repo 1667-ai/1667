@@ -2,6 +2,7 @@ import {
   GENERATION_EFFORT_V2_VALUES,
   type FeatureSupportV2,
   type GenerationEffortV2,
+  type SettingsPresetV2,
   type SettingsProtocolV2
 } from "./settings-v2-types.js";
 import type { SelectedSettingsRouteV2 } from "./settings-route.js";
@@ -16,6 +17,16 @@ export type GenerationEffortAvailability =
     readonly code: "model-unsupported" | "anthropic-off";
     readonly reason: string;
   };
+
+/** What a route supports when no one declared it for the model. Ollama takes
+ * an effort for every model and answers with an error when the model cannot
+ * think, so the writer can always choose one there. */
+export function effectiveReasoningEffortSupport(
+  preset: SettingsPresetV2 | "legacy-v1",
+  declared: FeatureSupportV2
+): FeatureSupportV2 {
+  return preset === "ollama" && declared === "unknown" ? "supported" : declared;
+}
 
 export interface GenerationEffortTarget {
   readonly protocol: SettingsProtocolV2;
@@ -58,13 +69,16 @@ export function generationEffortAvailabilityForTarget(
 /** Return only request values that the exact profile route can lower safely. */
 export function generationEffortChoicesForRoute(
   route: GenerationEffortTarget & {
-    readonly connection: { readonly protocol: SettingsProtocolV2 };
+    readonly connection: { readonly protocol: SettingsProtocolV2; readonly preset: SettingsPresetV2 };
     readonly model: { readonly capabilities: { readonly reasoningEffort: FeatureSupportV2 } };
   } | SelectedSettingsRouteV2
 ): readonly GenerationEffortV2[] {
   return generationEffortChoicesForTarget({
     protocol: route.connection.protocol,
-    reasoningEffort: route.model.capabilities.reasoningEffort
+    reasoningEffort: effectiveReasoningEffortSupport(
+      route.connection.preset,
+      route.model.capabilities.reasoningEffort
+    )
   });
 }
 
@@ -75,6 +89,9 @@ export function generationEffortAvailabilityForRoute(
 ): GenerationEffortAvailability {
   return generationEffortAvailabilityForTarget({
     protocol: route.connection.protocol,
-    reasoningEffort: route.model.capabilities.reasoningEffort
+    reasoningEffort: effectiveReasoningEffortSupport(
+      route.connection.preset,
+      route.model.capabilities.reasoningEffort
+    )
   }, effort);
 }

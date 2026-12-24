@@ -18,6 +18,10 @@ This file records notable changes to 1667. Product terms use the definitions in
   seconds. Ollama and llama.cpp start their answer only after they read the
   full prompt, which can take longer on a slow computer. For a server on your
   computer or on your network, 1667 now waits until the **total** deadline.
+- **A model in Ollama writes at once.** Before, a model that can think wrote a
+  thought before each story part. On a computer without a fast GPU, this took
+  minutes. To let the model think first, set **Effort** in **Advanced**
+  settings to `low`, `medium`, or `high`.
 - **1667 shows the thoughts of a model in Ollama.** Before, the page showed
   "Waiting…" while the model wrote its thought.
 

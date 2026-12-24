@@ -1,5 +1,8 @@
 import { CONTINUATION_PROMPT_OPTIMIZATION_V2_VALUES } from "../shared/continuation-prompt-optimization.js";
-import { generationEffortAvailabilityForTarget } from "../shared/generation-effort-capabilities.js";
+import {
+  effectiveReasoningEffortSupport,
+  generationEffortAvailabilityForTarget
+} from "../shared/generation-effort-capabilities.js";
 import {
   effectiveReasoningContent,
   reasoningDisplayChoicesForTarget
@@ -59,7 +62,10 @@ export function parseProfiles(
     }
     const effortAvailability = generationEffortAvailabilityForTarget({
       protocol: connection.protocol,
-      reasoningEffort: model.capabilities.reasoningEffort
+      reasoningEffort: effectiveReasoningEffortSupport(
+        connection.preset,
+        model.capabilities.reasoningEffort
+      )
     }, effort);
     if (effortAvailability.kind === "unavailable" && effortAvailability.code === "model-unsupported") {
       throw new SettingsFormatError(`profile ${id} sets effort without explicit model support`);

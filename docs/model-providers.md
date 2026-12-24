@@ -1022,6 +1022,11 @@ from the prose of a take. 1667 never writes a thought into your story.
 A thought belongs to one take. If you change to a different take, 1667
 shows the thought of that take.
 
+With the **Ollama** provider, 1667 asks the model to write without a thought.
+A thought can take minutes on a computer without a fast GPU. To let the model
+think first, set **Effort** to `low`, `medium`, or `high`. If the model cannot
+think, Ollama then returns an error. Set **Effort** to `default` again.
+
 Most providers count the tokens of a thought against the same output
 limit as the prose. A long thought thus leaves less space for prose. If a
 model that thinks stops too early, increase **max tokens** in Settings.

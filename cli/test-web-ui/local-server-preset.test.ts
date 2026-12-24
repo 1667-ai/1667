@@ -72,9 +72,10 @@ async function llamaServer(): Promise<{ baseUrl: string; tokenized: string[] }> 
   return { baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, tokenized };
 }
 
-/** An Ollama app with one downloaded model that is loaded. It answers in the
- * order that Ollama 0.40 does: a thought in `reasoning`, then the prose. The
- * prose waits for `finishThought`. */
+/** An Ollama app with one downloaded model that is loaded. It answers as
+ * Ollama 0.40 does: unless the request sets `reasoning_effort` to `none`, a
+ * thought in `reasoning` comes first. The prose after it waits for
+ * `finishThought`. */
 async function ollamaServer(): Promise<{ baseUrl: string; prompts: string[]; finishThought: () => void }> {
   const prompts: string[] = [];
   let finishThought = (): void => {};
@@ -92,8 +93,10 @@ async function ollamaServer(): Promise<{ baseUrl: string; prompts: string[]; fin
       for await (const chunk of request) raw += String(chunk);
       prompts.push(raw);
       response.writeHead(200, { "content-type": "text/event-stream" });
-      response.write(`data: ${JSON.stringify({ choices: [{ delta: { role: "assistant", content: "", reasoning: "A storm would raise the stakes." }, finish_reason: null }] })}\n\n`);
-      await thoughtFinished;
+      if ((JSON.parse(raw) as { reasoning_effort?: string }).reasoning_effort !== "none") {
+        response.write(`data: ${JSON.stringify({ choices: [{ delta: { role: "assistant", content: "", reasoning: "A storm would raise the stakes." }, finish_reason: null }] })}\n\n`);
+        await thoughtFinished;
+      }
       response.end([
         `data: ${JSON.stringify({ choices: [{ delta: { content: "The lighthouse went dark at nine." }, finish_reason: null }] })}`,
         `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }] })}`,
@@ -216,10 +219,22 @@ test("a beginner picks Ollama, saves, and writes, with no other setting to chang
   await page.getByRole("textbox", { name: "What happens next?" }).fill("A lighthouse keeper sees a ship.");
   await screenshot(page, "ollama-compose");
   await page.keyboard.press("Enter");
-  await page.getByText("Thinking…").first().waitFor();
-  await screenshot(page, "ollama-thinking");
-  ollama.finishThought();
   await page.locator(".part", { hasText: "The lighthouse went dark at nine." }).waitFor();
   expect(ollama.prompts.at(-1)).toContain("A lighthouse keeper sees a ship.");
   await screenshot(page, "ollama-written");
+
+  // The first part came without a thought. The Effort setting asks for one.
+  await page.getByRole("button", { name: /^Settings \(,\)/ }).click();
+  await page.getByRole("group", { name: "Settings view" }).getByRole("button", { name: "Advanced" }).click();
+  await page.getByRole("button", { name: /^Effort/ }).click();
+  await page.getByRole("menuitemradio", { name: "medium", exact: true }).click();
+  await screenshot(page, "ollama-effort");
+  await save(page);
+  await page.keyboard.press("Escape");
+  await page.getByRole("textbox", { name: "What happens next?" }).fill("The ship answers with a light.");
+  await page.keyboard.press("Enter");
+  await page.getByText("Thinking…").first().waitFor();
+  await screenshot(page, "ollama-thinking");
+  ollama.finishThought();
+  await page.locator(".part").nth(1).getByText("The lighthouse went dark at nine.").waitFor();
 }, 90_000);
