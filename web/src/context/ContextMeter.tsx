@@ -159,3 +159,6 @@ export function ContextMeter({ storyId }: { readonly storyId: string }) {
     </div>
   );
 }
+
+/** The composer shows both, so one download brings them. */
+export { NoModelNotice } from "./NoModelNotice.js";

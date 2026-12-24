@@ -5,12 +5,13 @@ import { imageInputRefusalMessage } from "../../../shared/image-input-runtime.js
 // The chips and the context meter load when they are first shown.
 const ImageChips = lazyView(() => import("../images/ImageChips.js"), "ImageChips", { floating: true });
 const ContextMeter = lazyView(() => import("../context/ContextMeter.js"), "ContextMeter", { floating: true });
+const NoModelNotice = lazyView(() => import("../context/ContextMeter.js"), "NoModelNotice", { floating: true });
 import { lazyView } from "../ui/LazyView.js";
 import { Icon, ICONS } from "../ui/icons.js";
 import { useRequestSignal } from "../ui/useRequestSignal.js";
 import { useAppContext } from "../app/context.js";
 import { resolveComposeBinding } from "../app/keymap-dom.js";
-import { openSettings, openStoryPage } from "../app/router.js";
+import { openStoryPage } from "../app/router.js";
 import { useStore } from "../app/store.js";
 import { focusCurrentPart } from "../story/focus-dom.js";
 import { effectiveFocusedPartId } from "../story/state.js";
@@ -48,7 +49,6 @@ export function Composer(
   const fileRef = useRef<HTMLInputElement>(null);
   const imageInput = useStore(store, (state) => state.compose.imageInput);
   const attachSerial = useStore(store, (state) => state.compose.attachSerial);
-  const noModel = useStore(store, (state) => state.context.runtime?.noModel === true);
   // Whether the route takes an image comes from the settings: asked when the
   // composer opens, so coming back from the settings page sees a new answer.
   useEffect(() => { void actions.compose.refreshImageInput(); }, [actions]);
@@ -182,19 +182,7 @@ export function Composer(
         />
         <div className="generation-bar-actions">{children}</div>
       </div>
-      {noModel && (
-        <p className="composer-no-model">
-          <span>No model is connected, so 1667 writes sample text.</span>
-          <button
-            type="button"
-            className="btn btn-ghost btn-small"
-            title="Open the Connection settings"
-            onClick={() => openSettings("Connection")}
-          >
-            Connect a model
-          </button>
-        </p>
-      )}
+      <NoModelNotice />
     </div>
   );
 }

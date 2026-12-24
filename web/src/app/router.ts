@@ -128,19 +128,8 @@ export function settingsStory(): string | null {
   return storyBelowSettings;
 }
 
-/** The section that the next settings page shows first. */
-let settingsSection: string | null = null;
-
-/** True once for the section that `openSettings` named. */
-export function takeSettingsSection(title: string): boolean {
-  if (settingsSection !== title) return false;
-  settingsSection = null;
-  return true;
-}
-
-/** Opens the settings page (Back closes it), at `section` when there is one. */
-export function openSettings(section: string | null = null): void {
-  settingsSection = section;
+/** Opens the settings page (Back closes it). */
+export function openSettings(): void {
   noteStoryRoute(currentRoute());
   if (currentRoute().kind === "settings") return;
   settingsHasPageBelow = true;
