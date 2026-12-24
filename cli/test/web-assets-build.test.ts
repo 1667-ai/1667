@@ -10,10 +10,13 @@ import { loadWebAssets } from "../src/web-assets.js";
 // once (the editor, the notes, the chapters, the Facts, Aside, tags and
 // imports), plus the palette, the search and the note and tag dialogs, which
 // take typed text the moment a key opens them. The map, the settings page, the
-// inspector pages, the panel views, the notice log and the Fact check and import
-// dialogs download when a writer opens them (step 10m). The budget counts the
-// scripts of the first load only: the entry script and the scripts it imports
-// at once. The budget is the measured size (179 KB) plus about 10 percent.
+// inspector pages, the panel views, the keys help, the notice log and the Fact
+// check and import dialogs download when a writer opens them (step 10m). The
+// code that builds the next request for the context meter downloads when a story
+// opens. The budget counts the scripts of the first load only: the entry script
+// and the scripts it imports at once. The first load measures 182 KB, so the
+// budget leaves about 8 percent. When a change is over the budget, move code
+// that the first screen does not need into a view that loads on demand.
 const SCRIPT_BUDGET_GZIP_BYTES = 197 * 1024;
 
 /** The paths of the scripts the page loads at once: the ones its HTML names. */

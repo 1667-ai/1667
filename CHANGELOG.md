@@ -35,6 +35,8 @@ This file records notable changes to 1667. Product terms use the definitions in
   settings to `low`, `medium`, or `high`.
 - **1667 shows the thoughts of a model in Ollama.** Before, the page showed
   "Waiting…" while the model wrote its thought.
+- **The web UI downloads less before it opens.** The first download is 13 KB
+  smaller. The list of keys and the context meter now load when you use them.
 
 ## 0.12.1-beta.1 - 2026-12-24
 

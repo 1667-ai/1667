@@ -52,13 +52,17 @@ test("settings and the map each download their script on first use, and search w
   const scripts = trackScripts(page);
   await page.goto(web.url);
   await page.getByRole("button", { name: "New story" }).waitFor();
+  // The Library does not need the next request: its code arrives with a story.
+  expect(requested(scripts, "projection")).toBeFalse();
   await page.evaluate((id) => { location.hash = `#/story/${id}`; }, seeded.storyId);
   await page.getByRole("heading", { name: "Forked Story" }).waitFor();
   await page.locator(".part").first().click();
+  await page.getByRole("button", { name: /next request/ }).waitFor();
+  expect(requested(scripts, "projection")).toBeTrue();
 
   // Reading a story needs none of these views. (The palette, the panel and the
   // editor download when the page is idle, so a key finds them ready.)
-  for (const name of ["SettingsPage", "StoryMap", "InspectPage"]) {
+  for (const name of ["SettingsPage", "StoryMap", "InspectPage", "KeysDialog"]) {
     expect(requested(scripts, name)).toBeFalse();
   }
 
@@ -72,6 +76,14 @@ test("settings and the map each download their script on first use, and search w
   await search.waitFor({ state: "detached" });
   expect(requested(scripts, "StoryMap")).toBeFalse();
   expect(requested(scripts, "SettingsPage")).toBeFalse();
+
+  // Keys help: the key opens it, and its script arrives.
+  await page.keyboard.press("?");
+  const keys = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await keys.waitFor();
+  expect(requested(scripts, "KeysDialog")).toBeTrue();
+  await page.keyboard.press("Escape");
+  await keys.waitFor({ state: "detached" });
 
   // The map: the key opens it, its script arrives, and it lists the parts.
   await page.locator(".part").first().click();
@@ -160,6 +172,15 @@ test("keys typed while a view downloads are not lost, and do not act on the stor
   await page.getByRole("dialog", { name: "Notice log" }).waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("dialog", { name: "Notice log" }).waitFor({ state: "detached" });
+
+  // Esc closes a view that is still downloading: it must not open later.
+  const downloaded = page.waitForResponse(/\/assets\/KeysDialog-/);
+  await page.keyboard.press("?");
+  await page.keyboard.press("Escape");
+  await downloaded;
+  await page.keyboard.press("m");
+  await page.getByRole("listbox", { name: "Story map" }).waitFor();
+  expect(await page.getByRole("dialog", { name: "Keyboard shortcuts" }).count()).toBe(0);
 }, 120_000);
 
 const slowChunks = async (page: Page): Promise<void> => {
