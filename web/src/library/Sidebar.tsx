@@ -32,8 +32,8 @@ export function Sidebar({ open, onClose }: { readonly open: boolean; readonly on
   const stories = useStore(store, (state) => state.library.stories);
   const query = useStore(store, (state) => state.library.query);
   const settingsChanged = useStore(store, (state) => settingsDirty(state.settings));
-  const projectLabel = useStore(store, (state) => (
-    state.connection.kind === "connected" ? state.connection.status.project : null
+  const project = useStore(store, (state) => (
+    state.connection.kind === "connected" ? state.connection.status : null
   ));
 
   const activeId = route.kind === "story" ? route.id : null;
@@ -60,9 +60,9 @@ export function Sidebar({ open, onClose }: { readonly open: boolean; readonly on
         <div className="brand">
           <div className="brand-identity">
             <span className="brand-name">1667</span>
-            {projectLabel !== null && (
-              <span className="mono-meta brand-project" title={projectLabel}>
-                {projectFolderName(projectLabel)}
+            {project !== null && (
+              <span className="mono-meta brand-project" title={project.project}>
+                {project.projectName}
               </span>
             )}
           </div>
@@ -163,14 +163,4 @@ export function Sidebar({ open, onClose }: { readonly open: boolean; readonly on
       </aside>
     </>
   );
-}
-
-/** Visual polish (owner-facing screenshot review): the brand bar shows the
- * project folder name, not the full path — the full path stays available in
- * this element's `title` tooltip. Handles both `/` and `\` separators, since
- * `1667 web` also runs on Windows. */
-function projectFolderName(projectRoot: string): string {
-  const trimmed = projectRoot.replace(/[/\\]+$/, "");
-  const segments = trimmed.split(/[/\\]/);
-  return segments[segments.length - 1] || projectRoot;
 }

@@ -9,6 +9,7 @@ import { deriveContinuationRuntime, generationRouteKey } from "../../../shared/r
 import type { StoryPayload } from "../../../shared/types.js";
 import type { SettingsView } from "../../../shared/settings-v2-types.js";
 import { retryWhenBusy } from "../app/busy-retry.js";
+import { isDemoPage } from "../app/connection.js";
 import { isGenerationActive } from "../generation/state.js";
 import type { AppState } from "../app/state.js";
 import type { Store } from "../app/store.js";
@@ -161,13 +162,14 @@ export function createContextActions(store: Store<AppState>): ContextActions {
       if (ticket !== runtimeTicket || store.get().connection !== connection) return;
       const runtime = deriveContinuationRuntime(view, false);
       const route = generationRouteKey(view.effectiveProse);
+      const noModel = view.effectiveProse.provider === "dry-run" && !isDemoPage();
       patch((context) => {
         const previous = context.runtime;
         // The same settings keep the same object, so nothing is projected again.
         if (previous !== null && previous.route === route && JSON.stringify(previous.runtime) === JSON.stringify(runtime)) {
           return context;
         }
-        return { ...context, runtime: { runtime, route } };
+        return { ...context, runtime: { runtime, route, noModel } };
       });
       return runtime.proseSlots;
     } catch {

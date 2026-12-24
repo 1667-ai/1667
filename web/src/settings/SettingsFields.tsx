@@ -1,5 +1,6 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useAppContext } from "../app/context.js";
+import { takeSettingsSection } from "../app/router.js";
 import { useStore } from "../app/store.js";
 import { Icon, ICONS } from "../ui/icons.js";
 import { usePopover } from "../ui/usePopover.js";
@@ -433,8 +434,12 @@ export function ModelRow({ loaded, disabled, dryRun }: {
 }
 
 export function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (takeSettingsSection(title)) sectionRef.current?.scrollIntoView({ block: "start" });
+  }, [title]);
   return (
-    <section className="settings-section" aria-label={title} id={sectionAnchor(title)}>
+    <section ref={sectionRef} className="settings-section" aria-label={title} id={sectionAnchor(title)}>
       <h2 className="settings-heading">{title}</h2>
       {children}
     </section>

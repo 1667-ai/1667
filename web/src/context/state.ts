@@ -15,6 +15,9 @@ export interface ContextRuntime {
   readonly runtime: GenerationRuntimeState;
   /** Identifies the route a token count was taken against. */
   readonly route: string;
+  /** No model is connected, so Continue writes sample text. The demo shows
+   * how a model writes, so it is false there. */
+  readonly noModel: boolean;
 }
 
 export interface ProjectionSnapshot {

@@ -1,3 +1,4 @@
+import path from "node:path";
 import { createWorkerHost, type WorkerHost, type WorkerRecoveryWarning } from "../../host/worker-host.js";
 import { localFactProposalProject } from "../../host/fact-proposal-preference.js";
 import {
@@ -27,6 +28,10 @@ import { createWebUpdateNotice } from "./web-update-notice.js";
  * nothing an earlier program left on that origin (a service worker, say) can
  * read the new token from the URL fragment. */
 const DEFAULT_PORT = 0;
+
+/** `--global` keeps its project in a state folder of the system, such as
+ * `1667/State`. That folder name says nothing to a writer. */
+const GLOBAL_PROJECT_NAME = "My stories";
 
 export interface WebCommand {
   readonly data: string | null;
@@ -144,6 +149,9 @@ export async function runWebCommand(argv: readonly string[]): Promise<void> {
     const server = await startServer(command.port, {
       assets,
       projectLabel: opened.project.root,
+      projectName: opened.project.source === "global"
+        ? GLOBAL_PROJECT_NAME
+        : path.basename(opened.project.root) || opened.project.root,
       factProposalProject: await localFactProposalProject(opened.project.directory),
       readingPositions,
       updateNotice
@@ -196,6 +204,7 @@ async function runWebDemo(command: WebCommand): Promise<void> {
   const server = await startServer(command.port, {
     assets: await loadWebAssets(),
     projectLabel: "demo",
+    projectName: "demo",
     readingPositions: { load: async () => ({}), set: () => undefined },
     updateNotice: { read: () => NO_UPDATE_NOTICE }
   });

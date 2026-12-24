@@ -28,6 +28,11 @@ export {
   type UstarTypeFlag
 } from "./ustar-fixture.js";
 
+// The Shell Installer adds its Install Root to the shell profile of the person
+// who runs it. These tests run with the real HOME, so the update is off for each
+// of them. release-install-script-path.test.ts turns it on with its own HOME.
+process.env.AI_1667_SKIP_PATH_UPDATE = "1";
+
 export const execFileAsync = promisify(execFile);
 export const INSTALL_VERSION = "1.2.3";
 export const INSTALL_PRE_VERSION = "1.2.3-rc.1";

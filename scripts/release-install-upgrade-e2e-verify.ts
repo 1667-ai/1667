@@ -233,7 +233,9 @@ export async function verifyAttestation(
 }
 
 export function executeInstaller(script: Buffer, prefix: string): Promise<CommandResult> {
-  return execProcess("sh", ["-s", "--", "--prefix", prefix], { input: script });
+  // The prefix is temporary, so the shell profile of the operator must not name it.
+  const env = { ...process.env, AI_1667_SKIP_PATH_UPDATE: "1" };
+  return execProcess("sh", ["-s", "--", "--prefix", prefix], { input: script, env });
 }
 
 export interface ManagedInstallation {

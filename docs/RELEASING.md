@@ -553,6 +553,11 @@ Installer validates the Release Archive layout. Each Installer rejects links,
 special files, duplicate paths, and unknown paths. The Shell Installer extracts
 `1667`. The PowerShell Installer extracts `1667.exe`.
 
+Each Installer adds the Install Root to the `PATH` of the user. The Shell
+Installer appends one line to the zsh or bash profile. It does this only when
+the installation is complete. A profile that it cannot change does not stop the
+installation. To skip the `PATH` update, set `AI_1667_SKIP_PATH_UPDATE` to `1`.
+
 The canonical hosted path is `.github/workflows/release-npm.yml`:
 
 1. The matrix build jobs build and observe each native executable.
