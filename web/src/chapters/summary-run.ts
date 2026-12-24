@@ -116,8 +116,8 @@ export function createSummaryActions(
   }
 
   /** One summary take of the line, as the TUI's `startSummary`: the server
-   * writes the take, then the line is switched to stop at it. Stop drops the
-   * draft whole. */
+   * writes the take, then the line is switched to stop at it. Stop can
+   * cancel a pending switch after the server saves the take. */
   async function runLine(open: NonNullable<ReturnType<typeof openStory>>): Promise<void> {
     const { storyId, api, payload } = open;
     const leaf = payload.path.at(-1);
@@ -129,6 +129,8 @@ export function createSummaryActions(
     };
     write((chapters) => ({ ...chapters, summaryRun: started }));
     let text = "";
+    // Stop can cancel delivery of the result after the worker saves the take.
+    let coverage: string | null = null;
     const scheduler = createRafFlushScheduler();
     const say = (applied: boolean, message: string): void => {
       pushToast(store, applied ? message : `${message.replace(/\.$/, "")} in ${started.storyTitle}.`);
@@ -142,30 +144,38 @@ export function createSummaryActions(
           scheduler.schedule(() => write((chapters) => (
             chapters.summaryRun === null ? chapters : { ...chapters, summaryRun: { ...chapters.summaryRun, text } }
           )));
-        }, mine.signal, {
-          // The facade advances its held version with the payload it hands
-          // over; the switch below needs that version.
-          onPayload: (confirmed) => deps.story.adoptPayload(storyId, confirmed)
-        });
+        }, mine.signal);
       });
-      if (result === null || mine.signal.aborted) throw new DOMException("stopped", "AbortError");
+      if (result === null) throw new DOMException("stopped", "AbortError");
+      coverage = result.narrowedTo === null ? "" : " It covers less of the story than requested.";
+      // Refresh the held version separately. A busy read must never repeat
+      // the generation that already saved this take.
+      const confirmed = await retryWhenBusy(() => {
+        mine.signal.throwIfAborted();
+        return api.loadStory(storyId);
+      });
+      deps.story.adoptPayload(storyId, confirmed);
       const expectedLineFingerprint = await fingerprint;
-      // The take is saved: a busy refusal here must not leave it off the line.
-      const switched = await retryWhenBusy(() => api.switchLine(storyId, result.nodeId, {
-        stopAtNode: true,
-        expectedLineFingerprint
-      }));
-      const message = result.narrowedTo === null
-        ? "Summary take saved."
-        : "Summary take saved. It covers less of the story than requested.";
+      const switched = await retryWhenBusy(() => {
+        mine.signal.throwIfAborted();
+        return api.switchLine(storyId, result.nodeId, { stopAtNode: true, expectedLineFingerprint });
+      });
+      const inactive = switched.path.at(-1)?.id !== result.nodeId;
+      const message = `Summary take saved.${coverage}${inactive ? " Check the map for the take." : ""}`;
       say(deps.story.adoptPayload(storyId, switched, { announcement: message }), message);
     } catch (error) {
       const reloaded = await api.loadStory(storyId).catch(() => null);
       const applied = reloaded === null ? false : deps.story.adoptPayload(storyId, reloaded);
-      if (mine.signal.aborted) say(applied, "Summary stopped. The draft was dropped.");
-      else if (apiErrorCode(error) === "conflict" || apiErrorCode(error) === "revision_conflict") {
-        pushToast(store, STORY_RELOADED_TOAST);
-      } else pushToast(store, errorMessage(error));
+      if (mine.signal.aborted) {
+        say(applied, coverage === null
+          ? "Summary stopped. Check the map for a saved take."
+          : `Summary take saved before stop.${coverage}`);
+      } else {
+        if (coverage !== null) say(applied, `Summary take saved.${coverage} Check the map for the take.`);
+        const code = apiErrorCode(error);
+        const conflict = code === "conflict" || code === "revision_conflict";
+        pushToast(store, conflict && applied ? STORY_RELOADED_TOAST : errorMessage(error));
+      }
     } finally {
       scheduler.cancel();
       if (controller === mine) finish();

@@ -933,12 +933,11 @@ export function storyApiFromWorkerTransport(transport: StoryWorkerTransport): St
             expectedAggregateVersion: await expectedVersion(storyId)
           }
         );
-        if (result !== null) {
+        // A caller without a payload callback owns the refresh. A refused
+        // read must not turn a confirmed save into a retry of the mutation.
+        if (result !== null && callbacks.onPayload !== undefined) {
           const payload = await transport.call("loadStory", { id: storyId });
-          if (callbacks.onPayload !== undefined
-            && callbacks.onPayload(payload) !== false) {
-            rememberPayload(payload);
-          }
+          if (callbacks.onPayload(payload) !== false) rememberPayload(payload);
         }
         return result;
       });
