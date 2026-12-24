@@ -4,13 +4,14 @@ import { useAppContext } from "../app/context.js";
 import { useStore } from "../app/store.js";
 import { lazyView } from "../ui/LazyView.js";
 import { SearchDialog } from "../search/SearchDialog.js";
-import { KeysDialog } from "./KeysDialog.js";
 import { PaletteDialog } from "./PaletteDialog.js";
 import "./features.js";
 
 // The palette and search take typed text the moment a key opens them, so they
-// are part of the first load. The notice log only lists, so it loads on demand.
+// are part of the first load. The keys help and the notice log only list, so
+// they load on demand; the keys help names the map's keys, and so the map's layout code.
 const ConceptDialog = lazyView(() => import("../search/ConceptDialog.js"), "ConceptDialog", { floating: true, asked: true });
+const KeysDialog = lazyView(() => import("./KeysDialog.js"), "KeysDialog", { floating: true, asked: true });
 const LogDialog = lazyView(() => import("./LogDialog.js"), "LogDialog", { floating: true, asked: true });
 
 /**
@@ -28,7 +29,7 @@ export function Overlays({ openLibrary }: { readonly openLibrary: () => void }) 
   }, [overlay]);
 
   if (overlay === "palette") return <PaletteDialog onClose={actions.overlay.close} openLibrary={openLibrary} />;
-  if (overlay === "keys") return <KeysDialog onClose={actions.overlay.close} />;
+  if (overlay === "keys") return <KeysDialog onClose={actions.overlay.close} onDismiss={actions.overlay.close} />;
   if (overlay === "log") return <LogDialog onClose={actions.overlay.close} onDismiss={actions.overlay.close} />;
   if (overlay === "concepts") return <ConceptDialog onClose={actions.overlay.close} onDismiss={actions.overlay.close} />;
   if (overlay === "search") return <SearchDialog onClose={actions.overlay.close} />;

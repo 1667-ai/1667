@@ -178,12 +178,12 @@ providerTest("a successful Continue also updates the web window and slot count",
   const { actions } = createActionsForStore(store);
   t.after(actions.context.start());
   await actions.context.refreshRuntime();
-  assert.equal(store.get().context.projection?.contextWindow, 8192);
+  await waitFor(() => store.get().context.projection?.contextWindow === 8192);
   capacity.size = 4096;
   capacity.slots = 2;
   const result = await actions.generation.continue({ instruction: "Open the door." });
   assert.equal(result.kind, "written", toasts(store).join());
-  assert.equal(store.get().context.projection?.contextWindow, 4096);
+  await waitFor(() => store.get().context.projection?.contextWindow === 4096);
   assert.equal(store.get().context.runtime?.runtime.proseSlots, 2);
 });
 
@@ -201,7 +201,7 @@ providerTest("llama.cpp context rejection refreshes the web meter without resend
   t.after(actions.context.start());
   await actions.generation.continue({ instruction: "Open the door." });
   assert.match(toasts(store).join(), /exceeds the available context size/);
-  assert.equal(store.get().context.projection?.contextWindow, 4096);
+  await waitFor(() => store.get().context.projection?.contextWindow === 4096);
   assert.equal(requests.filter((body) => body.stream).length, 1);
 });
 
@@ -224,11 +224,11 @@ providerTest("web admission refreshes the meter after a smaller window prevents 
   const { actions } = createActionsForStore(store);
   t.after(actions.context.start());
   await actions.context.refreshRuntime();
-  assert.equal(store.get().context.projection?.contextWindow, 8192);
+  await waitFor(() => store.get().context.projection?.contextWindow === 8192);
   capacity.size = 1024;
   await actions.generation.continue({ instruction: "go ".repeat(2600) });
   assert.match(toasts(store).join(), /context window/);
-  assert.equal(store.get().context.projection?.contextWindow, 1024);
+  await waitFor(() => store.get().context.projection?.contextWindow === 1024);
   assert.equal(requests.filter((body) => body.stream).length, 0);
 });
 
