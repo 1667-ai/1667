@@ -556,7 +556,10 @@ special files, duplicate paths, and unknown paths. The Shell Installer extracts
 Each Installer adds the Install Root to the `PATH` of the user. The Shell
 Installer appends one line to the zsh or bash profile. It does this only when
 the installation is complete. A profile that it cannot change does not stop the
-installation. To skip the `PATH` update, set `AI_1667_SKIP_PATH_UPDATE` to `1`.
+installation. The PowerShell Installer changes `Path` in the user environment.
+Then it tells the running programs about the change. A program that does not
+answer does not stop the installation. To skip the `PATH` update, set
+`AI_1667_SKIP_PATH_UPDATE` to `1`.
 
 The canonical hosted path is `.github/workflows/release-npm.yml`:
 
