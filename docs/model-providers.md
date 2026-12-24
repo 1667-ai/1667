@@ -332,11 +332,87 @@ Memory section. Select a part number to read the source text.
 The chapter list shows **Memory only** if the request uses only short
 passages from that chapter. The Memory section includes their token count.
 
-The HTTP client and server must both use protocol 34. The Settings
+The HTTP client and server must both use protocol 35. The Settings
 response can include `effectiveProseImageTokenCeiling`. This field gives
 the image token limit for the active model during a change to Settings.
 If the field is absent, 1667 uses the model formula. A value of `null`
 means that the active connection or model cannot accept images.
+
+## Use concept tags
+
+A concept tag identifies a subject in a passage of prose.
+For example, the tag for bells can include passages about a church bell.
+The model can miss a subject or give an incorrect tag.
+Concept tags stay separate from Facts and line tags.
+1667 does not include them in model prompts.
+
+Analysis is off by default.
+To use UCE-Gemma, start a service that accepts the request below.
+The concept endpoint is separate from the text generation endpoint.
+
+1. Open Settings.
+2. Select **Advanced**.
+3. Enter the full URL in **Concept endpoint**. In the TUI, use **concept URL**.
+   For a local service, an example is `http://127.0.0.1:8767/v1/concepts`.
+4. Set **Enable concept tags** to **On**. In the TUI, use **concept tags**.
+5. Save Settings.
+
+Use HTTPS for a remote service.
+1667 permits plain HTTP only for a loopback address on the backend computer.
+Plain HTTP sends the prose without encryption.
+A change to the URL in Settings switches analysis off.
+
+Open a story. Select **concept tags** in the command palette.
+1667 shows the saved tags even when analysis is off.
+To send prose, select one command.
+
+- **Analyze part** sends the selected part.
+- **Analyze selected take** sends only the take that you selected on another story line.
+- **Analyze current line** sends all parts on the selected story line.
+- **Analyze all takes** also sends prose on other story lines.
+
+1667 omits summaries, directions, Facts, and images.
+It sends no API key.
+Close the list to stop a request.
+If you change the endpoint or disable analysis, 1667 stops before the next batch.
+1667 saves new tags only after all batches succeed.
+
+Type part of a tag to filter the list.
+Select a tag to see the passages.
+Select a passage to go to its part.
+The list closes. The manuscript shows no concept tags.
+
+### Concept endpoint
+
+1667 sends a JSON body with `POST` to the URL in Settings.
+It divides each take into paragraphs.
+It divides long paragraphs into passages of at most 1600 UTF-16 code units.
+Each request contains at most 32 passages.
+
+```json
+{"model":"uce-gemma","mode":"whole","input":["The chapel bell rang."]}
+```
+
+Return one result for each input passage.
+The first passage has index 0.
+The service applies the model threshold.
+1667 keeps semantic labels.
+This example shows the response format.
+
+```json
+{
+  "model": "uce-gemma",
+  "revision": "example",
+  "data": [
+    {"index": 0, "concepts": [
+      {"id": 7, "label": "Bells", "category": "semantic", "score": 0.96}
+    ]}
+  ]
+}
+```
+
+The score is a model activation. It does not give a probability.
+See [Story storage](story-storage.md#export-a-story) for Open Loom files.
 
 ## Token counts
 

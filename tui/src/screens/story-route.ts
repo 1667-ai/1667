@@ -51,7 +51,8 @@ export function routeUsesSinglePane(route: StoryScreenRoute): boolean {
   return route.kind !== "page";
 }
 
-/** Report whether the selected renderer draws state.toast. */
+/** The request viewer reserves its notice line for direct feedback.
+ * Background update notices wait until the writer leaves it. */
 export function routeShowsToast(route: StoryScreenRoute): boolean {
   switch (route.kind) {
     case "log":

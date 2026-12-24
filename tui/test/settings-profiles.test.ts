@@ -480,7 +480,7 @@ describe("Generation Profile settings", () => {
     expect(settingsRowIds(overlay)[overlay.cursor]).toBe("profile");
 
     overlay.cursor = Number.MAX_SAFE_INTEGER;
-    expect(settingsCursorRowIdentity(overlay)).toBe("utility-route");
+    expect(settingsCursorRowIdentity(overlay)).toBe(settingsRowIds(overlay).at(-1)!);
     restoreSettingsCursor(overlay, null);
     expect(overlay.cursor).toBe(settingsRowIds(overlay).length - 1);
   });

@@ -1,3 +1,4 @@
+import { renderConceptTags } from "./concept-tags.js";
 import { SEARCH_MAX_QUERY, SEARCH_MIN_QUERY } from "../../../shared/story-search.js";
 import type { HitRow, HitRows } from "../hit.js";
 import {
@@ -67,6 +68,7 @@ export function renderSearchScreen(
   height: number,
   hitRows: HitRows
 ): FrameComposition {
+  if (search.concepts) return renderConceptTags(state, search, width, height, hitRows);
   const model = searchRows(search, state.payload);
   const status = deriveSearchStatus(search, model);
   const bodyHeight = Math.max(1, height - SHELL_ROWS);

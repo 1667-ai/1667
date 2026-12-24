@@ -96,6 +96,7 @@ export interface GenerationProfileV5 extends Omit<GenerationProfileV2, "effort">
 }
 
 export interface SettingsDocumentV5 {
+  readonly concepts?: import("./concept-settings.js").ConceptSettings;
   readonly schemaVersion: 5;
   readonly connections: Readonly<Record<string, ModelConnectionV2>>;
   readonly models: Readonly<Record<string, ModelDefinitionV5>>;

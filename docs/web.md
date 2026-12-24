@@ -203,6 +203,18 @@ Select "Advanced". In "This story", edit "Story advisors". Select
 "Save for this story". To use the default advisors again, clear the field.
 Then select "Save for this story".
 
+### Concept tags
+
+Press `:` in a story. Select **concept tags**.
+To analyze a take on another line, select it in **Take to analyze**.
+Select **Analyze selected take**. The current line stays open.
+Select a tag to see its passages.
+For long lists, select **Next** or **Previous** to change the page.
+Select a passage to go to its part.
+Press Escape to close the list.
+The tags stay out of the manuscript.
+See [Use concept tags](model-providers.md#use-concept-tags) to enable analysis in Settings.
+
 ### Part menu and the command palette
 
 Press `x` to open the part menu of a story part. These items change the

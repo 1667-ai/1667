@@ -1,3 +1,4 @@
+import { parseConceptSettings } from "./concept-settings.js";
 import {
   applyBasicModelDiscovery,
   applyBasicSettingsDraft
@@ -54,6 +55,7 @@ export function buildSettingsSaveDocument(
   if (draft.document === null || draft.selectedProfileId === null) {
     throw new Error("Editable settings document is unavailable");
   }
+  if (draft.document.concepts) parseConceptSettings(draft.document.concepts);
   const writing = draftWriting(draft);
   for (const definition of WRITING_PROMPT_FIELD_DEFINITIONS) {
     const value = writing[definition.field];

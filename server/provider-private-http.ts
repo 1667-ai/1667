@@ -188,14 +188,14 @@ async function resolvePinnedLanAddresses(
   hostClass: "private-literal" | "lan-hostname" | "loopback"
 ): Promise<readonly string[]> {
   const host = unbracketed(url.hostname);
-  // A loopback literal is already the peer. `localhost` is a name, so it takes
-  // the same resolve-and-check path as a LAN hostname; isLanPeerAddress admits
-  // loopback answers, and a name that resolves off the private network is
-  // refused there rather than here.
+  // A loopback literal is already the peer. Pin localhost only to loopback answers.
   if (hostClass === "private-literal" || (hostClass === "loopback" && isIP(host) !== 0)) {
     return [host];
   }
   const answers = await lookup(host, { all: true, verbatim: true });
+  if (hostClass === "loopback" && answers.some(({ address }) => classifyHttpHost(address) !== "loopback")) {
+    throw new ProviderError("Loopback provider resolved to a non-loopback peer.");
+  }
   if (answers.length === 0 || answers.some(({ address }) => !isLanPeerAddress(address))) {
     throw new ProviderError("LAN HTTP provider resolved outside the private network.");
   }

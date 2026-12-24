@@ -37,7 +37,7 @@ export interface Notice {
   readonly key?: string;
 }
 
-export type OverlayKind = "palette" | "keys" | "log" | "search";
+export type OverlayKind = "palette" | "keys" | "log" | "search" | "concepts";
 
 export interface Toast {
   readonly id: string;

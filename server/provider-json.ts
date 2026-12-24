@@ -153,7 +153,7 @@ async function requestProviderJson(
   }
 }
 
-async function boundedText(
+export async function boundedText(
   response: Response,
   maximum: number,
   operationLabel: string

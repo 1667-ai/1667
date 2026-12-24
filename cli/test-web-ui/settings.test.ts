@@ -539,7 +539,7 @@ test("case 3b: the advanced view shows the extra sections and a section list, an
   await openAdvancedSettings(page);
 
   expect(await page.getByRole("heading", { level: 2 }).allTextContents()).toEqual(
-    ["Display", "Prompts", "Connection", "Model", "Generation", "Sampling", "Thoughts", "Routing"]
+    ["Display", "Prompts", "Connection", "Model", "Generation", "Sampling", "Thoughts", "Routing", "Concept tags"]
   );
   for (const label of ["Rewrite guidance", "Title guidance", "Summary guidance", "Aside guidance", "Temperature", "Max tokens"]) {
     await page.getByLabel(label, { exact: true }).waitFor();

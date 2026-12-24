@@ -94,10 +94,11 @@ export const AI_1667_PRODUCT = "1667" as const;
  * v33 adds take comparison and merge sources. A v32 server would silently
  * discard both sources and charge for an ordinary continuation.
  * v34 adds the active image token ceiling to the closed Settings response
- * so a pending revision cannot change which story parts fit the preview. */
-export const HTTP_API_PROTOCOL_VERSION = 34;
-export const HTTP_MIN_CLIENT_PROTOCOL_VERSION = 34;
-export const HTTP_MAX_CLIENT_PROTOCOL_VERSION = 34;
+ * so a pending revision cannot change which story parts fit the preview.
+ * v35 adds concept tags and an optional field in the closed Settings document. */
+export const HTTP_API_PROTOCOL_VERSION = 35;
+export const HTTP_MIN_CLIENT_PROTOCOL_VERSION = 35;
+export const HTTP_MAX_CLIENT_PROTOCOL_VERSION = 35;
 
 export type ArtifactTarget = "source" | BuiltArtifactTarget;
 

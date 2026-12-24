@@ -1,3 +1,4 @@
+import { decodeConceptReport } from "../shared/concept-tags.js";
 import { parseCanonicalLoopbackOrigin } from "../shared/http-loopback-origin.js";
 import type { HttpFetch } from "./direct-loopback-http.js";
 import type { ReasoningDelta } from "./reasoning.js";
@@ -659,6 +660,11 @@ export function createApi(
       decodeFactStateProposals,
       { partId, genId, expectedTextHash, expectedAggregateVersion },
       HTTP_GENERATION_REQUEST_TIMEOUT_MS
+    ),
+    storyConcepts: async (storyId, scope, partId, signal, reviewedVersion) => request(
+      "POST", `/api/stories/${storyId}/concepts`, decodeConceptReport,
+      { scope, partId, reviewedVersion: requireTakeRevision(reviewedVersion) },
+      HTTP_GENERATION_REQUEST_TIMEOUT_MS, undefined, signal
     ),
     compareTakes: async (storyId, pair, signal, reviewedVersion) => request(
       "POST", `/api/stories/${storyId}/compare-takes`, decodeTakeComparison,

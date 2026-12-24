@@ -1,11 +1,11 @@
 import { useAppContext } from "./context.js";
 import { useStore } from "./store.js";
-import { TakeMergeDialog } from "../generation/TakeMergeDialog.js";
 import { NoteDialog } from "../notes/NoteDialog.js";
 import { lazyView } from "../ui/LazyView.js";
 
 // The note dialog takes text immediately. The direction dialog can load while
 // the model prepares suggestions.
+const TakeMergeDialog = lazyView(() => import("../generation/TakeMergeDialog.js"), "TakeMergeDialog", { floating: true, asked: true });
 const DirectionDialog = lazyView(() => import("../generation/DirectionDialog.js"), "DirectionDialog", { floating: true, asked: true });
 const FactCheckDialog = lazyView(() => import("../factcheck/FactCheckDialog.js"), "FactCheckDialog", { floating: true, asked: true });
 const ImportReportDialog = lazyView(() => import("../imports/ImportReportDialog.js"), "ImportReportDialog", { floating: true, asked: true });
@@ -24,7 +24,7 @@ export function LazyDialogs() {
   return (
     <>
       {noteOpen && <NoteDialog />}
-      {merge && <TakeMergeDialog session={merge} />}
+      {merge && <TakeMergeDialog session={merge} onDismiss={actions.takeMerge.close} />}
       {directions && <DirectionDialog session={directions} onDismiss={actions.directions.close} />}
       {factCheckOpen && <FactCheckDialog onDismiss={actions.factCheck.cancel} />}
       {importReport && <ImportReportDialog onDismiss={actions.imports.closeReport} />}

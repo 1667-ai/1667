@@ -1,3 +1,5 @@
+import { editConceptSettings } from "../../shared/concept-settings.js";
+import { replaceSettingsDraft } from "./settings-draft-transition.js";
 import type { ActionContext } from "./action-context.js";
 import type { AppSource } from "./app.js";
 import {
@@ -112,6 +114,11 @@ export async function cycleSettingsRow(
       if (enabled !== null) {
         state.toast = `split thoughts · ${enabled ? "on" : "off"} · s saves settings`;
       }
+    } else if (row === "concept-enabled") {
+      const current = overlay.draft.document?.concepts;
+      if (!current) return;
+      replaceSettingsDraft(overlay, editConceptSettings(overlay.draft, current.url, !current.enabled));
+      state.toast = `concept tags · ${current.enabled ? "off" : "on"} · s saves settings`;
     } else if (row === "allow-insecure-http") {
       const enabled = cycleAllowInsecureHttp(overlay);
       state.toast =

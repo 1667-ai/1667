@@ -95,8 +95,8 @@ export function createConnectionMonitor(raw: StoryApi): ConnectionMonitor {
           succeeded();
           return result;
         } catch (error) {
-          const last = args.at(-1);
-          const aborted = last instanceof AbortSignal && last.aborted;
+          // A reviewed story version can follow the cancellation signal.
+          const aborted = args.some(arg => arg instanceof AbortSignal && arg.aborted);
           const first = args[0];
           const storyId = typeof first === "string" ? first
             : first !== null && typeof first === "object" && "storyId" in first

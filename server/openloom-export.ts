@@ -5,6 +5,9 @@ import {
 } from "@1667-ai/openloom";
 import { activePath } from "../shared/story-tree.js";
 import { MAX_IMPORT_BYTES, type Story, type StoryNode, type Tag } from "../shared/types.js";
+import {
+  checkReimportSize, parseTakeConcepts, readConceptIndex, type ConceptIndex, type TakeConcepts
+} from "./concept-index.js";
 import { readOpenLoomSource } from "./openloom-source.js";
 import { ServiceError } from "./errors.js";
 import { portableTokens } from "./openloom-content.js";
@@ -99,9 +102,23 @@ function restoreEdges(
   edges.push(...annotations);
 }
 
+// Older imports can have tags only in the retained source. A later empty
+// scan still overrides those tags, even if the writer edits and restores text.
+function originalConcepts(tree: Tree, story: Story, entries: ConceptIndex, unchanged: boolean) {
+  const index: ConceptIndex = new Map();
+  const live = unchanged ? null : new Map(story.nodes.map(node => [node.id, node]));
+  for (const { local, source, text } of routes(tree, story.id).occurrences) {
+    if (live && live.get(local)?.text !== text) continue;
+    if (source.meta?.excluded || entries.get(local)?.passages.length === 0) continue;
+    const tags = parseTakeConcepts(namespace(source).concepts, text);
+    if (tags?.passages.length) index.set(local, tags);
+  }
+  return index;
+}
+
 async function exportNode(
   objects: StoryObjectStore, node: StoryNode, tag: Tag | undefined, source: LoomNode | undefined,
-  translate: (id: string) => string, notices: Set<string>, separate: boolean
+  translate: (id: string) => string, notices: Set<string>, separate: boolean, concepts: ConceptIndex | undefined
 ) {
   const prefix = source ? paragraphPrefix(source) : separate ? "\n\n" : "";
   const role = node.human ? "human" : node.attribution || node.editedByUser || node.model === "imported"
@@ -116,6 +133,12 @@ async function exportNode(
   };
   if (prefix) extra.paragraphBreak = true;
   else delete extra.paragraphBreak;
+  const unchanged = source && takeText(source) === node.text;
+  if (!concepts || !unchanged || !source.meta?.excluded) {
+    const tags = parseTakeConcepts(concepts?.get(node.id), node.text);
+    if (tags?.passages.length) extra.concepts = tags;
+    else delete extra.concepts;
+  }
   delete extra.tag;
   delete extra.probabilities;
   const meta = { ...source?.meta };
@@ -128,7 +151,6 @@ async function exportNode(
   }
   if (!tag && source?.meta?.tags?.length) meta.bookmarked = false;
   if (Object.keys(meta).length || source?.meta) item.meta = meta;
-  const unchanged = source && takeText(source) === node.text;
   if (source) {
     if (unchanged) item.content = source.content.slice();
     else {
@@ -180,7 +202,9 @@ async function exportNode(
   return item;
 }
 
-async function exportTree(story: Story, objects: StoryObjectStore, notices: Set<string>, source?: Tree) {
+async function exportTree(
+  story: Story, objects: StoryObjectStore, notices: Set<string>, concepts: ConceptIndex | undefined, source?: Tree
+) {
   const original = new Map<string, LoomNode>();
   const occurrences = source ? routes(source, story.id).occurrences : [];
   const names = new Map<string, string>();
@@ -215,7 +239,7 @@ async function exportTree(story: Story, objects: StoryObjectStore, notices: Set<
   for (const node of story.nodes) {
     const parent = node.parentId === null ? undefined : live.get(node.parentId);
     const separate = (!source || source.mode === "buffer") && Boolean(parent?.text && node.text);
-    const item = await exportNode(objects, node, tags.get(node.id), original.get(node.id), translate, notices, separate);
+    const item = await exportNode(objects, node, tags.get(node.id), original.get(node.id), translate, notices, separate, concepts);
     size += Buffer.byteLength(JSON.stringify(item));
     checkSize(size);
     nodes.set(item.id, item);
@@ -265,31 +289,108 @@ async function exportTree(story: Story, objects: StoryObjectStore, notices: Set<
   return tree;
 }
 
+// A shared continuation can stay shared only if its tags agree on every route.
+function updateSourceConcepts(tree: Tree, storyId: string, concepts: ConceptIndex): boolean {
+  const updates = new Map<LoomNode, TakeConcepts | undefined>();
+  for (const { local, source, text } of routes(tree, storyId).occurrences) {
+    if (source.meta?.excluded) continue;
+    const data = parseTakeConcepts(concepts.get(local), text);
+    const tags = data?.passages.length ? data : undefined;
+    if (updates.has(source) && JSON.stringify(updates.get(source)) !== JSON.stringify(tags)) return false;
+    updates.set(source, tags);
+  }
+  for (const [source, tags] of updates) {
+    const extra = { ...namespace(source) };
+    if (!tags && extra.concepts === undefined) continue;
+    if (tags) extra.concepts = tags;
+    else delete extra.concepts;
+    source.extensions = { ...source.extensions, [NAMESPACE]: extra };
+  }
+  return true;
+}
+
 export async function exportDocument(store: StoryStore, root: string, id: string) {
   const { story, aggregateVersion } = await store.loadVersioned(id);
   const directory = path.join(root, "stories", story.id);
+  const concepts = await readConceptIndex(directory, story.id);
   const original = await readOpenLoomSource(directory, story.id);
   const filename = (story.title.replace(/[^\w.-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "story")
     + ".openloom";
   const notices = new Set<string>();
-  if (original) {
-    notices.add(PRIVATE_DATA_NOTICE);
-    if (aggregateVersion?.kind === "v6" && aggregateVersion.revision === REVISION_ONE) {
-      return { filename, jsonText: original.jsonText, fidelity: Array.from(notices) };
+  if (original) notices.add(PRIVATE_DATA_NOTICE);
+  const unchanged = original && aggregateVersion?.kind === "v6" && aggregateVersion.revision === REVISION_ONE;
+  const finish = (jsonText: string) => {
+    checkSize(Buffer.byteLength(jsonText));
+    return { filename, jsonText, fidelity: Array.from(notices) };
+  };
+  if (unchanged && !concepts.modified) return finish(original.jsonText);
+  if (unchanged && !["2.0", "2.1"].includes(original.document.version)) {
+    notices.add("1667 kept the original Open Loom version. The file omits changes to concept tags.");
+    return finish(original.jsonText);
+  }
+  if (!unchanged) {
+    await hydrateStoryNodes(story, story.nodes.map(node => node.id));
+    const live = new Set(story.nodes.map(node => node.id));
+    for (const id of concepts.entries.keys()) if (!live.has(id)) concepts.entries.delete(id);
+    for (const node of story.nodes) {
+      const saved = concepts.entries.get(node.id);
+      if (saved && !parseTakeConcepts(saved, node.text)) concepts.entries.set(node.id, { ...saved, passages: [] });
     }
   }
-  if (story.asideDocumentId || story.asideSessionRefs?.length || story.asideUnanchoredSessionRefs?.length) {
-    notices.add("Side Notes were not exported.");
+  const previous = original && originalConcepts(original.document.trees[0]!, story, concepts.entries, !!unchanged);
+  let entries = concepts.entries;
+  if (previous?.size) {
+    const combined = new Map([...previous, ...entries]);
+    try {
+      if (concepts.modified) checkReimportSize(combined);
+      entries = combined;
+    } catch (error) {
+      if (!(error instanceof ServiceError && error.status === 413)) throw error;
+      notices.add("The original concept tags exceed the import limit. 1667 kept the local concept tags.");
+    }
   }
-  await hydrateStoryNodes(story, story.nodes.map(node => node.id));
-  const tree = await exportTree(story, new StoryObjectStore(directory), notices, original?.document.trees[0]);
-  const draft = Object.values(tree.nodes).some(({ generation }) =>
-    generation?.tokens || generation?.request || generation?.finishReason);
-  const document: OpenLoomDocument = {
-    ...original?.document, format: "open-loom", version: draft ? "2.1" : "2.0", trees: [tree],
-    generator: { name: "1667" }, exportedAt: new Date().toISOString()
-  };
-  const jsonText = serializeOpenLoom(document);
-  checkSize(Buffer.byteLength(jsonText));
-  return { filename, jsonText, fidelity: Array.from(notices) };
+  async function rebuild(entries?: ConceptIndex) {
+    if (story.asideDocumentId || story.asideSessionRefs?.length || story.asideUnanchoredSessionRefs?.length) {
+      notices.add("Side Notes were not exported.");
+    }
+    if (unchanged) await hydrateStoryNodes(story, story.nodes.map(node => node.id));
+    const tree = await exportTree(story, new StoryObjectStore(directory), notices, entries, original?.document.trees[0]);
+    const draft = Object.values(tree.nodes).some(({ generation }) =>
+      generation?.tokens || generation?.request || generation?.finishReason);
+    const document: OpenLoomDocument = {
+      ...original?.document, format: "open-loom", version: draft ? "2.1" : "2.0", trees: [tree],
+      generator: { name: "1667" }, exportedAt: new Date().toISOString()
+    };
+    return finish(serializeOpenLoom(document));
+  }
+  try {
+    if (unchanged && updateSourceConcepts(original.document.trees[0]!, id, entries)) {
+      // Import charges repeated nodes on each route, even when stored only once.
+      routes(original.document.trees[0]!, id);
+      return finish(serializeOpenLoom(original.document));
+    }
+    return await rebuild(entries);
+  } catch (error) {
+    if (!(error instanceof ServiceError && error.status === 413)) throw error;
+    if (unchanged) {
+      notices.clear();
+      notices.add(PRIVATE_DATA_NOTICE);
+      notices.add("Concept tags exceed the import limit. 1667 exported the original Open Loom file.");
+      return finish(original.jsonText);
+    }
+    const sourceTags = original && Object.values(original.document.trees[0]!.nodes)
+      .some(node => namespace(node).concepts !== undefined);
+    if (sourceTags && previous && concepts.modified) {
+      notices.add("1667 omitted new concept tags to keep the file within the import limit.");
+      try {
+        checkReimportSize(previous);
+        return await rebuild(previous);
+      } catch (retry) {
+        if (!(retry instanceof ServiceError && retry.status === 413)) throw retry;
+      }
+    }
+    if (!sourceTags && !concepts.entries.size) throw error;
+    notices.add("1667 omitted all concept tags to keep the file within the import limit.");
+    return rebuild();
+  }
 }

@@ -12,6 +12,7 @@ import {
 import type { StoryCreationMutationStore } from "./story-creation-mutation.js";
 import { sha256, StoryFormatError } from "./story-format.js";
 import { storyIdForMutation } from "./story-identity.js";
+import { parseTakeConcepts, writeConceptIndex, type ConceptIndex } from "./concept-index.js";
 import { writeOpenLoomSource } from "./openloom-source.js";
 import { buildStoryPayload } from "./story-payload.js";
 
@@ -119,9 +120,21 @@ export async function importDocument(creations: StoryCreationMutationStore, json
         throw new ServiceError(400, "Invalid 1667 data in the Open Loom tree.");
       }
     }, async (directory, objects) => {
+      const concepts: ConceptIndex = new Map();
       for (const [index, entry] of prepared.occurrences.entries()) {
         if (entry.source.meta?.excluded) continue;
-        await importImages(entry.source, prepared.story.nodes[index]!, objects, notices, images);
+        const node = prepared.story.nodes[index]!;
+        const tags = parseTakeConcepts(namespace(entry.source).concepts, node.text);
+        if (tags && node.role !== "summary") concepts.set(node.id, tags);
+        await importImages(entry.source, node, objects, notices, images);
+      }
+      if (concepts.size) {
+        try {
+          await writeConceptIndex(directory, prepared.story.id, concepts, false);
+        } catch (error) {
+          if (!(error instanceof ServiceError && error.status === 413)) throw error;
+          notices.add("The concept tags exceed the size limit. They remain only in the Open Loom source.");
+        }
       }
       await writeOpenLoomSource(directory, prepared.story.id, jsonText);
     });

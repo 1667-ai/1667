@@ -34,13 +34,14 @@ import {
   requirePositiveSettingsInteger,
   requireSettingsId
 } from "./settings-validation-scalars.js";
+import { parseConceptSettings } from "./concept-settings.js";
 import { closedRecord, closedShape, literal } from "./settings-wire-validation.js";
 
 export interface SettingsValidationOptions {
   readonly environmentCaseInsensitive?: boolean;
 }
 
-const DOCUMENT = closedShape(["schemaVersion", "connections", "models", "profiles", "routing", "writing"]);
+const DOCUMENT = closedShape(["schemaVersion", "connections", "models", "profiles", "routing", "writing"], ["concepts"]);
 const PROFILE = closedShape(
   ["name", "modelId", "temperature", "maxOutputTokens", "generationReasoning", "cachePolicy"],
   ["sampling", "tokenProbabilities", "reasoning", "discardReasoning", "continuationPromptOptimization"]
@@ -67,6 +68,7 @@ export function validateSettingsDocumentV5(
   }
   return {
     schemaVersion: 5,
+    ...(root.concepts === undefined ? {} : { concepts: parseConceptSettings(root.concepts) }),
     connections,
     models,
     profiles,

@@ -97,7 +97,9 @@ export const PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION = 15;
 /** Last worker protocol before advisor settings and suggestions. */
 export const PRE_ADVISORS_WORKER_PROTOCOL_VERSION = 16;
 export const PRE_TAKE_MERGE_WORKER_PROTOCOL_VERSION = 17;
-export const WORKER_PROTOCOL_VERSION = 18;
+/** Last worker protocol before concept settings and passage analysis. */
+export const PRE_CONCEPTS_WORKER_PROTOCOL_VERSION = 18;
+export const WORKER_PROTOCOL_VERSION = 19;
 /** Exact provider recovery changes the status and acknowledgement inputs. */
 export const MUTATION_INPUT_PROTOCOL_VERSION = WORKER_PROTOCOL_VERSION;
 export const WORKER_BUILD_IDENTITY = AI_1667_BUILD_IDENTITY;
@@ -144,6 +146,7 @@ export function isCurrentWorkerInputProtocolVersion(
     || value === PRE_FACT_STATE_PROPOSALS_WORKER_PROTOCOL_VERSION
     || value === PRE_ADVISORS_WORKER_PROTOCOL_VERSION
     || value === PRE_TAKE_MERGE_WORKER_PROTOCOL_VERSION
+    || value === PRE_CONCEPTS_WORKER_PROTOCOL_VERSION
     || value === WORKER_PROTOCOL_VERSION;
 }
 
@@ -205,6 +208,10 @@ export interface WorkerMethodContract {
   setAuthorsNote: { input: { storyId: string; note: string; depth?: number }; output: StoryPayload };
   setAuthorBrief: { input: { storyId: string; brief: string }; output: StoryPayload };
   setStoryAdvisors: { input: { storyId: string; descriptions: string }; output: StoryPayload };
+  storyConcepts: {
+    input: { storyId: string; scope: import("./concept-tags.js").ConceptScope; partId?: string; reviewedVersion: StoryAggregateVersion };
+    output: import("./concept-tags.js").ConceptReport;
+  };
   compareTakes: {
     input: { storyId: string; pair: TakePair; reviewedVersion: StoryAggregateVersion };
     output: TakeComparison;
@@ -483,6 +490,7 @@ export const STREAM_METHODS: ReadonlySet<WorkerMethod> = new Set([
 export const GENERATION_METHODS: ReadonlySet<WorkerMethod> = new Set([
   ...STREAM_METHODS,
   "suggestDirections",
+  "storyConcepts",
   "compareTakes",
   "summarizeChapter",
   "suggestFactStates",
@@ -757,6 +765,7 @@ const METHODS: ReadonlySet<string> = new Set<WorkerMethod>([
   "listStories", "listStoriesPage", "searchStories", "createStory", "loadStory",
   "planFactConsistency", "checkFactConsistency", "getFactConsistencyRun", "suggestFactStates",
   "suggestDirections",
+  "storyConcepts",
   "compareTakes",
   "getUnknownOutcomeStatus", "previewChapterBreakRemoval",
   "renameStory", "setAuthorsNote", "setAuthorBrief", "setStoryAdvisors", "setFactsBudget", "setPhraseBias", "setBannedStrings", "autonameStory",

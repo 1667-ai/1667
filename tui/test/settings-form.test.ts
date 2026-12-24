@@ -162,9 +162,12 @@ describe("the settings form follows C-03 and C-08", () => {
     const { state, press } = settingsHarness();
     await openSettings(press);
     await selectRow(press, state, "reasoning");
-    const row = () => screen(state, 120, 43).split("\n")
+    // Find the first viewport that fits every section before adding a save status.
+    let height = 40;
+    while (height < 80 && screen(state, 120, height).includes("more settings")) height++;
+    const row = () => screen(state, 120, height).split("\n")
       .findIndex((line) => line.includes("reasoning"));
-    expect(screen(state, 120, 43)).not.toContain("more settings");
+    expect(screen(state, 120, height)).not.toContain("more settings");
     const clean = row();
     state.settings!.draft = {
       ...state.settings!.draft,
@@ -174,7 +177,7 @@ describe("the settings form follows C-03 and C-08", () => {
       }
     };
 
-    expect(screen(state, 120, 43)).toContain("more settings");
+    expect(screen(state, 120, height)).toContain("more settings");
     expect(row()).toBe(clean);
   });
 

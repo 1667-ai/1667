@@ -1,3 +1,4 @@
+import { conceptSettingsError } from "../../../shared/concept-settings.js";
 import { contextWindowWarning } from "../../../shared/settings-save-document.js";
 import { useEffect, useState } from "react";
 import { resolveReferenceBinding } from "../../../shared/reference-bindings.js";
@@ -21,7 +22,8 @@ import {
   Row,
   Section,
   sectionAnchor,
-  TextInputRow
+  TextInputRow,
+  ToggleRow
 } from "./SettingsFields.js";
 import { ThisStorySection } from "./ThisStorySection.js";
 import { settingsStory } from "../app/router.js";
@@ -206,6 +208,8 @@ function SettingsForm({ loaded, advanced }: { readonly loaded: LoadedSettings; r
   const contextWindow = draft.generation.contextWindow;
   const contextWarning = contextWindowWarning(draft);
   const refusedContext = loaded.invalid.context;
+  const concepts = draft.document?.concepts;
+  const conceptError = conceptSettingsError(concepts);
   // A server on plain HTTP needs this opt-in on a system that cannot prove who
   // owns a local port (and for any address that is not local). The row shows
   // only for such an address, so the simple view stays short.
@@ -219,7 +223,7 @@ function SettingsForm({ loaded, advanced }: { readonly loaded: LoadedSettings; r
 
   const prompts = WRITING_PROMPT_FIELD_DEFINITIONS.filter((definition) => advanced || definition.view === "simple");
   const storyId = settingsStory();
-  const sections = ["Display", "Prompts", "Connection", "Model", "Generation", "Sampling", "Thoughts", "Routing", ...(storyId === null ? [] : ["This story"])];
+  const sections = ["Display", "Prompts", "Connection", "Model", "Generation", "Sampling", "Thoughts", "Routing", "Concept tags", ...(storyId === null ? [] : ["This story"])];
   const showPlainHttp = advanced ? !dryRun : plainHttp;
   return (
     <div className="settings-scroll">
@@ -337,6 +341,24 @@ function SettingsForm({ loaded, advanced }: { readonly loaded: LoadedSettings; r
               <SamplingSection loaded={loaded} />
               <ThoughtsSection loaded={loaded} />
               <RoutingSection loaded={loaded} />
+              <Section title="Concept tags">
+                <TextInputRow
+                  label="Concept endpoint"
+                  value={concepts?.url ?? ""}
+                  placeholder="http://127.0.0.1:8767/v1/concepts"
+                  disabled={locked}
+                  hint={conceptError ?? "Use the full UCE-Gemma URL. Changing the address turns analysis off."}
+                  tone={conceptError ? "warning" : undefined}
+                  onChange={url => actions.settings.setConceptSettings(url)}
+                />
+                <ToggleRow
+                  label="Enable concept tags"
+                  on={concepts?.enabled === true}
+                  disabled={locked || !concepts || !!conceptError}
+                  hint="Allow the Concept tags command to send selected prose on request. Local HTTP is unencrypted."
+                  onChange={enabled => actions.settings.setConceptSettings(concepts?.url ?? "", enabled)}
+                />
+              </Section>
               {storyId !== null && <ThisStorySection loaded={loaded} storyId={storyId} />}
             </>
           )}

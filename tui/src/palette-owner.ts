@@ -1,6 +1,7 @@
 import { factEditorChanged } from "./fact-editor-draft.js";
 import { draftImagesFor } from "./draft-image.js";
 import { activeSettingsEdit } from "./settings-edit-state.js";
+import { abortPendingSearch } from "./search-request.js";
 import { settingsDraftChanged } from "./settings-overlay-reconciliation.js";
 import { TAG_STATUSES } from "../../shared/types.js";
 import type { RuntimeState } from "./state.js";
@@ -194,7 +195,12 @@ export function releasePaletteOwner(
     case "PROBS": if (state.probs === owner.surface) state.probs = null; break;
     case "RECORD": if (state.record === owner.surface) state.record = null; break;
     case "REQUEST": if (state.request === owner.surface) state.request = null; break;
-    case "SEARCH": if (state.search === owner.surface) state.search = null; break;
+    case "SEARCH":
+      if (state.search && state.search === owner.surface) {
+        abortPendingSearch(state.search);
+        state.search = null;
+      }
+      break;
     case "SETTINGS": if (state.settings === owner.surface) state.settings = null; break;
     case "TAG": if (state.tag === owner.surface) state.tag = null; break;
     case "PLACE": if (state.placement === owner.surface) state.placement = null; break;

@@ -152,11 +152,11 @@ export async function writeDurableFile(
   await syncDirectory(path.dirname(file));
 }
 
-export async function writeDurableAtomic(file: string, data: string | Uint8Array): Promise<CommitResult> {
+export async function writeDurableAtomic(file: string, data: string | Uint8Array, mode = 0o666): Promise<CommitResult> {
   const temporary = `${file}.${randomUUID()}.tmp`;
   const storedData = sealVaultFileForPath(file, data);
   try {
-    await writeSyncedStoredFile(temporary, storedData, "wx");
+    await writeSyncedStoredFile(temporary, storedData, "wx", mode);
     await rename(temporary, file);
     return await commitBarrier(path.basename(file), path.dirname(file));
   } finally {

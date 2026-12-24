@@ -150,10 +150,18 @@ export function requireHeaderName(value: unknown, label: string): string {
 }
 
 export function normalizeSettingsBaseUrl(value: unknown, label: string): string {
-  const original = requireBoundedSettingsString(value, label, MAX_SETTINGS_URL_SCALARS, 1);
-  const normalized = original.trim().replace(/\/+$/u, "");
-  if (normalized !== original || /[\u0000-\u001f\u007f]/u.test(original)) {
+  const url = validateSettingsEndpointUrl(value, label);
+  if (url.endsWith("/")) {
     throw new SettingsFormatError(`${label} is not in trimmed, trailing-slash-free form`);
+  }
+  return url;
+}
+
+export function validateSettingsEndpointUrl(value: unknown, label: string): string {
+  const original = requireBoundedSettingsString(value, label, MAX_SETTINGS_URL_SCALARS, 1);
+  const normalized = original.trim();
+  if (normalized !== original || /[\u0000-\u001f\u007f]/u.test(original)) {
+    throw new SettingsFormatError(`${label} must be trimmed and contain no control characters`);
   }
   let parsed: URL;
   try {

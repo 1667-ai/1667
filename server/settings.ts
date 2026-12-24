@@ -1,3 +1,5 @@
+import { readSettingsStateSlot } from "./settings-state-file.js";
+import { activeSettingsDocumentV5 } from "./settings-v5-state-validation.js";
 import type { GenerationSettings, Provider } from "../shared/types.js";
 import type {
   SettingsMutationResult,
@@ -133,6 +135,12 @@ export class SettingsStore {
       ),
       writing: runtime.writing ?? DEFAULT_WRITING_PROMPT_SETTINGS
     };
+  }
+
+  async loadConceptSettings() {
+    if (this.requireInitialized().dataFormat === 1) return;
+    const slot = await readSettingsStateSlot(this.dir);
+    return slot.kind === "v5" ? activeSettingsDocumentV5(slot.state).concepts : undefined;
   }
 
   async loadView(): Promise<SettingsView> {

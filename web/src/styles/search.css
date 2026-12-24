@@ -199,3 +199,31 @@
     border-top: var(--border);
   }
 }
+
+.concept-modal {
+  width: min(660px, 100%);
+}
+
+.concept-modal .concept-take {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 540px) {
+  .concept-modal .search-field {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .concept-modal .btn-ghost {
+    margin-left: auto;
+  }
+}
+
+.concept-modal .concept-passage {
+  padding-left: var(--s-6);
+  color: var(--dim);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
