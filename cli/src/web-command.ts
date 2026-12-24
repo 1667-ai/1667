@@ -1,5 +1,6 @@
 import path from "node:path";
 import { createWorkerHost, type WorkerHost, type WorkerRecoveryWarning } from "../../host/worker-host.js";
+import { createLocalModelService, type LocalModelService } from "../../host/local-model/service.js";
 import { localFactProposalProject } from "../../host/fact-proposal-preference.js";
 import {
   configureReadingPositionStore,
@@ -15,6 +16,7 @@ import {
   type WebServerOptions
 } from "../../host/web-server.js";
 import { startWebBridgeServer, type WebBridgeHub } from "../../host/web-bridge-server.js";
+import { resolveMachineTierRoot } from "../../server/machine-tier.js";
 import { formatBuildVersion } from "../../shared/build-identity.js";
 import { terminalLineText } from "../../shared/terminal-text.js";
 import { NO_UPDATE_NOTICE } from "../../shared/update-notice.js";
@@ -130,6 +132,7 @@ export async function runWebCommand(argv: readonly string[]): Promise<void> {
   // signal must always reach this handler and shut down cleanly, and a
   // signal during startup should still release the project lock.
   const stop = listenForStop(host);
+  let localModel: LocalModelService | undefined;
   try {
     const recoveryWarnings: readonly WorkerRecoveryWarning[] = await host.recovery;
     if (recoveryWarnings.length > 0) {
@@ -145,6 +148,7 @@ export async function runWebCommand(argv: readonly string[]): Promise<void> {
     // the same cache key. It starts below, once the server can answer for
     // it; `/api/status` reads its result and the page shows a toast.
     const updateNotice = createWebUpdateNotice();
+    localModel = await createLocalModelService(path.join(await resolveMachineTierRoot(), "local-model"));
     const assets = await loadWebAssets();
     const server = await startServer(command.port, {
       assets,
@@ -154,7 +158,8 @@ export async function runWebCommand(argv: readonly string[]): Promise<void> {
         : path.basename(opened.project.root) || opened.project.root,
       factProposalProject: await localFactProposalProject(opened.project.directory),
       readingPositions,
-      updateNotice
+      updateNotice,
+      localModel
     });
     const stopUpdateCheck = updateNotice.start();
     try {
@@ -186,6 +191,7 @@ export async function runWebCommand(argv: readonly string[]): Promise<void> {
     // A focus change debounces its store write (~400ms); flush whatever is
     // still pending so a fast Ctrl+C never drops the reader's last position.
     flushReadingPositionPersist();
+    await localModel?.close();
     // `host.dispose()` can itself throw `BackendRestartRequiredError` (it
     // keeps the project lock when the worker's exit is unproven). Letting
     // that propagate from a `finally` — rather than catching it — is what
