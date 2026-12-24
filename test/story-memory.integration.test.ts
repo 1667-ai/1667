@@ -11,7 +11,7 @@ import { createContextActions } from "../web/src/context/actions.js";
 import { composeDraftOf } from "../web/src/compose/state.js";
 import type { DraftImage } from "../web/src/images/draft-image.js";
 import { API_PROTOCOL_HEADERS, fetchWithApiProtocol } from "./http-test-client.js";
-import { linearPayload, storeOpenOn } from "./web-story-fixtures.js";
+import { connectedState, fakeApi, linearPayload, storeOpenOn, waitFor } from "./web-story-fixtures.js";
 import {
   doneStory, fakeModel, json, modelSettings, post, providerTest, seededStory, stream, testApp
 } from "./provider-http-fixture.js";
@@ -79,7 +79,7 @@ test("the window drops an old image with its part and reports the passage in Mem
   assert.ok(replacement.messages.some(({ content }) => content.startsWith("Memory") && content.includes("reef")));
 });
 
-test("attaching and removing a web draft image changes history and Memory without typing", (t) => {
+test("attaching and removing a web draft image changes history and Memory without typing", async (t) => {
   const story = linearPayload(["map", "port"], { nodeOverrides: {
     map: { text: "The chart showed a reef. " + "spray ".repeat(200) }
   } });
@@ -88,8 +88,13 @@ test("attaching and removing a web draft image changes history and Memory withou
     ...modelSettings("http://localhost"), model: "gpt-4o", contextWindow: 1_536, maxTokens: 512
   }, false);
   runtime.activeWriting = { ...runtime.activeWriting, defaultContinueDirection: "Where was the reef?" };
-  store.set((state) => ({ ...state, context: { ...state.context, runtime: { runtime, route: "prose", noModel: false } } }));
+  store.set((state) => ({
+    ...state,
+    connection: connectedState(fakeApi().api),
+    context: { ...state.context, runtime: { runtime, route: "prose", noModel: false } }
+  }));
   t.after(createContextActions(store).start());
+  await waitFor(() => store.get().context.projection !== null);
   const setImages = (images: DraftImage[]) => store.set((state) => ({
     ...state,
     compose: { ...state.compose, drafts: { [story.id]: { ...composeDraftOf(state.compose, story.id), images } } }
