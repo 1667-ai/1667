@@ -1,10 +1,12 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type {
+  LocalModelChoice,
   LocalModelCommand,
   LocalModelPhase,
   LocalModelStatus
 } from "../../shared/local-model.js";
+import { withPrivateFileLock } from "../../server/private-file-lock.js";
 import { loadLocalModelCatalog, type CatalogModel, type LocalModelCatalog } from "./catalog.js";
 import { deleteFile, downloadFile, hasFile, storedBytes } from "./download.js";
 import {
@@ -70,6 +72,19 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     });
   }
 
+  /** Every open project uses the same files. The second one that needs them
+   * waits, and then finds the work done. */
+  async function locked<T>(name: string, signal: AbortSignal | null, work: () => Promise<T>): Promise<T> {
+    return await withPrivateFileLock({
+      directory,
+      fileName: `${name}.lock`,
+      directoryLabel: "The folder of the local model",
+      timeoutMs: signal === null ? 0 : Number.POSITIVE_INFINITY,
+      ...(signal === null ? {} : { signal }),
+      contentionMessage: () => "Another open project downloads this model now."
+    }, work);
+  }
+
   function ready(model: CatalogModel, connect: boolean): LocalModelPhase {
     return {
       kind: "ready",
@@ -106,15 +121,17 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     const build = catalog.engine;
     if (build === null) throw new Error("1667 cannot run a model on this system.");
     const home = path.join(directory, "engine", build.id);
-    let program = await findEngine(home);
-    if (program === null) {
+    const program = await findEngine(home) ?? await locked("engine", signal, async () => {
+      const unpacked = await findEngine(home);
+      if (unpacked !== null) return unpacked;
       const archive = path.join(directory, "engine", path.basename(new URL(build.url).pathname));
       await downloadFile(build, archive, (receivedBytes) => {
         show({ kind: "checking", receivedBytes, totalBytes: build.bytes });
       }, signal);
-      program = await unpackEngine(archive, home);
+      const fresh = await unpackEngine(archive, home);
       await rm(archive);
-    }
+      return fresh;
+    });
     devices ??= await listDevices(program);
     return program;
   }
@@ -127,8 +144,17 @@ export async function createLocalModelService(directory: string): Promise<LocalM
   ): Promise<void> {
     const program = await prepareEngine(signal, show);
     const progress = downloadProgress(model, show);
-    await downloadFile(model, modelFile(model), progress, signal);
+    if (!await hasFile(modelFile(model), model.bytes)) {
+      await locked(model.id, signal, async () => await downloadFile(model, modelFile(model), progress, signal));
+    }
     show({ kind: "starting", modelId: model.id });
+    await locked("server", signal, async () => await startServer(program, model, signal));
+    running = model;
+    await writeFile(stateFile, JSON.stringify({ modelId: model.id }));
+    show(ready(model, connect));
+  }
+
+  async function startServer(program: string, model: CatalogModel, signal: AbortSignal): Promise<void> {
     // A second `1667 web` shares the server of the first one. A server whose
     // 1667 was killed has nobody to stop it, so this run replaces it.
     if (server !== null || await servedModel(catalog.port) !== model.id) await stopServer();
@@ -155,9 +181,6 @@ export async function createLocalModelService(directory: string): Promise<LocalM
         stopped();
       });
     }
-    running = model;
-    await writeFile(stateFile, JSON.stringify({ modelId: model.id }));
-    show(ready(model, connect));
   }
 
   /** Another 1667 runs the model. It can change the model or close. */
@@ -178,10 +201,10 @@ export async function createLocalModelService(directory: string): Promise<LocalM
   async function deleteModel(model: CatalogModel): Promise<void> {
     // A server that stops still holds its file.
     if (phase.kind !== "downloading" && phase.kind !== "starting") await queue;
-    if (running === model || ("modelId" in phase && phase.modelId === model.id)) {
+    if (("modelId" in phase && phase.modelId === model.id) || await servedModel(catalog.port) === model.id) {
       throw new Error(`1667 uses ${model.name} now. Turn it off first.`);
     }
-    await deleteFile(modelFile(model));
+    await locked(model.id, null, async () => await deleteFile(modelFile(model)));
   }
 
   async function run(command: LocalModelCommand): Promise<void> {
@@ -223,7 +246,7 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     });
   }
 
-  await mkdir(directory, { recursive: true });
+  await mkdir(directory, { recursive: true, mode: 0o700 });
   const saved = await savedModel(stateFile, catalog);
   if (saved !== null && await hasFile(modelFile(saved), saved.bytes)) {
     begin({ kind: "starting", modelId: saved.id }, (signal, show) => startModel(saved, false, signal, show));
@@ -234,19 +257,20 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     status: async () => {
       const suggested = suggestModel(catalog, devices ?? []);
       if (phase.kind === "ready" && server === null) await followSharedServer();
+      const choices = await Promise.all(catalog.models.map(async (model) => ({
+        id: model.id,
+        name: model.name,
+        note: model.note,
+        downloadBytes: model.bytes,
+        storedBytes: await storedBytes(modelFile(model)),
+        suggested: model.id === suggested
+      })));
       return {
-        phase,
+        phase: phase.kind === "downloading" ? { ...phase, receivedBytes: storedOf(choices, phase.modelId) } : phase,
         running: running?.id ?? null,
         baseUrl,
         device: devices === null ? null : deviceText(devices),
-        choices: await Promise.all(catalog.models.map(async (model) => ({
-          id: model.id,
-          name: model.name,
-          note: model.note,
-          downloadBytes: model.bytes,
-          storedBytes: await storedBytes(modelFile(model)),
-          suggested: model.id === suggested
-        })))
+        choices
       };
     },
     close: async () => {
@@ -256,6 +280,11 @@ export async function createLocalModelService(directory: string): Promise<LocalM
       await server?.stop();
     }
   };
+}
+
+/** Another project can do the download, and then only the file shows it. */
+function storedOf(choices: readonly LocalModelChoice[], modelId: string): number {
+  return choices.find((choice) => choice.id === modelId)?.storedBytes ?? 0;
 }
 
 function suggestModel(catalog: LocalModelCatalog, devices: readonly EngineDevice[]): string | undefined {
