@@ -1,3 +1,4 @@
+import { LocalModelRow } from "../local-model/LocalModelRow.js";
 import { conceptSettingsError } from "../../../shared/concept-settings.js";
 import { contextWindowWarning } from "../../../shared/settings-save-document.js";
 import { useEffect, useState } from "react";
@@ -260,6 +261,7 @@ function SettingsForm({ loaded, advanced }: { readonly loaded: LoadedSettings; r
             ))}
           </Section>
           <Section title="Connection">
+            <LocalModelRow prose={loaded.view.effectiveProse} />
             <ProviderRow loaded={loaded} />
             {plan && preset !== undefined && (preset === "chatgpt-plan" || preset === "claude-plan") && (
               <p className="settings-note">{settingsSubscriptionLoginHint(preset, loaded.view.subscriptionAuth)}</p>

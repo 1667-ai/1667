@@ -38,6 +38,8 @@ export type ConnectionState =
       readonly api: StoryApi;
       readonly readingPositions: ReadingPositionSync;
       readonly factProposalPreference?: FactProposalPreference;
+      /** For `/api/local-model`. The demo has none. */
+      readonly token?: string;
       /** The recovery banner's Dismiss: the bridge transport's own call on
        * a live connection, a no-op in the demo. */
       readonly dismissArchivedMutation: (mutationId: string) => Promise<void>;
@@ -145,6 +147,7 @@ export function connect(store: Store<AppState>, onConnected: () => void): () => 
         api,
         factProposalPreference: createFactProposalPreference(fetch, outcome.token),
         readingPositions,
+        token: outcome.token,
         dismissArchivedMutation: (mutationId) => outcome.transport.dismissArchivedMutation(mutationId)
       },
       recoveryWarnings: outcome.recoveryWarnings

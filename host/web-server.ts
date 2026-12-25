@@ -15,6 +15,8 @@ import {
   WEB_BRIDGE_SUBPROTOCOL,
   WEB_BRIDGE_TOKEN_PREFIX
 } from "../shared/web-bridge-protocol.js";
+import { localModelRoute } from "./web-local-model-route.js";
+import type { LocalModelService } from "./local-model/service.js";
 import {
   readingPositionsGetRoute,
   readingPositionsPutRoute
@@ -99,6 +101,8 @@ export interface WebServerOptions {
   readonly version: string;
   readonly readingPositions: ReadingPositionsService;
   readonly updateNotice: UpdateNoticeService;
+  /** The model that 1667 runs by itself. The demo has none. */
+  readonly localModel?: LocalModelService;
 }
 
 export interface WebServer {
@@ -145,6 +149,7 @@ export async function startWebServer(options: WebServerOptions): Promise<WebServ
     factProposalProject: options.factProposalProject ?? options.projectLabel,
     version: options.version,
     readingPositions: options.readingPositions,
+    localModel: options.localModel ?? null,
     updateNotice: options.updateNotice
   };
   server.on("request", (request, response) => {
@@ -193,6 +198,7 @@ export interface RequestContext {
   readonly version: string;
   readonly readingPositions: ReadingPositionsService;
   readonly updateNotice: UpdateNoticeService;
+  readonly localModel: LocalModelService | null;
 }
 
 export interface RouteResponse {
@@ -237,7 +243,8 @@ const ROUTES: readonly Route[] = [
   },
   readingPositionsGetRoute,
   readingPositionsPutRoute,
-  factProposalPreferenceRoute
+  factProposalPreferenceRoute,
+  localModelRoute
 ];
 
 function findRoute(pathname: string): { route: Route; params: Readonly<Record<string, string>> } | undefined {

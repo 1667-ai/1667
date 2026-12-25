@@ -5,6 +5,7 @@ read_when:
   - changing the keys of the web UI
   - answering a question about the token URL or the project lock
   - answering a question about the update notice of the web UI
+  - changing the local model, or the files that it downloads
 ---
 
 # Web UI
@@ -19,6 +20,7 @@ This document uses these Technical Names:
 - The project lock is the lock that lets one process at a time open a project.
 - The update notice is the message that tells you that a newer version of 1667
   is available.
+- The local model is a model that 1667 downloads and runs on your computer.
 
 ## Start the web UI
 
@@ -60,6 +62,79 @@ project lock.
 Run `1667 web --demo`. Do not use `--data` or `--global` with `--demo`.
 The command opens no project. The URL ends in `/?demo` and has no token.
 The browser keeps your changes only until you reload or close the page.
+
+## Use a local model
+
+You can write with a local model. You do not need an account, a key, or a
+different program. Your stories stay on your computer.
+
+1. Open the settings. In a new project, select **Connect a model** below the
+   composer.
+2. In the row **On this computer**, select **Use a free model on this computer**.
+   1667 downloads the llama.cpp program and looks at your graphics card.
+3. Select a model. 1667 shows the size of each download and suggests one model
+   for your computer.
+4. Continue to write while the model downloads. Keep 1667 open.
+
+When the model is ready, 1667 saves it in the settings of the project. Then
+Continue writes with it.
+
+| Model | Download | Use it on |
+| --- | --- | --- |
+| Gemma 4 E2B | 3.3 GB | A computer with 8 GB of memory or more |
+| Gemma 4 12B | 7.0 GB | A graphics card with 12 GB, or a Mac with 16 GB |
+
+Without a graphics card, Gemma 4 12B can take some minutes for one story part.
+
+If the connection breaks, 1667 continues the download from the same position.
+If you select **Cancel**, 1667 keeps the part that it has.
+
+The local model starts and stops with `1667 web`. The TUI cannot start it.
+
+### Stop, change, or delete a local model
+
+Use the row **On this computer** in the settings:
+
+- To stop the local model and release its memory, select **Turn off**. To start
+  it again, select **Start** below the composer. All open projects share one
+  local model. Thus, **Turn off** stops it for each of them.
+- To use a different model, select **Change model**. The first model stays on
+  until the download of the second model is complete.
+- To use the model that runs in a second project, open the settings of that
+  project. Then select **Use in this project**.
+- To release the disk space, turn the model off. Then select **Delete**.
+
+To write with a different provider, turn the local model off. Then change the
+**Provider** row and save. A local model that stays on starts with each run of
+`1667 web` and uses memory.
+
+### Files and network requests
+
+1667 downloads a file only after you select its button. It gets llama.cpp (MIT
+License) from GitHub, and the models (Apache License 2.0) from Hugging Face.
+1667 compares each file with a fixed checksum before it uses the file. The
+requests contain no story text.
+
+The files are in one directory for all projects:
+
+- macOS: `~/Library/Application Support/1667/State/local-model/`
+- Linux: `$XDG_STATE_HOME/1667/local-model/`, or
+  `~/.local/state/1667/local-model/` when unset
+- Windows: `%LOCALAPPDATA%\1667\State\local-model\`
+
+The file `server.log` in this directory contains the messages of llama.cpp. If
+the local model does not start, read this file.
+
+The local model uses the address `http://127.0.0.1:16670/v1`. Other computers
+cannot reach it. Other programs on your computer can use it while it runs.
+
+### Systems without a local model
+
+On a Mac with an Intel processor, the row **On this computer** does not appear.
+
+On Linux, the local model needs a newer system than 1667 does. An x64 system
+must be as new as Ubuntu 22.04. An Arm system must be as new as Ubuntu 24.04. On
+an older system, 1667 shows an error before you select a model.
 
 ## Keep the web UI private
 
