@@ -66,7 +66,10 @@ import {
   reorderFact
 } from "./story-facts.js";
 import { canonicalFactStates, sameFactStateValue } from "../shared/fact-state.js";
-import { hashFactConsistencyRun } from "../shared/fact-consistency-types.js";
+import {
+  FACT_CONSISTENCY_PROGRESS_MARK,
+  hashFactConsistencyRun
+} from "../shared/fact-consistency-types.js";
 import { nodeRewriteId } from "./story-node-text.js";
 import { storyAutonameId } from "./story-metadata.js";
 import { hasCommittedGeneration } from "./story-nodes.js";
@@ -934,6 +937,7 @@ const MUTATIONS: MutationRegistry = {
         runId,
         mutationRequest: context.storyMutationRequest,
         providerStarted: () => plan.providerStarted(),
+        requestFinished: () => { void context.onDelta(FACT_CONSISTENCY_PROGRESS_MARK); },
         bindIntent: (settings, details) => plan.bindGenerationIntent(settings, details),
         replayRunHash: retained?.runHash,
         recordRun: (run) => plan.recordFactConsistencyRun(input.storyId, run)

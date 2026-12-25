@@ -1,7 +1,7 @@
 import type { FactConsistencyOverlayState, RuntimeState } from "./state.js";
 
 export const FACT_CONSISTENCY_RUNNING_TOAST =
-  "Fact consistency check running · wait for it to finish";
+  "Fact consistency check running · x in its panel stops it";
 
 /** A provider run can outlive its visible overlay and its original story. */
 export function factConsistencyRunInFlight(
@@ -38,6 +38,7 @@ export function requestQuitForState(
     return;
   }
   state.factDependencies?.pending?.abort();
+  for (const run of state.factConsistencyRunsInFlight ?? []) run.controller?.abort();
   state.abort?.controller.abort();
   quit();
 }

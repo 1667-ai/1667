@@ -3,19 +3,17 @@ import {
   type PromptTokenCountHost,
   type PromptTokenCountLane
 } from "../../../shared/prompt-token-count-lane.js";
-import { nextRequestEstimate, type NextRequestContext } from "../../../shared/request-projection.js";
-import { estimateResponseGrowthTokens } from "../../../shared/response-growth-estimate.js";
 import { deriveContinuationRuntime, generationRouteKey } from "../../../shared/runtime-settings.js";
-import type { StoryPayload } from "../../../shared/types.js";
 import type { SettingsView } from "../../../shared/settings-v2-types.js";
 import { retryWhenBusy } from "../app/busy-retry.js";
 import { isGenerationActive } from "../generation/state.js";
 import type { AppState } from "../app/state.js";
 import type { Store } from "../app/store.js";
-import { composeDraftOf, type StoryComposeDraft } from "../compose/state.js";
+import { catchAtBoundary, runAction } from "../app/toasts.js";
+import { composeDraftOf } from "../compose/state.js";
 import { effectiveFocusedPartId } from "../story/state.js";
 import { promptFingerprint } from "./fingerprint.js";
-import type { ContextRuntime, ProjectionSnapshot } from "./state.js";
+import type { ProjectionInputs } from "./projection.js";
 
 /** A typed direction is projected this long after the last keystroke, so
  * typing never recomputes the request per key. */
@@ -29,18 +27,7 @@ export interface ContextActions {
   readonly setExpanded: (expanded: boolean) => void;
 }
 
-/** What the projection is built from. Two equal inputs give the same request. */
-interface Inputs {
-  readonly storyId: string;
-  readonly payload: StoryPayload;
-  readonly targetId: string | null;
-  readonly retakeId: string | null;
-  readonly instruction: string;
-  readonly images: StoryComposeDraft["images"];
-  readonly runtime: ContextRuntime;
-}
-
-function sameStructure(left: Inputs, right: Inputs): boolean {
+function sameStructure(left: ProjectionInputs, right: ProjectionInputs): boolean {
   return left.storyId === right.storyId
     && left.payload === right.payload
     && left.targetId === right.targetId
@@ -49,7 +36,7 @@ function sameStructure(left: Inputs, right: Inputs): boolean {
     && left.runtime === right.runtime;
 }
 
-function readInputs(state: AppState): Inputs | null {
+function readInputs(state: AppState): ProjectionInputs | null {
   const { route, story, context } = state;
   if (route.kind !== "story" || story.kind !== "loaded" || story.payload.id !== route.id || context.runtime === null) return null;
   const draft = composeDraftOf(state.compose, route.id);
@@ -64,44 +51,6 @@ function readInputs(state: AppState): Inputs | null {
     instruction: retake === null ? draft.direct : retake.text,
     images: draft.images,
     runtime: context.runtime
-  };
-}
-
-/** The next request as Continue (or a retake) would send it: the same
- * `continuationIntent` the send uses, and the same estimate the TUI meter reads. */
-function project(inputs: Inputs): ProjectionSnapshot {
-  const { runtime } = inputs.runtime;
-  const base = {
-    systemPrompt: runtime.systemPrompt,
-    defaultContinueDirection: runtime.activeWriting.defaultContinueDirection,
-    instruction: inputs.instruction,
-    assistantPrefill: runtime.assistantPrefill,
-    continuationPromptLayout: runtime.continuationPromptLayout,
-    contextWindow: runtime.contextWindow,
-    maxTokens: runtime.maxTokens,
-    remoteModelId: runtime.model,
-    draftImages: inputs.images.map((image) => image.attachment),
-    imageTokenStrategy: runtime.imageTokenStrategy
-  };
-  const lastId = inputs.payload.path.at(-1)?.id ?? null;
-  const context: NextRequestContext = inputs.retakeId !== null
-    ? { ...base, operation: "retake", targetId: inputs.retakeId }
-    : { ...base, operation: "continue", targetId: inputs.targetId ?? lastId };
-  const estimate = nextRequestEstimate(inputs.payload, context);
-  return {
-    storyId: inputs.storyId,
-    estimate,
-    operation: context.operation,
-    model: runtime.model,
-    growthTokens: estimateResponseGrowthTokens({
-      payload: inputs.payload,
-      maxOutputTokens: runtime.maxTokens,
-      requestTokens: estimate.tokens,
-      contextWindow: runtime.contextWindow
-    }),
-    contextWindow: runtime.contextWindow,
-    maxOutputTokens: runtime.maxTokens,
-    fingerprint: promptFingerprint(estimate.messages, inputs.runtime.route)
   };
 }
 
@@ -140,11 +89,12 @@ export function createContextActions(store: Store<AppState>): ContextActions {
 
   let lane: PromptTokenCountLane | null = null;
   let typingTimer: ReturnType<typeof setTimeout> | null = null;
-  let settled: Inputs | null = null;
+  let settled: ProjectionInputs | null = null;
   let lastConnection: unknown = null;
   let lastRouteStory: string | null = null;
   let lastBusy = false;
   let runtimeTicket = 0;
+  let projectNextRequest: typeof import("./projection.js").projectNextRequest | null = null;
 
   const clearTyping = (): void => {
     if (typingTimer !== null) clearTimeout(typingTimer);
@@ -175,6 +125,16 @@ export function createContextActions(store: Store<AppState>): ContextActions {
     }
   }
 
+  /** The request builder is large, and only the meter, the Facts and the request
+   * page show its result. It downloads when a story opens, not with the first load. */
+  async function loadProjection(): Promise<void> {
+    if (projectNextRequest !== null) return;
+    await catchAtBoundary(() => runAction(store, "Context meter", async () => {
+      ({ projectNextRequest } = await import("./projection.js"));
+    }));
+    if (lane !== null) onStoreChange();
+  }
+
   /** Projects the settled inputs (once per distinct input) and tells the lane. */
   function settle(): void {
     clearTyping();
@@ -184,9 +144,10 @@ export function createContextActions(store: Store<AppState>): ContextActions {
     lastBusy = busy;
     if (!busy) {
       const inputs = readInputs(state);
-      if (inputs !== null) {
+      if (inputs !== null && projectNextRequest !== null) {
         settled = inputs;
-        patch((context) => ({ ...context, projection: project(inputs) }));
+        const projection = projectNextRequest(inputs);
+        patch((context) => ({ ...context, projection }));
       }
     }
     lane?.notify();
@@ -202,6 +163,7 @@ export function createContextActions(store: Store<AppState>): ContextActions {
       lastConnection = state.connection;
       lastRouteStory = routeStory;
       void refreshRuntime();
+      void loadProjection();
     }
     if (routeStory === null) lastRouteStory = null;
 

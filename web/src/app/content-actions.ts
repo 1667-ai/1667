@@ -67,8 +67,9 @@ function createLazyFactChecks(store: Store<AppState>, deps: FactCheckActionDepen
     start: scope => invoke(actions => actions.start(scope)),
     show: () => invoke(actions => actions.show()),
     select: row => { void invoke(actions => actions.select(row)); },
-    // Only a loaded check can open the confirmation.
+    // Only a loaded check can open the confirmation or run.
     cancel: () => loaded?.cancel(),
+    stop: () => loaded?.stop() ?? false,
     confirm: async () => loaded?.confirm()
   };
 }

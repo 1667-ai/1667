@@ -21,6 +21,7 @@ import {
   execFileAsync
 } from "./release-install-script-fixture.js";
 import { ustarArchive } from "./ustar-fixture.js";
+import { startProgramWithEnvironment } from "./windows-environment-fixture.js";
 
 const WINDOWS_TARGET = "windows-x64" as const;
 const SOURCE_COMMIT = "0123456789abcdef0123456789abcdef01234567";
@@ -114,22 +115,32 @@ test("PowerShell Installer handles install, repeat, and upgrade cases", async (t
 
   const originalUserPath = await readRawUserPath();
   try {
-    await writeRawUserPath({
-      exists: true,
-      value: "%USERPROFILE%\\1667-preserved",
-      kind: "ExpandString"
-    });
-    await runInstaller(v1.url, installRoot, true);
-    const updatedUserPath = await readRawUserPath();
-    assert.equal(updatedUserPath.exists, true);
-    assert.equal(updatedUserPath.kind, "ExpandString");
-    const [preserved, registered, extra] = updatedUserPath.value.split(";");
-    assert.equal(preserved, "%USERPROFILE%\\1667-preserved");
-    assert.equal(extra, undefined);
-    assert.equal(
-      (await realpath(registered!)).toLowerCase(),
-      (await realpath(installRoot)).toLowerCase()
-    );
+    for (const shell of ["powershell.exe", "pwsh.exe"]) {
+      await writeRawUserPath({
+        exists: true,
+        value: "%USERPROFILE%\\1667-preserved",
+        kind: "ExpandString"
+      });
+      // Explorer is such a program. This one also never answers the message, and
+      // the installation must still end.
+      const program = await startProgramWithEnvironment(scratch);
+      try {
+        await runInstaller(v1.url, installRoot, { updatePath: true, shell });
+        const updatedUserPath = await readRawUserPath();
+        assert.equal(updatedUserPath.exists, true);
+        assert.equal(updatedUserPath.kind, "ExpandString");
+        const [preserved, registered, extra] = updatedUserPath.value.split(";");
+        assert.equal(preserved, "%USERPROFILE%\\1667-preserved");
+        assert.equal(extra, undefined);
+        assert.equal(
+          (await realpath(registered!)).toLowerCase(),
+          (await realpath(installRoot)).toLowerCase()
+        );
+        assert.equal(await program.pathAfterChange(), updatedUserPath.value, shell);
+      } finally {
+        await program.stop();
+      }
+    }
   } finally {
     await writeRawUserPath(originalUserPath);
   }
@@ -150,7 +161,7 @@ test("PowerShell Installer handles install, repeat, and upgrade cases", async (t
   await heldExit;
 
   const progressLog = path.join(scratch, "upgrade-progress.log");
-  const upgraded = await runInstaller(v2.url, installRoot, false, progressLog);
+  const upgraded = await runInstaller(v2.url, installRoot, { progressLog });
   assert.match(upgraded.stdout, /Installed 1667 1\.2\.4 \(stable\)/u);
   assert.equal(await installedVersion(installRoot), "1.2.4");
   assert.equal((await ownershipRecord(installRoot)).installationId, firstRecord.installationId);
@@ -355,9 +366,13 @@ Add-Type -Path $Source -OutputAssembly $Output -OutputType ConsoleApplication
 async function runInstaller(
   url: string,
   installRoot: string,
-  updatePath = false,
-  progressLog?: string
+  options: {
+    readonly updatePath?: boolean;
+    readonly progressLog?: string;
+    readonly shell?: string;
+  } = {}
 ) {
+  const { updatePath = false, progressLog, shell = "powershell.exe" } = options;
   const environment: NodeJS.ProcessEnv = {
     ...process.env,
     AI_1667_INSTALL_ROOT: installRoot
@@ -376,7 +391,7 @@ async function runInstaller(
   Add-Content -LiteralPath $env:AI_1667_PROGRESS_LOG -Value "$state|$Activity"
 }
 `;
-  return execFileAsync("powershell.exe", [
+  return execFileAsync(shell, [
     "-NoLogo",
     "-NoProfile",
     "-ExecutionPolicy",

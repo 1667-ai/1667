@@ -288,7 +288,7 @@ export class StoryService extends StoryServiceRuntime {
     input: unknown,
     signal: AbortSignal,
     options: import("./story-service-fact-consistency.js").FactConsistencyCheckOptions = {}
-  ): Promise<import("../shared/worker-protocol.js").WorkerOutput<"checkFactConsistency">> {
+  ): Promise<NonNullable<import("../shared/worker-protocol.js").WorkerOutput<"checkFactConsistency">>> {
     this.ensureOpen();
     return await this.storyFactConsistency.check(input, signal, options);
   }

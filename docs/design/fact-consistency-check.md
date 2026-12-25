@@ -263,6 +263,8 @@ One request for each part means a long story line costs real money and time.
 - Default the palette to the chapter command. Offer the story line command
   without making it the easy choice.
 - Show the part count and let the writer cancel before the run starts.
+- While the run is in progress, show the number of complete model requests.
+- Let the writer stop the run. A stopped run saves no findings.
 - Skip a part that has no applicable Fact State. It has nothing to contradict.
 
 ## Non-goals

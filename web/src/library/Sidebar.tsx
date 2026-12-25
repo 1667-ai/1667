@@ -39,9 +39,9 @@ export function Sidebar({ open, onClose }: { readonly open: boolean; readonly on
   const activeId = route.kind === "story" ? route.id : null;
   const visible = filterAndSort(stories, query);
   const searchRef = useRef<HTMLInputElement>(null);
-  // Esc stops whichever run exists: a generation, a chapter summary, or an Aside answer.
+  // Esc stops whichever run exists: a generation, a chapter summary, an Aside answer, or a Fact check.
   const stopGeneration = useCallback(
-    () => actions.generation.stop() || actions.chapters.stopSummary() || actions.aside.stop(),
+    () => actions.generation.stop() || actions.chapters.stopSummary() || actions.aside.stop() || actions.factCheck.stop(),
     [actions]
   );
   const openSearch = useCallback((): boolean => {

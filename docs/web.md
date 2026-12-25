@@ -339,6 +339,10 @@ contradicts a Fact. In the command palette, choose "check chapter against
 Facts" or "check story line against Facts". The page shows how many story parts
 and requests the check uses. Choose Check to start it.
 
+While the check runs, the bar shows how many requests are complete. To stop the
+check, choose Stop or press Esc. A stopped check saves no findings. The findings
+of the last complete check stay available.
+
 The Findings view lists each finding: the Fact, the quote, and the
 contradiction. Click a finding to go to its story part. Choose "show Fact
 findings" to open the last check again.

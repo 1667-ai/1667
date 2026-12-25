@@ -181,7 +181,8 @@ export interface WorkerMethodContract {
       scope: FactConsistencyScope;
       planToken: string;
     };
-    output: { run: FactConsistencyRun; payload: StoryPayload };
+    /** `null` when the writer stopped the check. */
+    output: { run: FactConsistencyRun; payload: StoryPayload } | null;
   };
   getFactConsistencyRun: {
     input: { storyId: string };
@@ -486,7 +487,9 @@ export type MutatingWorkerMethod =
   | "askAside" | "clearAside" | "asideSessionMutation" | "retakeAside" | "checkFactConsistency";
 
 export const STREAM_METHODS: ReadonlySet<WorkerMethod> = new Set([
-  "continueStory", "rewriteNode", "createSummaryTake", "askAside", "retakeAside"
+  "continueStory", "rewriteNode", "createSummaryTake", "askAside", "retakeAside",
+  // Streams progress, not text: see `FACT_CONSISTENCY_PROGRESS_MARK`.
+  "checkFactConsistency"
 ]);
 
 /** Provider-backed calls share the long generation deadline even when their
@@ -498,8 +501,7 @@ export const GENERATION_METHODS: ReadonlySet<WorkerMethod> = new Set([
   "compareTakes",
   "summarizeChapter",
   "suggestFactStates",
-  "factDependencies",
-  "checkFactConsistency"
+  "factDependencies"
 ]);
 
 export const PROVIDER_CHECK_METHODS: ReadonlySet<WorkerMethod> = new Set([

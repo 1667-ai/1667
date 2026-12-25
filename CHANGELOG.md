@@ -10,6 +10,10 @@ This file records notable changes to 1667. Product terms use the definitions in
   shows the name of each file that it changes. Before, a new Mac showed "command
   not found". To keep your profile as it is, set `AI_1667_SKIP_PATH_UPDATE=1`
   when you run the Shell Installer.
+- **On Windows, `1667.exe` works in each new PowerShell window after
+  installation.** The PowerShell Installer now tells Windows that `PATH`
+  changed. Before, a window that you opened from the Start menu could miss
+  `1667.exe` until you signed in again.
 - **The web UI tells you when no model is connected.** A new project writes
   sample text until you connect a model. The composer now shows this. Select
   **Connect a model** to open the Connection section of the settings.
@@ -35,6 +39,13 @@ This file records notable changes to 1667. Product terms use the definitions in
   settings to `low`, `medium`, or `high`.
 - **1667 shows the thoughts of a model in Ollama.** Before, the page showed
   "Waiting…" while the model wrote its thought.
+- **A Fact consistency check shows its progress, and you can stop it.** Before,
+  the web UI and the terminal UI showed no progress, and you could not stop a
+  check. Now you see how many model requests are complete. In the web UI, choose
+  **Stop** or press `Esc`. In the terminal UI, press `x` in the panel of the
+  check. A stopped check saves no findings.
+- **The web UI downloads less before it opens.** The first download is 13 KB
+  smaller. The list of keys and the context meter now load when you use them.
 
 ## 0.12.1-beta.1 - 2026-12-24
 

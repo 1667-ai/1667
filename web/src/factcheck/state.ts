@@ -6,8 +6,8 @@ import type { FactConsistencyRun, FactConsistencyScope } from "../../../shared/f
 /**
  * The Fact consistency check (#409 step 10h). A check goes through three
  * steps: the writer confirms what it will do (`confirm`), it runs (`running`,
- * a provider call that cannot be stopped, so it holds the story like any
- * other run), and its findings are kept (`findings`) for the panel's
+ * which holds the story like any other run and has the same Stop), and its
+ * findings are kept (`findings`) for the panel's
  * Findings view. The last run of a story is stored by the backend; `findings`
  * only holds the copy this tab loaded.
  */
@@ -24,6 +24,10 @@ export interface FactCheckConfirm {
 export interface FactCheckRunning {
   readonly storyId: string;
   readonly storyTitle: string;
+  readonly phase: "running" | "stopping";
+  /** Model requests: how many finished, of how many the plan has. */
+  readonly finished: number;
+  readonly total: number;
 }
 
 export interface FactCheckFindings {

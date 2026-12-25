@@ -9,8 +9,8 @@ function plural(count: number, word: string): string {
 
 /**
  * The Fact check's confirmation: what the check will read and how many model
- * requests it will send. Cancel runs nothing. Once the check runs, it cannot
- * be stopped, so this is the last point to back out (as in the TUI).
+ * requests it will send. Cancel runs nothing. The bar shows the run and its
+ * Stop.
  */
 export function FactCheckDialog() {
   const { store, actions } = useAppContext();

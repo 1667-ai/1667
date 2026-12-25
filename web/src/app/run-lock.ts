@@ -21,8 +21,8 @@ export const ASIDE_LOCKED_TOAST = "Aside is answering… Esc stops it first.";
 /** The story is being named: a provider call that cannot be stopped. */
 export const NAMING_LOCKED_TOAST = "Naming the story… Wait for it.";
 
-/** The Fact consistency check is running: a provider call that cannot be stopped. */
-export const CHECKING_LOCKED_TOAST = "Checking Facts… Wait for it.";
+/** The Fact consistency check is running. */
+export const CHECKING_LOCKED_TOAST = "Checking Facts… Esc stops it first.";
 
 export const UNSAVED_TOAST = "The last text is not saved yet. Retry or discard it first.";
 
@@ -71,5 +71,5 @@ export function runBusyToast(state: AppState, storyId: string): string | null {
   }
   const checking = state.factCheck.running;
   if (checking === null) return null;
-  return checking.storyId === storyId ? CHECKING_LOCKED_TOAST : `Already checking Facts in ${checking.storyTitle}. Wait for it.`;
+  return checking.storyId === storyId ? CHECKING_LOCKED_TOAST : `Already checking Facts in ${checking.storyTitle}. Esc stops it.`;
 }

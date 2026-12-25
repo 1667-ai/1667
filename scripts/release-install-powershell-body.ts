@@ -312,7 +312,29 @@ function Write-InstallRecord(
   }
 }
 
+# Explorer reads the user environment again only after a WM_SETTINGCHANGE message
+# for 'Environment'. Without that message, a console window from the Start menu
+# does not get the new Path until the next sign-in. .NET sends the message after
+# each change to a user variable. It waits at most one second for a window that
+# does not answer. The removal of a variable that does not exist sends the
+# message and changes no value.
+#
+# Do not write Path itself with this method, because it stores REG_SZ. Do not
+# declare SendMessageTimeout with Add-Type. Add-Type starts a compiler, which
+# some computers refuse.
+function Send-EnvironmentChange {
+  try {
+    # PowerShell converts $null to an empty string. PowerShell 7.5 and later then
+    # create the variable. [NullString] always removes it.
+    [Environment]::SetEnvironmentVariable(
+      'AI_1667_PATH_CHANGE', [NullString]::Value, [EnvironmentVariableTarget]::User)
+  } catch {
+    # The installation is complete. The next sign-in also applies the new Path.
+  }
+}
+
 function Add-UserPath([string]$Root) {
+  $changed = $false
   $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
   if ($null -eq $key) { Fail 'Could not open the user environment registry key.' }
   try {
@@ -333,10 +355,12 @@ function Add-UserPath([string]$Root) {
         'Path',
         (($parts + $Root) -join ';'),
         [Microsoft.Win32.RegistryValueKind]::ExpandString)
+      $changed = $true
     }
   } finally {
     $key.Dispose()
   }
+  if ($changed) { Send-EnvironmentChange }
   if (-not (($env:Path.Split(';', [StringSplitOptions]::RemoveEmptyEntries)) |
       Where-Object { $_.TrimEnd('\\') -ieq $Root })) {
     $env:Path = "$Root;$env:Path"
