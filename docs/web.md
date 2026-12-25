@@ -99,6 +99,8 @@ Use the row **On this computer** in the settings:
   it again, select **Start** below the composer.
 - To use a different model, select **Change model**. The first model stays on
   until the download of the second model is complete.
+- To use the model that runs in a second project, open the settings of that
+  project. Then select **Use in this project**.
 - To release the disk space, turn the model off. Then select **Delete**.
 
 To write with a different provider, turn the local model off. Then change the

@@ -184,6 +184,11 @@ export async function createLocalModelService(directory: string): Promise<LocalM
       const model = catalog.models.find((candidate) => candidate.id === command.modelId);
       if (model === undefined) return;
       if (command.action === "delete") return await deleteModel(model);
+      // It runs for another project. This one only has to connect.
+      if (running === model) {
+        begin(ready(model, true), async () => {});
+        return;
+      }
       begin(
         { kind: "downloading", modelId: model.id, receivedBytes: 0, totalBytes: model.bytes, bytesPerSecond: 0 },
         (signal, show) => startModel(model, true, signal, show)

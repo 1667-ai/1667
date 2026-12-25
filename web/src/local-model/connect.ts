@@ -23,7 +23,8 @@ export async function connectLocalModel(
   const view = await retryWhenBusy(() => api.getSettings());
   if (!view.editable) throw new Error("the settings of this project cannot change.");
   const llamaCpp = SETTINGS_PROVIDER_CHOICES.find((choice) => choice.id === "llama-cpp")!;
-  let edit: SettingsEdit = { draft: settingsTextDraftForView(view), secrets: {} };
+  // Prose can have a Generation Profile of its own.
+  let edit: SettingsEdit = { draft: settingsTextDraftForView(view, view.document.routing.prose), secrets: {} };
   const { baseUrl, model } = edit.draft.generation;
   // A model that was off and starts again keeps what the writer changed.
   if (baseUrl !== endpoint.baseUrl || model !== endpoint.model) {

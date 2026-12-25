@@ -188,14 +188,19 @@ test("one button downloads a model, runs it, and Continue writes with it, also a
   killed.child.kill("SIGKILL");
   await killed.exit;
   expect(await answers(files.port)).toBeTrue();
-  const again = await spawnWeb(args, env);
+  // Here it runs for a second project, which connects with one more click.
+  const again = await spawnWeb(["--data", `${project.dataDir}-2`, "--port", "0", "--no-open"], env);
   const second = await openTestPage(browser, { viewport: { width: 1100, height: 760 } });
   second.setDefaultTimeout(10_000);
   await second.goto(again.url);
-  await second.getByRole("button", { name: /^Settings/ }).click();
+  await second.getByRole("button", { name: "New story" }).click();
+  await second.getByRole("button", { name: "Connect a model" }).click();
   await second.getByText("Large Model is ready").waitFor();
-  await second.getByText("Large Model is ready").scrollIntoViewIfNeeded();
-  await screenshot(second, "6-restarted");
+  await screenshot(second, "6-second-project");
+  await second.getByRole("button", { name: "Use in this project" }).click();
+  await second.getByText("The model is ready. 1667 writes with it now.").waitFor();
+  await second.getByRole("button", { name: "Use in this project" }).waitFor({ state: "detached" });
+  await second.getByRole("button", { name: "Dismiss" }).click();
   expect(files.ranges.length).toBe(2);
 
   // A model that stopped by itself is one click away, where the writer writes.

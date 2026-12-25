@@ -1,17 +1,18 @@
 import { useState, type ReactNode } from "react";
 import type { LocalModelChoice, LocalModelCommand, LocalModelStatus } from "../../../shared/local-model.js";
+import type { GenerationSettings } from "../../../shared/types.js";
 import { Row } from "../settings/SettingsFields.js";
 import { Modal } from "../ui/Modal.js";
 import { isDownloaded, phaseText, useLocalModel } from "./local-model.js";
 
 /** The first row of the Connection settings: a model for a writer who has no
  * account and no model server. */
-export function LocalModelRow() {
+export function LocalModelRow({ prose }: { readonly prose: GenerationSettings }) {
   const { status, send } = useLocalModel();
   if (status === null || status.phase.kind === "unsupported") return null;
   return (
     <Row label="On this computer" labelId="settings-local-model" hint={hint(status)}>
-      <Controls status={status} send={send} />
+      <Controls status={status} send={send} prose={prose} />
     </Row>
   );
 }
@@ -36,7 +37,10 @@ interface ControlsProps {
   readonly send: (command: LocalModelCommand) => void;
 }
 
-function Controls({ status, send }: ControlsProps): ReactNode {
+/** `prose` is what the saved settings of this project write with. */
+type ProjectProps = ControlsProps & { readonly prose: GenerationSettings };
+
+function Controls({ status, send, prose }: ProjectProps): ReactNode {
   const { phase } = status;
   switch (phase.kind) {
     case "off":
@@ -54,7 +58,7 @@ function Controls({ status, send }: ControlsProps): ReactNode {
     case "choose":
       return <Choices status={status} send={send} />;
     case "ready":
-      return <Ready status={status} send={send} />;
+      return <Ready status={status} send={send} prose={prose} />;
     case "unsupported":
       return null;
     default:
@@ -70,13 +74,20 @@ function Controls({ status, send }: ControlsProps): ReactNode {
   }
 }
 
-function Ready({ status, send }: ControlsProps) {
+function Ready({ status, send, prose }: ProjectProps) {
   const [changing, setChanging] = useState(false);
   const model = status.choices.find((choice) => choice.id === status.running);
+  if (model === undefined) return null;
+  const connected = prose.baseUrl === status.baseUrl && prose.model === model.id;
   return (
     <>
       <div className="settings-input-line">
-        <span className="settings-static">{model?.name} is ready</span>
+        <span className="settings-static">{model.name} is ready</span>
+        {!connected && (
+          <button type="button" className="btn btn-primary btn-small" onClick={() => send({ action: "use", modelId: model.id })}>
+            Use in this project
+          </button>
+        )}
         <button type="button" className="btn btn-small" aria-expanded={changing} onClick={() => setChanging(!changing)}>
           Change model
         </button>
