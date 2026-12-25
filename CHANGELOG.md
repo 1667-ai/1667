@@ -5,6 +5,8 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.12.1-beta.2 - 2026-12-25
+
 - **The web UI can download a free model and run it on your computer.** Before,
   a new writer needed an account with a provider or a different program, such as
   Ollama. In the Connection settings, select **Use a free model on this
