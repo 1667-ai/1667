@@ -83,16 +83,18 @@ function Ready({ status, send, prose }: ProjectProps) {
     <>
       <div className="settings-input-line">
         <span className="settings-static">{model.name} is ready</span>
-        {!connected && (
-          <button type="button" className="btn btn-primary btn-small" onClick={() => send({ action: "use", modelId: model.id })}>
-            Use in this project
-          </button>
-        )}
         <button type="button" className="btn btn-small" aria-expanded={changing} onClick={() => setChanging(!changing)}>
           Change model
         </button>
         <button type="button" className="btn btn-small" onClick={() => send({ action: "stop" })}>Turn off</button>
       </div>
+      {!connected && (
+        <div className="settings-input-line">
+          <button type="button" className="btn btn-primary" onClick={() => send({ action: "use", modelId: model.id })}>
+            Use in this project
+          </button>
+        </div>
+      )}
       {changing && <Choices status={status} send={send} />}
     </>
   );

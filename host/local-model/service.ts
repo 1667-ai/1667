@@ -12,7 +12,7 @@ import {
   listDevices,
   servedModel,
   startModelServer,
-  stopAbandonedServer,
+  stopRecordedServer,
   unpackEngine,
   type EngineDevice,
   type ModelServer
@@ -85,10 +85,21 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     return { kind: devices === null ? "off" : "choose" };
   }
 
+  /** Stops the model, also when another 1667 started it: there is one model
+   * for the whole computer, and the last command counts. */
   async function stopServer(): Promise<void> {
     running = null;
-    await server?.stop();
-    server = null;
+    if (server !== null) {
+      await server.stop();
+      server = null;
+    } else if (await servesOurModel()) {
+      await stopRecordedServer(ownerFile, false);
+    }
+  }
+
+  async function servesOurModel(): Promise<boolean> {
+    const served = await servedModel(catalog.port);
+    return catalog.models.some(({ id }) => id === served);
   }
 
   async function prepareEngine(signal: AbortSignal, show: (next: LocalModelPhase) => void): Promise<string> {
@@ -118,11 +129,11 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     const progress = downloadProgress(model, show);
     await downloadFile(model, modelFile(model), progress, signal);
     show({ kind: "starting", modelId: model.id });
-    await stopServer();
     // A second `1667 web` shares the server of the first one. A server whose
     // 1667 was killed has nobody to stop it, so this run replaces it.
-    let served = await servedModel(catalog.port);
-    if (catalog.models.some(({ id }) => id === served) && await stopAbandonedServer(ownerFile)) served = null;
+    if (server !== null || await servedModel(catalog.port) !== model.id) await stopServer();
+    else await stopRecordedServer(ownerFile, true);
+    const served = await servedModel(catalog.port);
     if (served !== null && served !== model.id) {
       throw new Error(`Another program uses port ${catalog.port}. Close it, then try again.`);
     }
@@ -232,7 +243,8 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     close: async () => {
       current?.abort();
       await queue;
-      await stopServer();
+      // The model of another 1667 stays on.
+      await server?.stop();
     }
   };
 }

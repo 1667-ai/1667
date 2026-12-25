@@ -31,7 +31,7 @@ export interface ModelServerOptions {
   readonly port: number;
   readonly contextTokens: number;
   readonly logFile: string;
-  /** Names this process and the server, for `stopAbandonedServer`. */
+  /** Names this process and the server, for `stopRecordedServer`. */
   readonly ownerFile: string;
   readonly signal: AbortSignal;
 }
@@ -135,9 +135,10 @@ export async function startModelServer(options: ModelServerOptions): Promise<Mod
   };
 }
 
-/** Stops the server that `ownerFile` names if the 1667 that started it is
- * gone. Call it only while a server answers, so the number is still its own. */
-export async function stopAbandonedServer(ownerFile: string): Promise<boolean> {
+/** Stops the server that `ownerFile` names, or with `onlyAbandoned` only if the
+ * 1667 that started it is gone. Call it only while the server answers, so the
+ * number is still its own. */
+export async function stopRecordedServer(ownerFile: string, onlyAbandoned: boolean): Promise<boolean> {
   let ids: { owner?: unknown; server?: unknown };
   try {
     ids = JSON.parse(await readFile(ownerFile, "utf8")) as typeof ids;
@@ -145,7 +146,7 @@ export async function stopAbandonedServer(ownerFile: string): Promise<boolean> {
     return false;
   }
   if (typeof ids.owner !== "number" || typeof ids.server !== "number") return false;
-  if (isAlive(ids.owner) || !isAlive(ids.server)) return false;
+  if ((onlyAbandoned && isAlive(ids.owner)) || !isAlive(ids.server)) return false;
   process.kill(ids.server);
   for (let wait = 0; wait < 50 && isAlive(ids.server); wait += 1) {
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -207,5 +208,8 @@ async function run(program: string, args: readonly string[]): Promise<string> {
     child.once("close", resolve);
   });
   if (code === 0) return stdout;
+  if (/GLIBC(?:XX)?_\d/u.test(stderr)) {
+    throw new Error("This Linux system is too old for a local model. It must be as new as Ubuntu 24.04.");
+  }
   throw new Error(`${path.basename(program)} ended with code ${code}. ${stderr.trim().slice(-300)}`);
 }

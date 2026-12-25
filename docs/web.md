@@ -81,7 +81,7 @@ Continue writes with it.
 
 | Model | Download | Use it on |
 | --- | --- | --- |
-| Gemma 4 E2B | 3.3 GB | Each computer that 1667 supports |
+| Gemma 4 E2B | 3.3 GB | A computer with 8 GB of memory or more |
 | Gemma 4 12B | 7.0 GB | A graphics card with 12 GB, or a Mac with 16 GB |
 
 Without a graphics card, Gemma 4 12B can take some minutes for one story part.
@@ -96,7 +96,8 @@ The local model starts and stops with `1667 web`. The TUI cannot start it.
 Use the row **On this computer** in the settings:
 
 - To stop the local model and release its memory, select **Turn off**. To start
-  it again, select **Start** below the composer.
+  it again, select **Start** below the composer. All open projects share one
+  local model. Thus, **Turn off** stops it for each of them.
 - To use a different model, select **Change model**. The first model stays on
   until the download of the second model is complete.
 - To use the model that runs in a second project, open the settings of that
@@ -127,7 +128,13 @@ the local model does not start, read this file.
 The local model uses the address `http://127.0.0.1:16670/v1`. Other computers
 cannot reach it. Other programs on your computer can use it while it runs.
 
+### Systems without a local model
+
 On a Mac with an Intel processor, the row **On this computer** does not appear.
+
+On Linux, the local model needs a newer system than 1667 does. An x64 system
+must be as new as Ubuntu 22.04. An Arm system must be as new as Ubuntu 24.04. On
+an older system, 1667 shows an error before you select a model.
 
 ## Keep the web UI private
 

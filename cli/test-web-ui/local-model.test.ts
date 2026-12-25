@@ -226,15 +226,22 @@ test("one button downloads a model, runs it, and Continue writes with it, also a
   await second.getByRole("button", { name: "Cancel" }).click();
   await second.getByText("Large Model is ready").waitFor();
 
-  await second.getByRole("button", { name: "Turn off" }).click();
+  // The first project opens again beside it, and shares the one model. There,
+  // Turn off stops it for both.
+  const beside = await spawnWeb(args, env);
+  const first = await openTestPage(browser, { viewport: { width: 1100, height: 760 } });
+  first.setDefaultTimeout(10_000);
+  await first.goto(beside.url);
+  await first.getByRole("button", { name: /^Settings/ }).click();
+  await first.getByRole("button", { name: "Turn off" }).click();
   await until(async () => !await answers(files.port));
-  await second.getByRole("button", { name: "Start Large Model" }).waitFor();
-  await screenshot(second, "8-turned-off");
+  await first.getByRole("button", { name: "Start Large Model" }).waitFor();
+  await screenshot(first, "8-turned-off");
   expect((await readdir(path.join(folder, "models"))).toSorted()).toEqual(["large.gguf", "small.gguf.part"]);
   for (const name of ["Large Model", "Small Model"]) {
-    await second.getByRole("button", { name: `Delete ${name}` }).click();
-    await second.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
-    await second.getByRole("button", { name: `Delete ${name}` }).waitFor({ state: "detached" });
+    await first.getByRole("button", { name: `Delete ${name}` }).click();
+    await first.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+    await first.getByRole("button", { name: `Delete ${name}` }).waitFor({ state: "detached" });
   }
   expect(await readdir(path.join(folder, "models"))).toEqual([]);
   await second.keyboard.press("Escape");
