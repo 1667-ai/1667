@@ -3,7 +3,9 @@ import { ServiceError } from "../server/errors.js";
 import { readJsonBody } from "../server/http.js";
 import type { Route, RouteResponse } from "./web-server.js";
 
-const UNSUPPORTED: LocalModelStatus = { phase: { kind: "unsupported" }, choices: [], device: null };
+const UNSUPPORTED: LocalModelStatus = {
+  phase: { kind: "unsupported" }, choices: [], running: null, baseUrl: "", device: null
+};
 
 function json(status: number, value: unknown): RouteResponse {
   return { status, contentType: "application/json; charset=utf-8", body: JSON.stringify(value) };
@@ -26,7 +28,11 @@ export const localModelRoute: Route = {
         return json(error instanceof ServiceError ? error.status : 500, { error: "Invalid command." });
       }
       if (command === null) return json(400, { error: "Invalid command." });
-      service.run(command);
+      try {
+        await service.run(command);
+      } catch (error) {
+        return json(409, { error: error instanceof Error ? error.message : String(error) });
+      }
     }
     return json(200, await service.status());
   }

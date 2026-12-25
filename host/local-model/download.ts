@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, open, rename, stat, statfs, truncate, unlink } from "node:fs/promises";
+import { mkdir, open, rename, rm, stat, statfs, truncate, unlink } from "node:fs/promises";
 import path from "node:path";
 import type { PinnedFile } from "./catalog.js";
 
@@ -12,6 +12,20 @@ const STALL_MS = 30_000;
 
 export async function hasFile(target: string, bytes: number): Promise<boolean> {
   return await fileSize(target) === bytes;
+}
+
+/** The size of the file, or of the part that a lost download left. */
+export async function storedBytes(target: string): Promise<number> {
+  return await fileSize(target) || await fileSize(partOf(target));
+}
+
+export async function deleteFile(target: string): Promise<void> {
+  await rm(target, { force: true });
+  await rm(partOf(target), { force: true });
+}
+
+function partOf(target: string): string {
+  return `${target}.part`;
 }
 
 /**
@@ -27,7 +41,7 @@ export async function downloadFile(
 ): Promise<void> {
   if (await hasFile(target, file.bytes)) return;
   await mkdir(path.dirname(target), { recursive: true });
-  const part = `${target}.part`;
+  const part = partOf(target);
   let received = await fileSize(part);
   if (received > file.bytes) {
     await truncate(part, 0);

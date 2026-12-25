@@ -11,6 +11,7 @@ export async function callLocalModel(
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     ...(command === undefined ? {} : { body: JSON.stringify(command) })
   });
+  if (response.status === 409) throw new Error((await response.json() as { error: string }).error);
   if (!response.ok) throw new Error(`1667 web: /api/local-model returned ${response.status}`);
   return await response.json() as LocalModelStatus;
 }

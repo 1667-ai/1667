@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { callLocalModel } from "../../../client/local-model-api.js";
-import type { LocalModelCommand, LocalModelStatus } from "../../../shared/local-model.js";
+import type { LocalModelChoice, LocalModelCommand, LocalModelStatus } from "../../../shared/local-model.js";
 import type { AppActions } from "../app/actions.js";
 import { useAppContext } from "../app/context.js";
 import type { AppState } from "../app/state.js";
@@ -25,34 +25,41 @@ interface App {
 
 export function useLocalModel(): {
   readonly status: LocalModelStatus | null;
-  readonly send: (command: LocalModelCommand) => void;
+  /** Sends a command, or without one reads the status again. */
+  readonly send: (command?: LocalModelCommand) => void;
 } {
   const app = useAppContext();
   const status = useStore(cell, (state) => state);
   const connected = useStore(app.store, (state) => state.connection.kind === "connected");
   useEffect(() => { if (connected) void follow(app); }, [app, connected]);
-  return { status, send: (command) => { void follow(app, command); } };
+  const send = useCallback((command?: LocalModelCommand) => { void follow(app, command); }, [app]);
+  return { status, send };
 }
 
-/** Sends a command, if any, then reads the status until nothing moves. */
+/** Sends a command, if any, then reads the status until nothing moves. One
+ * call at a time does the reading, so a model gets connected once. */
 async function follow(app: App, command?: LocalModelCommand): Promise<void> {
   try {
     await read(app, command);
     if (polling) return;
     polling = true;
     try {
-      while (MOVING.has(cell.get()?.phase.kind ?? "off")) {
-        await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-        await read(app);
+      for (;;) {
+        const phase = cell.get()?.phase;
+        if (phase !== undefined && MOVING.has(phase.kind)) {
+          await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+          await read(app);
+        } else if (phase?.kind === "ready" && phase.connect) {
+          const { connectLocalModel } = await import("./connect.js");
+          await connectLocalModel(app.store, app.actions, phase.endpoint);
+          await read(app, { action: "connected" });
+        } else {
+          return;
+        }
       }
     } finally {
       polling = false;
     }
-    const phase = cell.get()?.phase;
-    if (phase?.kind !== "ready" || !phase.connect) return;
-    const { connectLocalModel } = await import("./connect.js");
-    await connectLocalModel(app.store, app.actions, phase.endpoint);
-    await read(app, { action: "connected" });
   } catch (error) {
     // The connection screens report a server that went away.
     if (app.store.get().connection.kind === "connected") {
@@ -66,6 +73,10 @@ async function read(app: App, command?: LocalModelCommand): Promise<void> {
   if (connection.kind !== "connected" || connection.token === undefined) return;
   const status = await callLocalModel(fetch, connection.token, command);
   cell.set(() => status);
+}
+
+export function isDownloaded(choice: LocalModelChoice): boolean {
+  return choice.storedBytes === choice.downloadBytes;
 }
 
 /** One line for work that runs now, or null. */

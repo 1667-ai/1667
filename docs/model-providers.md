@@ -749,6 +749,10 @@ Settings contains these provider choices:
 - ChatGPT plan
 - Claude plan
 
+The web UI can also download a model and run it on your computer. See
+[Use a local model](web.md#use-a-local-model). 1667 then sets the **llama.cpp**
+provider for you.
+
 Use **OpenAI** for the official OpenAI endpoint. Use **OpenAI-compatible** for
 OpenRouter and other compatible chat endpoints. Use **OpenAI-compatible text**
 for an endpoint that implements `POST /v1/completions`.

@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
-import type { LocalModelCommand, LocalModelStatus } from "../../../shared/local-model.js";
+import { useState, type ReactNode } from "react";
+import type { LocalModelChoice, LocalModelCommand, LocalModelStatus } from "../../../shared/local-model.js";
 import { Row } from "../settings/SettingsFields.js";
-import { phaseText, useLocalModel } from "./local-model.js";
+import { Modal } from "../ui/Modal.js";
+import { isDownloaded, phaseText, useLocalModel } from "./local-model.js";
 
 /** The first row of the Connection settings: a model for a writer who has no
  * account and no model server. */
@@ -30,10 +31,13 @@ function hint({ phase, device }: LocalModelStatus): string | null {
   }
 }
 
-function Controls(
-  { status, send }: { readonly status: LocalModelStatus; readonly send: (command: LocalModelCommand) => void }
-): ReactNode {
-  const { phase, choices } = status;
+interface ControlsProps {
+  readonly status: LocalModelStatus;
+  readonly send: (command: LocalModelCommand) => void;
+}
+
+function Controls({ status, send }: ControlsProps): ReactNode {
+  const { phase } = status;
   switch (phase.kind) {
     case "off":
     case "failed":
@@ -48,26 +52,9 @@ function Controls(
         </>
       );
     case "choose":
-      return choices.map((choice) => (
-        <div key={choice.id} className="settings-input-line">
-          <button
-            type="button"
-            className={`btn${choice.suggested ? " btn-primary" : ""}`}
-            onClick={() => send({ action: "use", modelId: choice.id })}
-          >
-            {choice.downloaded ? `Start ${choice.name}` : `Download ${choice.name} (${gigabytes(choice.downloadBytes)} GB)`}
-          </button>
-          <span className="settings-hint">{choice.suggested ? `Suggested. ${choice.note}` : choice.note}</span>
-        </div>
-      ));
+      return <Choices status={status} send={send} />;
     case "ready":
-      return (
-        <div className="settings-input-line">
-          <span className="settings-static">{choices.find((choice) => choice.id === phase.modelId)?.name} is ready</span>
-          <button type="button" className="btn btn-small" onClick={() => send({ action: "check" })}>Change model</button>
-          <button type="button" className="btn btn-small" onClick={() => send({ action: "stop" })}>Turn off</button>
-        </div>
-      );
+      return <Ready status={status} send={send} />;
     case "unsupported":
       return null;
     default:
@@ -77,10 +64,80 @@ function Controls(
           {phase.kind === "downloading" && (
             <progress aria-label="Download" max={phase.totalBytes} value={phase.receivedBytes} />
           )}
-          <button type="button" className="btn btn-small" onClick={() => send({ action: "stop" })}>Cancel</button>
+          <button type="button" className="btn btn-small" onClick={() => send({ action: "cancel" })}>Cancel</button>
         </div>
       );
   }
+}
+
+function Ready({ status, send }: ControlsProps) {
+  const [changing, setChanging] = useState(false);
+  const model = status.choices.find((choice) => choice.id === status.running);
+  return (
+    <>
+      <div className="settings-input-line">
+        <span className="settings-static">{model?.name} is ready</span>
+        <button type="button" className="btn btn-small" aria-expanded={changing} onClick={() => setChanging(!changing)}>
+          Change model
+        </button>
+        <button type="button" className="btn btn-small" onClick={() => send({ action: "stop" })}>Turn off</button>
+      </div>
+      {changing && <Choices status={status} send={send} />}
+    </>
+  );
+}
+
+/** Every model but the one that runs. */
+function Choices({ status, send }: ControlsProps) {
+  const [deleting, setDeleting] = useState<LocalModelChoice | null>(null);
+  return (
+    <>
+      {status.choices.filter((choice) => choice.id !== status.running).map((choice) => (
+        <div key={choice.id} className="settings-input-line">
+          <button
+            type="button"
+            className={`btn${choice.suggested ? " btn-primary" : ""}`}
+            onClick={() => send({ action: "use", modelId: choice.id })}
+          >
+            {isDownloaded(choice)
+              ? `Start ${choice.name}`
+              : `Download ${choice.name} (${gigabytes(choice.downloadBytes - choice.storedBytes)} GB)`}
+          </button>
+          {choice.storedBytes > 0 && (
+            <button
+              type="button"
+              className="btn btn-small"
+              aria-label={`Delete ${choice.name}`}
+              title="Delete the download from this computer"
+              onClick={() => setDeleting(choice)}
+            >
+              Delete
+            </button>
+          )}
+          <span className="settings-hint">{choice.suggested ? `Suggested. ${choice.note}` : choice.note}</span>
+        </div>
+      ))}
+      {deleting !== null && (
+        <Modal onCancel={() => setDeleting(null)} ariaLabel="Delete model">
+          <h2>Delete model</h2>
+          <p className="modal-status">
+            Delete {deleting.name} from this computer? This frees {gigabytes(deleting.storedBytes)} GB. You can
+            download it again.
+          </p>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" title="Cancel (Esc)" autoFocus onClick={() => setDeleting(null)}>Cancel</button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => { setDeleting(null); send({ action: "delete", modelId: deleting.id }); }}
+            >
+              Delete
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
 }
 
 function progressText(phase: Extract<LocalModelStatus["phase"], { kind: "downloading" }>): string {

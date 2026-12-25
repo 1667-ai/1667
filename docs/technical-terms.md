@@ -128,6 +128,7 @@ read_when:
 | mass map | A map that shows all takes |
 | lane | One two-column track in the tree map that one story line owns while the line is alive |
 | provider | A local or hosted service that supplies a language model |
+| local model | A model that 1667 downloads and runs on your computer |
 | Text Completions | The provider protocol that sends one text prompt and receives one text continuation |
 | prompt format | The rule that converts a provider-neutral request into one text prompt |
 | continuation prompt layout | The rule that places continuation instructions around story history |

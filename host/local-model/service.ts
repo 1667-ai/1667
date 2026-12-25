@@ -6,7 +6,7 @@ import type {
   LocalModelStatus
 } from "../../shared/local-model.js";
 import { loadLocalModelCatalog, type CatalogModel, type LocalModelCatalog } from "./catalog.js";
-import { downloadFile, hasFile } from "./download.js";
+import { deleteFile, downloadFile, hasFile, storedBytes } from "./download.js";
 import {
   findEngine,
   listDevices,
@@ -25,7 +25,8 @@ import {
  */
 export interface LocalModelService {
   status(): Promise<LocalModelStatus>;
-  run(command: LocalModelCommand): void;
+  /** Starts the work and returns. Only a deletion is done when it returns. */
+  run(command: LocalModelCommand): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -39,8 +40,12 @@ export async function createLocalModelService(directory: string): Promise<LocalM
   const ownerFile = path.join(directory, "server.json");
   const modelFile = (model: CatalogModel): string => path.join(directory, "models", model.fileName);
 
+  const baseUrl = `http://127.0.0.1:${catalog.port}/v1`;
+
   let phase: LocalModelPhase = { kind: catalog.engine === null ? "unsupported" : "off" };
   let devices: readonly EngineDevice[] | null = null;
+  /** The model that answers. `server` is null when another 1667 runs it. */
+  let running: CatalogModel | null = null;
   let server: ModelServer | null = null;
   let current: AbortController | null = null;
   let queue: Promise<void> = Promise.resolve();
@@ -63,6 +68,27 @@ export async function createLocalModelService(directory: string): Promise<LocalM
         show({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
       }
     });
+  }
+
+  function ready(model: CatalogModel, connect: boolean): LocalModelPhase {
+    return {
+      kind: "ready",
+      modelId: model.id,
+      connect,
+      endpoint: { baseUrl, model: model.id, contextTokens: catalog.contextTokens }
+    };
+  }
+
+  /** What the writer sees when no work runs. */
+  function rest(): LocalModelPhase {
+    if (running !== null) return ready(running, false);
+    return { kind: devices === null ? "off" : "choose" };
+  }
+
+  async function stopServer(): Promise<void> {
+    running = null;
+    await server?.stop();
+    server = null;
   }
 
   async function prepareEngine(signal: AbortSignal, show: (next: LocalModelPhase) => void): Promise<string> {
@@ -92,16 +118,15 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     const progress = downloadProgress(model, show);
     await downloadFile(model, modelFile(model), progress, signal);
     show({ kind: "starting", modelId: model.id });
-    await server?.stop();
-    server = null;
+    await stopServer();
     // A second `1667 web` shares the server of the first one. A server whose
     // 1667 was killed has nobody to stop it, so this run replaces it.
-    let running = await servedModel(catalog.port);
-    if (catalog.models.some(({ id }) => id === running) && await stopAbandonedServer(ownerFile)) running = null;
-    if (running !== null && running !== model.id) {
+    let served = await servedModel(catalog.port);
+    if (catalog.models.some(({ id }) => id === served) && await stopAbandonedServer(ownerFile)) served = null;
+    if (served !== null && served !== model.id) {
       throw new Error(`Another program uses port ${catalog.port}. Close it, then try again.`);
     }
-    if (running === null) {
+    if (served === null) {
       const started = await startModelServer({
         program,
         modelFile: modelFile(model),
@@ -116,23 +141,29 @@ export async function createLocalModelService(directory: string): Promise<LocalM
       void started.died.then(() => {
         if (server !== started) return;
         server = null;
-        phase = { kind: "failed", message: "The model stopped. Start it again." };
+        stopped();
       });
     }
+    running = model;
     await writeFile(stateFile, JSON.stringify({ modelId: model.id }));
-    show({
-      kind: "ready",
-      modelId: model.id,
-      connect,
-      endpoint: {
-        baseUrl: `http://127.0.0.1:${catalog.port}/v1`,
-        model: model.id,
-        contextTokens: catalog.contextTokens
-      }
-    });
+    show(ready(model, connect));
   }
 
-  function run(command: LocalModelCommand): void {
+  function stopped(): void {
+    running = null;
+    if (phase.kind === "ready") phase = { kind: "failed", message: "The model stopped. Start it again." };
+  }
+
+  async function deleteModel(model: CatalogModel): Promise<void> {
+    // A server that stops still holds its file.
+    if (phase.kind !== "downloading" && phase.kind !== "starting") await queue;
+    if (running === model || ("modelId" in phase && phase.modelId === model.id)) {
+      throw new Error(`1667 uses ${model.name} now. Turn it off first.`);
+    }
+    await deleteFile(modelFile(model));
+  }
+
+  async function run(command: LocalModelCommand): Promise<void> {
     if (phase.kind === "unsupported") return;
     if (command.action === "connected") {
       if (phase.kind === "ready") phase = { ...phase, connect: false };
@@ -141,22 +172,27 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     if (command.action === "check") {
       begin({ kind: "checking", receivedBytes: 0, totalBytes: catalog.engine?.bytes ?? 0 }, async (signal, show) => {
         await prepareEngine(signal, show);
-        show({ kind: "choose" });
+        show(rest());
       });
       return;
     }
-    if (command.action === "use") {
+    if (command.action === "cancel") {
+      begin(rest(), async (_signal, show) => show(rest()));
+      return;
+    }
+    if (command.action === "use" || command.action === "delete") {
       const model = catalog.models.find((candidate) => candidate.id === command.modelId);
       if (model === undefined) return;
+      if (command.action === "delete") return await deleteModel(model);
       begin(
         { kind: "downloading", modelId: model.id, receivedBytes: 0, totalBytes: model.bytes, bytesPerSecond: 0 },
         (signal, show) => startModel(model, true, signal, show)
       );
       return;
     }
-    begin({ kind: "off" }, async () => {
-      await server?.stop();
-      server = null;
+    running = null;
+    begin(rest(), async () => {
+      await stopServer();
       await rm(stateFile, { force: true });
     });
   }
@@ -171,15 +207,19 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     run,
     status: async () => {
       const suggested = suggestModel(catalog, devices ?? []);
+      // The other 1667 that runs the model can close at any time.
+      if (phase.kind === "ready" && server === null && await servedModel(catalog.port) === null) stopped();
       return {
         phase,
+        running: running?.id ?? null,
+        baseUrl,
         device: devices === null ? null : deviceText(devices),
         choices: await Promise.all(catalog.models.map(async (model) => ({
           id: model.id,
           name: model.name,
           note: model.note,
           downloadBytes: model.bytes,
-          downloaded: await hasFile(modelFile(model), model.bytes),
+          storedBytes: await storedBytes(modelFile(model)),
           suggested: model.id === suggested
         })))
       };
@@ -187,8 +227,7 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     close: async () => {
       current?.abort();
       await queue;
-      await server?.stop();
-      server = null;
+      await stopServer();
     }
   };
 }

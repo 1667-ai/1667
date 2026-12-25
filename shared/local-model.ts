@@ -8,8 +8,9 @@ export interface LocalModelChoice {
   /** One line that helps the writer to choose. */
   readonly note: string;
   readonly downloadBytes: number;
-  /** The file is complete on this computer. */
-  readonly downloaded: boolean;
+  /** How much of the file is on this computer. A canceled download keeps its
+   * part and continues from there. */
+  readonly storedBytes: number;
   /** The one that fits this computer best. */
   readonly suggested: boolean;
 }
@@ -48,6 +49,10 @@ export type LocalModelPhase =
 export interface LocalModelStatus {
   readonly phase: LocalModelPhase;
   readonly choices: readonly LocalModelChoice[];
+  /** The model that answers now, also while another one downloads. */
+  readonly running: string | null;
+  /** The address of the model, the same for each of them. */
+  readonly baseUrl: string;
   /** The hardware that runs the model, in words. Null until it is known. */
   readonly device: string | null;
 }
@@ -56,11 +61,14 @@ export type LocalModelCommand =
   | { readonly action: "check" }
   | { readonly action: "use"; readonly modelId: string }
   | { readonly action: "connected" }
-  | { readonly action: "stop" };
+  /** Ends the work that runs now. A model that answers stays on. */
+  | { readonly action: "cancel" }
+  | { readonly action: "stop" }
+  | { readonly action: "delete"; readonly modelId: string };
 
 export function parseLocalModelCommand(value: Readonly<Record<string, unknown>>): LocalModelCommand | null {
   const { action, modelId } = value;
-  if (action === "check" || action === "connected" || action === "stop") return { action };
-  if (action === "use" && typeof modelId === "string" && modelId.length <= 100) return { action, modelId };
+  if (action === "check" || action === "connected" || action === "cancel" || action === "stop") return { action };
+  if ((action === "use" || action === "delete") && typeof modelId === "string") return { action, modelId };
   return null;
 }

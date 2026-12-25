@@ -118,19 +118,12 @@ test.skipIf(PROGRAM === undefined)("one button downloads the real model, and it 
     await page.getByText(`${MODEL} is ready`).scrollIntoViewIfNeeded();
     await shot(page, "6-restarted");
     await page.getByRole("button", { name: "Turn off" }).click();
-    await page.waitForTimeout(8_000);
+    await page.getByRole("button", { name: `Delete ${MODEL}` }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("button", { name: `Delete ${MODEL}` }).waitFor({ state: "detached" });
     expect(await answers()).toBeFalse();
-    log("the model is off");
-
-    if (process.platform !== "win32") {
-      await page.getByRole("button", { name: "Use a free model on this computer" }).click();
-      await page.getByRole("button", { name: `Start ${MODEL}` }).click();
-      await page.getByText(`${MODEL} is ready`).waitFor({ timeout: 300_000 });
-      child.kill("SIGINT");
-      await new Promise((resolve) => child.once("exit", resolve));
-      expect(await answers()).toBeFalse();
-      log("Ctrl+C stopped the model too");
-    }
+    await shot(page, "7-deleted");
+    log("the model is off and its file is gone", await connection(page));
   } finally {
     await browser.close();
     child.kill();

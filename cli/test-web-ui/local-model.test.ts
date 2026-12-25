@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
@@ -28,7 +28,10 @@ afterAllHook(async () => { await browser?.close(); });
 afterEach(async () => {
   await cleanupWebUiPages();
   await cleanupWebProcesses();
-  for (const server of servers.splice(0)) server.close();
+  for (const server of servers.splice(0)) {
+    server.close();
+    server.closeAllConnections();
+  }
 });
 
 const PROSE = "The lighthouse went dark at nine.";
@@ -61,7 +64,8 @@ Bun.serve({ hostname: "127.0.0.1", port: Number(value("--port")), async fetch(re
 const MODEL_BYTES = 3_000_000;
 
 /** Serves the files of a catalog. The first request for the model loses its
- * connection halfway, and the rest of the file waits for `finish`. */
+ * connection halfway, and the rest of the file waits for `finish`. The rest of
+ * the small model never comes. */
 async function downloads(root: string) {
   const folder = path.join(root, "llama-test");
   await mkdir(folder, { recursive: true });
@@ -82,6 +86,7 @@ async function downloads(root: string) {
       response.write(model.subarray(0, MODEL_BYTES / 2), () => setTimeout(() => response.destroy(), 200));
       return;
     }
+    if (request.url === "/small") return;
     await finished;
     response.writeHead(206);
     response.end(model.subarray(Number(/\d+/.exec(request.headers.range)![0])));
@@ -191,8 +196,42 @@ test("one button downloads a model, runs it, and Continue writes with it, also a
   await second.getByText("Large Model is ready").waitFor();
   await second.getByText("Large Model is ready").scrollIntoViewIfNeeded();
   await screenshot(second, "6-restarted");
-  await second.getByRole("button", { name: "Turn off" }).click();
-  await second.getByRole("button", { name: "Use a free model on this computer" }).waitFor();
-  await until(async () => !await answers(files.port));
   expect(files.ranges.length).toBe(2);
+
+  // A model that stopped by itself is one click away, where the writer writes.
+  const folder = path.join(project.env.AI_1667_STATE!, "local-model");
+  process.kill((JSON.parse(await readFile(path.join(folder, "server.json"), "utf8")) as { server: number }).server);
+  await until(async () => !await answers(files.port));
+  await second.keyboard.press("Escape");
+  await second.getByRole("button", { name: "New story" }).click();
+  await second.getByRole("button", { name: "Continue", exact: true }).click();
+  await second.getByText("Large Model is off, so 1667 cannot write with it.").waitFor();
+  await screenshot(second, "7-off");
+  await second.getByRole("button", { name: "Start", exact: true }).click();
+  await second.getByText("The model is ready. 1667 writes with it now.").waitFor();
+  await second.getByRole("button", { name: "Continue", exact: true }).click();
+  await second.getByText(PROSE, { exact: true }).waitFor();
+
+  // The model that writes stays on while the writer tries another download.
+  await second.getByRole("button", { name: /^Settings/ }).click();
+  await second.getByRole("button", { name: "Change model" }).click();
+  await second.getByRole("button", { name: /^Download Small Model/ }).click();
+  await second.getByText("Small Model downloads: 50%.").waitFor();
+  expect(await answers(files.port)).toBeTrue();
+  await second.getByRole("button", { name: "Cancel" }).click();
+  await second.getByText("Large Model is ready").waitFor();
+
+  await second.getByRole("button", { name: "Turn off" }).click();
+  await until(async () => !await answers(files.port));
+  await second.getByRole("button", { name: "Start Large Model" }).waitFor();
+  await screenshot(second, "8-turned-off");
+  expect((await readdir(path.join(folder, "models"))).toSorted()).toEqual(["large.gguf", "small.gguf.part"]);
+  for (const name of ["Large Model", "Small Model"]) {
+    await second.getByRole("button", { name: `Delete ${name}` }).click();
+    await second.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+    await second.getByRole("button", { name: `Delete ${name}` }).waitFor({ state: "detached" });
+  }
+  expect(await readdir(path.join(folder, "models"))).toEqual([]);
+  await second.keyboard.press("Escape");
+  await second.getByRole("button", { name: "Connect a model" }).waitFor();
 }, 60_000);

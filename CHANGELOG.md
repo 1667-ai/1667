@@ -5,6 +5,12 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+- **The web UI can download a free model and run it on your computer.** Before,
+  a new writer needed an account with a provider or a different program, such as
+  Ollama. In the Connection settings, select **Use a free model on this
+  computer**. 1667 looks at your graphics card and suggests a model. You can
+  write while it downloads. The model starts and stops with `1667 web`. See
+  [Use a local model](docs/web.md#use-a-local-model).
 - **The `1667` command works in each new terminal on macOS and Linux.** The
   Shell Installer adds its directory to `PATH` in your zsh or bash profile. It
   shows the name of each file that it changes. Before, a new Mac showed "command
