@@ -160,6 +160,16 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     show(ready(model, connect));
   }
 
+  /** Another 1667 runs the model. It can change the model or close. */
+  async function followSharedServer(): Promise<void> {
+    const served = await servedModel(catalog.port);
+    if (phase.kind !== "ready" || server !== null || served === running?.id) return;
+    const model = catalog.models.find(({ id }) => id === served);
+    if (model === undefined) return stopped();
+    running = model;
+    phase = ready(model, phase.connect);
+  }
+
   function stopped(): void {
     running = null;
     if (phase.kind === "ready") phase = { kind: "failed", message: "The model stopped. Start it again." };
@@ -223,8 +233,7 @@ export async function createLocalModelService(directory: string): Promise<LocalM
     run,
     status: async () => {
       const suggested = suggestModel(catalog, devices ?? []);
-      // The other 1667 that runs the model can close at any time.
-      if (phase.kind === "ready" && server === null && await servedModel(catalog.port) === null) stopped();
+      if (phase.kind === "ready" && server === null) await followSharedServer();
       return {
         phase,
         running: running?.id ?? null,
