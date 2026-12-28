@@ -56,6 +56,14 @@ export function GenerationButtons({ onContinue }: { readonly onContinue: () => v
       <>
         <button
           type="button"
+          className="btn btn-danger-quiet"
+          title="Discard"
+          onClick={actions.generation.discardUnsaved}
+        >
+          Discard
+        </button>
+        <button
+          type="button"
           className="btn"
           title="Copy text"
           onClick={() => { void actions.generation.copyUnsaved(); }}
@@ -64,19 +72,11 @@ export function GenerationButtons({ onContinue }: { readonly onContinue: () => v
         </button>
         <button
           type="button"
-          className="btn"
+          className="btn btn-primary"
           title="Save again"
           onClick={() => { void actions.generation.retrySave(); }}
         >
           Retry
-        </button>
-        <button
-          type="button"
-          className="btn btn-danger"
-          title="Discard"
-          onClick={actions.generation.discardUnsaved}
-        >
-          Discard
         </button>
       </>
     );

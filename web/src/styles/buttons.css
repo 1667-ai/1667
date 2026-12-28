@@ -9,7 +9,7 @@
   gap: var(--s-2);
   height: var(--btn-md);
   padding: 0 var(--s-4);
-  border: var(--border);
+  border: var(--border-control);
   border-radius: var(--r-md);
   cursor: pointer;
   background: var(--surface);
@@ -68,6 +68,19 @@
   filter: brightness(1.08);
 }
 
+/* A step toward a loss that still asks, or that sits beside a safer action.
+   The solid `.btn-danger` is for the last step only. */
+.btn-danger-quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--danger);
+}
+
+.btn-danger-quiet:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .btn-ghost {
   background: transparent;
   border-color: transparent;
@@ -75,6 +88,12 @@
 
 .btn-ghost:hover:not(:disabled) {
   background: var(--chip);
+}
+
+/* A quiet button that starts a line: its label, not its box, meets the edge. */
+.btn-flush {
+  align-self: flex-start;
+  margin-left: calc(-1 * var(--s-3) - 1px);
 }
 
 .btn-block {
@@ -117,6 +136,21 @@ a.btn {
 .icon-btn:hover:not(:disabled) {
   color: var(--ink);
   background: var(--chip);
+}
+
+.icon-btn[aria-pressed="true"],
+.icon-btn[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* An icon button that also shows its word. */
+.icon-btn-worded {
+  gap: var(--s-2);
+  width: auto;
+  min-width: var(--hit);
+  padding: 0 var(--s-2);
+  font: 500 var(--fs-small) / 1 var(--ui);
 }
 
 .icon-btn:disabled {

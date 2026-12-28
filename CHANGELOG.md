@@ -5,6 +5,17 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+- **The web UI is easier to read.** Small text was 11 px, and many labels were in
+  capitals. The text is now 12 px and in sentence case.
+- **The header of a story shows the words Map, Chapters, and Facts.** Before, it
+  showed only icons. In a narrow window, it shows only the icons.
+- **Each icon in the web UI has one meaning.** Map, Chapters, Facts, and
+  **Import story** have new icons. A Fact has the same diamond on all screens.
+- **All screens of the web UI use the same spaces, borders, and controls.** A
+  field has a darker border than a line that separates two areas. The primary
+  button of an editor or a dialog is always at the right end. In a narrow window,
+  the map and the composer no longer cut off text.
+
 ## 0.12.1-beta.2 - 2026-12-25
 
 - **The web UI can download a free model and run it on your computer.** Before,

@@ -115,7 +115,7 @@ test("case 1: e then Save in place keeps the take count and marks the part as a 
 
   await waitForCount(page.getByRole("textbox", { name: "Text of part 2" }), 0);
   await waitForCount(part(page, "B: the middle part, rewritten."), 1);
-  expect(await part(page, "rewritten").locator(".part-badge").allTextContents()).toContain("human edit");
+  expect(await part(page, "rewritten").locator(".part-badge").allTextContents()).toContain("Human edit");
   expect(await part(page, "rewritten").getByRole("button", { name: /show every take/ }).count()).toBe(0);
   expect(await poll(() => isFocused(part(page, "rewritten")))).toBeTrue();
 
@@ -214,7 +214,7 @@ test("case 5: w then Ctrl/Cmd+S writes your own take: your words, 2 takes", asyn
 
   await waitForCount(part(page, "B: written by hand."), 1);
   const landed = part(page, "written by hand");
-  expect(await landed.locator(".part-badge").allTextContents()).toContain("your words");
+  expect(await landed.locator(".part-badge").allTextContents()).toContain("Your words");
   await waitForCount(landed.getByRole("button", { name: /^Take \d+ of 2, show every take$/ }), 1);
   const saved = await seeded.api.loadStory(seeded.storyId);
   expect(saved.path[1]!.text).toBe("B: written by hand.");

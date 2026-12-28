@@ -67,7 +67,7 @@ export function PaletteDialog({ onClose, openLibrary }: { readonly onClose: () =
     <Modal onCancel={onClose} ariaLabel="Command palette" className="palette-modal">
       <input
         type="text"
-        className="palette-input"
+        className="input palette-input"
         role="combobox"
         aria-label="Command"
         aria-expanded="true"

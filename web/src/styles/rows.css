@@ -1,0 +1,35 @@
+/**
+ * The selected row of every list, menu, and popover: one fill and one bar.
+ * Imported last, so it wins over each row's own hover fill. The left corners
+ * are square, because a bar inside a round corner bends.
+ */
+
+.panel-row.selected,
+.fact-state-row.editing,
+.aside-turn.selected,
+.tag-row.current,
+.take-peek-row.active,
+.palette-item-active,
+.settings-menu-current,
+.theme-row.active,
+.search-row-active,
+.request-message.selected,
+.record-event[aria-current="true"],
+.probs-row[aria-current="true"],
+.map-row[aria-selected="true"], .map-row[aria-selected="true"]:hover {
+  background: var(--accent-soft); border-end-start-radius: 0; border-start-start-radius: 0; box-shadow: var(--bar-accent);
+}
+
+/* "You are here" in the sidebar: the open story, or Settings. */
+.story-item.active,
+.sidebar-settings.active, .sidebar-settings.active:hover:not(:disabled) {
+  background: var(--surface); border-color: var(--line-strong); color: var(--ink);
+}
+
+/* Digits of one width, for numbers in a column and numbers that count up. It
+   is here because the `font` shorthand in the rule of each class resets it. */
+.panel-row-number, .map-part-no, .map-meta, .take-count, .story-stats, .search-count, .search-ref,
+.context-legend-count, .context-total-value, .context-meter-button, .record-event-time,
+.probs-percent, .probs-logprob {
+  font-variant-numeric: tabular-nums;
+}

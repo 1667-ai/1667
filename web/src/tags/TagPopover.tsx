@@ -46,20 +46,20 @@ export function TagPopover({ payload, target }: { readonly payload: StoryPayload
         <input
           id="tag-name"
           ref={nameRef}
-          className="tag-input"
+          className="input"
           value={draft.name}
           placeholder={lineName(payload, target.nodeId)}
           disabled={tags.busy}
           onChange={(event) => actions.tags.setName(event.target.value)}
         />
-        <div className="tag-statuses" role="radiogroup" aria-label="Status">
+        <div className="seg seg-grid" role="radiogroup" aria-label="Status">
           {TAG_STATUSES.map((status) => (
             <button
               key={status || "none"}
               type="button"
               role="radio"
               aria-checked={draft.status === status}
-              className="tag-status"
+              className="seg-btn"
               disabled={tags.busy}
               onClick={() => actions.tags.setStatus(status)}
             >
@@ -71,7 +71,7 @@ export function TagPopover({ payload, target }: { readonly payload: StoryPayload
           {existing !== null && (
             <button
               type="button"
-              className="btn btn-small btn-danger"
+              className="btn btn-small btn-danger-quiet tag-remove"
               disabled={tags.busy}
               title="Remove tag"
               onClick={() => { void actions.tags.remove(target.nodeId); }}

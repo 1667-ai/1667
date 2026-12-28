@@ -129,7 +129,7 @@ export function ContextMeter({ storyId }: { readonly storyId: string }) {
             ? (
               <button
                 type="button"
-                className="btn btn-ghost btn-small context-hint"
+                className="btn btn-ghost btn-small btn-flush"
                 title="Open settings (,)"
                 onClick={() => { actions.context.setExpanded(false); openSettings(); }}
               >
@@ -145,7 +145,7 @@ export function ContextMeter({ storyId }: { readonly storyId: string }) {
             )}
           <button
             type="button"
-            className="btn btn-ghost btn-small context-view"
+            className="btn btn-ghost btn-small btn-flush"
             title={`View next request${IS_MAC ? " (⌃R)" : ""}`}
             onClick={() => { actions.context.setExpanded(false); openStoryPage(storyId, { kind: "request" }); }}
           >

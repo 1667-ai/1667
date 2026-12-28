@@ -11,20 +11,19 @@
   flex-direction: column; min-height: 0; outline: none; width: var(--panel-w);
 }
 .panel-backdrop { display: none; }
-.panel-head { align-items: center; display: flex; justify-content: space-between; padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4); }
-.panel-title { color: var(--ink); font-family: var(--serif); font-size: var(--fs-title); font-weight: 600; line-height: 1; }
-.panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--s-2); }
-.panel-foot { border-top: var(--border); display: flex; padding: var(--s-3) var(--s-4); }
+.panel-head { align-items: center; display: flex; gap: var(--s-2); justify-content: space-between; padding: var(--s-3) var(--gutter-sm); }
+.panel-body { flex: 1; min-height: 0; overflow-y: auto; }
+.panel-foot { border-top: var(--border); display: flex; padding: var(--s-3) var(--gutter-sm); }
 
-.panel-list { list-style: none; margin: 0; padding: 0; }
+/* A row's fill steps out of the text column by `--s-2`; its text does not. */
+.panel-list { list-style: none; margin: 0; padding: 0 calc(var(--gutter-sm) - var(--s-2)); }
 .panel-row {
   align-items: flex-start; border-radius: var(--r-sm); cursor: pointer; display: flex; gap: var(--s-3);
-  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3); position: relative;
+  padding: var(--s-2); position: relative;
 }
 .panel-row:hover { background: var(--row-hover); }
-.panel-row.selected { background: var(--accent-soft); box-shadow: var(--bar-accent); }
-.panel-row-number { color: var(--dim); flex: 0 0 var(--s-4); font: var(--font-meta); padding-top: var(--s-1); text-align: right; }
-.panel-row-main { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.panel-row-number { color: var(--dim); flex: 0 0 var(--s-4); font: var(--font-meta); padding-top: var(--s-1); }
+.panel-row-main { display: flex; flex: 1; flex-direction: column; gap: var(--s-half); min-width: 0; }
 .panel-row-title {
   color: var(--ink); font-size: var(--fs-ui); font-weight: 500; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap;
@@ -42,33 +41,21 @@
 @media (max-width: 1199px) {
   .story-panel {
     animation: panel-in 200ms ease both; box-shadow: var(--shadow-panel); inset-block: 0; position: fixed;
-    right: 0; width: min(var(--panel-w), 92vw); z-index: 70;
+    right: 0; width: min(var(--panel-w), 92vw); z-index: var(--z-drawer);
   }
   .panel-backdrop {
     animation: rise 150ms ease both; background: var(--scrim); border: 0; display: block; inset: 0;
-    padding: 0; position: fixed; z-index: 65;
+    padding: 0; position: fixed; z-index: var(--z-scrim);
   }
 }
 
-/* A segmented control: the panel's view switch and the fact editor's choices. */
-.seg { background: var(--chip); border-radius: var(--r-md); display: inline-flex; gap: 2px; padding: 2px; }
-.seg-btn {
-  background: transparent; border: 0; border-radius: var(--r-sm); color: var(--dim); cursor: pointer;
-  font-family: var(--ui); font-size: var(--fs-small); height: var(--btn-sm); padding: 0 var(--s-3);
-  transition: color 120ms ease, background 120ms ease;
-}
-.seg-btn:hover:not(:disabled) { color: var(--ink); }
-.seg-btn[aria-pressed="true"], .seg-btn[aria-checked="true"] {
-  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-weight: 600;
-}
-.seg-btn:disabled { cursor: default; opacity: var(--disabled-opacity); }
-.panel-empty { color: var(--dim); font-size: var(--fs-ui); margin: 0; padding: var(--s-3); }
+.panel-empty { color: var(--dim); font-size: var(--fs-ui); margin: 0; padding: var(--s-3) var(--gutter-sm); }
 
 /* The Fact check's findings (#409 step 10h). */
-.findings-summary { color: var(--dim); font: var(--font-meta); margin: 0; padding: var(--s-2) var(--s-3); }
+.findings-summary { color: var(--dim); font: var(--font-meta); margin: 0; padding: var(--s-2) var(--gutter-sm); }
 .dependency-heading {
   display: grid; gap: var(--s-1); font-size: var(--fs-ui); overflow-wrap: anywhere;
-  padding: var(--s-2) var(--s-3) 0;
+  padding: var(--s-2) var(--gutter-sm) 0;
 }
 .finding-row { cursor: pointer; }
 .finding-row .btn { align-self: flex-start; margin-top: var(--s-1); }

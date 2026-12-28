@@ -1,6 +1,7 @@
 /**
- * Ported from `~/source/storytavern/web/src/base.css`: resets, `.field`,
- * `svg.icon`, keyframes, and `.mono-meta`. The palette tokens live in
+ * Ported from `~/source/storytavern/web/src/base.css`: resets, the `.field`
+ * column (its controls are in `controls.css`), `svg.icon`, keyframes, and
+ * `.meta-text`. The palette tokens live in
  * `tokens.css` instead (see there); story/manuscript-specific rules stay
  * out of this step's scope entirely.
  */
@@ -26,9 +27,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   padding: 0; position: absolute; white-space: nowrap; width: 1px;
 }
 
-/* A mono value (an age, a folder name). Mono labels add `--ls-label` and
-   `text-transform: uppercase` in their own rules. */
-.mono-meta { color: var(--dim); font: var(--font-meta); }
+/* A small value that has no rule of its own (an age, a folder name). */
+.meta-text { color: var(--dim); font: var(--font-meta); }
 
 /* Every icon gets a size here, so no context can leave one unsized. A
    context that needs the small size sets `--icon-sm`. */
@@ -39,15 +39,6 @@ svg.icon {
 svg.icon-filled { fill: currentColor; stroke: none; }
 
 .field { display: flex; flex-direction: column; gap: var(--s-2); }
-.field > label { color: var(--dim); font: var(--font-meta); letter-spacing: var(--ls-label); text-transform: uppercase; }
-.field input, .field select { height: var(--btn-md); }
-.field input, .field select, .field textarea {
-  background: var(--bg); border: var(--border); border-radius: var(--r-md);
-  font-size: var(--fs-ui); outline: none; padding: 0 var(--s-3);
-  transition: border-color 120ms ease, box-shadow 120ms ease;
-}
-.field input:focus, .field select:focus, .field textarea:focus {
-  border-color: var(--accent); box-shadow: var(--focus);
-}
+.field > label { color: var(--dim); font: var(--font-label); }
 
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

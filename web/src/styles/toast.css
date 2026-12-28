@@ -14,13 +14,13 @@
   left: 50%;
   position: fixed;
   transform: translateX(-50%);
-  z-index: 100;
+  z-index: var(--z-toast);
 }
 
 .toast {
   align-items: center; animation: rise 180ms ease both; background: var(--toast-bg); border: 1px solid var(--toast-line);
   border-radius: var(--r-md); box-shadow: var(--shadow-modal); color: var(--toast-ink);
-  display: flex; font-size: var(--fs-small); gap: var(--s-3); max-width: min(720px, calc(100vw - 2 * var(--s-4)));
+  display: flex; font-size: var(--fs-small); gap: var(--s-3); max-width: min(var(--w-dialog-wide), calc(100vw - 2 * var(--s-4)));
   padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4);
 }
 .toast > span { flex: 1; }
@@ -37,6 +37,6 @@
 .chunk-error-floating {
   background: var(--toast-bg); border: 1px solid var(--toast-line); border-radius: var(--r-md);
   bottom: max(var(--s-6), calc(var(--bar-height, 0px) + var(--s-3))); box-shadow: var(--shadow-modal);
-  color: var(--toast-ink); left: 50%; max-width: min(720px, calc(100vw - 2 * var(--s-4)));
-  position: fixed; transform: translateX(-50%); z-index: 100;
+  color: var(--toast-ink); left: 50%; max-width: min(var(--w-dialog-wide), calc(100vw - 2 * var(--s-4)));
+  position: fixed; transform: translateX(-50%); z-index: var(--z-toast);
 }

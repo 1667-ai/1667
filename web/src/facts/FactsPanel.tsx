@@ -69,12 +69,12 @@ export function FactsPanel(
             <FactStateProposals payload={payload} />
           </Fragment>
         )}
-        <div className="facts-scopes" role="group" aria-label="Scope">
+        <div className="seg seg-fill" role="group" aria-label="Scope">
           {FACT_SCOPE_FILTERS.map((scope) => (
             <button
               key={scope}
               type="button"
-              className="chip-btn"
+              className="seg-btn"
               aria-pressed={filter.scope === scope}
               title={SCOPE_HINTS[scope]}
               onClick={() => actions.facts.setFilter({ scope })}
@@ -84,7 +84,7 @@ export function FactsPanel(
           ))}
         </div>
         {filter.anchorPartId !== null && (
-          <div className="facts-scopes">
+          <div>
             <button
               type="button"
               className="chip-btn"
@@ -99,7 +99,7 @@ export function FactsPanel(
         <div className="facts-filters">
           {tags.length > 0 && (
             <select
-              className="facts-input facts-tag-select"
+              className="input facts-tag-select"
               aria-label="Tag"
               title="Filter by tag"
               value={filter.tag ?? ""}
@@ -111,7 +111,7 @@ export function FactsPanel(
           )}
           <input
             ref={filterRef}
-            className="facts-input"
+            className="input"
             aria-label="Filter facts"
             placeholder="Filter (/)"
             value={filter.query}

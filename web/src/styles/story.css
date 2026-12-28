@@ -18,9 +18,11 @@
 
 .story-header {
   align-items: center; background: var(--bg); border-bottom: var(--border);
-  display: flex; gap: var(--s-3); min-height: 72px; padding: var(--s-3) var(--s-6);
+  display: flex; gap: var(--s-3); min-height: var(--header-h); padding: var(--s-3) var(--gutter);
 }
-.story-identity { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 160px; }
+.story-actions > .icon-btn:last-child, .panel-head > .icon-btn:last-child { margin-right: var(--icon-pull); }
+.story-identity { display: flex; flex: 1; flex-direction: column; gap: var(--s-half); min-width: 0; }
+.story-kicker { color: var(--dim); font: var(--font-meta); }
 .story-stats { color: var(--dim); font: var(--font-meta); }
 .story-title-wrap { align-items: center; display: flex; gap: var(--s-1); min-width: 0; }
 /* `.story-title` styles an `<h1>` (review fix E: this used to be an
@@ -28,7 +30,7 @@
    outline, padding — an `<h1>` never needed). */
 .story-title {
   color: var(--ink); font-family: var(--serif); font-size: var(--fs-title); font-weight: 600;
-  letter-spacing: -.01em; line-height: 1.15; min-width: 120px;
+  letter-spacing: -.01em; line-height: 1.15; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
@@ -37,6 +39,19 @@
 .story-body {
   font-family: var(--prose); font-size: var(--prose-size); margin: 0 auto;
   max-width: 100ch; padding: var(--s-8) var(--s-12) var(--s-12);
+}
+/* The current part steps out by `--s-3`, so its bar meets the gutter. */
+@media (max-width: 800px) {
+  .story-body { padding-inline: calc(var(--gutter) + var(--s-3)); }
+}
+/* The title needs the space, so the words go and the icons stay. */
+@media (max-width: 1099px) {
+  .story-actions-word { display: none; }
+}
+@media (max-width: 600px) {
+  /* The Settings page has the same choice. */
+  .story-directions { display: none; }
+  .story-actions:has(> .story-directions) { margin-right: var(--icon-pull); }
 }
 .story-empty { color: var(--dim); font-family: var(--prose); font-size: var(--fs-body); font-style: italic; margin-top: 12vh; text-align: center; }
 

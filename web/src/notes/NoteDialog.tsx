@@ -115,7 +115,7 @@ export function NoteDialog() {
         )}
         <div className="modal-actions">
           {dirty && (
-            <button type="button" className="btn btn-ghost note-discard" title="Drop the draft" onClick={actions.notes.discard}>
+            <button type="button" className="btn btn-danger-quiet note-discard" title="Drop the draft" onClick={actions.notes.discard}>
               Discard
             </button>
           )}

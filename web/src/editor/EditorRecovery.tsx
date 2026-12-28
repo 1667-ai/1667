@@ -27,12 +27,12 @@ export function EditorRecovery() {
       <div className="part-editor-title">The part you were editing is no longer on the story line</div>
       <p className="part-editor-note" role="status">Your text is kept here. Copy it before you close this.</p>
       {instruction.length > 0 && (
-        <textarea className="part-editor-direction" rows={1} aria-label="Your unsaved direction" readOnly value={instruction} />
+        <textarea className="input part-editor-direction" rows={1} aria-label="Your unsaved direction" readOnly value={instruction} />
       )}
-      <textarea className="part-editor-prose" aria-label="Your unsaved text" readOnly value={text} />
+      <textarea className="input part-editor-prose" aria-label="Your unsaved text" readOnly value={text} />
       <div className="part-editor-actions">
+        <button type="button" className="btn btn-danger-quiet" title="Discard" onClick={actions.editor.discard}>Discard</button>
         <button type="button" className="btn btn-primary" title="Copy text" onClick={copy}>Copy</button>
-        <button type="button" className="btn btn-danger" title="Discard" onClick={actions.editor.discard}>Discard</button>
       </div>
     </section>
   );

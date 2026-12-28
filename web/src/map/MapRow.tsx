@@ -177,7 +177,7 @@ export const TreeRow = memo(function TreeRow(props: TreeRowProps) {
         <span className="map-part-no" />
         <button
           type="button"
-          className="map-sketches"
+          className="btn btn-ghost btn-small btn-flush"
           title="Show sketches (a)"
           onClick={props.onToggleSketches}
         >

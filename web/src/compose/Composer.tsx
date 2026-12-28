@@ -135,12 +135,10 @@ export function Composer(
     <div className="composer" onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }} onDrop={onDrop}>
       <div className="composer-head">
         <span className="composer-target">{head}</span>
-        <span className="composer-head-end">
-          {status !== null && status.length > 0
-            ? <span className="generation-status">{status}</span>
-            : <span className="composer-hint">Enter to send · Shift+Enter new line</span>}
-          <ContextMeter storyId={storyId} />
-        </span>
+        {status !== null && status.length > 0
+          ? <span className="generation-status">{status}</span>
+          : <span className="composer-hint"><span>Enter to send · Shift+Enter new line</span></span>}
+        <ContextMeter storyId={storyId} />
       </div>
       {draft.images.length > 0 && <ImageChips storyId={storyId} images={draft.images} />}
       <div className="composer-row">
@@ -170,7 +168,7 @@ export function Composer(
         </button>
         <textarea
           ref={fieldRef}
-          className="composer-field"
+          className="input composer-field"
           rows={1}
           value={text}
           placeholder={draft.retake === null ? "What happens next?" : rewriting ? "How should this passage change?" : "How should this part go instead?"}

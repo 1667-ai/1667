@@ -5,7 +5,7 @@
  */
 
 .search-modal {
-  width: min(1000px, 100%);
+  width: min(var(--w-dialog-full), 100%);
   gap: var(--s-3);
   padding: var(--s-3);
 }
@@ -19,45 +19,13 @@
 
 .search-field {
   flex: 1 1 260px;
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  min-height: var(--btn-md);
-  padding: 0 var(--s-3);
-  background: var(--surface);
-  border: var(--border);
-  border-radius: var(--r-md);
-  color: var(--dim);
-}
-
-.search-field:focus-within {
-  box-shadow: var(--focus);
-}
-
-.search-field svg {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-  flex-shrink: 0;
-}
-
-.search-input {
-  flex: 1;
   min-width: 0;
-  min-height: var(--btn-md);
-  background: transparent;
-  border: 0;
-  color: var(--ink);
-  font-family: var(--ui);
-  font-size: var(--fs-ui);
-}
-
-.search-input:focus-visible {
-  outline: none;
 }
 
 .search-toggles {
+  align-items: center;
   display: flex;
-  gap: var(--s-1);
+  gap: var(--s-2);
 }
 
 .search-case {
@@ -169,22 +137,18 @@
   color: var(--dim);
 }
 
-.search-row-active {
-  background: var(--row-hover);
-  box-shadow: var(--bar-accent);
-}
-
 .search-row-active .search-snippet {
   color: var(--ink);
 }
 
+/* Stronger than `--accent-soft`, so a match shows on the selected row too. */
 .search-match {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--ink);
   border-radius: var(--r-xs);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 800px) {
   .search-body {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -201,7 +165,7 @@
 }
 
 .concept-modal {
-  width: min(660px, 100%);
+  width: min(var(--w-dialog-wide), 100%);
 }
 
 .concept-modal .concept-take {
@@ -210,7 +174,7 @@
   text-overflow: ellipsis;
 }
 
-@media (max-width: 540px) {
+@media (max-width: 600px) {
   .concept-modal .search-field {
     order: 1;
     flex-basis: 100%;

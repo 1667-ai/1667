@@ -240,12 +240,12 @@ export function Choice<T extends string>(
   }
 ) {
   return (
-    <div className="settings-choice" role="group" aria-label={label}>
+    <div className="seg" role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.id}
           type="button"
-          className="chip-btn"
+          className="seg-btn"
           aria-pressed={option.id === value}
           disabled={disabled}
           onClick={() => onSelect(option.id)}

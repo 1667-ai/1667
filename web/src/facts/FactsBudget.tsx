@@ -37,7 +37,7 @@ export function FactsBudget({ payload }: { readonly payload: StoryPayload }) {
 
   return (
     <input
-      className="facts-input facts-budget-input"
+      className="input facts-budget-input"
       inputMode="numeric"
       aria-label="Facts budget in tokens"
       placeholder="Tokens, empty for none"

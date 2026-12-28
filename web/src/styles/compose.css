@@ -1,34 +1,40 @@
 /**
- * The composer (#409 step 6): the textarea above the Continue / Stop button.
- * Looks follow the StoryTavern-style inputs in `base.css` (`.field`); the
- * design pass comes later.
+ * The composer (#409 step 6): a `.input` (`controls.css`) that grows with its
+ * text, between the attach button and the Continue / Stop button.
  */
 
 .generation-bar-compose { align-items: stretch; }
 .composer { display: flex; flex: 1; flex-direction: column; gap: var(--s-2); min-width: 0; }
-.composer-head { align-items: baseline; display: flex; gap: var(--s-3); justify-content: space-between; min-height: var(--s-4); }
-.composer-head-end { align-items: center; display: flex; gap: var(--s-3); }
+.composer-head { align-items: center; display: flex; gap: var(--s-3); min-height: var(--btn-sm); }
+.composer-target, .composer-head > .generation-status {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .composer-target { color: var(--dim); font: var(--font-meta); }
+.composer-head > .generation-status { margin-left: auto; }
+.composer-head > .context-meter { flex: none; margin-left: auto; }
 .composer-row { align-items: flex-end; display: flex; gap: var(--s-3); }
 .composer-field {
-  background: var(--surface); border: var(--border); border-radius: var(--r-md); field-sizing: content;
-  flex: 1; font-family: var(--ui); font-size: var(--fs-body); line-height: 1.4; max-height: 40vh; min-height: var(--btn-lg);
-  min-width: 0; outline: none; overflow-y: auto; resize: none;
+  field-sizing: content; flex: 1; font-size: var(--fs-body); line-height: 1.4; max-height: 40vh; min-height: var(--btn-lg);
+  min-width: 0; overflow-y: auto; resize: none;
   /* One line of text sits centred in a `--btn-lg` box, level with the Continue button. */
   padding: calc((var(--btn-lg) - 2px - 1.4em) / 2) var(--s-3);
-  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
-.composer-field:focus { border-color: var(--accent); box-shadow: var(--focus); }
 .composer-field::placeholder { color: var(--faint); }
 .composer-file { display: none; }
-.composer-attach { flex: none; }
+/* Level with a one-line field, and with its last line when the field grows. */
+.composer-attach { margin: calc((var(--btn-lg) - var(--hit)) / 2) 0 calc((var(--btn-lg) - var(--hit)) / 2) var(--icon-pull); }
 .composer-images { display: flex; flex-wrap: wrap; gap: var(--s-2); list-style: none; margin: 0 0 var(--s-2); padding: 0; }
 .composer-image {
   align-items: center; background: var(--chip); border-radius: var(--r-md); display: flex; gap: var(--s-2);
-  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-1);
+  padding: var(--s-1);
 }
 .composer-image-thumb { border-radius: var(--r-sm); height: var(--s-8); object-fit: cover; width: var(--s-8); }
 .composer-image-meta { color: var(--dim); font: var(--font-meta); }
-.composer-hint { color: var(--dim); font: var(--font-meta); white-space: nowrap; }
-.composer-no-model { align-items: center; color: var(--dim); display: flex; flex-wrap: wrap; font: var(--font-meta); gap: 0 var(--s-1); margin: 0; }
-.composer-no-model .btn { color: var(--accent); padding: 0 var(--s-1); }
+/* The hint takes what the target and the meter leave, or it goes away. */
+.composer-hint { color: var(--dim); container-type: inline-size; flex: 1 1 0; font: var(--font-meta); min-width: 0; text-align: right; white-space: nowrap; }
+@container (max-width: 270px) {
+  .composer-hint > span { display: none; }
+}
+.composer-no-model { align-items: center; color: var(--dim); display: flex; flex-wrap: wrap; font: var(--font-meta); gap: 0 var(--s-2); margin: 0; }
+.composer-no-model .btn { border: 0; color: var(--accent); padding: 0; }
+.composer-no-model .btn:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 3px; }

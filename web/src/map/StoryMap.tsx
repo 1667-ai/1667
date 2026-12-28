@@ -493,20 +493,6 @@ export function StoryMap({ storyId, onOpenSidebar }: { readonly storyId: string;
           <span className="story-stats map-stats">{statsText}</span>
         </div>
         <div className="story-actions map-actions">
-          <div className="map-views" role="group" aria-label="Map view">
-            {VIEW_ORDER.map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                className="btn btn-ghost btn-small"
-                aria-pressed={view === kind}
-                title={`${VIEW_LABEL[kind]} (m)`}
-                onClick={() => { if (view !== kind) selectView(kind); else setFocusToken((value) => value + 1); }}
-              >
-                {VIEW_LABEL[kind]}
-              </button>
-            ))}
-          </div>
           {view === "mass" && (
             <button type="button" className="btn btn-ghost btn-small" title="Change the order (s)" onClick={cycleSort}>
               Sort: {massSortTitle(sort)}
@@ -515,7 +501,7 @@ export function StoryMap({ storyId, onOpenSidebar }: { readonly storyId: string;
           {view === "tree" && (
             <button
               type="button"
-              className="btn btn-ghost btn-small"
+              className="chip-btn"
               aria-pressed={lensFact !== null}
               title="Fact lens (f)"
               onClick={() => { if (lensFact === null) openLens(); else closeLens(); setFocusToken((value) => value + 1); }}
@@ -526,7 +512,7 @@ export function StoryMap({ storyId, onOpenSidebar }: { readonly storyId: string;
           {view !== "grid" && (
             <button
               type="button"
-              className="btn btn-ghost btn-small"
+              className="chip-btn"
               aria-pressed={showSketches}
               title="Sketches (a)"
               onClick={toggleSketches}
@@ -534,6 +520,21 @@ export function StoryMap({ storyId, onOpenSidebar }: { readonly storyId: string;
               Sketches
             </button>
           )}
+          {/* Last before the close button, so it stays in place when a view adds a control. */}
+          <div className="seg" role="group" aria-label="Map view">
+            {VIEW_ORDER.map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                className="seg-btn"
+                aria-pressed={view === kind}
+                title={`${VIEW_LABEL[kind]} (m)`}
+                onClick={() => { if (view !== kind) selectView(kind); else setFocusToken((value) => value + 1); }}
+              >
+                {VIEW_LABEL[kind]}
+              </button>
+            ))}
+          </div>
           <button type="button" className="icon-btn" title="Close map (Esc)" aria-label="Close map (Esc)" onClick={close}>
             <Icon path={ICONS.x} />
           </button>

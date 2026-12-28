@@ -20,8 +20,8 @@ dialog.modal::backdrop {
   border: 0;
   border-radius: var(--r-lg);
   padding: var(--s-6);
-  width: min(560px, 100%);
-  max-width: calc(100vw - 2 * var(--s-6));
+  width: min(var(--w-dialog), 100%);
+  max-width: calc(100vw - 2 * var(--gutter));
   margin: var(--s-12) auto auto;
   display: flex;
   flex-direction: column;
@@ -61,17 +61,17 @@ dialog.modal::backdrop {
 /* The import result and the file-drop hint (#409 step 10i). */
 .import-modal { max-height: calc(100vh - 2 * var(--s-12)); overflow-y: auto; }
 .import-section { display: flex; flex-direction: column; gap: var(--s-2); }
-.import-section h3 { color: var(--dim); font: var(--font-meta); margin: 0; }
-.import-list { margin: 0; max-height: 40vh; overflow-y: auto; padding-left: var(--s-5); font-size: var(--fs-ui); }
+.import-section h3 { color: var(--dim); font: var(--font-label); margin: 0; }
+.import-list { margin: 0; max-height: 40vh; overflow-y: auto; padding-left: var(--s-6); font-size: var(--fs-ui); }
 .import-drop {
   align-items: center; background: var(--scrim); color: var(--ink); display: flex; flex-direction: column;
   font-size: var(--fs-title); gap: var(--s-2); inset: 0; justify-content: center; pointer-events: none;
-  position: fixed; z-index: 90;
+  position: fixed; z-index: var(--z-overlay);
 }
-.import-drop-hint { color: var(--dim); font: var(--font-meta); }
+.import-drop-hint { color: var(--dim); font: var(--font-code); }
 
 .direction-modal {
-  width: min(660px, 100%);
+  width: min(var(--w-dialog-wide), 100%);
   max-height: calc(100dvh - 2 * var(--s-12));
   overflow-y: auto;
 }
@@ -83,13 +83,13 @@ dialog.modal::backdrop {
 .direction-choice input { accent-color: var(--accent); flex-shrink: 0; }
 .direction-choice input:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset); }
 .direction-choice textarea {
-  width: 100%; padding: var(--s-2) var(--s-3); resize: vertical;
+  width: 100%; resize: vertical;
   font: var(--fs-body)/1.5 var(--prose);
 }
 .direction-choice:has(:checked) textarea { border-color: var(--accent); }
 
 .take-merge {
-  width: min(660px, 100%);
+  width: min(var(--w-dialog-wide), 100%);
   max-height: calc(100dvh - 2 * var(--s-12));
   overflow-y: auto;
   font-size: var(--fs-ui);
@@ -117,4 +117,4 @@ dialog.modal::backdrop {
 }
 .merge-mode input { accent-color: var(--accent); margin: 0; }
 .merge-mode input:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset); }
-.take-merge .field textarea { padding: var(--s-2) var(--s-3); font: var(--fs-body)/1.5 var(--prose); resize: vertical; }
+.take-merge .field textarea { font: var(--fs-body)/1.5 var(--prose); resize: vertical; }

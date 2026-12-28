@@ -19,7 +19,7 @@ export function StoryRow(
       <button type="button" className="story-item-main" title={summary.title} onClick={onOpen}>
         <span className="story-item-head">
           <span className="story-item-title">{summary.title}</span>
-          <span className="mono-meta story-item-age">{formatAge(summary.updatedAt).toLowerCase()}</span>
+          <span className="meta-text story-item-age">{formatAge(summary.updatedAt).toLowerCase()}</span>
         </span>
         <span className="story-item-meta">
           <span>

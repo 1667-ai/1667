@@ -1,22 +1,15 @@
 /**
  * The inline part editor (#409 step 6). It sits where the part's body sits,
- * at the reading measure. The design pass comes later.
+ * at the reading measure. Its fields are `.input` (`controls.css`).
  */
 
 .part-editor { display: flex; flex-direction: column; gap: var(--s-3); }
-.part-editor-title { color: var(--dim); font: var(--font-meta); letter-spacing: var(--ls-label); text-transform: uppercase; }
-.part-editor-prose, .part-editor-direction {
-  background: var(--surface); border: var(--border); border-radius: var(--r-md); color: var(--ink);
-  outline: none; padding: var(--s-3); resize: none; transition: border-color 120ms ease, box-shadow 120ms ease;
-}
-.part-editor-prose {
-  field-sizing: content; font-family: var(--prose); font-size: var(--prose-size); line-height: 1.78;
-  min-height: 8lh; width: 100%;
-}
-.part-editor-direction { field-sizing: content; font-family: var(--ui); font-size: var(--fs-ui); line-height: 1.4; width: 100%; }
-.part-editor-prose:focus, .part-editor-direction:focus { border-color: var(--accent); box-shadow: var(--focus); }
+.part-editor-title { color: var(--ink); font: var(--font-heading); }
+.part-editor-prose, .part-editor-direction { field-sizing: content; resize: none; width: 100%; }
+.part-editor-prose { font-family: var(--prose); font-size: var(--prose-size); line-height: 1.78; min-height: 8lh; }
 .part-editor-note { color: var(--dim); font-family: var(--ui); font-size: var(--fs-small); margin: 0; }
-.part-editor-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+/* The main action is at the right end, as in every dialog. */
+.part-editor-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); justify-content: flex-end; }
 
 /* ---------- the part menu (`···`) and the delete confirm ---------- */
 .part-menu { flex: 0 0 auto; position: relative; }

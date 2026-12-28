@@ -8,7 +8,7 @@
 
 .menu {
   position: absolute;
-  z-index: 62;
+  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   min-width: 200px;
@@ -24,9 +24,7 @@
 
 .menu-heading {
   color: var(--dim);
-  font: var(--font-meta);
-  letter-spacing: var(--ls-label);
-  text-transform: uppercase;
+  font: var(--font-label);
   padding: var(--s-2) var(--s-3) var(--s-1);
 }
 
@@ -38,7 +36,7 @@
   min-height: var(--btn-md);
   padding: var(--s-2) var(--s-3);
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: transparent;
   color: var(--ink);
   cursor: pointer;
@@ -48,12 +46,18 @@
   text-align: left;
 }
 
+/* Inside the row: outside it, the ring covers the menu's own border. */
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
 .menu-item svg {
   width: var(--icon-sm);
   height: var(--icon-sm);
 }
 
-.menu-item:hover:not(:disabled) {
+/* Low specificity: the selected-row rule (`rows.css`) wins under the pointer. */
+.menu-item:where(:hover:not(:disabled)) {
   background: var(--row-hover);
 }
 
@@ -79,5 +83,5 @@
 .menu-key {
   margin-left: var(--s-3);
   color: var(--dim);
-  font: var(--font-meta);
+  font: var(--font-code);
 }
