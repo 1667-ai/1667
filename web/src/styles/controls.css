@@ -1,0 +1,83 @@
+/**
+ * The shared controls. Each look has one meaning, on every screen
+ * (`docs/design/web-design-system.md`):
+ *
+ * - `.input` and `.input-frame` take text.
+ * - `.seg` picks one of a few choices.
+ * - `.chip-btn` turns one thing on or off, such as a filter.
+ * - `.switch` turns a setting on or off.
+ * - `.btn` (`buttons.css`) does something.
+ */
+
+/* `--field-bg` is set by the surface below the field, so a field always
+   differs from what it sits on. */
+.input,
+.field input:where(:not([type="radio"], [type="checkbox"])), .field select, .field textarea {
+  background: var(--field-bg); border: var(--border-control); border-radius: var(--r-md); color: var(--ink);
+  font-family: var(--ui); font-size: var(--fs-ui); height: var(--btn-md); outline: none; padding: 0 var(--s-3);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+:where(textarea).input, .field textarea { height: auto; line-height: 1.5; padding: var(--s-2) var(--s-3); }
+.input:focus, .input-frame:focus-within,
+.field input:where(:not([type="radio"], [type="checkbox"])):focus, .field select:focus, .field textarea:focus {
+  border-color: var(--accent); box-shadow: var(--focus);
+}
+.input:disabled { opacity: var(--disabled-opacity); }
+.modal, .menu, .story-panel { --field-bg: var(--bg); }
+
+/* A field with an icon or a count inside it: the frame is the field. */
+.input-frame {
+  align-items: center; background: var(--field-bg); border: var(--border-control); border-radius: var(--r-md);
+  color: var(--dim); display: flex; gap: var(--s-2); min-height: var(--btn-md); padding: 0 var(--s-3);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.input-frame > svg { height: var(--icon-sm); width: var(--icon-sm); }
+.input-frame > input {
+  align-self: stretch; background: transparent; border: 0; color: var(--ink); flex: 1; font-family: var(--ui);
+  font-size: var(--fs-ui); min-width: 0; outline: none; padding: 0;
+}
+
+/* The weight stays the same when a choice changes, so nothing moves. */
+.seg {
+  background: var(--chip); border-radius: var(--r-md); display: inline-flex; flex-wrap: wrap; gap: var(--s-half);
+  max-width: 100%; padding: var(--s-half);
+}
+.seg-btn {
+  background: transparent; border: 0; border-radius: var(--r-sm); color: var(--dim); cursor: pointer;
+  font-family: var(--ui); font-size: var(--fs-small); font-weight: 500; height: var(--btn-sm); padding: 0 var(--s-3);
+  transition: color 120ms ease, background 120ms ease; white-space: nowrap;
+}
+.seg-btn:hover:not(:disabled) { color: var(--ink); }
+.seg-btn[aria-pressed="true"], .seg-btn[aria-checked="true"] {
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink);
+}
+.seg-btn:disabled { cursor: default; opacity: var(--disabled-opacity); }
+/* Equal columns: the tag statuses. */
+.seg-grid { display: grid; grid-template-columns: repeat(3, 1fr); }
+/* The full width of its column. */
+.seg-fill { display: flex; }
+.seg-fill .seg-btn { flex: 1 1 auto; padding-inline: var(--s-2); }
+
+.chip-btn {
+  background: var(--chip); border: 0; border-radius: var(--r-pill); color: var(--dim); cursor: pointer; flex: none;
+  font-family: var(--ui); font-size: var(--fs-small); font-weight: 500; height: var(--btn-sm); padding: 0 var(--s-3);
+  transition: color 120ms ease, background 120ms ease; white-space: nowrap;
+}
+.chip-btn:hover:not(:disabled) { color: var(--ink); }
+.chip-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.chip-btn:disabled { cursor: default; opacity: var(--disabled-opacity); }
+
+/* The label at the left, the state and the track at the right. */
+.switch {
+  align-items: center; background: none; border: 0; border-radius: var(--r-sm); color: var(--ink); cursor: pointer;
+  display: flex; font: inherit; font-size: var(--fs-ui); gap: var(--s-2); justify-content: space-between;
+  min-height: var(--btn-sm); padding: 0; text-align: left; width: 100%;
+}
+.switch > span { align-items: center; color: var(--dim); display: inline-flex; flex: none; font-size: var(--fs-small); gap: var(--s-2); }
+.switch > span::after {
+  background: radial-gradient(circle closest-side, var(--surface) 92%, transparent) 2px 50% / 16px 16px no-repeat var(--line-strong);
+  border-radius: var(--r-pill); content: ""; height: 20px; transition: background-color 120ms ease, background-position 120ms ease;
+  width: 36px;
+}
+.switch[aria-checked="true"] > span::after { background-color: var(--accent); background-position: 18px 50%; }
+.switch:disabled { cursor: default; opacity: var(--disabled-opacity); }

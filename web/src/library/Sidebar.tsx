@@ -61,7 +61,7 @@ export function Sidebar({ open, onClose }: { readonly open: boolean; readonly on
           <div className="brand-identity">
             <span className="brand-name">1667</span>
             {project !== null && (
-              <span className="mono-meta brand-project" title={project.project}>
+              <span className="meta-text brand-project" title={project.project}>
                 {project.projectName}
               </span>
             )}
@@ -105,7 +105,7 @@ export function Sidebar({ open, onClose }: { readonly open: boolean; readonly on
             aria-label="Import story"
             onClick={actions.imports.pickStoryFiles}
           >
-            <Icon path={ICONS.upload} />
+            <Icon path={ICONS.import} />
           </button>
         </div>
 

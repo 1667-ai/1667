@@ -35,7 +35,7 @@ export function ThemeControls(
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          <Icon path={ICONS.droplet} />
+          <Icon path={ICONS.palette} />
         </button>
         {open && (
           <ThemePicker

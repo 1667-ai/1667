@@ -19,6 +19,8 @@
   --dim: light-dark(#5f626c, #9a9cab);
   --faint: light-dark(#a2a5b0, #66697a);
   --line: light-dark(#e4e6ec, #292b33);
+  /* `--line` separates. `--line-strong` outlines what a person can operate. */
+  --line-strong: color-mix(in srgb, var(--ink) 30%, var(--surface));
   --accent: light-dark(#4b45c9, #9490f5);
   --accent-soft: light-dark(rgba(75, 69, 201, 0.12), rgba(148, 144, 245, 0.16));
   --accent-ink: light-dark(#ffffff, #15161c);
@@ -47,10 +49,9 @@
   --shadow-pop: 0 20px 50px -16px rgba(20, 22, 40, 0.4);
   --shadow-modal: 0 30px 80px -20px rgba(15, 16, 28, 0.5);
   --shadow-panel: -24px 0 60px -24px rgba(15, 16, 28, 0.4);
-  /* The 2 px bar on the left of the current part, the active take, and a
-     summary card. */
+  /* The 2 px bar on the left of the current part and of a selected row. It
+     has no other use. */
   --bar-accent: inset 2px 0 0 var(--accent);
-  --bar-summary: inset 2px 0 0 var(--summary);
   --serif: "Newsreader Variable", "Newsreader", Georgia, serif;
   --mono: "Spline Sans Mono Variable", "Spline Sans Mono", ui-monospace, monospace;
   --ui: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -61,11 +62,15 @@
   --fs-body: 15px;
   --fs-ui: 14px;
   --fs-small: 13px;
-  --fs-meta: 11px;
-  /* Every mono label and value: one size, one weight. Labels add
-     `--ls-label` and `text-transform: uppercase`; values keep their case. */
-  --font-meta: 500 var(--fs-meta) / 1.2 var(--mono);
-  --ls-label: 0.08em;
+  --fs-meta: 12px;
+  /* The name of a group of labels. */
+  --font-heading: 600 var(--fs-body) / 1.3 var(--ui);
+  /* Small text: `--font-meta` for a value or a note, `--font-label` for the
+     name of what it is above or beside, `--font-code` only for a key, a
+     command, and a file type. */
+  --font-meta: 500 var(--fs-meta) / 1.3 var(--ui);
+  --font-label: 600 var(--fs-meta) / 1.3 var(--ui);
+  --font-code: 500 var(--fs-meta) / 1.3 var(--mono);
 
   /* Icons and hit areas. */
   --icon: 18px;
@@ -77,13 +82,18 @@
   --dot-hit: 24px;
   /* The story panel: docked at 1200 px and wider, a drawer below. */
   --panel-w: 360px;
+  /* Moves an icon button at the end of a row, so that its icon and not its
+     hit area meets the edge. */
+  --icon-pull: calc((var(--icon) - var(--hit)) / 2);
 
   /* Button heights. Variants change colour only. */
   --btn-sm: 28px;
   --btn-md: 36px;
   --btn-lg: 44px;
 
-  /* Spacing, on a 4 px base. */
+  /* Spacing, on a 4 px base. `--s-half` is only for the lines of one row and
+     the inside of a segmented control. */
+  --s-half: 2px;
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
@@ -92,7 +102,23 @@
   --s-8: 32px;
   --s-12: 48px;
 
-  /* Radii. */
+  /* Where text starts, from the edge of its container: `--gutter` in a page,
+     a bar, and a dialog, `--gutter-sm` in the story panel and a popover. */
+  --gutter: var(--s-6);
+  --gutter-sm: var(--s-4);
+  /* One height for the header of every page, so a page change moves nothing. */
+  --header-h: 92px;
+  /* The inside of every pill. */
+  --pad-pill: 3px var(--s-2);
+
+  /* Widths of dialogs and popovers. */
+  --w-dialog: 560px;
+  --w-dialog-wide: 720px;
+  --w-dialog-full: 1000px;
+  --w-popover: 320px;
+
+  /* Radii: `--r-xs` a mark, `--r-sm` a row, `--r-md` a control, a menu item, or a
+     message, `--r-lg` a card, a popover, or a dialog. */
   --r-xs: 2px;
   --r-sm: 8px;
   --r-md: 10px;
@@ -102,12 +128,29 @@
 
   --border: 1px solid var(--line);
   --border-dashed: 1px dashed var(--line);
+  --border-control: 1px solid var(--line-strong);
+  --border-quote: 2px solid var(--line-strong);
+  /* Set again by each surface that is not the page (`controls.css`). */
+  --field-bg: var(--surface);
+
+  /* Layers, from low to high. */
+  --z-popover: 62;
+  --z-scrim: 65;
+  --z-drawer: 70;
+  --z-overlay: 90;
+  --z-rescue: 95;
+  --z-toast: 100;
+
   /* Fields: accent border plus this ring. Everything else: `--focus-outline`
      on `:focus-visible` (`base.css`). */
   --focus: 0 0 0 3px var(--accent-soft);
   --focus-outline: 2px solid var(--accent);
   --focus-offset: 2px;
   --disabled-opacity: 0.4;
+}
+
+@media (max-width: 800px) {
+  :root { --gutter: var(--s-4); }
 }
 
 /* The explicit override `main.tsx` applies from `1667.web.theme` in

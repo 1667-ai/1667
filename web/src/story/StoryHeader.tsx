@@ -46,30 +46,32 @@ export function StoryHeader({ payload, showDirections, onToggleDirections, onOpe
       <div className="story-actions">
         <button
           type="button"
-          className="icon-btn"
+          className="icon-btn icon-btn-worded"
           title="Map (m)"
           aria-label="Map (m)"
           disabled={payload.nodes.length === 0}
           onClick={onOpenMap}
         >
-          <Icon path={ICONS.branch} />
+          <Icon path={ICONS.map} />
+          <span className="story-actions-word">Map</span>
         </button>
         {(["chapters", "facts"] as const).map((view) => (
           <button
             key={view}
             type="button"
-            className="icon-btn"
+            className="icon-btn icon-btn-worded"
             aria-pressed={panelView === view}
             title={view === "chapters" ? "Chapters (c)" : "Facts (f)"}
             aria-label={view === "chapters" ? "Chapters (c)" : "Facts (f)"}
             onClick={() => (panelView === view ? actions.panel.close() : actions.panel.open(view))}
           >
-            <Icon path={view === "chapters" ? ICONS.summary : ICONS.facts} />
+            <Icon path={view === "chapters" ? ICONS.chapter : ICONS.fact} />
+            <span className="story-actions-word">{view === "chapters" ? "Chapters" : "Facts"}</span>
           </button>
         ))}
         <button
           type="button"
-          className="btn btn-ghost btn-small"
+          className="chip-btn story-directions"
           aria-pressed={showDirections}
           title={showDirections ? "Hide directions (p)" : "Show directions (p)"}
           onClick={onToggleDirections}

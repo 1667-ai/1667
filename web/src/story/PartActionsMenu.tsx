@@ -43,20 +43,20 @@ const ITEMS: readonly MenuItem[] = [
   { id: "direct", label: "Direct", key: "i", icon: ICONS.signpost },
   { id: "retake", label: "Retake", key: "r", icon: ICONS.rotate },
   { id: "retake-with-prompt", label: "Retake with direction", key: "R", icon: ICONS.message },
-  { id: "write", label: "Write", key: "w", icon: ICONS.penLine },
-  { id: "edit", label: "Edit", key: "e", icon: ICONS.squarePen },
+  { id: "write", label: "Write", key: "w", icon: ICONS.squarePen },
+  { id: "edit", label: "Edit", key: "e", icon: ICONS.pen },
   { id: "copy", label: "Copy", key: "y", icon: ICONS.copy },
   { id: "rewrite-selection", label: "Rewrite selection", key: "", icon: ICONS.pen },
-  { id: "copy-line", label: "Copy story line below", key: "", icon: ICONS.copy },
+  { id: "copy-line", label: "Copy story line below", key: "", icon: ICONS.branch },
   { id: "paste-line", label: "Paste story line below", key: "", icon: ICONS.paste },
   { id: "tag", label: "Tag line", key: "t", icon: ICONS.flag },
-  { id: "end-chapter", label: "End chapter here", key: "C", icon: ICONS.summary },
+  { id: "end-chapter", label: "End chapter here", key: "C", icon: ICONS.chapter },
   { id: "prune", label: "Delete", key: "D", danger: true, icon: ICONS.trash },
-  { id: "fact-here", label: "Fact from here", key: "", icon: ICONS.diamond, group: "facts" },
+  { id: "fact-here", label: "Fact from here", key: "", icon: ICONS.fact, group: "facts" },
   { id: "fact-state", label: "New fact state", key: "", icon: ICONS.plus },
   { id: "fact-end", label: "End fact here", key: "", icon: ICONS.x },
-  { id: "new-fact", label: "New fact", key: "", icon: ICONS.facts },
-  { id: "fact-from-selection", label: "New fact from selection", key: "", icon: ICONS.penLine }
+  { id: "new-fact", label: "New fact", key: "", icon: ICONS.factNew },
+  { id: "fact-from-selection", label: "New fact from selection", key: "", icon: ICONS.factNew }
 ];
 
 /** A disabled item's hover text: a few words, where the toast for the same

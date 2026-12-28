@@ -209,12 +209,12 @@ function PartCardImpl({
           <span className="part-meta">
             {(isLegacySummary || node.human === true || humanEditIsMeaningful(humanEdit)) && (
               <span className="part-badges">
-                {isLegacySummary && <span className="part-badge part-badge-summary">legacy summary</span>}
+                {isLegacySummary && <span className="part-badge part-badge-summary">Legacy summary</span>}
                 {node.human === true && (
-                  <span className="part-badge" title="You started this take">your words</span>
+                  <span className="part-badge" title="You started this take">Your words</span>
                 )}
                 {humanEditIsMeaningful(humanEdit) && (
-                  <span className="part-badge" title="Edited by you">human edit</span>
+                  <span className="part-badge" title="Edited by you">Human edit</span>
                 )}
               </span>
             )}

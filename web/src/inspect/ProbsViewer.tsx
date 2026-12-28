@@ -183,7 +183,7 @@ export function ProbsViewer(
         </p>
         <section className="probs-alternatives" aria-label={`Alternatives for token ${tokenIndex + 1} of ${total}`}>
           <header className="probs-toolbar">
-            <span className="probs-heading">alternatives · token {tokenIndex + 1} of {total}</span>
+            <span className="probs-heading">Alternatives · token {tokenIndex + 1} of {total}</span>
             <span className="probs-buttons">
               <button type="button" className="icon-btn" title="Previous token (←)" aria-label="Previous token (←)" disabled={tokenIndex === 0} onClick={() => moveToken(-1)}>
                 <Icon path={ICONS.chevronLeft} />

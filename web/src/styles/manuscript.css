@@ -30,17 +30,19 @@
 .part-header {
   align-items: center; display: flex; gap: var(--s-2); justify-content: space-between; margin-bottom: var(--s-2); min-height: var(--hit);
 }
-.part-number { color: var(--dim); flex: 0 0 auto; font: var(--font-meta); letter-spacing: var(--ls-label); text-transform: uppercase; white-space: nowrap; }
+.part-number { color: var(--dim); flex: 0 0 auto; font: var(--font-label); white-space: nowrap; }
 .part-meta { align-items: center; display: flex; flex: 1 1 auto; gap: var(--s-2); min-width: 0; }
 .part-badges { display: flex; flex-wrap: wrap; gap: var(--s-1); min-width: 0; }
+/* A fact about the part, not a control: the accent colour is for what is
+   selected or can be operated. */
 .part-badge {
-  align-items: center; background: var(--accent-soft); border-radius: var(--r-pill); color: var(--accent);
-  display: inline-flex; font: var(--font-meta); gap: var(--s-1); padding: 3px var(--s-2); white-space: nowrap;
+  align-items: center; background: var(--chip); border-radius: var(--r-pill); color: var(--dim);
+  display: inline-flex; font: var(--font-meta); gap: var(--s-1); padding: var(--pad-pill); white-space: nowrap;
 }
 .part-badge-summary { background: var(--summary-soft); color: var(--summary); }
 
 .part-instruction {
-  border: var(--border-dashed); border-radius: var(--r-sm); color: var(--dim);
+  border: var(--border-dashed); border-radius: var(--r-md); color: var(--dim);
   font-family: var(--ui); font-size: var(--fs-ui); font-style: italic; line-height: 1.5;
   margin-bottom: var(--s-3); padding: var(--s-2) var(--s-3);
 }
@@ -54,12 +56,12 @@
 
 .part-summary-body {
   background: var(--summary-soft); border: 1px solid color-mix(in srgb, var(--summary) 40%, var(--line));
-  border-radius: var(--r-lg); box-shadow: var(--bar-summary); padding: var(--s-4);
+  border-radius: var(--r-lg); padding: var(--s-4);
 }
 .summary-card-label {
   background: var(--summary-soft); border-radius: var(--r-pill); color: var(--summary); display: inline-flex;
-  font: var(--font-meta); letter-spacing: var(--ls-label); text-transform: uppercase;
-  margin-bottom: var(--s-2); padding: 3px var(--s-2);
+  font: var(--font-label);
+  margin-bottom: var(--s-2); padding: var(--pad-pill);
 }
 .part-summary-body .prose p { color: var(--dim); font-size: var(--fs-body); line-height: 1.7; margin-bottom: .8em; }
 .part-summary-note {
@@ -76,13 +78,13 @@
   align-items: center; display: flex; gap: var(--s-3); justify-content: center;
   margin: calc(-1 * var(--s-2)) 0 var(--s-6); padding: var(--s-2);
 }
-.chapter-one-heading > span { background: var(--line); height: 1px; width: 34px; }
-.chapter-one-heading strong { color: var(--dim); font: var(--font-meta); letter-spacing: var(--ls-label); text-transform: uppercase; }
+.chapter-one-heading > span { background: var(--line); height: 1px; width: var(--s-12); }
+.chapter-one-heading strong { color: var(--dim); font: var(--font-label); }
 
 .chapter-divider { margin: 0 0 var(--s-2); padding: var(--s-4) 0 var(--s-2); position: relative; text-align: center; }
 .chapter-divider-kicker { align-items: center; display: flex; gap: var(--s-3); justify-content: center; margin-bottom: var(--s-2); }
-.chapter-divider-kicker > span { background: var(--line); height: 1px; width: 44px; }
-.chapter-divider-kicker strong { color: var(--dim); font: var(--font-meta); letter-spacing: var(--ls-label); text-transform: uppercase; }
+.chapter-divider-kicker > span { background: var(--line); height: 1px; width: var(--s-12); }
+.chapter-divider-kicker strong { color: var(--dim); font: var(--font-label); }
 .chapter-title {
   color: var(--ink); font-family: var(--serif); font-size: var(--fs-title); font-weight: 500; line-height: 1.25; padding: 0 var(--s-2);
 }
@@ -98,33 +100,30 @@
 .chapter-title-button:hover { background: var(--row-hover); }
 .chapter-one-title {
   background: transparent; border: 0; border-radius: var(--r-sm); color: var(--dim); cursor: pointer;
-  font: var(--font-meta); letter-spacing: var(--ls-label); padding: var(--s-1) var(--s-2); text-transform: uppercase;
+  font: var(--font-label); padding: var(--s-1) var(--s-2);
 }
 .chapter-one-title:hover { background: var(--row-hover); }
 .chapter-title-input {
-  background: var(--surface); border: var(--border); border-radius: var(--r-md); color: var(--ink);
-  font-family: var(--serif); font-size: var(--fs-title); height: var(--btn-lg); max-width: 100%; outline: none;
-  padding: 0 var(--s-3); text-align: center; transition: border-color 120ms ease, box-shadow 120ms ease; width: 28ch;
+  font-family: var(--serif); font-size: var(--fs-title); height: var(--btn-lg); max-width: 100%; text-align: center; width: 28ch;
 }
-.chapter-title-input:focus { border-color: var(--accent); box-shadow: var(--focus); }
 .chapter-menu { position: absolute; right: 0; top: var(--s-2); }
 .chapter-menu-popover { right: 0; top: calc(100% + var(--s-1)); }
 
 /* ---------- chapter summary card ---------- */
 .summary-card {
   background: var(--summary-soft); border: 1px solid color-mix(in srgb, var(--summary) 40%, var(--line));
-  border-radius: var(--r-lg); box-shadow: var(--bar-summary); margin-bottom: var(--s-6);
+  border-radius: var(--r-lg); margin-bottom: var(--s-6);
 }
 .summary-card-head {
-  align-items: center; color: var(--dim); display: flex; font: var(--font-meta); gap: var(--s-2);
-  letter-spacing: var(--ls-label); min-height: var(--btn-lg); padding: 0 var(--s-4); text-transform: uppercase;
+  align-items: center; color: var(--dim); display: flex; font: var(--font-label); gap: var(--s-2);
+  min-height: var(--btn-lg); padding: 0 var(--s-4);
 }
 .summary-card-head svg { color: var(--summary); height: var(--icon-sm); width: var(--icon-sm); }
 .summary-card-toggle { background: transparent; border: 0; border-radius: var(--r-lg); cursor: pointer; text-align: left; width: 100%; }
 .summary-card-toggle:hover { color: var(--ink); }
 .summary-card-title { color: var(--summary); flex: 1; min-width: 0; }
 .summary-card-state { color: var(--summary); }
-.summary-card-state.stale { background: var(--warn-soft); border-radius: var(--r-pill); color: var(--stale-amber); padding: 3px var(--s-2); }
+.summary-card-state.stale { background: var(--warn-soft); border-radius: var(--r-pill); color: var(--stale-amber); padding: var(--pad-pill); }
 .summary-card-body { display: flex; flex-direction: column; gap: var(--s-3); padding: 0 var(--s-4) var(--s-4); }
 .summary-card-body .prose p { color: var(--dim); font-size: var(--fs-body); line-height: 1.7; }
 .summary-card-actions { display: flex; gap: var(--s-2); }

@@ -150,19 +150,21 @@ export function AsidePanel({ payload, onClose }: { readonly payload: StoryPayloa
         {showHop && (
           <div className="aside-hop" role="group" aria-label="Asides elsewhere">
             <span className="aside-hop-label">Elsewhere</span>
-            {entries.map((entry) => (
-              <button
-                key={`${entry.anchor.partId}:${entry.anchor.takeId}`}
-                type="button"
-                className="chip-btn"
-                aria-pressed={entry.current}
-                title={entry.current ? "This take" : "Go to these asides ([ ])"}
-                disabled={!idle}
-                onClick={() => actions.aside.hop(entry.anchor)}
-              >
-                {entry.label}
-              </button>
-            ))}
+            <div className="seg">
+              {entries.map((entry) => (
+                <button
+                  key={`${entry.anchor.partId}:${entry.anchor.takeId}`}
+                  type="button"
+                  className="seg-btn"
+                  aria-pressed={entry.current}
+                  title={entry.current ? "This take" : "Go to these asides ([ ])"}
+                  disabled={!idle}
+                  onClick={() => actions.aside.hop(entry.anchor)}
+                >
+                  {entry.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {here.load === "loading" && <p className="panel-empty">Loading…</p>}
@@ -206,7 +208,7 @@ export function AsidePanel({ payload, onClose }: { readonly payload: StoryPayloa
                           disabled={!canRetake}
                           onClick={() => actions.aside.startRetake()}
                         >
-                          <Icon path={ICONS.penLine} />
+                          <Icon path={ICONS.pen} />
                           Edit question
                         </button>
                       </>
@@ -244,11 +246,11 @@ export function AsidePanel({ payload, onClose }: { readonly payload: StoryPayloa
               <p className="aside-a">{item.text}</p>
               <p className="aside-status">Not saved: {item.message}</p>
               <div className="aside-turn-actions">
-                <button type="button" className="btn btn-small btn-ghost" title="Copy the text" onClick={() => void actions.aside.copyUnsaved(item.id)}>
-                  Copy
-                </button>
-                <button type="button" className="btn btn-small btn-ghost" title="Discard the text" onClick={() => actions.aside.discardUnsaved(item.id)}>
+                <button type="button" className="btn btn-small btn-danger-quiet" title="Discard the text" onClick={() => actions.aside.discardUnsaved(item.id)}>
                   Discard
+                </button>
+                <button type="button" className="btn btn-small" title="Copy the text" onClick={() => void actions.aside.copyUnsaved(item.id)}>
+                  Copy
                 </button>
               </div>
             </li>
@@ -266,7 +268,7 @@ export function AsidePanel({ payload, onClose }: { readonly payload: StoryPayloa
         {retaking && <span className="aside-foot-label">Retake with this question</span>}
         <textarea
           ref={boxRef}
-          className="facts-input facts-textarea aside-box"
+          className="input facts-textarea aside-box"
           aria-label={retaking ? "Retake question" : "Ask a question"}
           placeholder="Ask about this take. It stays out of the story."
           rows={2}
@@ -328,7 +330,7 @@ function AsideHeading(
     <div className="aside-head">
       <div className="aside-heading-row">
         <h2 className="aside-heading">{surfaceHeading(surface)}</h2>
-        <span className="aside-badge" title="Aside never changes the story">non-canon</span>
+        <span className="aside-badge" title="Aside never changes the story">Non-canon</span>
         {surface.anchor !== null && (
           <button
             type="button"

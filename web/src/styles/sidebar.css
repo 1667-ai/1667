@@ -22,7 +22,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 0 var(--s-2) var(--s-3);
+  /* The name starts where the story titles start. */
+  padding: 0 0 var(--s-2) calc(var(--s-3) + 1px);
 }
 
 .brand-identity {
@@ -52,6 +53,7 @@
   display: flex;
   align-items: center;
   gap: var(--s-1);
+  margin-right: var(--icon-pull);
 }
 
 /* `theme/ThemeControls.tsx` wraps its palette trigger and popover in
@@ -65,11 +67,6 @@
   left: 0;
   width: auto;
   max-width: none;
-}
-
-.theme-row.active,
-.theme-row.active:hover:not(:disabled) {
-  background: var(--accent-soft);
 }
 
 .theme-dots {
@@ -91,16 +88,12 @@
 .theme-row-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s-half);
 }
 
 .theme-row-name {
   font-weight: 500;
   color: var(--ink);
-}
-
-.theme-row.active .theme-row-name {
-  font-weight: 600;
 }
 
 .theme-row-tagline {
@@ -135,11 +128,6 @@
   border: 1px solid transparent;
   border-radius: var(--r-sm);
   position: relative;
-}
-
-.story-item.active {
-  background: var(--surface);
-  border-color: var(--line);
 }
 
 .story-item-main {
@@ -210,8 +198,8 @@
 .story-line-count {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px var(--s-2);
+  gap: var(--s-1);
+  padding: var(--pad-pill);
   border-radius: var(--r-pill);
   background: var(--chip);
   color: var(--dim);
@@ -294,12 +282,12 @@
   /* The ☰ row on screens without a story header. */
   .main-toolbar {
     display: flex;
-    padding: var(--s-3) var(--s-6) 0;
+    padding: var(--s-3) var(--gutter) 0;
   }
 
-  /* In the story header the icon lines up with the 24 px gutter. */
-  .story-header .sidebar-toggle {
-    margin-left: calc((var(--icon) - var(--hit)) / 2);
+  .story-header .sidebar-toggle,
+  .main-toolbar .sidebar-toggle {
+    margin-left: var(--icon-pull);
   }
 
   .sidebar-close {
@@ -313,7 +301,7 @@
     width: min(300px, 84vw);
     transform: translateX(-100%);
     transition: transform 200ms ease;
-    z-index: 70;
+    z-index: var(--z-drawer);
     box-shadow: var(--shadow-panel);
   }
 
@@ -328,7 +316,7 @@
     background: var(--scrim);
     border: 0;
     padding: 0;
-    z-index: 65;
+    z-index: var(--z-scrim);
     animation: rise 150ms ease both;
   }
 }
@@ -336,3 +324,4 @@
 /* New story and Import side by side (#409 step 10i). */
 .sidebar-new { align-items: center; display: flex; gap: var(--s-2); }
 .sidebar-new .btn-block { flex: 1; min-width: 0; width: auto; }
+.sidebar-new > .icon-btn { margin-right: var(--icon-pull); }

@@ -327,7 +327,9 @@ test("case 6: while writing, take controls are disabled and ←/→ toast; "
   await continueButton(page).click();
   await waitForCount(streamingPart(page), 1);
 
-  const prevTakeButton = page.getByRole("button", { name: /Previous take/ });
+  // Only this part: a take that has text when Esc stops it stays, and the
+  // next part then has the same button.
+  const prevTakeButton = part(page, "B1:").getByRole("button", { name: /Previous take/ });
   expect(await prevTakeButton.isDisabled()).toBeTrue();
 
   await page.keyboard.press("ArrowLeft");

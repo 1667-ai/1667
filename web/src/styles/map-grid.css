@@ -28,7 +28,7 @@
 
 .grid-toolbar {
   align-items: center; border-bottom: var(--border); display: flex; flex: 0 0 auto; flex-wrap: wrap;
-  gap: var(--s-2) var(--s-4); padding: var(--s-2) var(--s-6);
+  gap: var(--s-2) var(--s-4); padding: var(--s-2) var(--gutter);
 }
 .grid-groups { display: flex; flex: 1 1 320px; flex-wrap: wrap; gap: var(--s-1); min-width: 0; }
 .grid-controls { align-items: center; display: flex; flex-wrap: wrap; gap: var(--s-2); margin-left: auto; min-width: 0; }
@@ -41,18 +41,9 @@
   color: var(--ink);
 }
 
-.grid-filter {
-  align-items: center; background: var(--surface); border: var(--border); border-radius: var(--r-md); color: var(--dim);
-  display: flex; gap: var(--s-2); height: var(--btn-sm); padding: 0 var(--s-2); width: 260px;
-}
-.grid-filter:focus-within { border-color: var(--accent); box-shadow: var(--focus); }
-.grid-filter svg { height: var(--icon-sm); width: var(--icon-sm); }
-.grid-filter-input {
-  background: transparent; border: 0; color: var(--ink); flex: 1; font-family: var(--ui); font-size: var(--fs-ui);
-  min-width: 0; outline: none; padding: 0;
-}
+.grid-filter { width: 260px; }
 .grid-match { flex: none; white-space: nowrap; }
-.grid-zoom { align-items: center; display: inline-flex; }
+.grid-zoom { align-items: center; display: inline-flex; margin-right: var(--icon-pull); }
 .grid-zoom-label { min-width: 9ch; text-align: center; }
 
 .grid-stage { flex: 1 1 0; min-height: 0; outline: none; overflow: auto; position: relative; }
@@ -72,7 +63,7 @@
 
 .grid-tile {
   background: color-mix(in srgb, var(--g) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--g) 40%, var(--line));
-  border-radius: var(--r-sm); box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+  border-radius: var(--r-sm); box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: var(--s-half);
   overflow: hidden; padding: var(--s-1) var(--s-2); position: absolute;
   transition: left 300ms ease, top 300ms ease, opacity 150ms ease;
 }
@@ -104,8 +95,7 @@
 @media (prefers-reduced-motion: reduce) {
   .grid-tile { transition: none; }
 }
-@media (max-width: 700px) {
-  .grid-toolbar { padding-inline: var(--s-4); }
+@media (max-width: 800px) {
   .grid-groups { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--s-1); }
   .grid-controls { margin-left: 0; width: 100%; }
   .grid-filter { flex: 1 1 120px; width: auto; }

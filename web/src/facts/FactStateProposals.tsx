@@ -41,7 +41,7 @@ export function FactStateProposals({ payload }: { readonly payload: StoryPayload
   return (
     <section className="fact-proposals" aria-label="Fact State proposals">
       <button
-        type="button" className="proposal-toggle" role="switch" aria-checked={enabled === true}
+        type="button" className="switch" role="switch" aria-checked={enabled === true}
         disabled={!preference || enabled === null} aria-busy={saving} onClick={() => void toggle()}
         aria-describedby="proposal-cost"
       >
@@ -60,7 +60,7 @@ export function FactStateProposals({ payload }: { readonly payload: StoryPayload
                   <strong>{change.name}</strong>
                   {change.sourceTag && <span className="label-chip">{change.sourceTag}</span>}
                   {target !== null
-                    ? <button type="button" className="chip-btn" title="Go to the quoted take"
+                    ? <button type="button" className="btn btn-ghost btn-small" title="Go to the quoted take"
                         onClick={() => actions.story.focusPart(change.partId)}>Part {target.partNumber}</button>
                     : <span className="panel-row-state stale">Out of date</span>}
                 </div>
@@ -72,10 +72,10 @@ export function FactStateProposals({ payload }: { readonly payload: StoryPayload
                   <dd>{change.text}</dd>
                 </dl>
                 <div className="facts-editor-actions">
-                  <button type="button" className="btn btn-small btn-primary" disabled={busy || !target}
-                    onClick={() => void actions.facts.accept(change)}>Accept</button>
                   <button type="button" className="btn btn-small btn-ghost" disabled={busy}
                     onClick={() => actions.facts.reject(change)}>Reject</button>
+                  <button type="button" className="btn btn-small btn-primary" disabled={busy || !target}
+                    onClick={() => void actions.facts.accept(change)}>Accept</button>
                 </div>
               </li>
             );

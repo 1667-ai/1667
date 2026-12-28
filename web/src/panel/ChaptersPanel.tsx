@@ -98,7 +98,7 @@ export function ChaptersPanel(
                   aria-label="Rename (e)"
                   onClick={() => actions.chapters.startRename(chapter.openingBreakId, "panel")}
                 >
-                  <Icon path={ICONS.penLine} />
+                  <Icon path={ICONS.pen} />
                 </button>
                 {chapter.closedBy !== null && (
                   <button

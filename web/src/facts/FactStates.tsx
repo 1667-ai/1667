@@ -54,7 +54,7 @@ export function FactStates({ payload, editor }: { readonly payload: StoryPayload
                 disabled={busy || entry.state.id === editingId || isFactEndState(entry.state)}
                 onClick={() => actions.facts.openState(entry.state.id)}
               >
-                <Icon path={ICONS.penLine} />
+                <Icon path={ICONS.pen} />
               </button>
               {entries.length > 1 && (confirming === entry.state.id
                 ? (

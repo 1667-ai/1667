@@ -106,6 +106,13 @@ function previewLines(state: PreviewState): string[] {
   return lines;
 }
 
+/** The shared titles are in lower case for the terminal. */
+const SECTION_TITLES: Readonly<Record<string, string>> = {
+  "dry · don't repeat yourself": "DRY · Don't repeat yourself",
+  "xtc · exclude top choices": "XTC · Exclude top choices",
+  "temperature shaping": "Temperature shaping"
+};
+
 /** Every sampling number and list, with the reason when the provider does
  * not take one. A value that is stored stays editable, so it can be cleared. */
 export function SamplingSection({ loaded }: { readonly loaded: LoadedSettings }) {
@@ -117,7 +124,7 @@ export function SamplingSection({ loaded }: { readonly loaded: LoadedSettings })
       {SAMPLING_LAYER_ROWS.map((row) => {
         const heading = row.section === undefined
           ? null
-          : <h3 key={`h-${row.section}`} className="settings-subheading">{row.section}</h3>;
+          : <h3 key={`h-${row.section}`} className="settings-subheading">{SECTION_TITLES[row.section] ?? row.section}</h3>;
         if (row.kind === "scalar") {
           const knob = row.knob;
           const presentation = samplingAvailability(view, draft, knob);

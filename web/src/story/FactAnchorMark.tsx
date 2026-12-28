@@ -18,7 +18,7 @@ export function FactAnchorMark({ payload, partId }: { readonly payload: StoryPay
       aria-label={label}
       onClick={() => actions.facts.showAnchored(partId)}
     >
-      <Icon path={ICONS.diamond} />
+      <Icon path={ICONS.fact} />
       {count}
     </button>
   );

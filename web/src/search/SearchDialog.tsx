@@ -221,12 +221,11 @@ export function SearchDialog({ onClose }: { readonly onClose: () => void }) {
   return (
     <Modal onCancel={onClose} ariaLabel="Search" className="search-modal">
       <div className="search-bar">
-        <div className="search-field">
+        <div className="input-frame search-field">
           <Icon path={ICONS.search} />
           <input
             ref={inputRef}
             type="text"
-            className="search-input"
             role="combobox"
             aria-label="Search text"
             aria-expanded="true"
@@ -242,20 +241,22 @@ export function SearchDialog({ onClose }: { readonly onClose: () => void }) {
           />
         </div>
         <div className="search-toggles" role="group" aria-label="Search options">
-          <button
-            type="button"
-            className="chip-btn"
-            aria-pressed={scope === "tree"}
-            title="Search this story (Tab)"
-            onClick={() => changeScope("tree")}
-          >This story</button>
-          <button
-            type="button"
-            className="chip-btn"
-            aria-pressed={scope === "vault"}
-            title="Search all stories (Tab)"
-            onClick={() => changeScope("vault")}
-          >All stories</button>
+          <div className="seg">
+            <button
+              type="button"
+              className="seg-btn"
+              aria-pressed={scope === "tree"}
+              title="Search this story (Tab)"
+              onClick={() => changeScope("tree")}
+            >This story</button>
+            <button
+              type="button"
+              className="seg-btn"
+              aria-pressed={scope === "vault"}
+              title="Search all stories (Tab)"
+              onClick={() => changeScope("vault")}
+            >All stories</button>
+          </div>
           <button
             type="button"
             className="chip-btn search-case"

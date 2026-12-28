@@ -76,7 +76,7 @@ export function ChapterTitle(
   return (
     <input
       ref={inputRef}
-      className={`chapter-title-input${origin === "panel" ? " panel-rename" : ""}`}
+      className={`input chapter-title-input${origin === "panel" ? " panel-rename" : ""}`}
       data-owns-keys
       aria-label="Chapter title"
       placeholder={placeholder}

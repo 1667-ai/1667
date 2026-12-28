@@ -85,7 +85,7 @@ export function ChapterMenu(
             title="Rename"
             onClick={() => choose(() => actions.chapters.startRename(breakId, "manuscript"))}
           >
-            <Icon path={ICONS.penLine} />
+            <Icon path={ICONS.pen} />
             <span className="menu-item-text">Rename</span>
           </button>
           <button
@@ -107,7 +107,7 @@ export function ChapterMenu(
               title="Edit summary"
               onClick={() => choose(() => actions.editor.openSummary(breakId))}
             >
-              <Icon path={ICONS.squarePen} />
+              <Icon path={ICONS.pen} />
               <span className="menu-item-text">Edit summary</span>
             </button>
           )}

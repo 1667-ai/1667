@@ -38,7 +38,7 @@ export function UnsavedWork() {
           {/* Settings with no changed prompt (a key, a provider) have no text to copy. */}
           {item.text.length > 0 && (
             <>
-              <textarea className="unsaved-work-text" readOnly rows={2} aria-label={item.label} value={item.text} />
+              <textarea className="input unsaved-work-text" readOnly rows={2} aria-label={item.label} value={item.text} />
               <button
                 type="button"
                 className="btn"

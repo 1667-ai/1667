@@ -53,10 +53,9 @@ export function GridToolbar(props: GridToolbarProps) {
         ))}
       </div>
       <div className="grid-controls">
-        <label className="grid-filter">
+        <label className="input-frame grid-filter">
           <Icon path={ICONS.search} />
           <input
-            className="grid-filter-input"
             type="text"
             value={props.filter}
             placeholder="Filter parts"
@@ -75,7 +74,7 @@ export function GridToolbar(props: GridToolbarProps) {
         </label>
         <button
           type="button"
-          className="btn btn-ghost btn-small"
+          className="chip-btn"
           aria-pressed={props.line}
           title="Draw the line you are reading"
           onClick={() => props.onLine(!props.line)}

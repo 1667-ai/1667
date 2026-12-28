@@ -57,7 +57,7 @@ test("settings and the map each download their script on first use, and search w
   await page.evaluate((id) => { location.hash = `#/story/${id}`; }, seeded.storyId);
   await page.getByRole("heading", { name: "Forked Story" }).waitFor();
   await page.locator(".part").first().click();
-  await page.getByRole("button", { name: /next request/ }).waitFor();
+  await page.getByRole("button", { name: /next request/i }).waitFor();
   expect(requested(scripts, "projection")).toBeTrue();
 
   // Reading a story needs none of these views. (The palette, the panel and the

@@ -34,7 +34,7 @@ export const MassRow = memo(function MassRow(props: MassRowProps) {
   if (item.kind === "fold") {
     return (
       <div className="map-row" role="presentation" style={place}>
-        <button type="button" className="map-sketches" title="Show sketches (a)" onClick={props.onToggleSketches}>
+        <button type="button" className="btn btn-ghost btn-small btn-flush" title="Show sketches (a)" onClick={props.onToggleSketches}>
           {item.count} {item.count === 1 ? "sketch" : "sketches"} · {wordsText(item.words)}
         </button>
       </div>

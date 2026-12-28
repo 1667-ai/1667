@@ -10,7 +10,7 @@
   display: inline-block;
   width: 8px;
   height: 1.05em;
-  margin-left: 2px;
+  margin-left: var(--s-half);
   transform: translateY(2px);
   background: var(--accent);
   animation: blink 1s steps(1) infinite;
@@ -45,7 +45,7 @@
   flex: 0 0 auto;
   gap: var(--s-3);
   justify-content: space-between;
-  padding: var(--s-3) var(--s-6);
+  padding: var(--s-3) var(--gutter);
 }
 
 .generation-status {
@@ -60,10 +60,11 @@
 /* Copy/Discard must stay reachable even while the connection is closed —
  * decision 3 keeps this text alive with no auto-save, so Copy is often the
  * only way it survives at all. `ui/ConnectionScreens.tsx`'s ClosedOverlay is
- * a deliberate full-screen block (`position: fixed; z-index: 90`) for every
+ * a deliberate full-screen block (`position: fixed; z-index: var(--z-overlay)`) for every
  * other case, but must never be the thing that loses a writer's prose. */
-.generation-bar-unsaved { background: var(--danger-soft); position: relative; z-index: 95; }
+.generation-bar-unsaved { background: var(--danger-soft); position: relative; z-index: var(--z-rescue); }
+.generation-bar-unsaved .btn-danger-quiet:hover:not(:disabled) { background: var(--surface); }
 
 /* The unsaved bar on top of a full-screen connection state (App.tsx). */
-.connection-recovery { bottom: 0; left: 0; position: fixed; right: 0; z-index: 95; }
+.connection-recovery { bottom: 0; left: 0; position: fixed; right: 0; z-index: var(--z-rescue); }
 

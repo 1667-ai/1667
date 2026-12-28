@@ -73,7 +73,7 @@ export function AsideUseMenu({ answer, disabled }: { readonly answer: string; re
       {open && (
         <div className="menu aside-use-popover" role="menu" aria-label="Use this answer" data-owns-keys ref={listRef} onKeyDown={onKeyDown}>
           <button type="button" role="menuitem" className="menu-item" onClick={() => choose(() => { void actions.aside.copyAnswer(answer); })}>
-            <Icon path={ICONS.summary} />
+            <Icon path={ICONS.copy} />
             <span className="menu-item-text">Copy</span>
           </button>
           <button type="button" role="menuitem" className="menu-item" title="At the composer's caret" onClick={() => choose(() => actions.aside.insertIntoCompose(answer))}>
@@ -85,7 +85,7 @@ export function AsideUseMenu({ answer, disabled }: { readonly answer: string; re
             <span className="menu-item-text">Insert into story…</span>
           </button>
           <button type="button" role="menuitem" className="menu-item" title="Edit it as a Fact first" onClick={() => choose(() => actions.aside.insertAsFact(answer))}>
-            <Icon path={ICONS.facts} />
+            <Icon path={ICONS.factNew} />
             <span className="menu-item-text">Insert as new Fact</span>
           </button>
         </div>

@@ -59,7 +59,7 @@ export function PartEditor(
       <div className="part-editor-title">{editorTitle(editor, partNumber)}</div>
       {showDirections && editing && (
         <textarea
-          className="part-editor-direction"
+          className="input part-editor-direction"
           rows={1}
           aria-label="Direction"
           placeholder="Direction"
@@ -70,7 +70,7 @@ export function PartEditor(
       )}
       <textarea
         ref={proseRef}
-        className="part-editor-prose"
+        className="input part-editor-prose"
         aria-label={editing ? `Text of part ${partNumber}` : editorTitle(editor, partNumber)}
         value={editor.text}
         disabled={editor.saving}
@@ -85,17 +85,15 @@ export function PartEditor(
         <p className="part-editor-note" role="status">Esc again discards your changes.</p>
       )}
       <div className="part-editor-actions">
-        {editing && !summary && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={editor.saving}
-            title={`Save as new take (${MOD}S)`}
-            onClick={() => { void actions.editor.save("new"); }}
-          >
-            {editor.saving ? "Saving…" : "Save as new take"}
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={editor.saving}
+          title="Cancel (Esc)"
+          onClick={actions.editor.requestClose}
+        >
+          {dirty && editor.discardArmed ? "Discard changes" : "Cancel"}
+        </button>
         {editing && (
           <button
             type="button"
@@ -105,6 +103,17 @@ export function PartEditor(
             onClick={() => { void actions.editor.save("in-place"); }}
           >
             Save in place
+          </button>
+        )}
+        {editing && !summary && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={editor.saving}
+            title={`Save as new take (${MOD}S)`}
+            onClick={() => { void actions.editor.save("new"); }}
+          >
+            {editor.saving ? "Saving…" : "Save as new take"}
           </button>
         )}
         {!editing && (
@@ -118,15 +127,6 @@ export function PartEditor(
             {editor.saving ? "Saving…" : "Save"}
           </button>
         )}
-        <button
-          type="button"
-          className="btn btn-ghost"
-          disabled={editor.saving}
-          title="Cancel (Esc)"
-          onClick={actions.editor.requestClose}
-        >
-          {dirty && editor.discardArmed ? "Discard changes" : "Cancel"}
-        </button>
       </div>
     </div>
   );

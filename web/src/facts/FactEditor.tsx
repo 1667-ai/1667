@@ -31,7 +31,7 @@ function Choice<T extends string>(
   return (
     <div className="facts-field">
       <span className="facts-label" title={hint}>{label}</span>
-      <div className="seg" role="radiogroup" aria-label={label}>
+      <div className="seg seg-fill" role="radiogroup" aria-label={label}>
         {options.map((option) => (
           <button
             key={option}
@@ -95,7 +95,7 @@ export function FactEditor({ payload, editor }: { readonly payload: StoryPayload
       <input
         id={`fact-${field}`}
         ref={field === "name" ? nameRef : undefined}
-        className="facts-input"
+        className="input"
         value={form[field]}
         disabled={busy}
         placeholder={options.placeholder}
@@ -124,7 +124,7 @@ export function FactEditor({ payload, editor }: { readonly payload: StoryPayload
             <label className="facts-label" htmlFor="fact-text">Text</label>
             <textarea
               id="fact-text"
-              className="facts-input facts-textarea"
+              className="input facts-textarea"
               value={form.text}
               disabled={busy}
               onChange={(event) => actions.facts.setField("text", event.target.value)}
@@ -133,7 +133,7 @@ export function FactEditor({ payload, editor }: { readonly payload: StoryPayload
         )}
       <button
         type="button"
-        className="btn btn-ghost btn-small facts-more"
+        className="btn btn-ghost btn-small btn-flush facts-more"
         aria-expanded={more}
         title={more ? "Hide the extra fields" : "Show the extra fields"}
         onClick={() => setMore(!more)}
@@ -158,20 +158,20 @@ export function FactEditor({ payload, editor }: { readonly payload: StoryPayload
       )}
       {editor.discardArmed && <p className="facts-note" role="status">Esc again discards your changes.</p>}
       <div className="facts-editor-actions">
-        <button type="button" className="btn btn-primary" disabled={busy} title={`Save (${MOD}S)`} onClick={() => { void actions.facts.save(); }}>
-          {busy ? "Saving…" : "Save"}
+        {!isNew && body.kind !== "new-state" && (
+          <button type="button" className="btn btn-danger-quiet facts-delete" disabled={busy} title="Delete fact" onClick={() => setConfirmingDelete(true)}>
+            Delete
+          </button>
+        )}
+        <button type="button" className="btn btn-ghost" disabled={busy} title="Cancel (Esc)" onClick={actions.facts.requestClose}>
+          {dirty && editor.discardArmed ? "Discard changes" : "Cancel"}
         </button>
         <button type="button" className="btn btn-ghost" disabled={busy || !dirty} title="Revert changes" onClick={actions.facts.revert}>
           Revert
         </button>
-        <button type="button" className="btn btn-ghost" disabled={busy} title="Cancel (Esc)" onClick={actions.facts.requestClose}>
-          {dirty && editor.discardArmed ? "Discard changes" : "Cancel"}
+        <button type="button" className="btn btn-primary" disabled={busy} title={`Save (${MOD}S)`} onClick={() => { void actions.facts.save(); }}>
+          {busy ? "Saving…" : "Save"}
         </button>
-        {!isNew && body.kind !== "new-state" && (
-          <button type="button" className="btn btn-danger facts-delete" disabled={busy} title="Delete fact" onClick={() => setConfirmingDelete(true)}>
-            Delete
-          </button>
-        )}
       </div>
       {confirmingDelete && editor.factId !== null && (
         <Modal onCancel={() => setConfirmingDelete(false)} ariaLabel="Delete fact">

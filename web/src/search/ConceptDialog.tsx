@@ -99,10 +99,8 @@ export function ConceptDialog({ onClose }: { readonly onClose: () => void }) {
     <Modal onCancel={onClose} ariaLabel="Concept tags" className="search-modal concept-modal">
       <div className="search-bar">
         <strong>Concept tags</strong>
-        <div className="search-field">
-          <input className="search-input" autoFocus aria-label="Filter concept tags" placeholder="Filter tags…"
-            value={query} onChange={event => { setQuery(event.target.value); setPage(0); setExpanded(null); }} />
-        </div>
+        <input className="input search-field" autoFocus aria-label="Filter concept tags" placeholder="Filter tags…"
+          value={query} onChange={event => { setQuery(event.target.value); setPage(0); setExpanded(null); }} />
         <button type="button" className="btn btn-ghost" onClick={onClose}>Close</button>
       </div>
       {report?.enabled && !query && (
