@@ -5,6 +5,8 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.12.1-beta.3 - 2026-12-28
+
 - **The web UI is easier to read.** Small text was 11 px, and many labels were in
   capitals. The text is now 12 px and in sentence case.
 - **The header of a story shows the words Map, Chapters, and Facts.** Before, it
