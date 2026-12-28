@@ -58,16 +58,17 @@ Select a control by its function.
 - Put an action that deletes a saved item at the left end, away from the other
   actions.
 - Use only one `.btn-primary` in a row of buttons.
-- Use `.btn-danger` only for the last step of a deletion.
+- Use `.btn-danger` only for the last step of a deletion and for **Stop**.
 - Use `.btn-danger-quiet` for a step that asks for confirmation.
 - Set the button height with a size class only: `.btn-small` (28 px), `.btn`
   (36 px), or `.btn-cta` (44 px).
 
 ## Spacing
 
-All spacing values are multiples of 4 px, except `--s-half`. Use a token for each
-margin, padding, and gap. Do not write a value in pixels. You can use `calc()`
-to remove the 1 px width of a border.
+All spacing values are multiples of 4 px. The exceptions are `--s-half` and
+`--pad-pill`, which is the padding of a chip. Use a token for each margin,
+padding, and gap. Do not write a value in pixels. You can use `calc()` to remove
+the 1 px width of a border.
 
 | Token | Value | Use |
 | --- | --- | --- |
@@ -113,8 +114,8 @@ A gutter is the distance from the edge of a container to its text.
 | Token | Use |
 | --- | --- |
 | `--r-xs` | A mark in text |
-| `--r-sm` | A row or a menu item |
-| `--r-md` | A control or a message |
+| `--r-sm` | A row |
+| `--r-md` | A control, a menu item, or a message |
 | `--r-lg` | A card, a popover, or a dialog |
 | `--r-pill` | A chip |
 
@@ -137,11 +138,14 @@ this table.
 
 | Token | Use |
 | --- | --- |
+| `--fs-display` | The title of the welcome page |
 | `--fs-title` | The name of a page, a dialog, or a chapter |
 | `--font-heading` | The name of a group of labels |
-| `--fs-ui` | A control, a menu item, and the name of a row |
+| `--fs-body` | Text that a person reads or writes |
+| `--fs-ui` | A button, a field, a menu item, and the name of a row |
+| `--fs-small` | A hint, a note of one sentence or more, and a small control |
 | `--font-label` | The name of the item below it or adjacent to it |
-| `--font-meta` | A value, a status, or a note |
+| `--font-meta` | A value or a status |
 | `--font-code` | A key, a command, or a file type |
 
 - Do not use text that is smaller than 12 px.
@@ -167,7 +171,6 @@ The icons are in `web/src/ui/icons.tsx`. Use one icon for one meaning.
 | `import` | A file that comes into the project |
 
 - Before you add an icon, look for its meaning in the set.
-- If two actions in one menu have the same icon, change one of them.
 - Give each button that has only an icon a `title` and an `aria-label`.
 - If there is space, show the word adjacent to the icon. The story header shows
   its words at 1100 px and more. Use the class `.icon-btn-worded`.
@@ -178,6 +181,8 @@ Use only these four limits: 600 px, 800 px, 1100 px, and 1200 px.
 
 - At 1200 px and more, the story panel is adjacent to the text. At less than
   1200 px, the story panel is a drawer.
+- At less than 1100 px, the story header shows only its icons. The controls of
+  the map header move to a second line.
 - At 800 px or less, the sidebar is a drawer and the gutter is 16 px.
 - At 600 px or less, rows of actions and text become columns.
 

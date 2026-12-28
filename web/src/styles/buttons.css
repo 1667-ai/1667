@@ -69,7 +69,7 @@
 }
 
 /* A step toward a loss that still asks, or that sits beside a safer action.
-   The solid `.btn-danger` is for the last step only. */
+   The solid `.btn-danger` is for the last step and for Stop only. */
 .btn-danger-quiet {
   background: transparent;
   border-color: transparent;

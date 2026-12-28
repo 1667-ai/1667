@@ -117,7 +117,7 @@
   --w-dialog-full: 1000px;
   --w-popover: 320px;
 
-  /* Radii: `--r-xs` a mark, `--r-sm` a row or an item, `--r-md` a control or a
+  /* Radii: `--r-xs` a mark, `--r-sm` a row, `--r-md` a control, a menu item, or a
      message, `--r-lg` a card, a popover, or a dialog. */
   --r-xs: 2px;
   --r-sm: 8px;

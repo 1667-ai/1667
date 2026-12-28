@@ -19,7 +19,7 @@ dialog.modal::backdrop {
   background: var(--surface);
   border: 0;
   border-radius: var(--r-lg);
-  padding: var(--s-6);
+  padding: var(--gutter);
   width: min(var(--w-dialog), 100%);
   max-width: calc(100vw - 2 * var(--gutter));
   margin: var(--s-12) auto auto;

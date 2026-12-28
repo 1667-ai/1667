@@ -93,8 +93,9 @@
 .map-footer-facts { color: var(--dim); font: var(--font-meta); }
 
 /* The title and the close button keep the first line; the controls get the
-   second line. */
-@media (max-width: 800px) {
+   second line. The limit is not 800px: the sidebar is docked above that, and
+   the controls of the mass view then leave no space for the title. */
+@media (max-width: 1099px) {
   .map-header { flex-wrap: wrap; }
   .map-actions { flex-wrap: wrap; width: 100%; }
   .map-actions > .seg { order: -1; }

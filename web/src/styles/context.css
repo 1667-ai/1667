@@ -10,7 +10,8 @@
   padding: 0 var(--s-2);
 }
 @media (max-width: 600px) {
-  .context-meter-label { display: none; }
+  /* Hidden from sight only: it is part of the name of the button. */
+  .context-meter-label { clip: rect(0, 0, 0, 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 }
 .context-meter-button:hover { background: var(--row-hover); color: var(--ink); }
 .context-meter-label { font: var(--font-label); }

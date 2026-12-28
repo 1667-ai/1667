@@ -84,7 +84,7 @@ export function ContextMeter({ storyId }: { readonly storyId: string }) {
         {...IS_MAC ? { "aria-keyshortcuts": "Control+G" } : {}}
         onClick={actions.context.toggleExpanded}
       >
-        <span className="context-meter-label">next request</span>
+        <span className="context-meter-label">Next request</span>
         <span className="context-meter-value">{valueText(model)}</span>
         {model.window !== null && (
           <span className="context-gauge" aria-hidden="true">
