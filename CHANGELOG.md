@@ -5,6 +5,92 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.12.1 - 2026-12-29
+
+- **The web UI can download a free model and run it on your computer.** Before,
+  a new writer needed an account with a provider or a different program, such as
+  Ollama. In the Connection settings, select **Use a free model on this
+  computer**. 1667 looks at your graphics card and suggests a model. You can
+  write while it downloads. The model starts and stops with `1667 web`. See
+  [Use a local model](docs/web.md#use-a-local-model).
+- **The web UI tells you when no model is connected.** A new project writes
+  sample text until you connect a model. The composer now shows this. Select
+  **Connect a model** to open the Connection section of the settings.
+- **The `1667` command works in each new terminal on macOS and Linux.** The
+  Shell Installer adds its directory to `PATH` in your zsh or bash profile. It
+  shows the name of each file that it changes. Before, a new Mac showed "command
+  not found". To keep your profile as it is, set `AI_1667_SKIP_PATH_UPDATE=1`
+  when you run the Shell Installer.
+- **On Windows, `1667.exe` works in each new PowerShell window after
+  installation.** The PowerShell Installer now tells Windows that `PATH`
+  changed. Before, a window that you opened from the Start menu could miss
+  `1667.exe` until you signed in again.
+- **A model server on your computer works without the Plain HTTP setting.**
+  Before, macOS and Windows refused Ollama, LM Studio, llama.cpp, and KoboldCpp
+  until you turned on **Plain HTTP**. Linux refused a server that ran under a
+  different user account, such as the standard Ollama service. The setting now
+  applies only to a server on your network.
+- **A model in Ollama writes at once.** Before, a model that can think wrote a
+  thought before each story part. On a computer without a fast GPU, this took
+  minutes. To let the model think first, set **Effort** in **Advanced**
+  settings to `low`, `medium`, or `high`. 1667 then shows the thought.
+- **The Ollama provider no longer starts with the model name `llama3.2`.** If
+  Ollama has one model, 1667 selects it. If Ollama has more than one model,
+  select a model from the list.
+- **1667 gives a local model server time to read a long story.** Before, a
+  generation ended with an error if the server did not start its answer in 120
+  seconds. Ollama and llama.cpp start their answer only after they read the
+  full prompt, which can take longer on a slow computer. For a server on your
+  computer or on your network, 1667 now waits until the **total** deadline. If
+  you set a different **headers** deadline, 1667 still applies it.
+- **You can find the parts that depend on a Fact you changed.** Save a change
+  to a Fact State. Then select **Find dependent parts** in the Facts panel of
+  the web UI, or in the command palette of the terminal UI. The model checks all
+  story lines and shows a quote from each part that it finds. You can rewrite
+  each part as a new take. The model can miss a part.
+- **A Fact consistency check shows its progress, and you can stop it.** Before,
+  the web UI and the terminal UI showed no progress, and you could not stop a
+  check. Now you see how many model requests are complete. In the web UI, choose
+  **Stop** or press `Esc`. In the terminal UI, press `x` in the panel of the
+  check. A stopped check saves no findings.
+- **Use concept tags to find related passages.** Select **concept tags** in
+  the command palette. Select a tag to see the passages. You can read saved
+  tags offline. Open Loom files can include these tags.
+- **Analysis for concept tags is off by default.** To get new tags, set the
+  concept endpoint in **Advanced** settings. Enable concept tags. When you
+  request analysis, 1667 sends the selected prose to UCE-Gemma. **Analyze all
+  takes** includes prose from other story lines.
+- **Before you return to 0.12.0, clear the concept endpoint.** Save Settings
+  in 0.12.1. Version 0.12.0 cannot read a Settings file that contains a
+  concept endpoint.
+- **The web UI is easier to read.** Small text was 11 px, and many labels were in
+  capitals. The text is now 12 px and in sentence case.
+- **The header of a story shows the words Map, Chapters, and Facts.** Before, it
+  showed only icons. In a narrow window, it shows only the icons.
+- **Each icon in the web UI has one meaning.** Map, Chapters, Facts, and
+  **Import story** have new icons. A Fact has the same diamond on all screens.
+- **All screens of the web UI use the same spaces, borders, and controls.** A
+  field has a darker border than a line that separates two areas. The primary
+  button of an editor or a dialog is always at the right end. In a narrow window,
+  the map and the composer no longer cut off text.
+- **`1667 web --global` shows the project name "My stories".** Before, the sidebar
+  showed the name of a system folder.
+- **Continue and Rewrite no longer fail at some word boundaries.** Before, 1667
+  could refuse a correct answer from the model and show "The model did not
+  continue from the exact final characters". This occurred when the last
+  24 characters before the new text started with a space.
+- **The web UI shows a new summary take on the story line.** Before, a busy
+  server could refuse the change to the new take. 1667 saved the summary, but
+  the story line did not show it. The web UI now tries again.
+- **You can import a NovelAI file that has an incorrect Lorebook version.** Before,
+  some incorrect values stopped the import with an internal error. 1667 now
+  imports the story and reports that it did not read the Lorebook.
+- **A title that is too long now shows a clear message.** Before, 1667 showed
+  an internal error for a title of more than 4,096 characters.
+- **1667 is smaller.** On Linux x64, the size of the standalone executable
+  decreases from 147 MB to 134 MB. The first download of the web UI is 13 KB
+  smaller.
+
 ## 0.12.1-beta.3 - 2026-12-28
 
 - **The web UI is easier to read.** Small text was 11 px, and many labels were in
