@@ -11,6 +11,11 @@ export interface ReleaseNote {
  *  a release, and is not included. */
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.12.2",
+    date: "2026-12-30",
+    body: "- **The Shell Installer does not add an unsafe directory to `PATH`.** With\n  `--force`, you can install 1667 in a directory that other accounts can change.\n  The Shell Installer now keeps your zsh or bash profile as it is for such a\n  directory, and shows the line to add. Before, it changed the profile, and\n  another account could put a program in your `PATH`. The default directory is\n  safe.\n- **The Shell Installer accepts a safe directory that you link to.** On Linux, the\n  installation stopped when `~/.local/bin` was a symbolic link, and `chmod` could\n  not correct it. The Shell Installer now checks the directory that the link\n  points to. On macOS, it now refuses a link to a directory that all accounts can\n  change. `--force` accepts such a directory."
+  },
+  {
     version: "0.12.2-beta.1",
     date: "2026-12-30",
     body: "- **The Shell Installer does not add an unsafe directory to `PATH`.** With\n  `--force`, you can install 1667 in a directory that other accounts can change.\n  The Shell Installer now keeps your zsh or bash profile as it is for such a\n  directory, and shows the line to add. Before, it changed the profile, and\n  another account could put a program in your `PATH`. The default directory is\n  safe.\n- **The Shell Installer accepts a safe directory that you link to.** On Linux, the\n  installation stopped when `~/.local/bin` was a symbolic link, and `chmod` could\n  not correct it. The Shell Installer now checks the directory that the link\n  points to. On macOS, it now refuses a link to a directory that all accounts can\n  change. `--force` accepts such a directory."
