@@ -12,6 +12,14 @@ on:
           product yet, and that protection returns before there is one.
         required: true
         type: string
+      darwin_arm64_runner:
+        description: >-
+          Runner label for the darwin-arm64 build only. Keep the default, which
+          is the GitHub-hosted runner. scripts/release-macos-dispatch.ts gives
+          the one-time label of a maintainer Mac.
+        required: false
+        default: macos-15
+        type: string
 
 permissions:
   actions: read
@@ -57,6 +65,17 @@ jobs:
           )"
           test "$permission" = admin
 
+      # Every later job needs this job, so an unknown label starts no build.
+      - name: Refuse an unknown darwin-arm64 runner label
+        env:
+          DARWIN_ARM64_RUNNER: ${{ inputs.darwin_arm64_runner }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$DARWIN_ARM64_RUNNER" =~ ^(macos-15|release-darwin-arm64-[0-9a-f]{32})$ ]]; then
+            echo "::error::The darwin-arm64 runner label is invalid"
+            exit 1
+          fi
+
   build:
     needs: authorize
     name: build-${{ matrix.target }}
@@ -66,7 +85,7 @@ jobs:
         target: [darwin-arm64, linux-arm64, linux-x64, windows-x64]
         include:
           - target: darwin-arm64
-            runner: macos-15
+            runner: ${{ inputs.darwin_arm64_runner }}
           - target: linux-arm64
             runner: ubuntu-24.04-arm
           - target: linux-x64
@@ -282,12 +301,16 @@ jobs:
           merge-multiple: true
           path: dist/native
 
+      # The runner label permits a self-hosted attestation for the two
+      # darwin-arm64 results only. This job attests its own output, so no later
+      # job accepts a self-hosted attestation.
       - name: Verify the native result attestations
         env:
+          DARWIN_ARM64_RUNNER: ${{ inputs.darwin_arm64_runner }}
           GH_TOKEN: ${{ github.token }}
         run: >-
           node --import tsx scripts/release-npm-ci.ts
-          verify-attestations dist/native 8
+          verify-attestations dist/native 8 "$DARWIN_ARM64_RUNNER"
 
       - name: Stage the packages
         env:

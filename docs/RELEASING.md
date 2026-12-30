@@ -59,6 +59,8 @@ This document uses these Technical Names:
 | SBOM | The SPDX Software Bill of Materials in each release package |
 | preflight | Local validation of release packages and their evidence |
 | Bun baseline runtime | The Bun runtime for x64 processors that support SSE4.2 |
+| maintainer Mac | A Mac with Apple silicon that a repository administrator controls |
+| one-time label | A random runner label that selects one runner for one job |
 
 ## Publication boundary
 
@@ -384,6 +386,10 @@ Dispatch the workflow with this command:
 gh workflow run release-npm.yml --ref "v<version>" -f version=<version>
 ```
 
+This command uses GitHub-hosted runners for all targets. The optional
+`darwin_arm64_runner` input can select
+[a maintainer Mac](#macos-build-on-a-maintainer-mac) for one target.
+
 The dispatch records the tag commit as the release source commit. The tag
 ruleset prevents a later change to that tag. The workflow resolves the tag
 before it creates the draft. It checks the tag before it writes to npm. It
@@ -451,6 +457,88 @@ they collect the tag's evidence. The check permits publication because the
 prepublication controls are complete.
 
 A release reaches users when the workflow finishes. There is no promotion step.
+
+## macOS build on a maintainer Mac
+
+GitHub sometimes has no free macOS runner. A maintainer Mac can then build
+`darwin-arm64`. All other targets and all other jobs always use GitHub-hosted
+runners. [The release runbook](release-runbook.md#build-the-macos-package-on-a-maintainer-mac)
+gives the procedure.
+
+`scripts/release-macos-dispatch.ts` does these steps:
+
+1. It refuses the release if a different release run is not complete. It also
+   refuses the release if an earlier run started the `publish` job for the
+   version.
+2. It downloads the GitHub Actions runner into a new temporary directory. It
+   compares the file with the SHA-256 digest from the GitHub API.
+3. It registers a just-in-time runner that has a one-time label and no other
+   label. GitHub gives this runner a maximum of one job.
+4. It starts the workflow with the one-time label as the
+   `darwin_arm64_runner` input.
+5. It waits for the result of `build-darwin-arm64`.
+6. It removes the runner from GitHub and deletes the directory. It also does
+   this step after a failure or an interrupt.
+
+The `authorize` job accepts only `macos-15` or a label with the exact one-time
+format. The `build` job installs the same Node.js, npm, and Bun versions on each
+runner. On the Mac, it installs them in the temporary directory. The tools of
+the Mac do not change.
+
+### Protection of the Mac
+
+GitHub recommends that a public repository has no self-hosted runner. A pull
+request from a fork can run its code on such a runner. These controls prevent
+this:
+
+- No runner is registered between releases.
+- No pull request workflow contains the label. The label has 128 random bits.
+- GitHub shows the label when the job is in the queue. A pull request could then
+  copy it. Thus, a guard examines the job before its first step. The guard
+  accepts only the `build` job of the release workflow for the release tag. It
+  stops the runner process for each other job.
+
+The job environment has an empty home directory and contains no credentials of
+the maintainer. The job gets only the tokens that GitHub makes for the job.
+
+The runner does not isolate the job from the macOS account. The job has the
+permissions of the account that starts the script. A malicious dependency or
+action could read the files of that account, and could use its credentials.
+The job runs only a commit from the default branch, actions at a pinned commit,
+and dependencies from the lockfiles. It does not run dependency lifecycle
+scripts.
+
+A separate macOS account is optional. It protects the personal files of the
+maintainer. It does not protect the repository, because the script needs
+administrator access to the repository from the same account. A virtual machine
+that you delete after each release gives better isolation.
+
+### Provenance of a macOS build
+
+The attestation of the executable and the attestation of its observation then
+show the runner environment `self-hosted`. They still show the repository, the
+workflow, the release tag, and the source commit. They do not prove that the Mac
+was clean.
+
+The `launcher` job accepts a self-hosted attestation only for these two files,
+and only when the release has a one-time label. For all other files, and in all
+later jobs, the attestation must come from a GitHub-hosted runner.
+
+The `launcher` job packs the release packages, the Release Archives, and the
+Installers on a GitHub-hosted runner. It attests them there. It also attests the
+observation again. Their provenance does not show that a maintainer Mac built
+the macOS executable. To see this fact, verify the executable from the package:
+
+```sh
+gh attestation verify bin/1667 --repo 1667-ai/1667 --deny-self-hosted-runners
+```
+
+This command fails for an executable from a maintainer Mac. Without the last
+option, the command passes.
+
+The Mac cannot publish to npm. npm Trusted Publishing does not accept a
+self-hosted runner, and only the `publish` job writes to npm.
+
 ## Local gates
 
 Run the root gates from the repository root:

@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { RELEASE_TAG_REF } from "./release-evidence-inspection.js";
 import { runReleaseGh } from "./release-github-client.js";
+import { selfHostedNativeResults } from "./release-macos-runner-label.js";
 
 const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u;
 const RUN_ID = /^[1-9][0-9]*$/u;
@@ -60,7 +61,8 @@ export async function verifyReleaseAttestations(
   directory: string,
   expectedFiles: number,
   environment: ReleaseCiEnvironment,
-  ghExecutable = releaseGhExecutable(environment)
+  ghExecutable = releaseGhExecutable(environment),
+  selfHostedResults: ReadonlySet<string> = new Set()
 ): Promise<readonly string[]> {
   if (!Number.isSafeInteger(expectedFiles) || expectedFiles <= 0 || expectedFiles > 100) {
     throw new Error("Expected attestation file count is invalid");
@@ -90,6 +92,7 @@ export async function verifyReleaseAttestations(
     );
   }
   for (const file of files) {
+    const selfHosted = selfHostedResults.has(path.relative(root, file));
     await runReleaseGh(ghExecutable, [
       "attestation",
       "verify",
@@ -102,7 +105,7 @@ export async function verifyReleaseAttestations(
       sourceRef,
       "--source-digest",
       sourceCommit,
-      "--deny-self-hosted-runners"
+      ...(selfHosted ? [] : ["--deny-self-hosted-runners"])
     ], environment, CI_GH_LIMITS);
   }
   return Object.freeze(files);
@@ -160,21 +163,27 @@ function isMainModule(): boolean {
 
 if (isMainModule()) {
   try {
-    const [command, argument, countInput] = process.argv.slice(2);
+    const [command, argument, countInput, macosRunnerLabel] = process.argv.slice(2);
     if (command === "timestamp" && process.argv.length === 3) {
       process.stdout.write(`${await releaseRunTimestamp(process.env)}\n`);
-    } else if (command === "verify-attestations" && process.argv.length === 5
+    } else if (command === "verify-attestations"
+      && (process.argv.length === 5 || process.argv.length === 6)
       && argument !== undefined && countInput !== undefined) {
       const files = await verifyReleaseAttestations(
         argument,
         Number(countInput),
-        process.env
+        process.env,
+        undefined,
+        macosRunnerLabel === undefined
+          ? undefined
+          : selfHostedNativeResults(macosRunnerLabel)
       );
       process.stdout.write(`verified ${files.length} release attestations\n`);
     } else {
       throw new Error(
         "usage: release-npm-ci.ts timestamp"
         + " | release-npm-ci.ts verify-attestations <directory> <count>"
+        + " [<darwin-arm64-runner-label>]"
       );
     }
   } catch (error) {
