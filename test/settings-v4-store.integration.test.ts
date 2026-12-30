@@ -422,6 +422,14 @@ test("the viewer uses the active provider while a new prose route is pending", a
   const view = decodeSettingsViewResponse(JSON.parse(JSON.stringify(await store.loadView())), parseSettingsDocumentV5);
   assert.equal(view.document?.connections.fixture!.preset, "llama-cpp");
   assert.match(tokenRouteRefusal(view) ?? "", /OpenAI/u);
+
+  // A 0.12.2 server on the same protocol sends its plain HTTP switch.
+  const older = {
+    ...view,
+    effective: { ...view.effective, allowInsecureHttp: true },
+    effectiveProse: { ...view.effectiveProse, allowInsecureHttp: true }
+  };
+  assert.deepEqual(decodeSettingsViewResponse(older, parseSettingsDocumentV5), view);
 });
 
 test("a promoted schema 4 state uses one effective revision for runtime and image authorization", async (t) => {
