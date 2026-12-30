@@ -396,8 +396,7 @@ The concept endpoint is separate from the text generation endpoint.
 4. Set **Enable concept tags** to **On**. In the TUI, use **concept tags**.
 5. Save Settings.
 
-Use HTTPS for a remote service.
-1667 permits plain HTTP only for a loopback address on the backend computer.
+The endpoint can use HTTP or HTTPS.
 Plain HTTP sends the prose without encryption.
 A change to the URL in Settings switches analysis off.
 
@@ -790,9 +789,8 @@ The **ChatGPT plan** choice uses the fixed
 `openai-codex-responses` protocol. The **Claude plan** choice uses
 the fixed `anthropic-subscription-messages` protocol.
 
-A plan connection has no base URL, API key, plain-HTTP option, or custom
-header. Settings hides these controls. Do not enter a custom endpoint for a
-plan connection.
+A plan connection has no base URL, API key, or custom header. Settings hides
+these controls. Do not enter a custom endpoint for a plan connection.
 
 Run `1667 auth login chatgpt` to sign in to ChatGPT. Run
 `1667 auth login claude` to sign in to Claude. The command asks for consent
@@ -1160,13 +1158,12 @@ value. A model server that has not returned response headers within that time
 is usually unreachable or misconfigured. 1667 ends the generation quickly in
 this case.
 
-For a plain HTTP server on your computer or on your network, 1667 does not
-apply the default **headers** value of 120 seconds. Ollama and llama.cpp send
-no response headers until the first output token. Thus, their first answer
-includes the time to load the model and the full prefill. Only the **total**
-deadline ends this wait. If you set a different **headers** value, 1667 applies
-it. If the server does not run, the connection fails and 1667 shows the error
-quickly.
+For a plain HTTP server, 1667 does not apply the default **headers** value of
+120 seconds. Ollama and llama.cpp send no response headers until the first
+output token. Thus, their first answer includes the time to load the model and
+the full prefill. Only the **total** deadline ends this wait. If you set a
+different **headers** value, 1667 applies it. If the server does not run, the
+connection fails and 1667 shows the error quickly.
 
 A model server can finish prefill before it sends response headers, or after
 it sends them. 1667 cannot tell which side of that a given server is on. So
@@ -1190,19 +1187,10 @@ passes.
 
 ## Connection security
 
-1667 permits plain HTTP to a model server on the same computer. No setting is
-necessary. The server can run under a different user account. For example, the
-Ollama service on Linux has its own account.
+You can use HTTP or HTTPS for a model server on any host. No setting is
+necessary. For example, the server can be on your computer, on your network, or
+on a Tailscale network. An API key works with both protocols.
 
-Plain HTTP provider endpoints cannot use credentials.
-
-A provider connection can also permit plain HTTP on a private network. Set
-**plain HTTP** to `on` for that connection. 1667 resolves the host once. It
-requires a private-network address. It then pins the verified address.
-
-In the TUI, the **plain HTTP** row appears only in Advanced view. See
-[Settings views](#settings-views). In the web UI, the row also appears in the
-Simple view when the base URL is an HTTP address on another computer.
-
-Public hosts require HTTPS. All connections with credentials also require
-HTTPS.
+Plain HTTP does not encrypt the prose or the API key. A Tailscale network
+encrypts the connection. On other networks, a different person can read the
+data. For a server on the public internet, use HTTPS.

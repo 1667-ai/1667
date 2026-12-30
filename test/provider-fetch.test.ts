@@ -1,20 +1,17 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { isIP, type AddressInfo } from "node:net";
+import type { AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
 import test from "node:test";
 import {
   providerFetch,
   providerFetchWithPresetQuery
 } from "../server/provider-fetch.js";
-import {
-  PinnedAddressAgent,
-  isLanPeerAddress
-} from "../server/provider-private-http.js";
+import { DirectAddressAgent } from "../server/provider-plain-http.js";
 import { streamCompletion } from "../server/providers.js";
 import type { PromptPlan } from "../shared/prompt-plan.js";
 
-test("plain HTTP reaches a server on this computer without an opt-in", async (t) => {
+test("plain HTTP reaches a server on this computer", async (t) => {
   let requests = 0;
   const server = createServer((request, response) => {
     requests += 1;
@@ -71,40 +68,29 @@ test("local plain HTTP keeps source cancellation through response-body reads", a
   await assert.rejects(body, /caller canceled the body read|aborted/i);
 });
 
-test("local plain HTTP rejects credentials before opening a request", async () => {
+test("plain HTTP carries the API key and custom headers", async (t) => {
+  const server = createServer((request, response) => {
+    response.end(JSON.stringify([
+      request.headers.authorization,
+      request.headers["x-tenant"]
+    ]));
+  });
+  const origin = await listen(t, server);
+
+  const response = await providerFetch(`${origin}/v1/models`, {
+    headers: { authorization: "Bearer local-key", "x-tenant": "writers" }
+  });
+
+  assert.deepEqual(await response.json(), ["Bearer local-key", "writers"]);
+});
+
+test("plain HTTP rejects URLs that hold credentials or an unplanned query", async () => {
   const cases = [
-    {
-      url: "http://127.0.0.1:1/v1/models",
-      init: { headers: { authorization: "Bearer secret" } },
-      message: /cannot carry authentication/
-    },
-    {
-      url: "http://127.0.0.1:1/v1/models",
-      init: { headers: { "x-secret-tenant": "secret" } },
-      message: /cannot carry custom headers/
-    },
-    {
-      url: "http://user:secret@127.0.0.1:1/v1/models",
-      init: {},
-      message: /cannot contain credentials/
-    },
-    {
-      url: "http://127.0.0.1:1/v1/models?token=secret",
-      init: {},
-      message: /without credentials, query, or fragment/
-    },
-    {
-      url: "http://127.0.0.1:1/v1/models?",
-      init: {},
-      message: /without credentials, query, or fragment/
-    }
+    ["http://user:secret@127.0.0.1:1/v1/models", /cannot contain credentials/],
+    ["http://127.0.0.1:1/v1/models?token=secret", /cannot contain a query/],
+    ["http://127.0.0.1:1/v1/models?", /cannot contain a query/]
   ] as const;
-  for (const fixture of cases) {
-    await assert.rejects(
-      providerFetch(fixture.url, fixture.init),
-      fixture.message
-    );
-  }
+  for (const [url, message] of cases) await assert.rejects(providerFetch(url), message);
 });
 
 test("provider requests never follow redirects", async (t) => {
@@ -140,17 +126,13 @@ test("local plain HTTP rejects protocol upgrades instead of hanging", async (t) 
   );
 });
 
-test("private-LAN HTTP requires opt-in and pins the numeric peer", async (t) => {
-  const address = privateIpv4Address();
+test("plain HTTP reaches a server by its network address", async (t) => {
+  const address = networkIpv4Address();
   if (address === null) {
-    t.skip("no private IPv4 interface is available");
+    t.skip("no network IPv4 interface is available");
     return;
   }
-  let requests = 0;
-  const server = createServer((_request, response) => {
-    requests += 1;
-    response.end("private-ready");
-  });
+  const server = createServer((_request, response) => { response.end("network-ready"); });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, address, resolve);
@@ -159,32 +141,14 @@ test("private-LAN HTTP requires opt-in and pins the numeric peer", async (t) => 
     server.close((error) => error === undefined ? resolve() : reject(error));
   }));
   const port = (server.address() as AddressInfo).port;
-  const url = `http://${address}:${port}/v1/models`;
 
-  await assert.rejects(providerFetch(url), /Turn on Plain HTTP in Settings/);
-  assert.equal(requests, 0);
+  const response = await providerFetch(`http://${address}:${port}/v1/models`);
 
-  const response = await providerFetch(url, {}, { allowInsecurePrivateHttp: true });
-  assert.equal(await response.text(), "private-ready");
-  assert.equal(requests, 1);
-
-  await assert.rejects(
-    providerFetch(`${url}?model=fixture`, {}, { allowInsecurePrivateHttp: true }),
-    /without credentials, query, or fragment/
-  );
-  assert.equal(requests, 1);
-
-  const queried = await providerFetchWithPresetQuery(
-    `${url}?model=fixture&autoload=false`,
-    {},
-    { allowInsecurePrivateHttp: true }
-  );
-  assert.equal(await queried.text(), "private-ready");
-  assert.equal(requests, 2);
+  assert.equal(await response.text(), "network-ready");
 });
 
-test("private HTTP agent destroys sockets that have not connected yet", async () => {
-  const agent = new PinnedAddressAgent("192.0.2.1");
+test("plain HTTP agent destroys sockets that have not connected yet", async () => {
+  const agent = new DirectAddressAgent("192.0.2.1");
   const completed = new Promise<Error | null>((resolve) => {
     assert.equal(agent.createConnection({
       host: "192.0.2.1",
@@ -195,14 +159,6 @@ test("private HTTP agent destroys sockets that have not connected yet", async ()
   agent.destroy();
 
   assert.match((await completed)?.message ?? "", /connection was closed/);
-});
-
-test("LAN hostname pinning rejects unscoped link-local DNS answers", () => {
-  assert.equal(isLanPeerAddress("169.254.10.20"), false);
-  assert.equal(isLanPeerAddress("fe80::1234"), false);
-  assert.equal(isLanPeerAddress("192.168.10.20"), true);
-  assert.equal(isLanPeerAddress("fd00::1234"), true);
-  assert.equal(isLanPeerAddress("127.0.0.1"), true);
 });
 
 test("keyless local generation streams through the provider adapter", async (t) => {
@@ -261,19 +217,11 @@ async function listen(
   return `http://127.0.0.1:${address.port}`;
 }
 
-function privateIpv4Address(): string | null {
+/** Any address that is not loopback, a VPN address such as Tailscale included. */
+function networkIpv4Address(): string | null {
   for (const entries of Object.values(networkInterfaces())) {
     for (const entry of entries ?? []) {
-      if (
-        entry.family === "IPv4"
-        && !entry.internal
-        && isIP(entry.address) === 4
-        && (
-          entry.address.startsWith("10.")
-          || entry.address.startsWith("192.168.")
-          || /^172\\.(?:1[6-9]|2[0-9]|3[01])\\./u.test(entry.address)
-        )
-      ) return entry.address;
+      if (entry.family === "IPv4" && !entry.internal) return entry.address;
     }
   }
   return null;

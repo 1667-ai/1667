@@ -130,7 +130,7 @@ test("a Sampling shortcut survives an authoritative Settings refresh", async () 
 test("unavailable provider rows report the destination and focus Provider", async () => {
   for (const [query, commandId, label] of [
     ["base URL", "setting:base-url", "base URL"],
-    ["plain HTTP", "setting:allow-insecure-http", "plain HTTP"]
+    ["API key", "setting:api-key", "API key"]
   ] as const) {
     const harness = settingsHarness(undefined, { settingsViewMode: "simple" });
     harness.source.settingsView = chatgptPlanView(harness.source.settingsView);
@@ -149,11 +149,11 @@ test("a refreshed subscription provider keeps an unavailable target in Simple vi
   const refreshed = chatgptPlanView(harness.source.settingsView);
   harness.source.api.getSettings = async () => refreshed;
 
-  await choosePaletteCommand(harness, "plain HTTP", "setting:allow-insecure-http");
+  await choosePaletteCommand(harness, "base URL", "setting:base-url");
 
   expect(harness.state.settings?.viewMode).toBe("simple");
   expect(settingsCursorRowIdentity(harness.state.settings!)).toBe("provider");
-  expect(harness.state.toast).toBe("plain HTTP is unavailable for the selected provider");
+  expect(harness.state.toast).toBe("base URL is unavailable for the selected provider");
 });
 
 test("a Settings target opens while another backend task is busy", async () => {

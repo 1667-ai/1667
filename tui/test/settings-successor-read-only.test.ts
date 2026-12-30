@@ -126,8 +126,7 @@ describe("successor read-only Settings presentation", () => {
       ...source.settingsView.effective,
       provider: "text-completion" as const,
       baseUrl: "http://127.0.0.1:8080/v1",
-      model: "text-model",
-      allowInsecureHttp: true as const
+      model: "text-model"
     };
     const successor = readOnlyView(source, {
       readOnlyReason: "successor-schema",
@@ -146,7 +145,6 @@ describe("successor read-only Settings presentation", () => {
     expect(row("continuation-prompt")).toMatchObject({ value: "[ on ]", hint: remediation });
     expect(row("text-prompt-format")).toMatchObject({ value: "‹ successor-owned ›", hint: remediation });
     expect(row("split-think-tags")).toMatchObject({ value: "‹ successor-owned ›", hint: remediation });
-    expect(row("allow-insecure-http")).toMatchObject({ value: "[ on ]" });
     expect(row("api-key")).toMatchObject({ value: "‹ successor-owned ›", hint: remediation });
     expect(row("image-input")).toMatchObject({ value: "successor-owned", hint: remediation, disabled: true });
 

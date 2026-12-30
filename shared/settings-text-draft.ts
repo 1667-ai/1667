@@ -337,7 +337,6 @@ export function settingsTextDraftProjectionIdentity(
     difference(current.baseUrl, projected.baseUrl),
     difference(current.model, projected.model),
     difference(current.apiKeyEnv, projected.apiKeyEnv),
-    difference(current.allowInsecureHttp === true, projected.allowInsecureHttp === true),
     difference(current.temperature, projected.temperature),
     difference(current.maxTokens, projected.maxTokens),
     difference(current.contextWindow, projected.contextWindow),
@@ -424,10 +423,7 @@ function applyIncompleteGenerationDraft(
                 : currentTextPromptFormat ?? "raw" as const
             }
           : {}),
-        ...(protocolChanged ? { headers: [] } : {}),
-        ...(generation.allowInsecureHttp === true && provider !== "dry-run"
-          ? { allowInsecureHttp: true as const }
-          : {})
+        ...(protocolChanged ? { headers: [] } : {})
       }
     },
     models: {

@@ -106,14 +106,6 @@ export function applyBaseUrl(edit: SettingsEdit, text: string): SettingsEdit {
   };
 }
 
-export function applyAllowInsecureHttp(edit: SettingsEdit, on: boolean): SettingsEdit {
-  const generation = { ...edit.draft.generation };
-  if ((generation.allowInsecureHttp === true) === on) return edit;
-  if (on) generation.allowInsecureHttp = true;
-  else delete generation.allowInsecureHttp;
-  return { ...edit, draft: settingsTextDraftWithGeneration(edit.draft, generation) };
-}
-
 /** A model the writer typed or picked. A different model starts without the
  * context size of the old one; `contextWindow` is what the provider listed. */
 export function applyModel(edit: SettingsEdit, remoteId: string, contextWindow: number | null = null): SettingsEdit {
@@ -281,7 +273,6 @@ export function changeCount(loaded: LoadedSettings): number {
   let count = 0;
   if (currentProviderChoice(draft).id !== currentProviderChoice(base).id) count += 1;
   if (draft.generation.baseUrl !== base.generation.baseUrl) count += 1;
-  if ((draft.generation.allowInsecureHttp === true) !== (base.generation.allowInsecureHttp === true)) count += 1;
   if (Object.keys(loaded.secrets).length > 0) count += 1;
   if (draft.generation.model !== base.generation.model) count += 1;
   if (draft.generation.contextWindow !== base.generation.contextWindow) count += 1;

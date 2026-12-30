@@ -120,12 +120,12 @@ export interface ModelConnectionV2 {
   readonly timeouts: ConnectionTimeoutsV2;
   /** Text protocols default to raw when this additive field is absent. */
   readonly textPromptFormat?: TextPromptFormatV2;
-  /** Absence means false. Only literal true is persisted. */
+  /** No effect. Releases before plain HTTP became unrestricted wrote it as a
+   *  per-connection opt-in, so their documents must stay readable. */
   readonly allowInsecureHttp?: true;
   /** Split a `<think>` block out of a text route's token stream and keep it
    *  as the take's thought. Absence means false, and only literal true is
-   *  persisted, the same shape as `allowInsecureHttp`. A raw text route
-   *  otherwise passes every token through to the prose. */
+   *  persisted. A raw text route otherwise passes every token through to the prose. */
   readonly splitThinkTags?: true;
 }
 
@@ -329,9 +329,7 @@ export interface GenerationProfileV2 {
   /** Discard reasoning on arrival instead of storing it with the take.
    *  Absent means false, so a document saved before this field existed —
    *  and every other document that never sets it — keeps "Keep thoughts"
-   *  on, the default. Named for the non-default action, the inverse of
-   *  `ModelConnectionV2.allowInsecureHttp`, which names the non-default
-   *  action for a field whose default is off rather than on. Only literal
+   *  on, the default. Named for the non-default action. Only literal
    *  `true` is ever persisted. */
   readonly discardReasoning?: true;
   /** Experimental continuation prompt layout. Absent keeps the v0.8.0

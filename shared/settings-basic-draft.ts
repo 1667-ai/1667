@@ -22,7 +22,6 @@ import {
   isOfficialAnthropicBaseUrl
 } from "./settings-provider-defaults.js";
 import { classifyHttpHost } from "./http-host-class.js";
-import { storedCredentialSecretId } from "./settings-stored-credential.js";
 import { resolveSettingsProfile } from "./settings-route.js";
 import { withSupportedReasoningDisplays } from "./reasoning-display-capabilities.js";
 
@@ -78,20 +77,17 @@ function applyBasicSettingsDocumentDraft<D extends SettingsDocumentV2 | Settings
 ): D {
   const route = resolveSettingsProfile(document as unknown as SettingsDocumentV2, profileId);
   const projected = basicSettingsFromDocument(document, profileId);
-  const storedAuth = storedCredentialSecretId(route.connection.auth) !== null;
   const subscriptionProtocol = isSubscriptionProtocolV2(route.connection.protocol)
     ? route.connection.protocol
     : null;
   const normalizedProjection = normalizeBasicSettingsIdentity(
     projected,
     false,
-    storedAuth,
     subscriptionProtocol !== null
   );
   const normalizedDraft = normalizeBasicSettingsIdentity(
     draft,
     true,
-    storedAuth,
     subscriptionProtocol !== null
   );
   // The saved reducer validates identity even when an editable probe document
@@ -290,9 +286,6 @@ export function basicSettingsFromDocument(
     apiKeyEnv: auth.type === "bearer-env" || auth.type === "header-env"
       ? auth.env
       : null,
-    ...(route.connection.allowInsecureHttp === true
-      ? { allowInsecureHttp: true }
-      : {}),
     temperature: route.profile.temperature,
     maxTokens: route.profile.maxOutputTokens,
     systemPrompt: document.writing.defaultAuthorBrief,
@@ -324,9 +317,8 @@ function connectionFor(
   const protocolChanged = current.protocol !== protocol;
   if (!identityChanged) {
     return projected.apiKeyEnv === draft.apiKeyEnv
-        && projected.allowInsecureHttp === draft.allowInsecureHttp
       ? current
-      : connectionWithBasicPolicy(current, draft, authFor(draft, current.auth));
+      : connectionWithBasicPolicy(current, authFor(draft, current.auth));
   }
 
   if (draft.provider === "dry-run") {
@@ -376,7 +368,6 @@ function connectionFor(
     protocolChanged,
     inferredPreset
   );
-  const plaintext = new URL(baseUrl).protocol === "http:";
   const originChanged = current.baseUrl === null
     || new URL(current.baseUrl).origin !== new URL(baseUrl).origin;
   const {
@@ -392,7 +383,7 @@ function connectionFor(
     protocol,
     baseUrl,
     auth: authFor(draft, current.auth),
-    headers: protocolChanged || plaintext || originChanged ? [] : current.headers,
+    headers: protocolChanged || originChanged ? [] : current.headers,
     timeouts: protocolChanged ? defaultConnectionTimeouts(draft.provider) : current.timeouts,
     ...(protocol === "text-completions"
       ? {
@@ -408,8 +399,7 @@ function connectionFor(
     // provider does not even show.
     ...(protocol === "text-completions" && !protocolChanged && currentSplitThinkTags === true
       ? { splitThinkTags: true as const }
-      : {}),
-    ...(draft.allowInsecureHttp === true ? { allowInsecureHttp: true as const } : {})
+      : {})
   };
 }
 
@@ -479,7 +469,6 @@ function sameBasicSettings(left: GenerationSettings, right: GenerationSettings):
     && left.baseUrl === right.baseUrl
     && left.model === right.model
     && left.apiKeyEnv === right.apiKeyEnv
-    && left.allowInsecureHttp === right.allowInsecureHttp
     && left.temperature === right.temperature
     && left.maxTokens === right.maxTokens
     && left.systemPrompt === right.systemPrompt
@@ -550,12 +539,7 @@ export function subscriptionConnectionName(
   return preset === "chatgpt-plan" ? "ChatGPT plan" : "Claude plan";
 }
 
-function requireBasicBaseUrl(
-  value: string,
-  apiKeyEnv: string | null,
-  allowInsecureHttp: boolean,
-  hasStoredCredential: boolean
-): string {
+function requireBasicBaseUrl(value: string): string {
   const trimmed = value.trim().replace(/\/+$/, "");
   let parsed: URL;
   try {
@@ -567,27 +551,15 @@ function requireBasicBaseUrl(
     || parsed.href.includes("?") || parsed.href.includes("#")) {
     throw new Error("Base URL cannot contain credentials, a query, or a fragment");
   }
-  if (parsed.protocol === "https:") return trimmed;
-  if (parsed.protocol === "http:") {
-    if (apiKeyEnv !== null || hasStoredCredential) {
-      throw new Error("Plain HTTP connections cannot carry an API key");
-    }
-    const hostClass = classifyHttpHost(trimmed);
-    if (hostClass === "loopback") return trimmed;
-    if (
-      allowInsecureHttp
-      && (hostClass === "private-literal" || hostClass === "lan-hostname")
-    ) return trimmed;
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("Base URL must start with http:// or https://");
   }
-  throw new Error(
-    "Basic settings require HTTPS, except for keyless localhost or opted-in LAN HTTP"
-  );
+  return trimmed;
 }
 
 function normalizeBasicSettingsIdentity(
   settings: GenerationSettings,
-  requireHostedHttps: boolean,
-  hasStoredCredential: boolean,
+  requireBaseUrl: boolean,
   allowSubscriptionIdentity = false
 ): GenerationSettings {
   const model = settings.model.trim();
@@ -597,29 +569,19 @@ function normalizeBasicSettingsIdentity(
     && settings.apiKeyEnv === null;
   const baseUrl = settings.provider === "dry-run" || subscriptionIdentity
     ? ""
-    : requireHostedHttps
-      ? requireBasicBaseUrl(
-          settings.baseUrl,
-          settings.apiKeyEnv,
-          settings.allowInsecureHttp === true,
-          hasStoredCredential
-        )
+    : requireBaseUrl
+      ? requireBasicBaseUrl(settings.baseUrl)
       : settings.baseUrl.trim().replace(/\/+$/, "");
-  const allowInsecureHttp = settings.provider !== "dry-run"
-    && settings.allowInsecureHttp === true
-    && isOptedInPlaintextHttp(baseUrl);
   return {
     ...settings,
     apiKeyEnv: settings.provider === "dry-run" ? null : settings.apiKeyEnv,
     baseUrl,
-    model: settings.provider === "dry-run" && model === "dry-run" ? "" : model,
-    allowInsecureHttp
+    model: settings.provider === "dry-run" && model === "dry-run" ? "" : model
   };
 }
 
 function connectionWithBasicPolicy(
   current: ModelConnectionV2,
-  draft: GenerationSettings,
   auth: ModelConnectionV2["auth"]
 ): ModelConnectionV2 {
   if (isSubscriptionProtocolV2(current.protocol)) {
@@ -638,29 +600,7 @@ function connectionWithBasicPolicy(
       headers: []
     };
   }
-  const { allowInsecureHttp: _allowInsecureHttp, ...portable } = current;
-  return {
-    ...portable,
-    auth,
-    ...(draft.allowInsecureHttp === true ? { allowInsecureHttp: true as const } : {})
-  };
-}
-
-/** Plaintext endpoints the opt-in can authorize. Loopback is included because
- * a target without the account-ownership proof reaches it the same way a LAN
- * address is reached, and stripping the flag here would silently undo the
- * setting the writer just made. */
-function isOptedInPlaintextHttp(baseUrl: string): boolean {
-  try {
-    const parsed = new URL(baseUrl);
-    const hostClass = classifyHttpHost(parsed.href);
-    return parsed.protocol === "http:"
-      && (hostClass === "private-literal"
-        || hostClass === "lan-hostname"
-        || hostClass === "loopback");
-  } catch {
-    return false;
-  }
+  return { ...current, auth };
 }
 
 function remoteIdFor(settings: GenerationSettings): string {

@@ -290,7 +290,6 @@ function anthropicSettings(
       idleMs: 5_000,
       totalMs: 10_000
     },
-    allowInsecureHttp: false,
     effort: "default",
     tokenProbabilities: null,
     sampling,

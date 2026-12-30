@@ -159,7 +159,7 @@ test("advisors keep a timeout visible and retry a local model that thinks before
     if (!view.editable) throw new Error("Expected editable settings.");
     const draft = applyBasicSettingsDraft(view.document, {
       ...view.effective, provider: "openai-compatible", baseUrl: `http://127.0.0.1:${(model.address() as AddressInfo).port}/v1`,
-      model: "local", apiKeyEnv: null, allowInsecureHttp: true, maxTokens: 1024
+      model: "local", apiKeyEnv: null, maxTokens: 1024
     });
     const profile = draft.profiles[draft.routing.default]!;
     const id = draft.models[profile.modelId]!.connectionId;

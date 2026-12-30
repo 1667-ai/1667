@@ -839,8 +839,7 @@ function createFactService(
       promptCache: LEGACY_PROMPT_CACHE_CONTEXT,
       imageInputCapability: null,
       writing: null
-    }),
-    assertProviderRequestSupported: () => {}
+    })
   } as unknown as SettingsStore;
   return new StoryServiceFactConsistency({
     stories,

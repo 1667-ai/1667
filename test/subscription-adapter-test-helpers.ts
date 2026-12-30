@@ -89,7 +89,6 @@ export function subscriptionSettings(
       idleMs: timeoutOverrides.idleMs ?? 1_000,
       totalMs: timeoutOverrides.totalMs ?? 2_000
     },
-    allowInsecureHttp: false,
     effort,
     tokenProbabilities: null,
     capabilities: {

@@ -14,7 +14,6 @@ import {
   type SettingsV2StoreOptions
 } from "./settings-v2-store.js";
 import type { StoredImageInputCapability } from "./settings-state-slot.js";
-import { assertRuntimeGenerationSettingsSupported } from "./settings-v2-runtime.js";
 import {
   LEGACY_PROMPT_CACHE_CONTEXT,
   type PromptCacheContext
@@ -179,30 +178,11 @@ export class SettingsStore {
       : null;
   }
 
-  assertProviderRequestSupported(settings: GenerationSettings): void {
-    const initialized = this.requireInitialized();
-    if (initialized.dataFormat !== 1) {
-      try {
-        assertRuntimeGenerationSettingsSupported(settings);
-      } catch (error) {
-        if (error instanceof ServiceError) throw error;
-        throw new ServiceError(
-          400,
-          error instanceof Error ? error.message : "Provider settings are unsupported.",
-          "invalid_request"
-        );
-      }
-    }
-  }
-
   async assertProviderProbeSupported(
     settings: GenerationSettings
   ): Promise<GenerationSettings> {
     const initialized = this.requireInitialized();
-    if (initialized.dataFormat === 1) {
-      this.assertProviderRequestSupported(settings);
-      return settings;
-    }
+    if (initialized.dataFormat === 1) return settings;
     const matches = await initialized.store.loadMatchingProviderRuntimes(settings);
     const distinct = distinctProviderRuntimeMatches(matches);
     if (distinct.length > 1) {
@@ -214,15 +194,8 @@ export class SettingsStore {
     }
     const active = distinct[0];
     if (active !== undefined) {
-      const attached = attachProviderRuntime(
-        settings,
-        active.providerRuntime,
-        true
-      );
-      this.assertProviderRequestSupported(attached);
-      return attached;
+      return attachProviderRuntime(settings, active.providerRuntime, true);
     }
-    this.assertProviderRequestSupported(settings);
     if (settings.apiKeyEnv === null) return settings;
     throw new ServiceError(
       409,

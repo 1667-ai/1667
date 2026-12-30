@@ -122,7 +122,8 @@ async function chooseProvider(page: Page, label: string, baseUrl: string): Promi
 
 async function save(page: Page): Promise<void> {
   await page.keyboard.press("ControlOrMeta+s");
-  await page.getByText("Settings saved", { exact: true }).waitFor();
+  // The message of an earlier save can still be on the page.
+  await page.getByText("Settings saved", { exact: true }).last().waitFor();
   await page.getByRole("region", { name: "Settings changes" }).waitFor({ state: "detached" });
 }
 
@@ -192,18 +193,20 @@ test("a beginner picks Ollama, saves, and writes, with no other setting to chang
   await page.goto(web.url);
   await page.getByRole("button", { name: /^Settings \(,\)/ }).click();
 
-  // The test server cannot take Ollama's own port, so only the address differs
-  // from what a writer does. An address on the network is the one case that
-  // still asks about plain HTTP.
-  const plainHttp = page.getByRole("group", { name: "Plain HTTP" });
   await page.getByRole("button", { name: /^Provider/ }).click();
   await page.getByRole("menuitemradio", { name: "Ollama", exact: true }).click();
   expect(await page.getByLabel("Base URL", { exact: true }).inputValue()).toBe("http://127.0.0.1:11434/v1");
-  expect(await plainHttp.count()).toBe(0);
-  await page.getByLabel("Base URL", { exact: true }).fill("http://192.168.1.50:11434/v1");
-  await plainHttp.waitFor();
+
+  // A server on another computer saves over plain HTTP with no other setting.
+  const remote = "http://model-server.invalid:11434/v1";
+  await page.getByLabel("Base URL", { exact: true }).fill(remote);
+  await page.getByRole("combobox", { name: "Model" }).fill("remote-model");
+  await save(page);
+  expect((await savedRoute(api)).connection.baseUrl).toBe(remote);
+
+  // The test server cannot take Ollama's own port, so only the address differs
+  // from what a writer does.
   await page.getByLabel("Base URL", { exact: true }).fill(ollama.baseUrl);
-  await plainHttp.waitFor({ state: "detached" });
 
   await page.getByText(/1 model listed/).waitFor();
   expect(await page.getByRole("combobox", { name: "Model" }).inputValue()).toBe("gemma4:latest");
@@ -212,7 +215,6 @@ test("a beginner picks Ollama, saves, and writes, with no other setting to chang
   await save(page);
   const route = await savedRoute(api);
   expect(route.connection.preset).toBe("ollama");
-  expect(route.connection.allowInsecureHttp).toBeUndefined();
 
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "New story" }).click();

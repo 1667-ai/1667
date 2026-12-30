@@ -282,11 +282,7 @@ test("a request with no temperature set records no cached-skip adjustment for it
   assert.deepEqual(skipped, [], "a field this request never sent is not a skip worth recording");
 });
 
-// Not a providerTest: a bearer credential can never legally reach a plain
-// HTTP loopback server in the first place — server/provider-fetch.ts throws
-// "Plain HTTP provider requests cannot carry authentication" before any
-// request leaves the process, on every platform, credential exclusion or
-// not. So this proves the capture boundary directly, at the two seams that
+// Not a providerTest: this proves the capture boundary directly, at the two seams that
 // between them decide what a credential can reach: `resolveProviderHeaders`
 // (../server/provider-runtime.ts), which is where a credential really does
 // resolve, and `createGenerationRecordCapture`'s `finish` (../server/
@@ -368,7 +364,6 @@ function fixtureSettings(
       idleMs: 1_000,
       totalMs: 5_000
     },
-    allowInsecureHttp: options.authEnv !== undefined,
     effort: "default",
     tokenProbabilities: options.tokenProbabilities ?? null,
     sampling: EMPTY_SAMPLING_V2,
@@ -402,7 +397,6 @@ function anthropicFixtureSettings(baseUrl: string, temperature: number | null): 
       idleMs: 2_000,
       totalMs: 5_000
     },
-    allowInsecureHttp: true,
     effort: "default",
     tokenProbabilities: null,
     sampling: EMPTY_SAMPLING_V2,

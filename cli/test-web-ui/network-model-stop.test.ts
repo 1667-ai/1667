@@ -99,7 +99,6 @@ async function useModelServer(api: StoryApi, baseUrl: string): Promise<void> {
       baseUrl,
       model: "slow-model",
       apiKeyEnv: null,
-      allowInsecureHttp: true
     })
   });
 }

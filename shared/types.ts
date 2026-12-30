@@ -1096,8 +1096,6 @@ export interface GenerationSettings {
   apiKeyEnv: string | null;
   /** Present only on serialized settings for the fixed subscription routes. */
   protocol?: SubscriptionProtocolV2;
-  /** Absence means false. Persisted only by the format-2 basic editor. */
-  allowInsecureHttp?: boolean;
   temperature: number | null;
   maxTokens: number;
   systemPrompt: string;

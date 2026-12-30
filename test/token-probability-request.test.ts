@@ -238,9 +238,6 @@ function withTokenProbabilities(
       idleMs: 1_000,
       totalMs: 5_000
     },
-    // A credential may not ride plain HTTP unless the runtime says so, and
-    // every test server here is loopback HTTP.
-    allowInsecureHttp: options.authEnv !== undefined,
     effort: "default",
     tokenProbabilities,
     sampling: EMPTY_SAMPLING_V2,
@@ -317,10 +314,8 @@ async function collect(stream: AsyncIterable<string>): Promise<string> {
 // touched it. An endpoint that returns the key it was given would otherwise
 // have that key written into the story bundle and read back by the viewer.
 //
-// These drive `globalThis.fetch` rather than the loopback server the tests
-// above use, because a plain HTTP loopback request refuses to carry a
-// credential at all — so a real secret can only reach this code path over a
-// stubbed transport, the same way the provider redaction tests do it.
+// These drive `globalThis.fetch` over an HTTPS address, the same way the
+// provider redaction tests do it.
 async function captureWithSecret(
   t: test.TestContext,
   secretEnv: string,

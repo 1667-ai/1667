@@ -124,7 +124,6 @@ function subscriptionProbeSettings(
     auth: { type: "none" },
     headers: [],
     timeouts: { responseHeaderMs: 1_000, firstTokenMs: 1_000, idleMs: 1_000, totalMs: 2_000 },
-    allowInsecureHttp: false,
     effort: "default",
     tokenProbabilities: null,
     capabilities: {

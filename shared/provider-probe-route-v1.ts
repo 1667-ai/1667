@@ -115,7 +115,6 @@ export function generationSettingsFromProbeTarget(
       ? ""
       : target.model.remoteId,
     apiKeyEnv: auth.type === "bearer-env" || auth.type === "header-env" ? auth.env : null,
-    ...(target.connection.allowInsecureHttp === true ? { allowInsecureHttp: true } : {}),
     ...(protocol === "openai-codex-responses" || protocol === "anthropic-subscription-messages"
       ? { protocol }
       : {}),

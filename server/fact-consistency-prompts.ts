@@ -95,7 +95,6 @@ export function factCheckConnection(settings: GenerationSettings) {
     auth: runtime.auth,
     headers: runtime.headers,
     timeouts: runtime.timeouts,
-    allowInsecureHttp: runtime.allowInsecureHttp,
     tokenProbabilities: runtime.tokenProbabilities,
     effort: runtime.effort,
     thinkingMode: runtime.thinkingMode ?? null,

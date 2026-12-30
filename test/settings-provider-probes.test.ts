@@ -224,8 +224,7 @@ test("settings-document probes preserve credentialless draft connection policy",
         preset: "koboldcpp",
         baseUrl: "http://192.168.1.25:5001/v1",
         auth: { type: "none" },
-        headers: [],
-        allowInsecureHttp: true
+        headers: []
       }
     },
     models: {
@@ -244,7 +243,6 @@ test("settings-document probes preserve credentialless draft connection policy",
   assert.equal(admitted.baseUrl, "http://192.168.1.25:5001/v1");
   assert.equal(admitted.model, "");
   assert.equal(providerRuntimeFor(admitted).preset, "koboldcpp");
-  assert.equal(providerRuntimeFor(admitted).allowInsecureHttp, true);
 });
 
 test("settings-document probes require changed credential targets to activate", async (t) => {

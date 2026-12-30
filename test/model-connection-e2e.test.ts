@@ -140,7 +140,6 @@ test("llama.cpp Chat Completions sends the v0.8.0 continuation request", async (
       idleMs: 5_000,
       totalMs: 20_000
     },
-    allowInsecureHttp: true,
     effort: "default",
     tokenProbabilities: null,
     sampling: EMPTY_SAMPLING_V2,

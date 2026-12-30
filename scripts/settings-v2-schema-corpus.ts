@@ -182,7 +182,7 @@ export function settingsV2Corpus(): SettingsV2CorpusCase[] {
     ...convertedOpenAi,
     connections: {
       ...convertedOpenAi.connections,
-      "migrated:connection": { ...networkConnection, baseUrl: "http://example.com", auth: { type: "none" } }
+      "migrated:connection": { ...networkConnection, baseUrl: "http://example.com", auth: { type: "none" as const } }
     }
   };
   const badRole = {
@@ -279,7 +279,7 @@ export function settingsV2Corpus(): SettingsV2CorpusCase[] {
     invalid("document-unresolved-constructor-model", "document", unresolvedConstructorModel, true),
     invalid("document-unresolved-to-string-model", "document", unresolvedToStringModel, true),
     invalid("document-reserved-credential", "document", reservedCredential, true),
-    invalid("document-public-plain-http", "document", publicHttp, true),
+    valid("document-public-plain-http", "document", publicHttp),
     invalid("document-invalid-stored-secret-id", "document", {
       ...storedBearer,
       connections: {

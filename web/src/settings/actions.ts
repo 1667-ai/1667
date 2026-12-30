@@ -48,7 +48,6 @@ import {
 import { applySamplingList, applySamplingScalar } from "./sampling-model.js";
 import type { SamplingListPanel, SamplingScalarKnob } from "../../../shared/sampling-row-presentation.js";
 import {
-  applyAllowInsecureHttp,
   applyApiKey,
   applyBaseUrl,
   applyContextText,
@@ -91,7 +90,6 @@ export interface SettingsActions {
   chooseProvider(id: SettingsProviderChoiceId): void;
   setConceptSettings(url: string, enabled?: boolean): void;
   setBaseUrl(text: string): void;
-  setAllowInsecureHttp(on: boolean): void;
   setApiKey(value: string): void;
   removeApiKey(): void;
   setModel(text: string): void;
@@ -653,7 +651,6 @@ export function createSettingsActions(store: Store<AppState>): SettingsActions {
       ...edit, draft: editConceptSettings(edit.draft, url, enabled)
     })),
     setBaseUrl: (text) => applyEdit((edit) => applyBaseUrl(edit, text)),
-    setAllowInsecureHttp: (on) => applyEdit((edit) => applyAllowInsecureHttp(edit, on)),
     setApiKey: (value) => {
       const current = loaded();
       if (current === null || current.busy !== null) return;

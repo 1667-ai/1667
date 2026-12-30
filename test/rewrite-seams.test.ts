@@ -173,7 +173,6 @@ test("openai-compatible retries never rewrite or remove explicit effort", async 
       idleMs: 1_000,
       totalMs: 5_000
     },
-    allowInsecureHttp: false,
     effort: "high",
     tokenProbabilities: null,
     sampling: EMPTY_SAMPLING_V2,

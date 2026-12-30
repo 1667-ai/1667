@@ -174,9 +174,6 @@ export function settingsRowEditValue(
   if (row === "word-wrap") return config.wordWrap;
   if (row === "aside-thoughts") return config.asideThoughts;
   if (row === "update-checks") return config.updates.mode === "notify" ? "on" : "off";
-  if (row === "allow-insecure-http") {
-    return overlay.draft.generation.allowInsecureHttp === true ? "on" : "off";
-  }
   if (row === "profile") {
     const document = overlay.draft.document;
     const profileId = overlay.draft.selectedProfileId;
@@ -300,9 +297,6 @@ export function applySettingsRowEdit(
     overlay.edit = null;
     overlay.result = null;
     return { kind: "draft" };
-  }
-  if (edit.row === "allow-insecure-http") {
-    return { kind: "error", message: "insecure HTTP is a selector" };
   }
   if (edit.row === "profile") {
     if (overlay.draft.document === null || overlay.draft.selectedProfileId === null) {

@@ -31,7 +31,6 @@ export const SETTINGS_ROW_IDS = [
   "text-prompt-format",
   "split-think-tags",
   "base-url",
-  "allow-insecure-http",
   "api-key",
   ...CONNECTION_TIMEOUT_ROWS,
   "profile",
@@ -54,7 +53,7 @@ export const SETTINGS_ROW_IDS = [
   "concept-enabled"
 ] as const satisfies readonly SettingsRowId[];
 
-/** URL, plain-HTTP, and API-key controls do not apply to fixed subscription
+/** URL and API-key controls do not apply to fixed subscription
  * connections. The provider row remains in the list so the writer can leave
  * the plan preset without a hidden cursor jump. `simple` mode narrows the
  * subscription-filtered list further, so a fixed subscription connection
@@ -125,7 +124,6 @@ export function settingsRowCycles(row: SettingsRowId): boolean {
     || row === "text-prompt-format"
     || row === "split-think-tags"
     || row === "concept-enabled"
-    || row === "allow-insecure-http"
     || row === "profile"
     || row === "effort"
     || row === "cache-policy"
