@@ -30,6 +30,9 @@ const MAX_POLL_FAILURES = 12;
 /** Polls that GitHub gets to record a job result after the runner stops. */
 const MAX_POLLS_WITHOUT_RUNNER = 12;
 const STOP_GRACE_MS = 10_000;
+/** GitHub can list a new run some seconds after its dispatch. */
+const MAX_RUN_LOOKUPS = 5;
+const RUN_LOOKUP_INTERVAL_MS = 2_000;
 const REFUSAL_SUFFIX = ".refused";
 
 export interface MacosReleaseOptions {
@@ -67,7 +70,7 @@ export async function dispatchMacosRelease(options: MacosReleaseOptions): Promis
   const { version, signal, report } = options;
   if (!isSemVer(version)) throw new Error(`${version} is not a release version`);
   const github = new GitHubActions(options.gh, options.environment);
-  await requireUnpublishedVersion(github, version);
+  const earlierRuns = await requireUnpublishedVersion(github, version);
 
   const label = oneTimeMacosRunnerLabel();
   // A short path keeps Unix sockets of the build below the macOS limit.
@@ -78,6 +81,7 @@ export async function dispatchMacosRelease(options: MacosReleaseOptions): Promis
   let run: { readonly id: number; readonly url: string } | null = null;
   let built = false;
   let registered = false;
+  let dispatched = false;
   const failures: unknown[] = [];
   try {
     report("Downloading the GitHub Actions runner");
@@ -88,6 +92,7 @@ export async function dispatchMacosRelease(options: MacosReleaseOptions): Promis
     const configuration = await github.registerRunner(label);
     runner = await startRunner(root, options.gh, guard, configuration);
     signal.throwIfAborted();
+    dispatched = true;
     run = await github.dispatch(version, label);
     report(`Release run: ${run.url}`);
     built = await waitForBuild(github, run.id, runner, guard, options);
@@ -104,10 +109,17 @@ export async function dispatchMacosRelease(options: MacosReleaseOptions): Promis
       failures.push(error);
     }
   };
-  if (!built && run !== null) {
-    const { id } = run;
+  if (!built && dispatched) {
+    const answered = run?.id;
     await cleanup(async () => {
-      if (await github.cancelRun(id)) report("Cancelled the release run");
+      // An interrupt or a network failure can hide the answer to a dispatch
+      // that GitHub accepted.
+      const id = answered ?? await findNewRun(github, version, earlierRuns, options);
+      if (id === null) {
+        report(`GitHub shows no new release run for ${version}`);
+      } else if (await github.cancelRun(id)) {
+        report("Cancelled the release run");
+      }
     });
   }
   const started = runner;
@@ -125,12 +137,12 @@ export async function dispatchMacosRelease(options: MacosReleaseOptions): Promis
 /**
  * A second run of one version builds different bytes, and the publication
  * ledger refuses them. So a new run is safe only while no earlier run reached
- * the publish job.
+ * the publish job. Returns the IDs of the earlier runs.
  */
 async function requireUnpublishedVersion(
   github: GitHubActions,
   version: string
-): Promise<void> {
+): Promise<ReadonlySet<number>> {
   const runs = await github.releaseRuns();
   const active = runs.find((run) => run.status !== "completed");
   if (active !== undefined) {
@@ -143,6 +155,23 @@ async function requireUnpublishedVersion(
         `Release run ${run.id} started the publication of ${version}. Rerun its failed jobs`
       );
     }
+  }
+  return new Set(runs.map((run) => run.id));
+}
+
+async function findNewRun(
+  github: GitHubActions,
+  version: string,
+  earlierRuns: ReadonlySet<number>,
+  options: MacosReleaseOptions
+): Promise<number | null> {
+  for (let lookup = 1; ; lookup += 1) {
+    const run = (await github.releaseRuns()).find((entry) => {
+      return entry.head_branch === `v${version}` && !earlierRuns.has(entry.id);
+    });
+    if (run !== undefined) return run.id;
+    if (lookup === MAX_RUN_LOOKUPS) return null;
+    await delay(options.pollIntervalMs ?? RUN_LOOKUP_INTERVAL_MS);
   }
 }
 

@@ -27,6 +27,8 @@ export interface FakeGitHubOptions {
     readonly publishSteps: number;
   }>;
   readonly corruptRunner?: boolean;
+  /** Start the run, but give no answer. The list then shows the run late. */
+  readonly loseDispatchAnswer?: boolean;
 }
 
 /**
@@ -89,6 +91,12 @@ const cancelled = fs.existsSync(state("cancelled"));
 if (method !== "GET") fs.appendFileSync(state("writes"), method + " " + resource + "\\n");
 switch (method + " " + resource) {
   case "GET workflows/release-npm.yml/runs":
+    if (fs.existsSync(state("dispatched"))) {
+      if (fs.existsSync(state("listed"))) {
+        earlier.unshift({ id: 900, status: "queued", head_branch: "v1.2.3" });
+      }
+      fs.writeFileSync(state("listed"), "");
+    }
     reply({ workflow_runs: earlier });
     break;
   case "GET runners/downloads":
@@ -123,6 +131,7 @@ switch (method + " " + resource) {
       version: field("inputs[version]"),
       runner: field("inputs[darwin_arm64_runner]")
     }));
+    if (${options.loseDispatchAnswer === true}) throw new Error("connection reset");
     reply({ workflow_run_id: 900, html_url: "https://github.test/runs/900" });
     break;
   case "POST runs/900/cancel":

@@ -71,6 +71,17 @@ test("an interrupted release stops the job, the run, and the runner", async (t) 
   assert.deepEqual(await github.residue(), []);
 });
 
+test("a release that starts without an answer from GitHub is cancelled", async (t) => {
+  const github = await fakeGitHub(t, {
+    runs: [BLOCKED_RUN],
+    hang: true,
+    loseDispatchAnswer: true
+  });
+  await assert.rejects(dispatch(github), /connection reset/u);
+  assert.notEqual(github.read("cancelled"), null);
+  assert.deepEqual(await github.residue(), []);
+});
+
 test("nothing starts when a second release run is unsafe or the runner is altered", async (t) => {
   const cases = [
     { runs: [{ ...BLOCKED_RUN, publishSteps: 3 }], reason: /started the publication of 1\.2\.3/u },
