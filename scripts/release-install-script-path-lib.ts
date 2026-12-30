@@ -43,6 +43,9 @@ update_user_path() {
   case "\$root" in
     *[:\\\$\\\`]*) path_skip=1 ;;
   esac
+  if [ "\$INSTALL_ROOT_WAIVED" -eq 1 ]; then
+    path_skip=1
+  fi
   # With sudo, HOME can belong to another user. That user must own the profile.
   if [ "\$path_skip" != 1 ] && [ -d "\$path_home" ] \\
     && [ "\$(owner_uid "\$path_home" 2>/dev/null)" = "\$(id -u)" ]; then
@@ -80,6 +83,9 @@ update_user_path() {
   if [ "\$path_ready" -gt 0 ]; then
     printf 'Open a new terminal. Start 1667 with this command:\\n  %s\\n' "\$ACTIVE_FILE"
   else
+    if [ "\$INSTALL_ROOT_WAIVED" -eq 1 ]; then
+      printf 'This Installer did not change your shell profile, because another account could put programs in %s.\\n' "\$root"
+    fi
     printf 'Add this directory to PATH:\\n  %s\\n' "\$path_line"
   fi
 }

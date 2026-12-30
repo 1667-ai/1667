@@ -112,6 +112,13 @@ refuse_root() {
   die "\$message"
 }
 
+# The same for the Install Root directory itself. An account that can write there
+# can add a program with any name, so update_user_path must not put it in PATH.
+refuse_install_root() {
+  refuse_root "\$1" "\$2"
+  INSTALL_ROOT_WAIVED=1
+}
+
 validate_install_root() {
   root=\$1
   forced=\${2:-0}
@@ -123,20 +130,20 @@ validate_install_root() {
     owner=\$(owner_uid "\$root") || return 1
     me=\$(id -u)
     if [ "\$owner" != "\$me" ]; then
-      refuse_root "\$forced" "Install Root \$root belongs to user \$owner, and you are \$(id -un). 1667 replaces files there during an upgrade, which it cannot do as another user. Run: sudo chown \$(id -un) \$root, choose another Install Root, or pass --force to install here anyway."
+      refuse_install_root "\$forced" "Install Root \$root belongs to user \$owner, and you are \$(id -un). 1667 replaces files there during an upgrade, which it cannot do as another user. Run: sudo chown \$(id -un) \$root, choose another Install Root, or pass --force to install here anyway."
     fi
     mode=\$(file_mode "\$root") || return 1
     if [ \$(( \$(printf '%d' "0\$mode") & 2 )) -ne 0 ]; then
-      refuse_root "\$forced" "Install Root \$root is writable by every account on this machine (mode \$mode). Any of them could replace what 1667 installs there. Run: chmod o-w \$root - or pass --force to install here anyway."
+      refuse_install_root "\$forced" "Install Root \$root is writable by every account on this machine (mode \$mode). Any of them could replace what 1667 installs there. Run: chmod o-w \$root - or pass --force to install here anyway."
     fi
     if [ \$(( \$(printf '%d' "0\$mode") & 16 )) -ne 0 ]; then
       gid=\$(file_gid "\$root") || return 1
       if group_other_members "\$gid" "\$(id -un)"; then
         if [ -n "\$GROUP_OTHERS" ]; then
-          refuse_root "\$forced" "Install Root \$root is writable by group \${GROUP_NAME:-\$gid} (mode \$mode), which also holds \$GROUP_OTHERS. That account could replace what 1667 installs there. Run: chmod g-w \$root, choose another Install Root, or pass --force to install here anyway."
+          refuse_install_root "\$forced" "Install Root \$root is writable by group \${GROUP_NAME:-\$gid} (mode \$mode), which also holds \$GROUP_OTHERS. That account could replace what 1667 installs there. Run: chmod g-w \$root, choose another Install Root, or pass --force to install here anyway."
         fi
       else
-        refuse_root "\$forced" "Install Root \$root is writable by group \$gid (mode \$mode), and this Installer could not read that group's members to see whether anybody else is in it. Run: chmod g-w \$root - or pass --force to install here anyway."
+        refuse_install_root "\$forced" "Install Root \$root is writable by group \$gid (mode \$mode), and this Installer could not read that group's members to see whether anybody else is in it. Run: chmod g-w \$root - or pass --force to install here anyway."
       fi
     fi
   fi

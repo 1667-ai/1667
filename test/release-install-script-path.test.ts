@@ -131,3 +131,25 @@ test("Shell Installer leaves shell profiles alone when it must", async (t) => {
   assert.match(await host.install(), manual);
   assert.equal(await readFile(profile, "utf8"), "# managed\n");
 });
+
+test("Shell Installer keeps a directory that other accounts can change out of the profile", async (t) => {
+  const host = await installerHome(t, "/bin/zsh");
+  if (host === null) return;
+  const profile = path.join(host.home, ".zshrc");
+  await writeFile(profile, "# mine\n");
+  const shared = path.join(host.home, "shared");
+  await mkdir(shared);
+  await chmod(shared, 0o777);
+  const args = ["--prefix", shared, "--force"];
+
+  const waived = await host.install({}, args);
+  assert.match(waived, /Installed 1667/u);
+  assert.match(waived, /did not change your shell profile, because another account could put programs in .*\/shared\.\n/u);
+  assert.match(waived, /Add this directory to PATH:\n {2}export PATH="\$HOME\/shared:\$PATH"/u);
+  assert.equal(await readFile(profile, "utf8"), "# mine\n");
+
+  // --force on a safe directory waives nothing, so the profile changes as usual.
+  await chmod(shared, 0o755);
+  assert.match(await host.install({}, args), /Added .*\/shared to PATH in .*\/\.zshrc\nOpen a new terminal/u);
+  assert.match(await readFile(profile, "utf8"), /\$HOME\/shared:/u);
+});

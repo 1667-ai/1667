@@ -5,6 +5,13 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+- **The Shell Installer does not add an unsafe directory to `PATH`.** With
+  `--force`, you can install 1667 in a directory that other accounts can change.
+  The Shell Installer now keeps your zsh or bash profile as it is for such a
+  directory, and shows the line to add. Before, it changed the profile, and
+  another account could put a program in your `PATH`. The default directory is
+  safe.
+
 ## 0.12.1 - 2026-12-29
 
 - **The web UI can download a free model and run it on your computer.** Before,
