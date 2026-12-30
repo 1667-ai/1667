@@ -127,17 +127,19 @@ validate_install_root() {
     if [ ! -d "\$root" ]; then
       die "Install Root is not a directory: \$root"
     fi
-    owner=\$(owner_uid "\$root") || return 1
+    # The final slash makes stat read the directory that a link points to. The
+    # mode of the link itself says nothing: it is 777 on Linux and 755 on macOS.
+    owner=\$(owner_uid "\$root/") || return 1
     me=\$(id -u)
     if [ "\$owner" != "\$me" ]; then
       refuse_install_root "\$forced" "Install Root \$root belongs to user \$owner, and you are \$(id -un). 1667 replaces files there during an upgrade, which it cannot do as another user. Run: sudo chown \$(id -un) \$root, choose another Install Root, or pass --force to install here anyway."
     fi
-    mode=\$(file_mode "\$root") || return 1
+    mode=\$(file_mode "\$root/") || return 1
     if [ \$(( \$(printf '%d' "0\$mode") & 2 )) -ne 0 ]; then
       refuse_install_root "\$forced" "Install Root \$root is writable by every account on this machine (mode \$mode). Any of them could replace what 1667 installs there. Run: chmod o-w \$root - or pass --force to install here anyway."
     fi
     if [ \$(( \$(printf '%d' "0\$mode") & 16 )) -ne 0 ]; then
-      gid=\$(file_gid "\$root") || return 1
+      gid=\$(file_gid "\$root/") || return 1
       if group_other_members "\$gid" "\$(id -un)"; then
         if [ -n "\$GROUP_OTHERS" ]; then
           refuse_install_root "\$forced" "Install Root \$root is writable by group \${GROUP_NAME:-\$gid} (mode \$mode), which also holds \$GROUP_OTHERS. That account could replace what 1667 installs there. Run: chmod g-w \$root, choose another Install Root, or pass --force to install here anyway."
