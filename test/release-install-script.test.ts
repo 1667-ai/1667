@@ -10,6 +10,7 @@ import {
   realpath,
   rm,
   stat,
+  symlink,
   writeFile
 } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -411,6 +412,29 @@ test("Shell Installer installs, probes identity, refuses existing binaries, reco
   );
   assert.match(forced.stderr, /writable by every account/i);
   assert.match(forced.stderr, /--force accepted this Install Root anyway/);
+
+  // An Install Root that is a link is judged by the directory it points to.
+  // Dotfile managers link ~/.local/bin, and Linux gives every link mode 777.
+  const linkTarget = path.join(root, "link-target");
+  const linkedRoot = path.join(root, "linked-root");
+  await mkdir(linkTarget, { mode: 0o755 });
+  await chmod(linkTarget, 0o755);
+  await symlink(linkTarget, linkedRoot);
+  const linked = await execFileAsync("sh", [scriptPath, "--prefix", linkedRoot], { cwd: root });
+  assert.match(linked.stdout, new RegExp(`Installed 1667 ${INSTALL_VERSION} \\(beta\\)`));
+  assert.doesNotMatch(linked.stderr, /warning:/);
+
+  await chmod(linkTarget, 0o777);
+  await assert.rejects(
+    execFileAsync("sh", [scriptPath, "--prefix", linkedRoot], { cwd: root }),
+    /writable by every account on this machine \(mode 777\)/
+  );
+  const forcedLink = await execFileAsync(
+    "sh",
+    [scriptPath, "--prefix", linkedRoot, "--force"],
+    { cwd: root }
+  );
+  assert.match(forcedLink.stderr, /--force accepted this Install Root anyway/);
 
   const safePrefix = path.join(root, "safe-prefix");
   await mkdir(safePrefix, { mode: 0o755 });
