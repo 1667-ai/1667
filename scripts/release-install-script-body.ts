@@ -104,6 +104,8 @@ CLEANUP_OWNS_STAGING=0
 # never cleared here: recovery needs it to finish or abort a half-applied swap.
 CLEANUP_CLEAR_TXN=0
 MANAGED_FORCE=0
+# 1 only after --force waived a safety check of the Install Root directory.
+INSTALL_ROOT_WAIVED=0
 
 main() {
   prefix=
@@ -388,6 +390,8 @@ usage() {
   printf 'It waives no checksum, attestation, or version check.\\n'
   printf 'This Installer adds the Install Root to PATH in your zsh or bash profile.\\n'
   printf 'Set AI_1667_SKIP_PATH_UPDATE=1 to keep the profile as it is.\\n'
+  printf 'This Installer does not change the profile when --force accepts an unsafe\\n'
+  printf 'Install Root.\\n'
 }
 
 cleanup_install() {
