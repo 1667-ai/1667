@@ -5,6 +5,8 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.12.3-beta.1 - 2026-12-31
+
 - **You can use a model server at any HTTP address.** Before, 1667 refused plain
   HTTP to a server on a Tailscale network or on the internet, and it refused an
   API key with plain HTTP. A server on your network needed the **Plain HTTP**
