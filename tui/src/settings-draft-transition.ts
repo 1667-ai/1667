@@ -349,7 +349,6 @@ function settingsDraftTargetIdentity(
       draft.generation.provider,
       draft.generation.baseUrl,
       draft.generation.apiKeyEnv,
-      draft.generation.allowInsecureHttp === true,
       draft.document
     ]);
   }

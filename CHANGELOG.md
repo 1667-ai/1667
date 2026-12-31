@@ -5,6 +5,16 @@ This file records notable changes to 1667. Product terms use the definitions in
 
 ## Unreleased
 
+## 0.12.3-beta.1 - 2026-12-31
+
+- **You can use a model server at any HTTP address.** Before, 1667 refused plain
+  HTTP to a server on a Tailscale network or on the internet, and it refused an
+  API key with plain HTTP. A server on your network needed the **Plain HTTP**
+  setting. 1667 now accepts HTTP and HTTPS for each server, with or without an
+  API key. The **Plain HTTP** setting is gone. The concept endpoint follows the
+  same rule. Plain HTTP does not encrypt your prose or your API key. See
+  [Connection security](docs/model-providers.md#connection-security).
+
 ## 0.12.2 - 2026-12-30
 
 - **The Shell Installer does not add an unsafe directory to `PATH`.** With

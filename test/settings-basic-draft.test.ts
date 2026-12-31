@@ -693,22 +693,6 @@ test("switching a local connection to hosted HTTPS removes its insecure opt-in",
   assert.equal(updated.connections.active?.baseUrl, "https://models.example/v1");
 });
 
-test("toggling LAN HTTP opt-in on HTTPS is normalized away before validation", () => {
-  const updated = applyBasicSettingsDraft(INITIAL_SETTINGS_DOCUMENT_V2, {
-    ...basicSettingsFromDocument(INITIAL_SETTINGS_DOCUMENT_V2),
-    provider: "openai-compatible",
-    baseUrl: "https://api.openai.com/v1",
-    model: "gpt-test",
-    allowInsecureHttp: true
-  });
-
-  assert.equal(
-    updated.connections["builtin:dry-run"]?.allowInsecureHttp,
-    undefined
-  );
-  assert.deepEqual(validateSettingsDocumentV2(updated), updated);
-});
-
 test("stored auth survives unrelated base-URL and model edits", () => {
   const stored: SettingsDocumentV2 = {
     ...DOCUMENT,
@@ -739,37 +723,6 @@ test("stored auth survives unrelated base-URL and model edits", () => {
   });
 });
 
-test("LAN opt-in survives base-URL and model edits", () => {
-  const insecure: SettingsDocumentV2 = {
-    ...DOCUMENT,
-    profiles: {
-      ...DOCUMENT.profiles,
-      default: { ...DOCUMENT.profiles.default!, effort: "default" }
-    },
-    connections: {
-      ...DOCUMENT.connections,
-      active: {
-        ...DOCUMENT.connections.active!,
-        baseUrl: "http://192.168.1.10:1234/v1",
-        auth: { type: "none" },
-        headers: [],
-        allowInsecureHttp: true
-      }
-    }
-  };
-  const baseEdited = applyBasicSettingsDraft(insecure, {
-    ...basicSettingsFromDocument(insecure),
-    baseUrl: "http://gpu-box.local:11434/v1"
-  });
-  assert.equal(baseEdited.connections.active?.allowInsecureHttp, true);
-  const modelEdited = applyBasicSettingsDraft(baseEdited, {
-    ...basicSettingsFromDocument(baseEdited),
-    model: "replacement-model"
-  });
-  assert.equal(modelEdited.connections.active?.allowInsecureHttp, true);
-  assert.deepEqual(validateSettingsDocumentV2(modelEdited), modelEdited);
-});
-
 test("basic settings accept keyless loopback HTTP and infer local presets", () => {
   const cases = [
     ["http://localhost:1234/v1", "lm-studio"],
@@ -796,21 +749,26 @@ test("basic settings accept keyless loopback HTTP and infer local presets", () =
   }
 });
 
-test("basic settings accept opted-in keyless private and named LAN HTTP", () => {
+test("basic settings accept plain HTTP to any host, with or without an API key", () => {
   for (const baseUrl of [
     "http://192.168.1.50:8080/v1",
-    "http://gpu-box.local:11434/v1",
-    "http://gpu-box:11434/v1"
+    "http://gpu-box:11434/v1",
+    "http://100.101.102.103:8080/v1",
+    "http://spark.example.ts.net:8080/v1",
+    "http://models.example.com/v1"
   ]) {
-    const updated = applyBasicSettingsDraft(INITIAL_SETTINGS_DOCUMENT_V2, {
-      ...basicSettingsFromDocument(INITIAL_SETTINGS_DOCUMENT_V2),
-      provider: "openai-compatible",
-      baseUrl,
-      model: "lan-model",
-      allowInsecureHttp: true
-    });
-    assert.equal(updated.connections["builtin:dry-run"]?.allowInsecureHttp, true);
-    assert.deepEqual(validateSettingsDocumentV2(updated), updated);
+    for (const apiKeyEnv of [null, "MODEL_SERVER_KEY"]) {
+      const updated = applyBasicSettingsDraft(INITIAL_SETTINGS_DOCUMENT_V2, {
+        ...basicSettingsFromDocument(INITIAL_SETTINGS_DOCUMENT_V2),
+        provider: "openai-compatible",
+        baseUrl,
+        model: "network-model",
+        apiKeyEnv
+      });
+      assert.equal(updated.connections["builtin:dry-run"]?.baseUrl, baseUrl);
+      assert.equal(basicSettingsFromDocument(updated).apiKeyEnv, apiKeyEnv);
+      assert.deepEqual(validateSettingsDocumentV2(updated), updated);
+    }
   }
 });
 
@@ -826,32 +784,8 @@ test("basic settings fail closed for unsupported network inputs", () => {
     contextWindow: null
   };
   assert.throws(
-    () => applyBasicSettingsDraft(DOCUMENT, draft),
-    /require HTTPS/
-  );
-  assert.throws(
-    () => applyBasicSettingsDraft(DOCUMENT, {
-      ...draft,
-      baseUrl: "http://models.example.com/v1",
-      allowInsecureHttp: true
-    }),
-    /require HTTPS/
-  );
-  assert.throws(
-    () => applyBasicSettingsDraft(DOCUMENT, {
-      ...draft,
-      baseUrl: "http://10.example/v1",
-      allowInsecureHttp: true
-    }),
-    /require HTTPS/
-  );
-  assert.throws(
-    () => applyBasicSettingsDraft(DOCUMENT, {
-      ...draft,
-      baseUrl: "http://localhost:5001/v1",
-      apiKeyEnv: "LOCAL_KEY"
-    }),
-    /cannot carry an API key/
+    () => applyBasicSettingsDraft(DOCUMENT, { ...draft, baseUrl: "spark:8080/v1" }),
+    /must start with http:\/\/ or https:\/\//
   );
   assert.throws(
     () => applyBasicSettingsDraft(DOCUMENT, {

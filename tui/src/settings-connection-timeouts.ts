@@ -29,8 +29,8 @@ import { settingsReadOnlyMessage } from "./settings-read-only.js";
  *  `document.connections[...].timeouts` directly instead of
  *  `GenerationSettings` — every function here takes a `SettingsTextDraft` or
  *  `SettingsOverlayState` and resolves the live connection through
- *  `resolveSettingsProfile`, the same way settings-allow-insecure.ts and
- *  the text-prompt-format cycler in settings-profile-controls.ts already do.
+ *  `resolveSettingsProfile`, the same way the text-prompt-format cycler in
+ *  settings-profile-controls.ts already does.
  *
  *  All four rows add no new stored field — every value already exists in
  *  `ConnectionTimeoutsV2` — so this module is presentation and document

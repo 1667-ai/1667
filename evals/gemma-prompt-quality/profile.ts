@@ -270,8 +270,7 @@ function replaySettingsDocument(
           ? { type: "none" }
           : { type: "bearer-env", env: apiKeyEnv },
         headers: [],
-        timeouts: profile.timeouts,
-        ...(endpointBaseUrl.startsWith("http://") ? { allowInsecureHttp: true as const } : {})
+        timeouts: profile.timeouts
       }
     },
     models: {

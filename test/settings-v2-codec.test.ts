@@ -1077,8 +1077,7 @@ test("document validation rejects future fields, reserved secrets, and unsafe en
     "https://example.com/v1?token=no",
     "https://example.com/v1?",
     "https://example.com/v1#fragment",
-    "https://example.com/v1#",
-    "http://example.com/v1"
+    "https://example.com/v1#"
   ]) {
     assert.throws(() => parseSettingsDocumentV2({
       ...base,
@@ -1088,21 +1087,21 @@ test("document validation rejects future fields, reserved secrets, and unsafe en
       }
     }), baseUrl);
   }
-  assert.throws(() => parseSettingsDocumentV2({
+  const plainHttp = parseSettingsDocumentV2({
     ...base,
     connections: {
       ...base.connections,
       "migrated:connection": {
         ...connection,
-        baseUrl: "http://192.168.1.50:8080/v1",
-        auth: {
-          type: "bearer-stored",
-          secretId: "migrated:connection"
-        },
-        allowInsecureHttp: true
+        baseUrl: "http://spark.example.ts.net:8080/v1",
+        auth: { type: "bearer-stored", secretId: "migrated:connection" }
       }
     }
-  }), /plain HTTP cannot carry authentication/);
+  });
+  assert.equal(
+    plainHttp.connections["migrated:connection"]!.baseUrl,
+    "http://spark.example.ts.net:8080/v1"
+  );
 });
 
 test("document validation rejects authentication/custom header collisions and protected headers", () => {

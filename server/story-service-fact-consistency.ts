@@ -160,7 +160,6 @@ export class StoryServiceFactConsistency {
             );
             const loaded = await this.dependencies.settings.loadGeneration("utility");
             const settings = factConsistencySettings(loaded.settings);
-            this.dependencies.settings.assertProviderRequestSupported(settings);
             const prompts = parts.map((part) => factConsistencyBatches(part, settings));
             const workload = assertFactConsistencyWorkload(
               parts,

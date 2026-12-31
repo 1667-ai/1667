@@ -400,8 +400,7 @@ function textDocument(
         ...base.connections[model.connectionId]!,
         preset,
         protocol: "text-completions",
-        textPromptFormat,
-        ...(origin.startsWith("http:") ? { allowInsecureHttp: true as const } : {})
+        textPromptFormat
       }
     }
   };

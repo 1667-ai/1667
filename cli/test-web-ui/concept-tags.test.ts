@@ -39,8 +39,10 @@ test("the web UI sends prose only from the concept dialog and reopens saved tags
     const toggle = page.getByRole("group", { name: "Enable concept tags" }).getByRole("button", { name: "On", exact: true });
     expect(await toggle.isDisabled()).toBeTrue();
     const url = page.getByLabel("Concept endpoint", { exact: true });
-    await url.fill("http://example.org/v1/concepts");
+    await url.fill("ftp://example.org/v1/concepts");
     expect(await toggle.isDisabled()).toBeTrue();
+    await url.fill("http://example.org/v1/concepts");
+    expect(await toggle.isDisabled()).toBeFalse();
     await url.fill(`http://127.0.0.1:${address.port}/v1/concepts/`);
     await toggle.click();
     const changes = page.getByRole("region", { name: "Settings changes" });

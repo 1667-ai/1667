@@ -28,11 +28,6 @@ import { tokenRouteRefusal } from "../shared/token-continuation.js";
 import { EMPTY_SAMPLING_V2 } from "../shared/settings-v2-types.js";
 import type { PromptPlan } from "../shared/prompt-plan.js";
 import type { SettingsDocumentV4 } from "../shared/settings-v4-types.js";
-import { normalizeUserConfig } from "../tui/src/config.js";
-import {
-  initialSettingsOverlay,
-  settingsRows
-} from "../tui/src/settings-overlay-model.js";
 import {
   imageInputAuthorized,
   resolveImageInputCapability
@@ -209,7 +204,6 @@ test("schema 4 opens as an editable schema-5 working document and first save pub
   assert.equal(view.document?.profiles.default?.generationReasoning.kind, "independent");
   assert.equal(view.effective.model, "gpt-5");
   assert.equal(view.effectiveProse.model, "gpt-5");
-  assert.equal(view.effective.allowInsecureHttp, undefined);
   assert.equal(view.effectiveProseReasoning, "marker");
   const runtime = await store.loadRuntime();
   const providerRuntime = providerRuntimeFor(runtime.settings);
@@ -230,7 +224,7 @@ test("schema 4 opens as an editable schema-5 working document and first save pub
   assert.equal(published.schemaVersion, 5);
 });
 
-test("schema 4 plaintext policy survives the real view and response decoder into TUI", async (t) => {
+test("a schema 4 document with the retired plain HTTP opt-in still opens and saves", async (t) => {
   const dataDir = await initializedFormat2Directory(t, "1667-settings-v4-plaintext-view-");
   await writeFile(
     statePath(dataDir),
@@ -241,30 +235,12 @@ test("schema 4 plaintext policy survives the real view and response decoder into
   const store = new SettingsV2Store(dataDir, { now: () => FIXED_TIME });
   await store.init();
   const view = await store.loadView();
-  assert.equal(view.dataFormat, 2);
-  assert.equal(view.effective.allowInsecureHttp, true);
-  assert.equal(view.effectiveProse.allowInsecureHttp, true);
-
-  const wire = JSON.parse(JSON.stringify(view));
-  const decoded = decodeSettingsViewResponse(wire, parseSettingsDocumentV5);
-  assert.equal(decoded.effective.allowInsecureHttp, true);
-  assert.equal(decoded.effectiveProse.allowInsecureHttp, true);
-
-  const config = normalizeUserConfig({ settingsViewMode: "advanced" });
-  const overlay = initialSettingsOverlay(decoded, config);
-  const plainHttpRow = settingsRows(overlay, config)
-    .find((row) => row.id === "allow-insecure-http");
-  assert.equal(plainHttpRow?.value, "[ on ]");
-  assert.equal(plainHttpRow?.hint, "Allows plain HTTP for a model service on your network.");
-
-  const invalidWire = {
-    ...wire,
-    effective: { ...wire.effective, allowInsecureHttp: "true" }
-  };
-  assert.throws(
-    () => decodeSettingsViewResponse(invalidWire, parseSettingsDocumentV5),
-    /generation settings\.allowInsecureHttp/
-  );
+  assert.equal(view.editable, true);
+  assert.equal(view.effective.baseUrl, "http://192.168.1.2/v1");
+  assert.ok(view.document);
+  const saved = await store.save(saveCommand(MUTATION_B, view.stateGeneration, view.document));
+  assert.equal(saved.kind, "settings");
+  assert.equal((await store.loadView()).effective.baseUrl, "http://192.168.1.2/v1");
 });
 
 test("schema 4 subscription sampling stays readable and refuses before adapter dispatch", async (t) => {
@@ -446,6 +422,14 @@ test("the viewer uses the active provider while a new prose route is pending", a
   const view = decodeSettingsViewResponse(JSON.parse(JSON.stringify(await store.loadView())), parseSettingsDocumentV5);
   assert.equal(view.document?.connections.fixture!.preset, "llama-cpp");
   assert.match(tokenRouteRefusal(view) ?? "", /OpenAI/u);
+
+  // A 0.12.2 server on the same protocol sends its plain HTTP switch.
+  const older = {
+    ...view,
+    effective: { ...view.effective, allowInsecureHttp: true },
+    effectiveProse: { ...view.effectiveProse, allowInsecureHttp: true }
+  };
+  assert.deepEqual(decodeSettingsViewResponse(older, parseSettingsDocumentV5), view);
 });
 
 test("a promoted schema 4 state uses one effective revision for runtime and image authorization", async (t) => {

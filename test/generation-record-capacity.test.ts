@@ -171,7 +171,6 @@ function dryRunSettings(): GenerationSettings {
     auth: { type: "none" },
     headers: [],
     timeouts: { responseHeaderMs: 1_000, firstTokenMs: 1_000, idleMs: 1_000, totalMs: 5_000 },
-    allowInsecureHttp: false,
     effort: "default",
     tokenProbabilities: null,
     sampling: EMPTY_SAMPLING_V2,

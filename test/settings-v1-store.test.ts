@@ -127,11 +127,6 @@ test("format-1 facade is read-only before command parsing or receipt allocation"
   assert.equal(view.document, null);
   assert.deepEqual(view.effective, SAVED_SETTINGS);
   assert.deepEqual(view.effectiveProse, SAVED_SETTINGS);
-  assert.doesNotThrow(() => store.assertProviderRequestSupported({
-    ...SAVED_SETTINGS,
-    baseUrl: "http://127.0.0.1:4567/v1",
-    apiKeyEnv: null
-  }));
   await assert.rejects(
     store.save({
       transportOperationId: "transport:format-one",

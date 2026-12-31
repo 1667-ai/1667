@@ -22,7 +22,6 @@ import {
 } from "./settings-state-slot.js";
 import {
   activeSettingsDocument,
-  assertRuntimeGenerationSettingsSupported,
   pendingSettingsDocument
 } from "./settings-v2-runtime.js";
 import { activeSettingsDocumentV4 } from "./settings-v4-state-validation.js";
@@ -124,7 +123,6 @@ export function resolveSettingsRuntimeSnapshot(
       purpose,
       storedSecrets: snapshot.storedSecrets
     });
-    assertRuntimeGenerationSettingsSupported(runtime.settings);
     return {
       ...runtime,
       imageInputCapability: settingsStateSlotImageInputCapability(
@@ -141,7 +139,6 @@ export function resolveSettingsRuntimeSnapshot(
       purpose,
       storedSecrets: snapshot.storedSecrets
     });
-    assertRuntimeGenerationSettingsSupported(runtime.settings);
     return {
       ...runtime,
       imageInputCapability: settingsStateSlotImageInputCapability(
@@ -157,7 +154,6 @@ export function resolveSettingsRuntimeSnapshot(
     purpose,
     storedSecrets: snapshot.storedSecrets
   });
-  assertRuntimeGenerationSettingsSupported(runtime.settings);
   return {
     ...runtime,
     imageInputCapability: settingsStateSlotImageInputCapability(

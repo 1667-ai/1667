@@ -500,7 +500,6 @@ describe("the settings row model stays one list", () => {
 
     const rows = settingsRows(overlay, state.config);
     expect(rows.map((row) => row.id)).not.toContain("base-url");
-    expect(rows.map((row) => row.id)).not.toContain("allow-insecure-http");
     expect(rows.map((row) => row.id)).not.toContain("api-key");
     expect(rows.find((row) => row.id === "provider")?.value)
       .toContain("ChatGPT plan");

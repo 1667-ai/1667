@@ -395,7 +395,6 @@ function settings(preset: SettingsPresetV2): GenerationSettings {
       idleMs: 1_000,
       totalMs: 5_000
     },
-    allowInsecureHttp: false,
     effort: "default",
     tokenProbabilities: null,
     sampling: EMPTY_SAMPLING_V2,

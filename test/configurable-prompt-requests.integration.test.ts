@@ -361,7 +361,6 @@ function withEffort(
       idleMs: 1_000,
       totalMs: 5_000
     },
-    allowInsecureHttp: false,
     effort,
     tokenProbabilities: null,
     sampling: EMPTY_SAMPLING_V2,

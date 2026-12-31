@@ -142,9 +142,6 @@ function projectEffectiveGenerationAtRoute(
     baseUrl: connection.baseUrl ?? "",
     model: remoteId,
     apiKeyEnv: effectiveApiKeyEnv(connection),
-    ...(connection.allowInsecureHttp === true
-      ? { allowInsecureHttp: true as const }
-      : {}),
     ...(isSubscriptionProtocolV2(connection.protocol)
       ? { protocol: connection.protocol }
       : {}),
@@ -178,8 +175,7 @@ export function applyEffectiveGenerationSettings<D extends SettingsDocumentV2 | 
   value: D,
   generationValue: GenerationSettings
 ): D {
-  const { allowInsecureHttp: _allowInsecureHttp, ...legacyValue } = generationValue;
-  const settings = parseGenerationSettingsV1(legacyValue);
+  const settings = parseGenerationSettingsV1(generationValue);
   if (value.schemaVersion === 5) {
     return applyBasicSettingsDraft(value, settings);
   }

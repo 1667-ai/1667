@@ -216,16 +216,6 @@ export function settingsRows(
         ? { action: { label: "check connection", key: "check" as const } }
         : { disabled: true as const })
     },
-    {
-      id: "allow-insecure-http", section: "connection", label: "plain HTTP",
-      value: subscriptionPreset === null
-        ? `[ ${settings.allowInsecureHttp === true ? "on" : "off"} ]`
-        : "—",
-      hint: subscriptionHint ?? "Allows plain HTTP for a model service on your network.",
-      ...(settingsPlanRowDisabled(overlay, "allow-insecure-http")
-        ? { disabled: true as const }
-        : {})
-    },
     // One way to supply a key. C-14 prefers the env-var form, but offering
     // both put two rows in front of every writer with no answer on screen to
     // "which one do I fill in". An `apiKeyEnv` already in a config still

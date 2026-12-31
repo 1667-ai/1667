@@ -298,7 +298,6 @@ export function sameGenerationSettings(
     && left.baseUrl === right.baseUrl
     && left.model === right.model
     && left.apiKeyEnv === right.apiKeyEnv
-    && left.allowInsecureHttp === right.allowInsecureHttp
     && left.temperature === right.temperature
     && left.maxTokens === right.maxTokens
     && left.contextWindow === right.contextWindow
@@ -307,7 +306,7 @@ export function sameGenerationSettings(
 
 export function draftRowEditValue(
   draft: SettingsTextDraft,
-  row: Exclude<SettingsRowId, LocalConfigRow | "allow-insecure-http" | "profile" | "sampling">
+  row: Exclude<SettingsRowId, LocalConfigRow | "profile" | "sampling">
 ): string {
   if (isConnectionTimeoutRow(row)) return connectionTimeoutEditValueForDraft(row, draft);
   const settings = draft.generation;
@@ -355,7 +354,7 @@ function draftWithActiveEdit(
       : settingsTextDraftForDocument(renamed, draft.selectedProfileId);
   }
   if (row === "concept-url") return editConceptSettings(draft, edit.composer.text.trim());
-  if (row === "api-key" || row === "allow-insecure-http") {
+  if (row === "api-key") {
     return edit.composer.text === edit.initialText() ? draft : null;
   }
   if (isWritingPromptRow(row)) {
@@ -380,10 +379,9 @@ function settingsDraftTextRow(
   row: SettingsRowId
 ): row is Exclude<
   SettingsRowId,
-  LocalConfigRow | "allow-insecure-http" | "profile" | "sampling"
+  LocalConfigRow | "profile" | "sampling"
 > {
   return !settingsRowIsLocal(row)
-    && row !== "allow-insecure-http"
     && row !== "profile"
     && row !== "sampling";
 }

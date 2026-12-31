@@ -96,12 +96,11 @@ test("migrated settings remain receipt-editable and restart cleanly", async (t) 
 
 test("v2-only validation failure reports the field and preserves v1 authority", async (t) => {
   const dataDir = await format1Directory(t, "1667-settings-migrate-invalid-v2-");
-  const credentialedHttp: GenerationSettings = {
+  const ambiguousHost: GenerationSettings = {
     ...LEGACY_SETTINGS,
-    baseUrl: "http://127.0.0.1:11434/v1",
-    apiKeyEnv: "AI_1667_LOCAL_KEY"
+    baseUrl: "https://models.example./v1"
   };
-  const canonicalV1 = formatGenerationSettingsV1(credentialedHttp);
+  const canonicalV1 = formatGenerationSettingsV1(ambiguousHost);
   await privateWrite(path.join(dataDir, SETTINGS_STATE_V1_FILE), canonicalV1);
   const lock = new DataDirectoryLock(dataDir);
 
@@ -109,7 +108,7 @@ test("v2-only validation failure reports the field and preserves v1 authority", 
   try {
     await assert.rejects(
       lock.migrateSettingsFormat(),
-      /connection migrated:connection plain HTTP cannot carry authentication/
+      /connection migrated:connection\.baseUrl contains an ambiguous or non-canonical hostname/
     );
   } finally {
     await lock.release();

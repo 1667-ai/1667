@@ -92,8 +92,6 @@ export async function checkModelServer(
         totalDeadline.signal,
         ...(options.signal === undefined ? [] : [options.signal])
       ])
-    }, {
-      allowInsecurePrivateHttp: runtime.allowInsecureHttp
     });
     clearTimeout(headerTimer);
     const elapsed = Date.now() - startedAt;

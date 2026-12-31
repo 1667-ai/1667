@@ -23,20 +23,18 @@ import type { SettingsDocumentV5 } from "./settings-v5-types.js";
 export type SettingsDocumentResponseDecoder = (value: unknown) => SettingsDocumentV5;
 
 export function decodeGenerationSettingsResponse(value: unknown): GenerationSettings {
+  // A 0.12.2 or older server on the same protocol can still send
+  // `allowInsecureHttp`. Accept the field and ignore it.
   const settings = closedRecord(value, "generation settings", [
     "provider", "baseUrl", "model", "apiKeyEnv", "temperature",
     "maxTokens", "systemPrompt", "contextWindow"
   ], ["protocol", "allowInsecureHttp"]);
   const protocol = optionalSubscriptionProtocol(settings.protocol);
-  const allowInsecureHttp = Object.hasOwn(settings, "allowInsecureHttp")
-    ? booleanValue(settings.allowInsecureHttp, "generation settings.allowInsecureHttp")
-    : undefined;
   return {
     provider: providerValue(settings.provider, "generation settings.provider"),
     baseUrl: stringValue(settings.baseUrl, "generation settings.baseUrl"),
     model: stringValue(settings.model, "generation settings.model"),
     apiKeyEnv: nullableString(settings.apiKeyEnv, "generation settings.apiKeyEnv"),
-    ...(allowInsecureHttp === undefined ? {} : { allowInsecureHttp }),
     ...(protocol === undefined ? {} : { protocol }),
     temperature: nullableFiniteNumber(settings.temperature, "generation settings.temperature"),
     maxTokens: positiveSafeInteger(settings.maxTokens, "generation settings.maxTokens"),

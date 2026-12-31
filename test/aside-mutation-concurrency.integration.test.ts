@@ -159,7 +159,6 @@ test("Ask revalidates its Aside identity after Clear before provider dispatch", 
       baseUrl: `http://127.0.0.1:${port}`,
       model: "aside-race-fixture",
       apiKeyEnv: null,
-      allowInsecureHttp: true
     })
   });
   const created = await service.createStory("Aside start guard");

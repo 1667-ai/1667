@@ -8,7 +8,6 @@ import {
   type ThemeName,
   type UserConfig
 } from "./config.js";
-import { cycleAllowInsecureHttp } from "./settings-allow-insecure.js";
 import {
   cycleSettingsModel,
   cycleSettingsProvider,
@@ -119,10 +118,6 @@ export async function cycleSettingsRow(
       if (!current) return;
       replaceSettingsDraft(overlay, editConceptSettings(overlay.draft, current.url, !current.enabled));
       state.toast = `concept tags · ${current.enabled ? "off" : "on"} · s saves settings`;
-    } else if (row === "allow-insecure-http") {
-      const enabled = cycleAllowInsecureHttp(overlay);
-      state.toast =
-        `plain HTTP · ${enabled ? "on" : "off"} · s saves settings`;
     } else if (row === "model") {
       const model = cycleSettingsModel(overlay, step);
       if (model !== null) {

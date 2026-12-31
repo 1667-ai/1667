@@ -62,9 +62,7 @@ import {
   assertRuntimeDocumentSupported,
   credentialReferencesResolve,
   defaultCandidateValidator,
-  assertRuntimeGenerationSettingsSupported,
-  pendingSettingsDocument,
-  providerRequestTransportAvailable
+  pendingSettingsDocument
 } from "./settings-v2-runtime.js";
 import {
   discardStagedSettingsState,
@@ -347,7 +345,6 @@ export class SettingsV2Store {
       allowBlankModel: true,
       storedSecrets: resolvedSecrets
     });
-    assertRuntimeGenerationSettingsSupported(runtime.settings);
     return runtime.settings;
   }
 
@@ -988,12 +985,11 @@ export class SettingsV2Store {
         const route = selectSettingsRoute(candidate, purpose);
         if (validatedConnections.has(route.model.connectionId)) continue;
         validatedConnections.add(route.model.connectionId);
-        const effective = this.runtimeResolver.resolve({
+        probeTargets.push(this.runtimeResolver.resolve({
           document: candidate,
           purpose,
           storedSecrets
-        }).settings;
-        if (providerRequestTransportAvailable(effective)) probeTargets.push(effective);
+        }).settings);
       }
       // Distinct connections validate concurrently, so the whole attempt is
       // bounded by one probe deadline rather than their sum — an activation

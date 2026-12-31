@@ -756,7 +756,7 @@ describe("hit map clickable chrome", () => {
     const state = initialState(source, false);
     state.stream = null;
     footerCases.at(-1)!.setup(state, source);
-    // Include the advisors row and the first 19 closed choices.
+    // Include the advisors row and the first 18 closed choices.
     const frame = render(state, 120, 49);
 
     // Each closed choice opens on the first cell of its value, so the opening
@@ -771,9 +771,9 @@ describe("hit map clickable chrome", () => {
       }
     }
 
-    // The advanced form has 19 visible choices in this viewport. The remaining
+    // The advanced form has 18 visible choices in this viewport. The remaining
     // rows stay below the window and are reachable through row navigation.
-    expect(opens.size).toBe(19);
+    expect(opens.size).toBe(18);
     expect(new Set(opens.values()).size).toBe(1);
   });
 

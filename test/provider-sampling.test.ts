@@ -21,7 +21,6 @@ test("sampling lowering does not partially mutate a body on resolution failure",
       idleMs: 1_000,
       totalMs: 5_000
     },
-    allowInsecureHttp: false,
     effort: "default",
     tokenProbabilities: null,
     sampling,
@@ -60,7 +59,6 @@ test("an LM Studio route with DRY configured fails with the ProviderError naming
       idleMs: 1_000,
       totalMs: 5_000
     },
-    allowInsecureHttp: false,
     effort: "default",
     tokenProbabilities: null,
     sampling,
@@ -92,7 +90,6 @@ test("mirostat off with tau configured sends neither mirostat_tau nor mirostat_e
       idleMs: 1_000,
       totalMs: 5_000
     },
-    allowInsecureHttp: false,
     effort: "default",
     tokenProbabilities: null,
     sampling,
