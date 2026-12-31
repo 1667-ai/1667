@@ -15,7 +15,6 @@ export {
 
 const SUBSCRIPTION_HIDDEN_ROWS: ReadonlySet<SettingsRowId> = new Set([
   "base-url",
-  "allow-insecure-http",
   "api-key"
 ]);
 

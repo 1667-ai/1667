@@ -45,7 +45,7 @@ async function requestConcepts(url: string, input: string[], signal: AbortSignal
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ model: "uce-gemma", input, mode: "whole" }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)])
-    }, { allowInsecurePrivateHttp: true });
+    });
     if (!response.ok) {
       await response.body?.cancel();
       throw new ProviderError("Concept endpoint returned HTTP " + response.status + ".");

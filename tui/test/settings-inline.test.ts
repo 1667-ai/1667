@@ -435,8 +435,7 @@ describe("inline settings menu", () => {
     expect(selectSettingsRoute(state.settings!.draft.document!).connection.splitThinkTags)
       .toBe(true);
 
-    // Off is absence, not a stored false, the same shape allowInsecureHttp
-    // persists, so the saved document stays minimal.
+    // Off is absence, not a stored false, so the saved document stays minimal.
     await press(key("right"));
     expect(
       "splitThinkTags" in selectSettingsRoute(state.settings!.draft.document!).connection
@@ -707,30 +706,6 @@ describe("inline settings menu", () => {
     });
   });
 
-  test("LAN HTTP selector toggles and round-trips through the basic draft", async () => {
-    const { source, state, press } = harness();
-    await openSettings(press);
-    await selectRow(press, state, "provider");
-    await press(key("right"));
-    await press(key("right"));
-    await draftRow(press, state, "base-url", "http://gpu-box.local:11434/v1");
-    await draftRow(press, state, "model", "lan-model");
-    await selectRow(press, state, "allow-insecure-http");
-    await press(key("right"));
-
-    expect(state.settings?.draft.generation.allowInsecureHttp).toBeTrue();
-    if (!source.settingsView.editable) throw new Error("demo settings must be editable");
-    const document = applyBasicSettingsDraft(
-      source.settingsView.document,
-      state.settings!.draft.generation
-    );
-    expect(document.connections.demo?.allowInsecureHttp).toBeTrue();
-    expect(basicSettingsFromDocument(document).allowInsecureHttp).toBeTrue();
-
-    await press(key("left"));
-    expect(state.settings?.draft.generation.allowInsecureHttp).toBe(undefined);
-  });
-
   test("the selected row and inline field render inside Settings", async () => {
     const { state, cache, press } = harness();
     await openSettings(press);
@@ -774,7 +749,7 @@ describe("inline settings menu", () => {
     expect(state.settings?.result).toBe(null);
   });
 
-  test("server checks retain LAN HTTP opt-in on an unsaved format-2 draft", async () => {
+  test("server checks send a plain HTTP network address from an unsaved draft", async () => {
     const { source, state, press } = harness();
     const checks: ProviderProbeTarget[] = [];
     source.api.checkModelServer = async (target) => {
@@ -787,8 +762,6 @@ describe("inline settings menu", () => {
     await press(key("right"));
     await draftRow(press, state, "base-url", "http://gpu-box.local:11434/v1");
     await draftRow(press, state, "model", "lan-model");
-    await selectRow(press, state, "allow-insecure-http");
-    await press(key("right"));
     await press(key("c"));
 
     const checked = checks[0];
@@ -798,7 +771,6 @@ describe("inline settings menu", () => {
     expect(checked.kind).toBe("provider-probe-route-v1");
     const connection = checked.connection;
     expect(connection.baseUrl).toBe("http://gpu-box.local:11434/v1");
-    expect(connection.allowInsecureHttp).toBeTrue();
     expect(state.settings?.result?.message).toBe("LAN draft ready");
   });
 

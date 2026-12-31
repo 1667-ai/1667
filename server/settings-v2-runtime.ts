@@ -10,7 +10,6 @@ import { checkModelServer } from "./server-check.js";
 import { providerRuntimeFor } from "./provider-runtime.js";
 import { projectEffectiveGeneration } from "./settings-v2-conversion.js";
 import type { SettingsRuntimeResolver } from "./settings-runtime-resolver.js";
-import { classifyHttpHost, SettingsFormatError } from "./settings-v2-scalars.js";
 import { continuationPromptLayoutForOptimization } from "../shared/continuation-prompt-optimization.js";
 import { writingPromptSettingsFromAuthorBrief } from "../shared/settings-v5-writing.js";
 import { convertSettingsDocumentV2ToV5 } from "./settings-v5-conversion.js";
@@ -112,44 +111,6 @@ export function assertRuntimeDocumentSupported(
     }
   } catch (error) {
     throw invalidSettingsMutation(error);
-  }
-}
-
-export const PLAINTEXT_PROVIDER_HTTPS_REMEDIATION =
-  "This address uses plain HTTP. For a server on your own network, turn on Plain HTTP in Settings and remove the API key. For any other server, use an HTTPS address.";
-
-/** Plaintext settings remain valid configuration so migration and editing do
- * not lose local-provider details. Only provider execution is unavailable. */
-export function providerRequestTransportAvailable(
-  effective: GenerationSettings
-): boolean {
-  const protocol = providerRuntimeFor(effective).protocol;
-  if (protocol !== undefined && isSubscriptionProtocolV2(protocol)) return true;
-  if (effective.provider === "dry-run") return true;
-  const url = new URL(effective.baseUrl);
-  const runtime = providerRuntimeFor(effective);
-  const keyless = runtime.auth.type === "none";
-  const hostClass = classifyHttpHost(effective.baseUrl);
-  return url.protocol === "https:"
-    || (
-      url.protocol === "http:"
-      && keyless
-      && hostClass === "loopback"
-    )
-    || (
-      url.protocol === "http:"
-      && keyless
-      && (hostClass === "private-literal" || hostClass === "lan-hostname")
-      && runtime.allowInsecureHttp
-    );
-}
-
-/** Keep this check at every runtime/provider boundary, not at storage or Save. */
-export function assertRuntimeGenerationSettingsSupported(
-  effective: GenerationSettings
-): void {
-  if (!providerRequestTransportAvailable(effective)) {
-    throw new SettingsFormatError(PLAINTEXT_PROVIDER_HTTPS_REMEDIATION);
   }
 }
 

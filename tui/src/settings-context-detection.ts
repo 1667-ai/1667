@@ -321,6 +321,5 @@ function sameProbeIdentity(
   return left.provider === right.provider
     && left.baseUrl === right.baseUrl
     && left.model === right.model
-    && left.apiKeyEnv === right.apiKeyEnv
-    && left.allowInsecureHttp === right.allowInsecureHttp;
+    && left.apiKeyEnv === right.apiKeyEnv;
 }

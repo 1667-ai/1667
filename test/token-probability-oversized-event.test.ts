@@ -434,7 +434,6 @@ function koboldSettings(tokenProbabilities: number | null, maxTokens: number): G
       idleMs: 5_000,
       totalMs: 20_000
     },
-    allowInsecureHttp: false,
     effort: "default",
     tokenProbabilities,
     sampling: EMPTY_SAMPLING_V2,

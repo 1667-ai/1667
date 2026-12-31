@@ -2,7 +2,7 @@ import type { GenerationSettings } from "../shared/types.js";
 import type { TimeoutProvenance } from "../shared/failure-envelope.js";
 import { defaultConnectionTimeouts } from "../shared/settings-provider-defaults.js";
 import { ProviderError } from "./errors.js";
-import { isLocalModelServer, providerFetch } from "./provider-fetch.js";
+import { isPlainHttpServer, providerFetch } from "./provider-fetch.js";
 import {
   EVENT_HEADROOM_MULTIPLIER,
   maxSseEventBytesFor
@@ -82,15 +82,15 @@ export async function* providerSseEvents(
     // and that case must keep failing in seconds, not in the half hour the
     // first-token phase below now tolerates.
     //
-    // A local server is the exception. Ollama and llama.cpp send no headers
+    // A plain HTTP server is the exception. Ollama and llama.cpp send no headers
     // until the first output token, so this wait includes the model load and
     // the whole prefill. Ollama 0.40 with gemma4:12b took 155 seconds for a
     // prompt of 2,000 words on a computer without a GPU. The default value is
     // too short there, so only the total deadline applies. A value that the
-    // writer changed still applies. A local server that does not run fails
+    // writer changed still applies. A server that does not run fails
     // quickly in any case, because the connection itself fails.
     const defaultHeaderMs = defaultConnectionTimeouts(settings.provider).responseHeaderMs;
-    if (!isLocalModelServer(url) || runtime.timeouts.responseHeaderMs !== defaultHeaderMs) {
+    if (!isPlainHttpServer(url) || runtime.timeouts.responseHeaderMs !== defaultHeaderMs) {
       setPhaseTimer(
         runtime.timeouts.responseHeaderMs,
         "Model server did not return response headers before the configured deadline.",
@@ -104,8 +104,6 @@ export async function* providerSseEvents(
         headers,
         body,
         signal: combinedSignal
-      }, {
-        allowInsecurePrivateHttp: runtime.allowInsecureHttp
       });
     } catch (error) {
       if (error instanceof ProviderError) throw error;

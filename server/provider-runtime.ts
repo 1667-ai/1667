@@ -75,7 +75,6 @@ interface ProviderRuntimeFields {
   readonly auth: CredentialReferenceV2;
   readonly headers: readonly CustomHeaderV2[];
   readonly timeouts: ConnectionTimeoutsV2;
-  readonly allowInsecureHttp: boolean;
   /** Alternative tokens to ask the provider for with each generated token,
    *  from `GenerationProfileV2.tokenProbabilities`. Null means the request
    *  asks for none — the default for every existing and legacy runtime. */
@@ -360,7 +359,6 @@ export function providerRuntimeFromV2(
     auth: connection.auth,
     headers: connection.headers,
     timeouts: connection.timeouts,
-    allowInsecureHttp: connection.allowInsecureHttp === true,
     ...reasoning,
     tokenProbabilities: options.tokenProbabilities ?? null,
     reasoning: options.reasoning ?? "marker",
@@ -787,7 +785,6 @@ function legacyProviderRuntime(settings: GenerationSettings): ProviderRuntime {
     auth,
     headers: [],
     timeouts: defaultConnectionTimeouts(settings.provider),
-    allowInsecureHttp: false,
     effort: "default",
     tokenProbabilities: null,
     reasoning: "marker",

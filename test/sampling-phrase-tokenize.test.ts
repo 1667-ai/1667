@@ -1184,7 +1184,6 @@ function koboldCppTestSettings(baseUrl: string, timeoutMs: number): GenerationSe
       idleMs: timeoutMs,
       totalMs: timeoutMs
     },
-    allowInsecureHttp: false,
     effort: "default",
     tokenProbabilities: null,
     sampling: EMPTY_SAMPLING_V2,

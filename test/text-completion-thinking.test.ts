@@ -66,7 +66,6 @@ function textSettings(
       idleMs: 1_000,
       totalMs: 5_000
     },
-    allowInsecureHttp: false,
     effort: reasoning.effort ?? "default",
     ...(reasoning.thinkingMode === undefined ? {} : { thinkingMode: reasoning.thinkingMode }),
     tokenProbabilities,
@@ -222,7 +221,6 @@ test("a text route publishes its resolved secrets for the commit-time thought ch
         idleMs: 1_000,
         totalMs: 5_000
       },
-      allowInsecureHttp: false,
       effort: "default",
       tokenProbabilities: null,
       capabilities: {

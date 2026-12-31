@@ -49,10 +49,7 @@ import {
 import { SETTINGS_ROUTE_PURPOSE_VALUES } from "../shared/settings-v2-types.js";
 import type { SettingsStateV5 } from "../shared/settings-v5-types.js";
 import { selectSettingsRouteV5 } from "../shared/settings-v5-types.js";
-import {
-  credentialReferencesResolve,
-  providerRequestTransportAvailable
-} from "./settings-v2-runtime.js";
+import { credentialReferencesResolve } from "./settings-v2-runtime.js";
 import { assertRuntimeDocumentSupportedV5 } from "./settings-v5-runtime.js";
 import { activeSettingsDocumentV5 } from "./settings-v5-state-validation.js";
 import { settingsStateRelation } from "./settings-state-validation.js";
@@ -251,12 +248,11 @@ export async function activateStagedV5(
       const route = selectSettingsRouteV5(candidate, purpose);
       if (validatedConnections.has(route.model.connectionId)) continue;
       validatedConnections.add(route.model.connectionId);
-      const effective = ctx.runtimeResolver.resolveV5({
+      probeTargets.push(ctx.runtimeResolver.resolveV5({
         document: candidate,
         purpose,
         storedSecrets
-      }).settings;
-      if (providerRequestTransportAvailable(effective)) probeTargets.push(effective);
+      }).settings);
     }
     const results = await Promise.all(
       probeTargets.map((target) => ctx.validateCandidate(target))

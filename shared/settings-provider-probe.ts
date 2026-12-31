@@ -83,7 +83,6 @@ export function settingsModelTargetFingerprint(
     settings.provider,
     settings.baseUrl,
     settings.apiKeyEnv,
-    settings.allowInsecureHttp === true,
     connection,
     secretIntent
   ]);
@@ -98,9 +97,6 @@ function modelDiscoveryConnectionTarget(
     baseUrl: connection.baseUrl,
     auth: connection.auth,
     headers: connection.headers,
-    timeoutMs: connection.timeouts.totalMs,
-    ...(connection.allowInsecureHttp === true
-      ? { allowInsecureHttp: true as const }
-      : {})
+    timeoutMs: connection.timeouts.totalMs
   };
 }

@@ -29,7 +29,6 @@ import {
 } from "../shared/settings-v2-types.js";
 import type { GenerationSettings } from "../shared/types.js";
 import { supportsAssistantPrefill } from "../shared/continuation-plan.js";
-import { providerRequestTransportAvailable } from "../server/settings-v2-runtime.js";
 
 const PROMPT: PromptPlan = {
   operation: "continue",
@@ -170,37 +169,6 @@ test("stored credential lookup has a distinct non-secret diagnostic", () => {
       && error.message.includes("Stored API key")
       && !error.message.includes("environment variable")
   );
-});
-
-test("transport policy admits opted-in keyless LAN hosts but never public HTTP or credentials", () => {
-  assert.equal(providerRequestTransportAvailable(attached({
-    auth: { type: "bearer-stored", secretId: "connection:https" }
-  }, {
-    baseUrl: "https://models.example/v1"
-  })), true);
-  assert.equal(providerRequestTransportAvailable(attached({
-    auth: { type: "bearer-stored", secretId: "connection:http" },
-    allowInsecureHttp: true
-  }, {
-    baseUrl: "http://192.168.1.50:8080/v1"
-  })), false);
-
-  for (const baseUrl of [
-    "http://192.168.1.50:8080/v1",
-    "http://gpu-box.local:11434/v1",
-    "http://gpu-box:11434/v1"
-  ]) {
-    assert.equal(providerRequestTransportAvailable(attached({
-      auth: { type: "none" },
-      allowInsecureHttp: true
-    }, { baseUrl })), true, baseUrl);
-  }
-  assert.equal(providerRequestTransportAvailable(attached({
-    auth: { type: "none" },
-    allowInsecureHttp: true
-  }, {
-    baseUrl: "http://models.example.com/v1"
-  })), false);
 });
 
 test("resolved named authentication preserves the __proto__ header", () => {
@@ -1823,7 +1791,6 @@ function attached(
       idleMs: 1_000,
       totalMs: 5_000
     },
-    allowInsecureHttp: false,
     effort: "default",
     tokenProbabilities: null,
     capabilities: {

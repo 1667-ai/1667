@@ -47,9 +47,9 @@ afterEach(async () => {
 const KEY = "sk-test-SECRET-4f9c2a71b8e0d3";
 
 /** A model server on this machine that speaks the OpenAI-compatible API. It
- * records the Authorization header of every request. A key can only travel to
- * an HTTPS server, so `tls` serves a certificate made for this run; the web
- * server must trust it (`caFile`, for NODE_EXTRA_CA_CERTS). */
+ * records the Authorization header of every request. `tls` serves HTTPS with a
+ * certificate made for this run; the web server must trust it (`caFile`, for
+ * NODE_EXTRA_CA_CERTS). */
 interface FakeServer {
   baseUrl: string;
   readonly authorizations: (string | undefined)[];
@@ -166,8 +166,7 @@ async function saveWithKeyboard(page: Page): Promise<void> {
 }
 
 /** Points the page at the fake server: the provider, the address, and the
- * first model it lists. A system that cannot prove who owns a local port also
- * needs the plain HTTP opt-in. */
+ * first model it lists. */
 async function configureFakeServer(page: Page, fake: FakeServer): Promise<void> {
   await page.getByRole("button", { name: /^Provider/ }).click();
   await page.getByRole("menuitemradio", { name: "OpenAI-compatible", exact: true }).click();
@@ -350,9 +349,9 @@ test("case 6: a typed API key stays out of the page, the storage and the Copy te
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, location.href]))).not.toContain(KEY);
 }, 90_000);
 
-test("case 6b: after a save the key row says Stored, Check sends the key, and Remove clears it", async () => {
-  const fake = await fakeModelServer(true);
-  const { api, page } = await openLibrary({ NODE_EXTRA_CA_CERTS: fake.caFile });
+test("case 6b: after a save the key row says Stored, Check sends the key over plain HTTP, and Remove clears it", async () => {
+  const fake = await fakeModelServer();
+  const { api, page } = await openLibrary();
   await openSettingsPage(page);
   await configureFakeServer(page, fake);
   await saveWithKeyboard(page);

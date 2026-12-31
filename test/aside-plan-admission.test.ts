@@ -34,8 +34,7 @@ test("utility route falls back to default when utility is unset", () => {
         name: "c",
         provider: "dry-run" as const,
         baseUrl: "",
-        apiKeyEnv: null,
-        allowInsecureHttp: false
+        apiKeyEnv: null
       }
     },
     models: {

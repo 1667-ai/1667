@@ -211,18 +211,10 @@ function SettingsForm({ loaded, advanced }: { readonly loaded: LoadedSettings; r
   const refusedContext = loaded.invalid.context;
   const concepts = draft.document?.concepts;
   const conceptError = conceptSettingsError(concepts);
-  // Only a server elsewhere on the network needs this opt-in. The simple view
-  // shows the row for such an address only, so a local server needs no thought.
-  const localServer = isLoopbackUrl(draft.generation.baseUrl);
-  const plainHttp = !dryRun && draft.generation.baseUrl.startsWith("http:") && !localServer;
-  const plainHttpHint = localServer
-    ? "Not needed for a server on this computer."
-    : "Allows plain HTTP for a server on your own network.";
 
   const prompts = WRITING_PROMPT_FIELD_DEFINITIONS.filter((definition) => advanced || definition.view === "simple");
   const storyId = settingsStory();
   const sections = ["Display", "Prompts", "Connection", "Model", "Generation", "Sampling", "Thoughts", "Routing", "Concept tags", ...(storyId === null ? [] : ["This story"])];
-  const showPlainHttp = advanced ? !dryRun : plainHttp;
   return (
     <div className="settings-scroll">
       <div className={`settings-layout${advanced ? " settings-layout-rail" : ""}`}>
@@ -291,16 +283,6 @@ function SettingsForm({ loaded, advanced }: { readonly loaded: LoadedSettings; r
                   )}
                   onChange={actions.settings.setBaseUrl}
                 />
-                {showPlainHttp && (
-                  <Row label="Plain HTTP" labelId="settings-plain-http" hint={plainHttpHint}>
-                    <Choice
-                      label="Plain HTTP"
-                      value={draft.generation.allowInsecureHttp === true ? "on" : "off"}
-                      options={[{ id: "on", name: "On" }, { id: "off", name: "Off" }]}
-                      onSelect={(id) => { if (!locked) actions.settings.setAllowInsecureHttp(id === "on"); }}
-                    />
-                  </Row>
-                )}
                 <ApiKeyRow loaded={loaded} disabled={locked || dryRun} />
               </>
             )}
@@ -365,13 +347,4 @@ function SettingsForm({ loaded, advanced }: { readonly loaded: LoadedSettings; r
       </div>
     </div>
   );
-}
-
-function isLoopbackUrl(value: string): boolean {
-  try {
-    const host = new URL(value).hostname;
-    return host === "localhost" || host === "[::1]" || /^127(?:\.\d{1,3}){3}$/u.test(host);
-  } catch {
-    return false;
-  }
 }

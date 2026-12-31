@@ -21,7 +21,6 @@ import {
   MAX_SETTINGS_TIMEOUT_MS,
   MAX_SETTINGS_TOKEN_COUNT,
   SettingsFormatError,
-  classifyHttpHost,
   normalizeSettingsBaseUrl,
   requireBoundedSettingsString,
   requireCredentialName,
@@ -110,7 +109,7 @@ export function parseConnections(
             textPromptFormat,
             splitThinkTags
           )
-        : parseNetworkConnection(id, preset, protocol, connection.baseUrl, auth, headers, allowInsecureHttp);
+        : parseNetworkConnection(id, preset, protocol, connection.baseUrl);
     if (protocol !== "text-completions" && textPromptFormat !== undefined) {
       throw new SettingsFormatError(
         `connection ${id}.textPromptFormat requires text-completions`
@@ -167,10 +166,7 @@ function parseNetworkConnection(
   id: string,
   preset: SettingsPresetV2,
   protocol: Exclude<SettingsProtocolV2, "dry-run">,
-  rawUrl: unknown,
-  auth: CredentialReferenceV2,
-  headers: readonly unknown[],
-  allowInsecureHttp: true | undefined
+  rawUrl: unknown
 ): string {
   if (preset === "dry-run") throw new SettingsFormatError(`connection ${id} dry-run preset requires dry-run protocol`);
   if (preset === "anthropic" && protocol !== "anthropic-messages") {
@@ -189,28 +185,7 @@ function parseNetworkConnection(
       `connection ${id} preset does not support ${protocol}`
     );
   }
-  const baseUrl = normalizeSettingsBaseUrl(rawUrl, `connection ${id}.baseUrl`);
-  const parsed = new URL(baseUrl);
-  if (parsed.protocol === "https:") {
-    if (allowInsecureHttp !== undefined) {
-      throw new SettingsFormatError(`connection ${id}.allowInsecureHttp is only valid for LAN HTTP`);
-    }
-    return baseUrl;
-  }
-  if (auth.type !== "none" || headers.length !== 0) {
-    throw new SettingsFormatError(`connection ${id} plain HTTP cannot carry authentication or secret headers`);
-  }
-  const hostClass = classifyHttpHost(baseUrl);
-  // Loopback needs no opt-in where the account-ownership proof exists, and
-  // carries one where it does not. Both are valid documents.
-  if (hostClass === "loopback") return baseUrl;
-  if (
-    (hostClass === "private-literal" || hostClass === "lan-hostname")
-    && allowInsecureHttp === true
-  ) return baseUrl;
-  throw new SettingsFormatError(
-    `connection ${id} plain HTTP requires loopback or allowInsecureHttp on a LAN host`
-  );
+  return normalizeSettingsBaseUrl(rawUrl, `connection ${id}.baseUrl`);
 }
 
 function parseSubscriptionConnection(

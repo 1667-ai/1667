@@ -250,7 +250,6 @@ export type SettingsRowId =
   | "concept-url"
   | "concept-enabled"
   | "base-url"
-  | "allow-insecure-http"
   | "api-key"
   | "api-key-env"
   | "timeout-headers"

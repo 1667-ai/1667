@@ -535,7 +535,6 @@ function dryRunSettings(keepReasoning = true): GenerationSettings {
       idleMs: 1_000,
       totalMs: 5_000
     },
-    allowInsecureHttp: false,
     effort: "default",
     tokenProbabilities: null,
     keepReasoning,
@@ -579,7 +578,6 @@ function credentialedSettings(authEnv: string): GenerationSettings {
       idleMs: 1_000,
       totalMs: 5_000
     },
-    allowInsecureHttp: false,
     effort: "default",
     tokenProbabilities: null,
     keepReasoning: true,

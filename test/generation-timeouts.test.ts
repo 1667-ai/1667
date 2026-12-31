@@ -71,7 +71,6 @@ function timedSettings(
         },
     headers: [],
     timeouts: options.timeouts ?? FAST_TIMEOUTS,
-    allowInsecureHttp: true,
     effort: "default",
     tokenProbabilities: null,
     sampling: EMPTY_SAMPLING_V2,

@@ -299,8 +299,7 @@ export function prepareSettingsProfileGenerationEdit(
 ): SettingsDocumentV2 {
   const connectionChanged = current.provider !== next.provider
     || current.baseUrl !== next.baseUrl
-    || current.apiKeyEnv !== next.apiKeyEnv
-    || current.allowInsecureHttp !== next.allowInsecureHttp;
+    || current.apiKeyEnv !== next.apiKeyEnv;
   if (connectionChanged) return isolateSettingsProfileConnection(document, profileId);
   const modelChanged = current.model !== next.model
     || current.contextWindow !== next.contextWindow;

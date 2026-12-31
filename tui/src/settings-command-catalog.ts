@@ -74,10 +74,6 @@ export const SETTINGS_COMMAND_CATALOG = {
   "concept-url": { name: "concept endpoint", description: "edit the UCE-Gemma endpoint URL" },
   "concept-enabled": { name: "enable concept tags", description: "allow analysis on request" },
   "base-url": { name: "base URL", description: "edit the model service address" },
-  "allow-insecure-http": {
-    name: "plain HTTP",
-    description: "allow plain HTTP for a service you control"
-  },
   "api-key": { name: "API key", description: "edit the saved service credential" },
   "timeout-headers": {
     name: "headers timeout",

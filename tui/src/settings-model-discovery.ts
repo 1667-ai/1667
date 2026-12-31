@@ -39,8 +39,7 @@ export function settingsModelDiscoveryIdentity(
   return JSON.stringify([
     settings.provider,
     settings.baseUrl,
-    settings.apiKeyEnv,
-    settings.allowInsecureHttp === true
+    settings.apiKeyEnv
   ]);
 }
 

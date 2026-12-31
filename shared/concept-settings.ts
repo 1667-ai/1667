@@ -1,5 +1,5 @@
 import type { SettingsTextDraft } from "./settings-text-draft.js";
-import { classifyHttpHost, validateSettingsEndpointUrl, SettingsFormatError } from "./settings-validation-scalars.js";
+import { validateSettingsEndpointUrl, SettingsFormatError } from "./settings-validation-scalars.js";
 import { closedRecord, closedShape } from "./settings-wire-validation.js";
 
 export interface ConceptSettings {
@@ -10,9 +10,6 @@ export interface ConceptSettings {
 export function parseConceptSettings(value: unknown): ConceptSettings {
   const { url, enabled } = closedRecord(value, "Concept tags", closedShape(["url", "enabled"]));
   const endpoint = validateSettingsEndpointUrl(url, "Concept endpoint");
-  if (new URL(endpoint).protocol === "http:" && classifyHttpHost(endpoint) !== "loopback") {
-    throw new SettingsFormatError("Use HTTPS or a local loopback address for concept tags.");
-  }
   if (typeof enabled !== "boolean") throw new SettingsFormatError("Invalid concept tag switch.");
   return { url: endpoint, enabled };
 }

@@ -103,8 +103,6 @@ async function requestProviderJson(
         body: requestInit.body,
         headers,
         signal: requestSignal
-      }, {
-        allowInsecurePrivateHttp: runtime.allowInsecureHttp
       });
     } catch (error) {
       // Reading the composite here also keeps it live while fetch is pending.
