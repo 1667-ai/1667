@@ -137,6 +137,11 @@ switch (method + " " + resource) {
     reply({ workflow_run_id: 900, html_url: "https://github.test/runs/900" });
     break;
   case "POST runs/900/cancel":
+    // GitHub sometimes fails one request.
+    if (!fs.existsSync(state("cancel-failed"))) {
+      fs.writeFileSync(state("cancel-failed"), "");
+      throw new Error("service unavailable");
+    }
     fs.writeFileSync(state("cancelled"), "");
     reply({});
     break;

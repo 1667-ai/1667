@@ -33,6 +33,8 @@ const STOP_GRACE_MS = 10_000;
 /** GitHub can list a new run some seconds after its dispatch. */
 const MAX_RUN_LOOKUPS = 5;
 const RUN_LOOKUP_INTERVAL_MS = 2_000;
+const MAX_CLEANUP_ATTEMPTS = 5;
+const CLEANUP_INTERVAL_MS = 2_000;
 const REFUSAL_SUFFIX = ".refused";
 
 export interface MacosReleaseOptions {
@@ -102,11 +104,19 @@ export async function dispatchMacosRelease(options: MacosReleaseOptions): Promis
     failures.push(signal.aborted ? new Error("The release was interrupted") : error);
   }
 
+  // One failed request must not leave a run in the queue for a runner that is
+  // gone, or a runner on GitHub.
   const cleanup = async (action: () => Promise<void>): Promise<void> => {
-    try {
-      await action();
-    } catch (error) {
-      failures.push(error);
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await action();
+      } catch (error) {
+        if (attempt === MAX_CLEANUP_ATTEMPTS) {
+          failures.push(error);
+          return;
+        }
+        await delay(options.pollIntervalMs ?? CLEANUP_INTERVAL_MS);
+      }
     }
   };
   if (!built && dispatched) {

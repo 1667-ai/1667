@@ -264,6 +264,8 @@ GitHub release.
 
 Obey these rules for a run that used a maintainer Mac:
 
+- If `build-darwin-arm64` fails or stops, do not run the failed jobs again.
+  Start a new run.
 - If a job after `build-darwin-arm64` fails, run the failed jobs again. This
   action does not build the macOS package again.
 - Do not run all jobs again. The runner for the label does not exist. The macOS
