@@ -29,6 +29,8 @@ In this runbook, `<version>` is the version without a `v`, for example
   contains changes from other work. Use a new worktree or a new clone.
 - For a stable release only: access to the homepage repository and its
   promotion runbook.
+- To build the macOS package on a maintainer Mac only: a Mac with Apple
+  silicon, and administrator access to the 1667 repository.
 
 ## 1. Select the version
 
@@ -136,6 +138,10 @@ version.
    gh workflow run release-npm.yml --repo 1667-ai/1667 --ref v<version> -f version=<version>
    ```
 
+   This command uses GitHub-hosted runners for all targets. If GitHub has no
+   free macOS runner, use
+   [a maintainer Mac](#build-the-macos-package-on-a-maintainer-mac) instead.
+
 4. Find the run and wait for it. A run takes approximately 30 to 40 minutes:
 
    ```sh
@@ -143,10 +149,66 @@ version.
    gh run watch <run-id> --repo 1667-ai/1667 --exit-status
    ```
 
+### Build the macOS package on a maintainer Mac
+
+Use the GitHub-hosted runner first. Use a maintainer Mac when
+`build-darwin-arm64` stops with this annotation:
+
+```text
+The job was not acquired by Runner of type hosted
+```
+
+If a run for this version exists, obey
+[the conditions for a new run](#change-the-runner-of-a-failed-run) first.
+
+1. On the Mac, install the dependencies in a clean checkout of `v<version>`:
+
+   ```sh
+   npm ci
+   ```
+
+2. Start the release:
+
+   ```sh
+   npm run release:dispatch-macos -- <version>
+   ```
+
+3. Keep the Mac awake and connected to the network until the command ends. The
+   command ends when `build-darwin-arm64` passes.
+4. Continue with step 4 of [Tag and publish](#4-tag-and-publish). GitHub-hosted
+   runners do the remaining work.
+
+The command registers a runner for one job, and starts the release workflow. At
+the end, it removes the runner and its files. If the macOS build does not pass,
+or if you push Ctrl+C, the command also cancels the run.
+
+If the Mac stops before the command ends, do these steps:
+
+1. Cancel the run:
+
+   ```sh
+   gh run cancel <run-id> --repo 1667-ai/1667
+   ```
+
+2. Find the runner. Its name starts with `release-darwin-arm64-`:
+
+   ```sh
+   gh api repos/1667-ai/1667/actions/runners --jq '.runners[] | [.id, .name] | @tsv'
+   ```
+
+3. If the runner is in the list, remove it:
+
+   ```sh
+   gh api --method DELETE repos/1667-ai/1667/actions/runners/<runner-id>
+   ```
+
+4. On the Mac, delete the directory `/tmp/1667-release-*`.
+
 ## 5. Recover a failed run
 
-Do not start a second run for the same version. A new run builds new
-executables with different digests, and the publication ledger refuses them.
+If the `publish` job started, do not start a second run for the same version.
+A new run builds new executables with different digests, and the publication
+ledger refuses them.
 
 1. Read the log of the failed job:
 
@@ -168,6 +230,46 @@ A second attempt usually completes these known failures:
 - A `publish` job that gets HTTP 500 from `uploads.github.com`.
 
 If the second attempt also fails, stop and report the run to the maintainer.
+
+### Change the runner of a failed run
+
+A run keeps its inputs. If you run its jobs again, `build-darwin-arm64` uses the
+same runner label. To use a different runner, start a new run.
+
+A new run is safe only if the `publish` job did not start in an earlier run for
+the version. Before that job, the workflow writes nothing to npm or to the
+GitHub release.
+
+1. If the earlier run is not complete, cancel it:
+
+   ```sh
+   gh run cancel <run-id> --repo 1667-ai/1667
+   ```
+
+2. Examine each earlier run for the version:
+
+   ```sh
+   gh api --paginate "repos/1667-ai/1667/actions/runs/<run-id>/jobs?filter=all&per_page=100" \
+     --jq '.jobs[] | select(.name == "publish" and (.steps | length) > 0) | .html_url'
+   ```
+
+3. If the command shows a job, do not start a new run. Run the failed jobs
+   again in the same run.
+4. If the command shows nothing, start the new run:
+   - For a maintainer Mac, use `npm run release:dispatch-macos`. This command
+     also does the checks of steps 1 to 3.
+   - For the GitHub-hosted runner, use `gh workflow run` from
+     [Tag and publish](#4-tag-and-publish).
+5. Do not run the jobs of the earlier run again.
+
+Obey these rules for a run that used a maintainer Mac:
+
+- If `build-darwin-arm64` fails or stops, do not run the failed jobs again.
+  Start a new run.
+- If a job after `build-darwin-arm64` fails, run the failed jobs again. This
+  action does not build the macOS package again.
+- Do not run all jobs again. The runner for the label does not exist. The macOS
+  build then waits for 24 hours, and it blocks all other releases.
 
 ## 6. Verify the publication
 

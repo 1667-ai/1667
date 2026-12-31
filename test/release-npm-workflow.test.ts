@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { PUBLISHED_ARTIFACT_TARGETS } from "../shared/release-targets.js";
+import { oneTimeMacosRunnerLabel } from "../scripts/release-macos-runner-label.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WORKFLOW = readFileSync(
@@ -82,6 +84,26 @@ test("the npm release dispatch binds to the tag commit", () => {
   }
 });
 
+test("only a one-time label moves the macOS build from the hosted runner", () => {
+  const step = workflowStep("authorize", "Refuse an unknown darwin-arm64 runner label");
+  const script = step.slice(step.indexOf("run: |\n") + "run: |\n".length);
+  const accepts = (label: string): boolean => {
+    return spawnSync("bash", ["-c", script], {
+      env: { ...process.env, DARWIN_ARM64_RUNNER: label }
+    }).status === 0;
+  };
+  const label = oneTimeMacosRunnerLabel();
+  assert.equal(accepts("macos-15"), true);
+  assert.equal(accepts(label), true);
+  for (const unknown of ["", "self-hosted", "macos-15-xlarge", `${label}\nx`, `x${label}`]) {
+    assert.equal(accepts(unknown), false, unknown);
+  }
+  // A pull request runs code that no maintainer reviewed, so CI has no input
+  // that can select another runner.
+  const ci = readFileSync(path.join(ROOT, ".github", "workflows", "ci.yml"), "utf8");
+  assert.doesNotMatch(ci, /release-darwin-arm64|self-hosted/u);
+});
+
 test("CI and releases do not build or publish the discontinued desktop app", () => {
   const ci = readFileSync(path.join(ROOT, ".github", "workflows", "ci.yml"), "utf8");
   assert.match(ci, /name: CI/u);
@@ -118,7 +140,10 @@ test("every retained release input is attested and verified before use", () => {
   // jobs derive the exact retained count from the version and release policy.
   assert.match(
     job("launcher"),
-    new RegExp(`verify-attestations dist/native ${PUBLISHED_ARTIFACT_TARGETS.length * 2}$`, "mu")
+    new RegExp(
+      `verify-attestations dist/native ${PUBLISHED_ARTIFACT_TARGETS.length * 2} "\\$DARWIN_ARM64_RUNNER"$`,
+      "mu"
+    )
   );
   for (const name of ["preflight", "publish"] as const) {
     assert.match(job(name), /expected(?:LauncherPackage|Publication)FileCount/u);
@@ -359,7 +384,7 @@ function job(
 }
 
 function workflowStep(
-  jobName: "build" | "launcher" | "preflight" | "publish",
+  jobName: "authorize" | "build" | "launcher" | "preflight" | "publish",
   stepName: string
 ): string {
   const body = job(jobName);
