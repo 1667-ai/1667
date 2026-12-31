@@ -11,6 +11,11 @@ export interface ReleaseNote {
  *  a release, and is not included. */
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.12.3",
+    date: "2026-12-31",
+    body: "- **You can use a model server at any HTTP address.** Before, 1667 refused plain\n  HTTP to a server on a Tailscale network or on the internet, and it refused an\n  API key with plain HTTP. A server on your network needed the **Plain HTTP**\n  setting. 1667 now accepts HTTP and HTTPS for each server, with or without an\n  API key. The **Plain HTTP** setting is gone. The concept endpoint follows the\n  same rule. Plain HTTP does not encrypt your prose or your API key. See\n  [Connection security](docs/model-providers.md#connection-security)."
+  },
+  {
     version: "0.12.3-beta.1",
     date: "2026-12-31",
     body: "- **You can use a model server at any HTTP address.** Before, 1667 refused plain\n  HTTP to a server on a Tailscale network or on the internet, and it refused an\n  API key with plain HTTP. A server on your network needed the **Plain HTTP**\n  setting. 1667 now accepts HTTP and HTTPS for each server, with or without an\n  API key. The **Plain HTTP** setting is gone. The concept endpoint follows the\n  same rule. Plain HTTP does not encrypt your prose or your API key. See\n  [Connection security](docs/model-providers.md#connection-security)."
