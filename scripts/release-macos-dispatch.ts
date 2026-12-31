@@ -117,6 +117,12 @@ export async function dispatchMacosRelease(options: MacosReleaseOptions): Promis
       const id = answered ?? await findNewRun(github, version, earlierRuns, options);
       if (id === null) {
         report(`GitHub shows no new release run for ${version}`);
+      } else if (!signal.aborted && await github.macosBuildPassed(id)) {
+        // Failed reads hid the result. The later jobs of a good release can be
+        // in progress, so nothing failed and nothing is cancelled.
+        built = true;
+        failures.length = 0;
+        report(`${BUILD_JOB} passed. The release continues on GitHub-hosted runners`);
       } else if (await github.cancelRun(id)) {
         report("Cancelled the release run");
       }
@@ -317,7 +323,7 @@ async function waitForBuild(
     if (!runner.running) pollsWithoutRunner += 1;
     try {
       const completed = (await github.run(runId)).status === "completed";
-      const job = (await github.jobs(runId, "latest")).find((entry) => entry.name === BUILD_JOB);
+      const job = await github.macosBuild(runId);
       failures = 0;
       if (job?.status === "completed") return job.conclusion === "success";
       if (completed) return false;
@@ -356,6 +362,14 @@ class GitHubActions {
       ["--paginate", "--slurp"]
     );
     return pages.flatMap((page) => page.jobs);
+  }
+
+  async macosBuild(runId: number): Promise<WorkflowJob | undefined> {
+    return (await this.jobs(runId, "latest")).find((job) => job.name === BUILD_JOB);
+  }
+
+  async macosBuildPassed(runId: number): Promise<boolean> {
+    return (await this.macosBuild(runId))?.conclusion === "success";
   }
 
   async macosRunnerApplication(): Promise<{ readonly url: string; readonly sha256: string }> {

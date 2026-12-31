@@ -82,6 +82,15 @@ test("a release that starts without an answer from GitHub is cancelled", async (
   assert.deepEqual(await github.residue(), []);
 });
 
+test("a release whose macOS build passed continues after GitHub stops answering", async (t) => {
+  // The script stops waiting after 12 failed reads. Then GitHub answers again.
+  const github = await fakeGitHub(t, { failedReads: 12 });
+  await dispatch(github);
+  assert.equal(github.read("failed-reads")?.length, 12);
+  assert.equal(github.read("cancelled"), null);
+  assert.deepEqual(await github.residue(), []);
+});
+
 test("nothing starts when a second release run is unsafe or the runner is altered", async (t) => {
   const cases = [
     { runs: [{ ...BLOCKED_RUN, publishSteps: 3 }], reason: /started the publication of 1\.2\.3/u },

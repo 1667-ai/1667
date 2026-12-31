@@ -29,6 +29,8 @@ export interface FakeGitHubOptions {
   readonly corruptRunner?: boolean;
   /** Start the run, but give no answer. The list then shows the run late. */
   readonly loseDispatchAnswer?: boolean;
+  /** The number of reads of the run that fail after the build passes. */
+  readonly failedReads?: number;
 }
 
 /**
@@ -139,6 +141,17 @@ switch (method + " " + resource) {
     reply({});
     break;
   case "GET runs/900":
+    if (${options.failedReads ?? 0} > 0) {
+      while (!fs.existsSync(state("build"))) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+      }
+      const failed = fs.existsSync(state("failed-reads"))
+        ? fs.readFileSync(state("failed-reads"), "utf8").length : 0;
+      if (failed < ${options.failedReads ?? 0}) {
+        fs.appendFileSync(state("failed-reads"), ".");
+        throw new Error("service unavailable");
+      }
+    }
     reply({ id: 900, status: cancelled ? "completed" : "in_progress" });
     break;
   case "GET runs/900/jobs":
